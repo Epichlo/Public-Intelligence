@@ -426,22 +426,15 @@ class Runtime:
         # under the new model's name. A moved digest drops that tag's entries
         # from the completion memo; an unknown digest (Ollama reported none)
         # proves nothing and invalidates nothing.
-        observed_digests: dict[str, str | None] = {
-            model.name: model.digest for model in models
-        }
+        observed_digests: dict[str, str | None] = {model.name: model.digest for model in models}
         if self.completion_cache is not None:
             for name, digest in observed_digests.items():
                 previous = self._seen_model_digests.get(name)
-                if (
-                    previous is not None
-                    and digest is not None
-                    and previous != digest
-                ):
+                if previous is not None and digest is not None and previous != digest:
                     dropped = self.completion_cache.invalidate_model(name)
                     if dropped:
                         logger.info(
-                            "Model %s changed digest (%s -> %s); dropped %d memoized "
-                            "completion(s)",
+                            "Model %s changed digest (%s -> %s); dropped %d memoized completion(s)",
                             name,
                             previous[:12],
                             digest[:12],

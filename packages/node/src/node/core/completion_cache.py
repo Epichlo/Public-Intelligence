@@ -135,9 +135,7 @@ class CompletionCache:
             len(self.entries) > self.capacity or self.bytes_used > self.max_bytes
         ):
             evicted_key, evicted = self.entries.popitem(last=False)
-            self.bytes_used -= self._entry_bytes(
-                evicted_key[0], evicted_key[1], evicted.completion
-            )
+            self.bytes_used -= self._entry_bytes(evicted_key[0], evicted_key[1], evicted.completion)
 
     def invalidate_model(self, model: str) -> int:
         """Drop every memoized completion for one model tag; return how many."""
