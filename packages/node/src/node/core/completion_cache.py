@@ -46,8 +46,17 @@ class CompletionCache:
     def insert(self, model: str, prompt: str, completion: str) -> None:
         """Memoize a completed generation, evicting the oldest entry if over capacity.
 
+        An empty or whitespace-only completion is never stored. Ollama maps a
+        transient empty generation to "" and returns normally; memoized, that
+        would poison the prompt forever -- every later caller, including
+        whatever recovery probe came looking after the canary quarantined the
+        node for empty answers, would be served the same cached "". Treated as
+        a miss instead: this caller still receives it unchanged.
+
         popitem(last=False) takes the front of the ordering in O(1).
         """
+        if not completion.strip():
+            return
         self.entries[(model, prompt)] = completion
         self.entries.move_to_end((model, prompt))
         if len(self.entries) > self.capacity:

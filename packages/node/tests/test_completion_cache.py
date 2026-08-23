@@ -146,3 +146,36 @@ def test_near_overlap_prompt_is_sent_through_intact() -> None:
     # prefix or its tail: Ollama sees exactly what the caller asked.
     prompts_sent = [call.args[0].prompt for call in ollama.generate.call_args_list]
     assert prompts_sent == ["What is 2+2?", "What is 2+2? Answer in words."]
+
+
+def test_an_empty_generation_is_not_memoized() -> None:
+    """One transient empty generation must not poison its prompt forever.
+
+    generate() maps an empty Ollama response to "" and returns normally.
+    Memoized, the prompt would serve "" forever -- including to whatever
+    recovery probe came looking -- with no way back. An empty completion is
+    treated as a miss: returned to THIS caller unchanged, never stored, so
+    the next identical question reaches Ollama again.
+    """
+    ollama = _ollama_returning("")
+    with (
+        patch("node.main.Runtime", return_value=AsyncMock()),
+        TestClient(app) as client,
+    ):
+        app.state.ollama_client = ollama
+        app.state.completion_cache = CompletionCache()
+
+        first = _post_infer(client, "score me")
+        second = _post_infer(client, "score me")
+
+    # Both calls reach Ollama: "" is not an answer worth remembering.
+    assert ollama.generate.await_count == 2
+    assert first["response"] == ""
+    assert second["response"] == ""
+
+
+def test_insert_rejects_whitespace_only_completions() -> None:
+    cache = CompletionCache()
+    cache.insert("m", "p", "   \n\t")
+    cache.insert("m", "p", "")
+    assert cache.lookup("m", "p") is None
