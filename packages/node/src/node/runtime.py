@@ -13,6 +13,7 @@ from typing import Any
 
 from node.clients import OllamaClient, SchedulerClient, SchedulerError, ZenohHeartbeatClient
 from node.clients.mesh_inference_server import ZenohInferenceServer
+from node.core.completion_cache import CompletionCache
 from node.core.configuration import Settings
 from node.core.hardware import detect_gpu, detect_host_metrics, detect_ram_total_gb
 from node.core.telemetry import TelemetryEmitter
@@ -31,6 +32,7 @@ class Runtime:
         scheduler_client: SchedulerClient | None = None,
         ollama_client: OllamaClient | None = None,
         zenoh_client: ZenohHeartbeatClient | None = None,
+        completion_cache: CompletionCache | None = None,
     ) -> None:
         """Initialize the Runtime.
 
@@ -39,11 +41,18 @@ class Runtime:
             scheduler_client: Optional pre-configured Scheduler client.
             ollama_client: Optional pre-configured Ollama client.
             zenoh_client: Optional pre-configured Zenoh heartbeat client.
+            completion_cache: Optional shared /infer completion memo. The same
+                instance the API route serves from, so digest changes observed
+                here invalidate what the route would otherwise serve stale.
         """
         self.settings = settings
         self.scheduler_client = scheduler_client or SchedulerClient(settings)
         self.ollama_client = ollama_client or OllamaClient(settings)
         self.zenoh_client = zenoh_client or ZenohHeartbeatClient(settings)
+        self.completion_cache = completion_cache
+        # Tag -> digest as last observed by the refresh loop. The tag is a
+        # mutable name; this map is how a re-pull is told from name stasis.
+        self._seen_model_digests: dict[str, str | None] = {}
         self.heartbeat_task: asyncio.Task[None] | None = None
         self.model_refresh_task: asyncio.Task[None] | None = None
         # Runs only while registration is outstanding, and exits as soon as it lands.
@@ -410,6 +419,28 @@ class Runtime:
             # advertising nothing is correct because nothing has been advertised yet.
             logger.warning("Model refresh failed, keeping the advertised catalogue: %s", e)
             return
+
+        # Digests are checked BEFORE the name-based early return below: a
+        # re-pull changes no names, so the name diff alone never saw it, and
+        # every previously-seen prompt kept serving the old weights' text
+        # under the new model's name. A moved digest drops that tag's entries
+        # from the completion memo; an unknown digest (Ollama reported none)
+        # proves nothing and invalidates nothing.
+        observed_digests: dict[str, str | None] = {model.name: model.digest for model in models}
+        if self.completion_cache is not None:
+            for name, digest in observed_digests.items():
+                previous = self._seen_model_digests.get(name)
+                if previous is not None and digest is not None and previous != digest:
+                    dropped = self.completion_cache.invalidate_model(name)
+                    if dropped:
+                        logger.info(
+                            "Model %s changed digest (%s -> %s); dropped %d memoized completion(s)",
+                            name,
+                            previous[:12],
+                            digest[:12],
+                            dropped,
+                        )
+        self._seen_model_digests = observed_digests
 
         # Names, not ModelInfo objects: names are all the Scheduler stores, so a
         # changed `size_gb` is not a change to anything it can act on. Sorted, because

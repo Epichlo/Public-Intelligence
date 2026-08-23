@@ -48,6 +48,9 @@ async def test_list_models_success(settings: Settings) -> None:
     mock_model_data.model = "llama3-8b"
     mock_model_data.size = int(4.7 * (1024**3))
     mock_model_data.details.family = "llama"
+    # Ollama's list() carries a content digest per tag; ModelInfo now passes
+    # it through so the runtime can detect a re-pull behind an unchanged name.
+    mock_model_data.digest = "sha256:abc123"
     mock_client.list.return_value = MagicMock(models=[mock_model_data])
 
     # Mock return value of show("llama3-8b")

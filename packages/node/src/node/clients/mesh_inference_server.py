@@ -195,7 +195,15 @@ class ZenohInferenceServer:
         )
 
     async def _serve_once(self, query: Any, request: MeshInferenceRequest) -> None:
-        """Answer a non-streaming request with a single reply."""
+        """Answer a non-streaming request with a single reply.
+
+        Deliberately NOT routed through the HTTP route's completion memo. Mesh
+        traffic is what the Scheduler's dispatch layer sends -- including
+        canary and integrity probes -- and serving a probe from the memo would
+        answer it without touching Ollama, defeating exactly what it measures.
+        The memo's scope is the HTTP /infer route (see
+        node/core/completion_cache.py); mesh answers are always fresh.
+        """
         response = await self._ollama_client.generate(
             InferenceRequest(model=request.model, prompt=request.prompt, stream=False)
         )

@@ -146,3 +146,106 @@ def test_near_overlap_prompt_is_sent_through_intact() -> None:
     # prefix or its tail: Ollama sees exactly what the caller asked.
     prompts_sent = [call.args[0].prompt for call in ollama.generate.call_args_list]
     assert prompts_sent == ["What is 2+2?", "What is 2+2? Answer in words."]
+
+
+def test_an_empty_generation_is_not_memoized() -> None:
+    """One transient empty generation must not poison its prompt forever.
+
+    generate() maps an empty Ollama response to "" and returns normally.
+    Memoized, the prompt would serve "" forever -- including to whatever
+    recovery probe came looking -- with no way back. An empty completion is
+    treated as a miss: returned to THIS caller unchanged, never stored, so
+    the next identical question reaches Ollama again.
+    """
+    ollama = _ollama_returning("")
+    with (
+        patch("node.main.Runtime", return_value=AsyncMock()),
+        TestClient(app) as client,
+    ):
+        app.state.ollama_client = ollama
+        app.state.completion_cache = CompletionCache()
+
+        first = _post_infer(client, "score me")
+        second = _post_infer(client, "score me")
+
+    # Both calls reach Ollama: "" is not an answer worth remembering.
+    assert ollama.generate.await_count == 2
+    assert first["response"] == ""
+    assert second["response"] == ""
+
+
+def test_insert_rejects_whitespace_only_completions() -> None:
+    cache = CompletionCache()
+    cache.insert("m", "p", "   \n\t")
+    cache.insert("m", "p", "")
+    assert cache.lookup("m", "p") is None
+
+
+def test_ttl_expiry_serves_a_miss_after_the_window() -> None:
+    """A memo older than the TTL is a miss, however exact the prompt was."""
+    now = [1000.0]
+    cache = CompletionCache(ttl_seconds=10.0, clock=lambda: now[0])
+
+    cache.insert("m", "p", "stale answer")
+    assert cache.lookup("m", "p") == "stale answer"  # fresh
+
+    now[0] += 11.0
+    assert cache.lookup("m", "p") is None  # expired -> miss, entry dropped
+
+
+def test_ttl_zero_disables_the_memo() -> None:
+    cache = CompletionCache(ttl_seconds=0)
+    cache.insert("m", "p", "answer")
+    assert cache.lookup("m", "p") is None
+
+
+def test_invalidate_model_drops_only_that_models_entries() -> None:
+    """`ollama pull mistral:latest` swapping a digest must drop THAT tag only."""
+    cache = CompletionCache()
+    cache.insert("mistral:latest", "q", "old-mistral")
+    cache.insert("llama3:latest", "q", "llama")
+
+    dropped = cache.invalidate_model("mistral:latest")
+
+    assert dropped == 1
+    assert cache.lookup("mistral:latest", "q") is None
+    assert cache.lookup("llama3:latest", "q") == "llama"
+    assert cache.invalidate_model("mistral:latest") == 0
+
+
+def test_byte_budget_evicts_down_under_the_budget() -> None:
+    """Capacity bounds entries; the byte budget bounds memory.
+
+    A GPU host chosen for RAM reasons cannot afford 500 distinct ~200KB
+    prompts pinning ~100MB forever -- eviction fired only on insert #501,
+    so an idle node never released anything. A few huge prompts must evict
+    LRU entries until under budget immediately.
+    """
+    cache = CompletionCache(capacity=500, max_bytes=2048)
+
+    cache.insert("m", "prompt-1", "x" * 1500)  # ~1516 bytes, fits
+    assert cache.lookup("m", "prompt-1") == "x" * 1500
+
+    cache.insert("m", "prompt-2", "y" * 1500)  # over budget -> prompt-1 evicted
+    assert cache.lookup("m", "prompt-1") is None
+    assert cache.lookup("m", "prompt-2") == "y" * 1500
+
+    cache.insert("m", "prompt-3", "z" * 1500)  # evicts prompt-2
+    assert cache.lookup("m", "prompt-2") is None
+    assert cache.lookup("m", "prompt-3") == "z" * 1500
+
+    assert cache.bytes_used <= cache.max_bytes
+
+
+def test_an_entry_larger_than_the_whole_budget_is_never_stored() -> None:
+    """A single completion bigger than the entire budget must not thrash."""
+    cache = CompletionCache(max_bytes=128)
+    cache.insert("m", "p", "x" * 4096)
+
+    assert cache.lookup("m", "p") is None
+    assert not cache.entries
+    assert cache.bytes_used == 0
+
+
+def test_default_byte_budget_is_thirty_two_mib() -> None:
+    assert CompletionCache().max_bytes == 32 * 1024 * 1024
