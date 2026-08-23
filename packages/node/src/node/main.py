@@ -26,7 +26,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # serves from it, the model-refresh loop invalidates into it when a tag's
     # digest changes. Built here rather than lazily in the dependency so both
     # halves provably hold the same object.
-    completion_cache = CompletionCache(ttl_seconds=settings.completion_cache_ttl_seconds)
+    completion_cache = CompletionCache(
+        ttl_seconds=settings.completion_cache_ttl_seconds,
+        max_bytes=settings.completion_cache_max_bytes,
+    )
     app.state.completion_cache = completion_cache
     runtime = Runtime(settings, completion_cache=completion_cache)
     app.state.runtime = runtime

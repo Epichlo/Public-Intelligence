@@ -211,3 +211,41 @@ def test_invalidate_model_drops_only_that_models_entries() -> None:
     assert cache.lookup("mistral:latest", "q") is None
     assert cache.lookup("llama3:latest", "q") == "llama"
     assert cache.invalidate_model("mistral:latest") == 0
+
+
+def test_byte_budget_evicts_down_under_the_budget() -> None:
+    """Capacity bounds entries; the byte budget bounds memory.
+
+    A GPU host chosen for RAM reasons cannot afford 500 distinct ~200KB
+    prompts pinning ~100MB forever -- eviction fired only on insert #501,
+    so an idle node never released anything. A few huge prompts must evict
+    LRU entries until under budget immediately.
+    """
+    cache = CompletionCache(capacity=500, max_bytes=2048)
+
+    cache.insert("m", "prompt-1", "x" * 1500)  # ~1516 bytes, fits
+    assert cache.lookup("m", "prompt-1") == "x" * 1500
+
+    cache.insert("m", "prompt-2", "y" * 1500)  # over budget -> prompt-1 evicted
+    assert cache.lookup("m", "prompt-1") is None
+    assert cache.lookup("m", "prompt-2") == "y" * 1500
+
+    cache.insert("m", "prompt-3", "z" * 1500)  # evicts prompt-2
+    assert cache.lookup("m", "prompt-2") is None
+    assert cache.lookup("m", "prompt-3") == "z" * 1500
+
+    assert cache.bytes_used <= cache.max_bytes
+
+
+def test_an_entry_larger_than_the_whole_budget_is_never_stored() -> None:
+    """A single completion bigger than the entire budget must not thrash."""
+    cache = CompletionCache(max_bytes=128)
+    cache.insert("m", "p", "x" * 4096)
+
+    assert cache.lookup("m", "p") is None
+    assert not cache.entries
+    assert cache.bytes_used == 0
+
+
+def test_default_byte_budget_is_thirty_two_mib() -> None:
+    assert CompletionCache().max_bytes == 32 * 1024 * 1024

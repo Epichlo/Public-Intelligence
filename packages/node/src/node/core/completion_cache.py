@@ -51,6 +51,7 @@ class CompletionCache:
     def __init__(
         self,
         capacity: int = 500,
+        max_bytes: int = 32 * 1024 * 1024,
         ttl_seconds: float = 600.0,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -58,11 +59,17 @@ class CompletionCache:
 
         Args:
             capacity: Maximum number of memoized completions before eviction.
+            max_bytes: Approximate byte budget across all entries (prompt +
+                completion text). BOTH bounds are enforced after every insert:
+                entries are few but prompts are unbounded, so entry count alone
+                let ~500 x 200KB pin ~100MB on a host chosen for its RAM, with
+                eviction firing only on insert #501.
             ttl_seconds: Maximum age of a memoized completion; 0 disables
                 memoization entirely (every lookup is a miss).
             clock: Monotonic time source, injectable for tests.
         """
         self.capacity = capacity
+        self.max_bytes = max_bytes
         self.ttl_seconds = ttl_seconds
         self._clock = clock
         # Recency is encoded by position, not by a timestamp: least-recently-used
@@ -70,6 +77,13 @@ class CompletionCache:
         # it can step backwards under NTP correction. (The clock IS consulted
         # for TTL expiry, where an interval is what matters.)
         self.entries: OrderedDict[tuple[str, str], _Entry] = OrderedDict()
+        # Approximate footprint: len(model) + len(prompt) + len(completion) per
+        # entry. Not exact object size -- close enough to bound the thing it is
+        # bounding, which is prompt/completion TEXT, the only unbounded part.
+        self.bytes_used = 0
+
+    def _entry_bytes(self, model: str, prompt: str, completion: str) -> int:
+        return len(model) + len(prompt) + len(completion)
 
     def lookup(self, model: str, prompt: str) -> str | None:
         """Return the memoized completion for this exact model and prompt, or None.
@@ -86,6 +100,7 @@ class CompletionCache:
 
         if self._clock() - entry.inserted_at > self.ttl_seconds:
             del self.entries[key]
+            self.bytes_used -= self._entry_bytes(model, prompt, entry.completion)
             return None
 
         self.entries.move_to_end(key)
@@ -107,14 +122,24 @@ class CompletionCache:
             return
         if not completion.strip():
             return
-        self.entries[(model, prompt)] = _Entry(completion=completion, inserted_at=self._clock())
-        self.entries.move_to_end((model, prompt))
-        if len(self.entries) > self.capacity:
-            self.entries.popitem(last=False)
+        key = (model, prompt)
+        self.entries[key] = _Entry(completion=completion, inserted_at=self._clock())
+        self.bytes_used += self._entry_bytes(model, prompt, completion)
+        # Enforce BOTH bounds after every insert, LRU-oldest first. A single
+        # entry larger than the whole budget is inserted and immediately
+        # evicted -- the same outcome as refusing it: never memoized.
+        while self.entries and (
+            len(self.entries) > self.capacity or self.bytes_used > self.max_bytes
+        ):
+            evicted_key, evicted = self.entries.popitem(last=False)
+            self.bytes_used -= self._entry_bytes(
+                evicted_key[0], evicted_key[1], evicted.completion
+            )
 
     def invalidate_model(self, model: str) -> int:
         """Drop every memoized completion for one model tag; return how many."""
         stale = [key for key in self.entries if key[0] == model]
         for key in stale:
-            del self.entries[key]
+            entry = self.entries.pop(key)
+            self.bytes_used -= self._entry_bytes(key[0], key[1], entry.completion)
         return len(stale)
