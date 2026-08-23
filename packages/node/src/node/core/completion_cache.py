@@ -19,8 +19,11 @@ Two properties worth knowing before building on this:
   must reach Ollama to measure anything.
 - Identical (model, prompt) pairs are served verbatim WITHOUT contacting
   Ollama. Anything whose job is to test the model -- integrity probes,
-  canaries, benchmarks -- must therefore never send a repeatable prompt;
-  append a unique nonce per probe or the memo answers instead of the GPU.
+  canaries, benchmarks -- must therefore never send a repeatable prompt:
+  append a unique per-probe nonce, or the memo answers instead of the GPU.
+  This is not hypothetical -- the Scheduler's shipped canary prompts are
+  public constants, so a repeatable probe against THIS route measures the
+  memo, not the model.
 """
 
 import time
