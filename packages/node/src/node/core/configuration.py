@@ -116,6 +116,14 @@ class Settings(BaseSettings):
             "if it changed. Also the worst-case staleness after an `ollama pull`/`rm`."
         ),
     )
+    completion_cache_ttl_seconds: int = Field(
+        default=600,
+        description=(
+            "Maximum age of a memoized /infer completion; 0 disables the memo. "
+            "Bounds how long an HTTP answer can trail an `ollama pull` that "
+            "swapped a tag's underlying model."
+        ),
+    )
 
     # Logging
     log_level: str = Field(
@@ -295,6 +303,14 @@ class Settings(BaseSettings):
         """Validate that the model refresh interval is in range [1, 3600]."""
         if not (1 <= v <= 3600):
             raise ValueError("Model refresh interval must be between 1 and 3600 seconds inclusive.")
+        return v
+
+    @field_validator("completion_cache_ttl_seconds")
+    @classmethod
+    def validate_completion_cache_ttl(cls, v: int) -> int:
+        """Validate that the completion memo TTL is in range [0, 86400]."""
+        if not (0 <= v <= 86400):
+            raise ValueError("Completion cache TTL must be between 0 and 86400 seconds inclusive.")
         return v
 
     @field_validator("cors_allow_origins")

@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from node.api import control_router, router
+from node.core.completion_cache import CompletionCache
 from node.core.configuration import get_settings
 from node.core.logging import setup_logging
 from node.runtime import Runtime
@@ -21,7 +22,13 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     Handles startup and shutdown events for the application.
     """
-    runtime = Runtime(settings)
+    # One memo instance, shared by the API route and the Runtime: the route
+    # serves from it, the model-refresh loop invalidates into it when a tag's
+    # digest changes. Built here rather than lazily in the dependency so both
+    # halves provably hold the same object.
+    completion_cache = CompletionCache(ttl_seconds=settings.completion_cache_ttl_seconds)
+    app.state.completion_cache = completion_cache
+    runtime = Runtime(settings, completion_cache=completion_cache)
     app.state.runtime = runtime
     app.state.ollama_client = runtime.ollama_client
     app.state.scheduler_client = runtime.scheduler_client

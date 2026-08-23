@@ -95,6 +95,10 @@ class OllamaClient:
                         size_gb=round(size_gb, 2),
                         family=family,
                         context_length=context_length,
+                        # Carried so the runtime's refresh loop can tell a
+                        # re-pull (digest moved behind an unchanged tag) from
+                        # name stasis -- the completion memo invalidates on it.
+                        digest=getattr(model_data, "digest", None),
                     )
                 )
             return models

@@ -179,3 +179,35 @@ def test_insert_rejects_whitespace_only_completions() -> None:
     cache.insert("m", "p", "   \n\t")
     cache.insert("m", "p", "")
     assert cache.lookup("m", "p") is None
+
+
+def test_ttl_expiry_serves_a_miss_after_the_window() -> None:
+    """A memo older than the TTL is a miss, however exact the prompt was."""
+    now = [1000.0]
+    cache = CompletionCache(ttl_seconds=10.0, clock=lambda: now[0])
+
+    cache.insert("m", "p", "stale answer")
+    assert cache.lookup("m", "p") == "stale answer"  # fresh
+
+    now[0] += 11.0
+    assert cache.lookup("m", "p") is None  # expired -> miss, entry dropped
+
+
+def test_ttl_zero_disables_the_memo() -> None:
+    cache = CompletionCache(ttl_seconds=0)
+    cache.insert("m", "p", "answer")
+    assert cache.lookup("m", "p") is None
+
+
+def test_invalidate_model_drops_only_that_models_entries() -> None:
+    """`ollama pull mistral:latest` swapping a digest must drop THAT tag only."""
+    cache = CompletionCache()
+    cache.insert("mistral:latest", "q", "old-mistral")
+    cache.insert("llama3:latest", "q", "llama")
+
+    dropped = cache.invalidate_model("mistral:latest")
+
+    assert dropped == 1
+    assert cache.lookup("mistral:latest", "q") is None
+    assert cache.lookup("llama3:latest", "q") == "llama"
+    assert cache.invalidate_model("mistral:latest") == 0

@@ -7,41 +7,89 @@ continuation's context, and an exact repeat -- the one case the trie
 matched completely -- computed its suffix as EMPTY, so a repeated question
 reached Ollama as an empty prompt and the node served whatever came back.
 
-Memoizing whole completions keyed by the whole prompt has neither defect:
-a hit is a question already answered, served verbatim; a miss sends the
-prompt through unchanged.
+Memoizing whole completions keyed by (model tag, whole prompt) has neither
+defect: a hit is a question already answered, served verbatim; a miss sends
+the prompt through unchanged.
+
+Two properties worth knowing before building on this:
+
+- Scope is the HTTP `POST /infer` route only, non-streaming requests. The
+  mesh server (`clients/mesh_inference_server.py`) deliberately bypasses it:
+  mesh traffic includes the Scheduler's dispatch and canary probes, which
+  must reach Ollama to measure anything.
+- Identical (model, prompt) pairs are served verbatim WITHOUT contacting
+  Ollama. Anything whose job is to test the model -- integrity probes,
+  canaries, benchmarks -- must therefore never send a repeatable prompt;
+  append a unique nonce per probe or the memo answers instead of the GPU.
 """
 
+import time
 from collections import OrderedDict
+from collections.abc import Callable
+from typing import NamedTuple
+
+
+class _Entry(NamedTuple):
+    completion: str
+    inserted_at: float
 
 
 class CompletionCache:
-    """Bounded LRU map of (model, full prompt) to final completion text.
+    """Bounded LRU map of (model tag, full prompt) to final completion text.
 
     The model is part of the key, not an afterthought: two models see
     identical literal prompts routinely, and keyed on text alone the second
     model would be served the first model's completion under its own name.
+
+    Entries older than `ttl_seconds` are misses and are dropped on lookup.
+    The tag is mutable -- `ollama pull mistral:latest` swaps the digest
+    behind an unchanged name -- so the TTL bounds how wrong the memo can be
+    between refreshes, and `invalidate_model` drops a tag precisely when the
+    refresh loop observes its digest change.
     """
 
-    def __init__(self, capacity: int = 500) -> None:
+    def __init__(
+        self,
+        capacity: int = 500,
+        ttl_seconds: float = 600.0,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         """Initialize the CompletionCache.
 
         Args:
             capacity: Maximum number of memoized completions before eviction.
+            ttl_seconds: Maximum age of a memoized completion; 0 disables
+                memoization entirely (every lookup is a miss).
+            clock: Monotonic time source, injectable for tests.
         """
         self.capacity = capacity
+        self.ttl_seconds = ttl_seconds
+        self._clock = clock
         # Recency is encoded by position, not by a timestamp: least-recently-used
-        # first, most-recently-used last. A clock cannot be used here -- coarse
-        # timer granularity makes rapid successive accesses collide on identical
-        # values, and wall clocks can step backwards under NTP correction.
-        self.entries: OrderedDict[tuple[str, str], str] = OrderedDict()
+        # first, most-recently-used last. A wall clock cannot be used here --
+        # it can step backwards under NTP correction. (The clock IS consulted
+        # for TTL expiry, where an interval is what matters.)
+        self.entries: OrderedDict[tuple[str, str], _Entry] = OrderedDict()
 
     def lookup(self, model: str, prompt: str) -> str | None:
-        """Return the memoized completion for this exact model and prompt, or None."""
-        completion = self.entries.get((model, prompt))
-        if completion is not None:
-            self.entries.move_to_end((model, prompt))
-        return completion
+        """Return the memoized completion for this exact model and prompt, or None.
+
+        An entry older than the TTL is dropped and reported as a miss.
+        """
+        if self.ttl_seconds <= 0:
+            return None
+
+        key = (model, prompt)
+        entry = self.entries.get(key)
+        if entry is None:
+            return None
+
+        if self._clock() - entry.inserted_at > self.ttl_seconds:
+            del self.entries[key]
+            return None
+
+        self.entries.move_to_end(key)
+        return entry.completion
 
     def insert(self, model: str, prompt: str, completion: str) -> None:
         """Memoize a completed generation, evicting the oldest entry if over capacity.
@@ -55,9 +103,18 @@ class CompletionCache:
 
         popitem(last=False) takes the front of the ordering in O(1).
         """
+        if self.ttl_seconds <= 0:
+            return
         if not completion.strip():
             return
-        self.entries[(model, prompt)] = completion
+        self.entries[(model, prompt)] = _Entry(completion=completion, inserted_at=self._clock())
         self.entries.move_to_end((model, prompt))
         if len(self.entries) > self.capacity:
             self.entries.popitem(last=False)
+
+    def invalidate_model(self, model: str) -> int:
+        """Drop every memoized completion for one model tag; return how many."""
+        stale = [key for key in self.entries if key[0] == model]
+        for key in stale:
+            del self.entries[key]
+        return len(stale)
