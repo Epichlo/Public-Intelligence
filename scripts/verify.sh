@@ -125,6 +125,16 @@ run_step "ruff format (scripts)" "$PY" -m ruff format --check ./scripts --config
 run_step "ruff check (hooks)"  "$PY" -m ruff check ./.claude --config "$RUFF_CFG"
 run_step "ruff format (hooks)" "$PY" -m ruff format --check ./.claude --config "$RUFF_CFG"
 
+# .remediation/ holds the repository audit's tooling -- the inventory and dependency
+# -graph builders, and whatever scripts the discovery phases add. It writes the
+# ledger that later phases treat as fact, so a bug here is a bug in the evidence.
+# Linted for the same reason .claude/hooks/ is: code that decides what counts as
+# true does not get to sit outside the definition of "does this pass".
+if [ -d "$REPO_ROOT/.remediation" ]; then
+    run_step "ruff check (remediation)"  "$PY" -m ruff check ./.remediation --config "$RUFF_CFG"
+    run_step "ruff format (remediation)" "$PY" -m ruff format --check ./.remediation --config "$RUFF_CFG"
+fi
+
 # experimental/ is LINTED but its tests are NOT RUN. ROADMAP C2 asked to exclude it
 # from the gate; excluding it entirely would let ~2,000 lines rot, and linting is
 # free. What C2 actually wanted was for the reported test count to mean something --

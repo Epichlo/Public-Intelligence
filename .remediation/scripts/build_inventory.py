@@ -31,14 +31,32 @@ EXCLUDE_READ = {
 }
 
 LANG = {
-    ".py": "python", ".ts": "typescript", ".tsx": "typescript-react",
-    ".mts": "typescript", ".mjs": "javascript", ".js": "javascript",
-    ".sh": "shell", ".ps1": "powershell", ".md": "markdown",
-    ".json": "json", ".yml": "yaml", ".yaml": "yaml", ".toml": "toml",
-    ".css": "css", ".svg": "svg", ".service": "systemd", ".typed": "marker",
-    ".example": "dotenv-example", ".db": "sqlite", ".db-shm": "sqlite",
-    ".db-wal": "sqlite", ".gitkeep": "marker", ".gitignore": "gitignore",
-    ".gitattributes": "gitattributes", ".history": "text", ".v4": "binary",
+    ".py": "python",
+    ".ts": "typescript",
+    ".tsx": "typescript-react",
+    ".mts": "typescript",
+    ".mjs": "javascript",
+    ".js": "javascript",
+    ".sh": "shell",
+    ".ps1": "powershell",
+    ".md": "markdown",
+    ".json": "json",
+    ".yml": "yaml",
+    ".yaml": "yaml",
+    ".toml": "toml",
+    ".css": "css",
+    ".svg": "svg",
+    ".service": "systemd",
+    ".typed": "marker",
+    ".example": "dotenv-example",
+    ".db": "sqlite",
+    ".db-shm": "sqlite",
+    ".db-wal": "sqlite",
+    ".gitkeep": "marker",
+    ".gitignore": "gitignore",
+    ".gitattributes": "gitattributes",
+    ".history": "text",
+    ".v4": "binary",
 }
 
 
@@ -140,8 +158,13 @@ def ts_resolve(spec: str, src: str, all_paths: set[str]) -> str | None:
     else:
         return None
     for cand in (
-        base, base + ".ts", base + ".tsx", base + ".mts", base + ".js",
-        base + "/index.ts", base + "/index.tsx",
+        base,
+        base + ".ts",
+        base + ".tsx",
+        base + ".mts",
+        base + ".js",
+        base + "/index.ts",
+        base + "/index.tsx",
     ):
         if cand in all_paths:
             return cand
