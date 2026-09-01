@@ -303,6 +303,7 @@ LINT_EXEMPT_DIRS = {
     "docs": "prose; any Python here is illustrative",
     ".agents": "scratch output from a superseded agent harness; not imported by anything",
     ".kilo": "Agent Manager state; worktrees under .kilo/worktrees/ are nested repo checkouts linted in their own trees, not this one",
+    "website-PublicIntelligence": "a separate git checkout that deploys to the live site; a nested repo linted in its own tree, not this one. Its only Python is vendored (node_modules/flatted/python/flatted.py)",
 }
 
 
