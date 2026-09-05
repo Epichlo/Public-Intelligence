@@ -40,5 +40,7 @@ and move on.
   reads them for you.
 
 ## State
-Cursor 0 of 703 units. 1,793 dispatches planned, 0 done. 69,933-line contract.
-Next: U-0001, bundle A.
+Cursor 0 of 703 units. 1,793 dispatches planned, 1 done. 69,933-line contract.
+candidates.jsonl holds 1. HALTED PENDING A COST DECISION -- see cost-measurement.md;
+one dispatch measured 24,997 tokens against a 1,300-token packet.
+Next: U-0001, bundle C.
