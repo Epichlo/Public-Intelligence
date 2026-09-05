@@ -404,6 +404,25 @@ def load_npm_audit(led: Ledger) -> int:
     return n
 
 
+def load_observed(led: Ledger) -> int:
+    """Findings made by hand during the audit, not emitted by any analyser.
+
+    `ledger.jsonl` is regenerated from scratch on every build, so a finding appended
+    to it directly would vanish on the next run. This is the durable channel for
+    anything a tool did not produce.
+    """
+    path = REPO / ".remediation" / "observed.jsonl"
+    if not path.exists():
+        return 0
+    n = 0
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        led.add(**json.loads(line))
+        n += 1
+    return n
+
+
 def main() -> None:
     graph = json.loads((REPO / ".remediation" / "graph.json").read_text(encoding="utf-8"))
     led = Ledger(graph.get("reverse_edges", {}))
@@ -414,6 +433,7 @@ def main() -> None:
     vulture = load_vulture(led)
     secrets_n = load_detect_secrets(led)
     npm_n = load_npm_audit(led)
+    observed_n = load_observed(led)
 
     led.write()
 
@@ -425,6 +445,7 @@ def main() -> None:
     )
     print(f"detect-secrets  promoted={secrets_n:5d}  (confidence=candidate)")
     print(f"npm audit       promoted={npm_n:5d}  (state=deferred, website descoped)")
+    print(f"observed        promoted={observed_n:5d}  (found by hand, not by a tool)")
     print(f"\nledger rows: {len(led.rows)} -> {OUT.relative_to(REPO)}")
 
     by_sev: dict[str, int] = {}

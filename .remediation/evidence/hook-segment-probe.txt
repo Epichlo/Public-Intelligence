@@ -1,0 +1,13 @@
+DENY   A  benign multi-line read (the case that just blocked me)
+ALLOW  B  same read, single line
+ALLOW  C  multi-line, first token read-only, real write later
+DENY   D  that same write, alone
+DENY   E  multi-line, first token read-only, redirect write later
+ALLOW  F  newline-separated read then unrelated write
+
+Harness: .remediation/evidence/probe_hook.py -- each case is handed to the hook as a
+PreToolUse payload and only the verdict is recorded. The probe performs no write to
+any protected path.
+
+C is ALLOW and D is DENY for the same write. That difference is the finding: the
+verdict depends on what is on the line ABOVE the write.
