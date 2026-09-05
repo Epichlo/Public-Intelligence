@@ -1,0 +1,18 @@
+LENS: correctness
+
+Logic inversions, off-by-one, wrong operator, unreachable branches, error paths
+that propagate the wrong thing.
+
+POSITIVE (this IS a defect):
+    if node.last_heartbeat < now - TIMEOUT:
+        node.status = "online"
+Reasoning: the condition tests that the last heartbeat is OLDER than the timeout,
+which means the node is stale; the branch then marks it online. The comparison and
+the assignment disagree. A stale node stays eligible for dispatch forever.
+
+NEAR-MISS (this is NOT a defect):
+    if node.last_heartbeat < now - TIMEOUT:
+        node.status = "offline"
+Reasoning: same comparison, and the assignment now agrees with it. Do not report a
+comparison merely because it involves a subtraction or a negation. Report it when
+the branch body contradicts the condition that guards it.

@@ -1,0 +1,17 @@
+LENS: contract
+
+Signature and caller disagree, wrong types at a boundary, nullability that is
+undocumented or unhandled.
+
+POSITIVE (this IS a defect):
+    def record_usage(node_id: str, tokens: int) -> None: ...
+    record_usage(node.id, usage.get("total_tokens"))
+Reasoning: `dict.get` returns `int | None`, the parameter is annotated `int`, and
+there is no default. When the key is absent this passes `None` into arithmetic
+downstream and raises a TypeError at a point far from the cause.
+
+NEAR-MISS (this is NOT a defect):
+    def record_usage(node_id: str, tokens: int) -> None: ...
+    record_usage(node.id, usage.get("total_tokens", 0))
+Reasoning: the default makes the return type `int`. Do not report every `.get()`
+call. Report the ones whose result can be `None` and whose consumer cannot take it.

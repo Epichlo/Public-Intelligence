@@ -1,0 +1,16 @@
+LENS: failure
+
+Swallowed exceptions, retry without backoff, missing timeouts, partial writes
+that survive a crash.
+
+POSITIVE (this IS a defect):
+    resp = await client.post(url, json=payload)
+Reasoning: no timeout. An httpx or aiohttp call with no timeout waits forever on a
+peer that accepts the connection and never answers. One unreachable node hangs a
+scheduler worker permanently, and the symptom looks like a capacity problem.
+
+NEAR-MISS (this is NOT a defect):
+    resp = await client.post(url, json=payload, timeout=5.0)
+Reasoning: bounded. Also not a defect if the client was constructed with a default
+timeout visible in the slice. Report a missing timeout only when nothing in what
+you can see supplies one.

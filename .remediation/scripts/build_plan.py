@@ -1,21 +1,27 @@
 """Build `.remediation/plan.json` -- the Phase 1 read plan.
 
-Units are at most 200 lines, contiguous, and split at a structural boundary wherever
-the file has one. A unit that begins halfway through a function costs recall: the
-worker sees a body with no signature and cannot tell a wrong operator from a correct
-one applied to arguments it never saw.
+**A unit is a whole file.** The earlier design cut every file into 200-line slices,
+which costs recall in a way that is hard to see and impossible to recover: a slice
+beginning at line 201 shows a function body with no signature, so the reader cannot
+tell a wrong operator from a correct one applied to arguments it never saw. At this
+repo's size that trade buys nothing -- the median in-scope file is 87 lines and only
+four exceed 600, so slicing was fragmenting context to solve a problem 99% of files
+do not have.
 
-Boundary sources, by language:
+Files above `MAX_UNIT_LINES` are still split, at structural boundaries, balanced
+rather than greedy. Boundary sources: `ast` top-level nodes for Python, ATX headings
+for markdown, fixed windows otherwise.
 
-- **python** -- top-level `def` / `class` / statement starts, via `ast`. Falls back to
-  a hard 200-line cut if the file does not parse, which is itself worth knowing.
-- **markdown** -- ATX headings. 23k of the 70k contract lines are prose, and a section
-  is the natural unit there.
-- **everything else** -- fixed 200-line windows.
+**One lens per pass, not three.** The protocol bundles nine lenses into three passes
+because "the code slice dominates input cost and is paid once per dispatch" -- an
+explicit cost compromise, and it names what the compromise costs: bundling "collapses
+attention onto whichever defect is most salient". Measurement showed the slice does
+not dominate cost here (it is 5% of a dispatch; fixed overhead is the rest), so the
+compromise buys almost nothing and is dropped. Nine passes, each with undivided
+attention on one defect class.
 
-`cursor` is the index of the next pending unit. It exists so that a resuming session
-reads one integer instead of scanning a file with hundreds of entries; the agent never
-loads this file into context at all.
+`cursor` is the index of the next pending unit, so a resuming session reads one
+integer instead of scanning hundreds of entries. The agent never loads this file.
 """
 
 from __future__ import annotations
@@ -29,31 +35,41 @@ REPO = Path(__file__).resolve().parents[2]
 INVENTORY = REPO / ".remediation" / "inventory.jsonl"
 OUT = REPO / ".remediation" / "plan.json"
 
-MAX_UNIT_LINES = 200
+# A whole file, unless it is very large. Only 4 of 556 in-scope files exceed this.
+MAX_UNIT_LINES = 600
 DESCOPED_PREFIXES = ("packages/website/",)
 HEADING = re.compile(r"^#{1,6}\s")
-BUNDLES = ["A", "B", "C"]
 
-# Prose gets bundles A and C, not B.
+LENSES = [
+    "correctness",
+    "contract",
+    "dead",
+    "state",
+    "concurrency",
+    "failure",
+    "security",
+    "test_integrity",
+    "config",
+]
+
+# Prose does not get the runtime lenses.
 #
-# Markdown is 309 of the 703 units -- 44% of every dispatch in the run. Bundle B is
-# state, concurrency and failure: leaks, races, missing timeouts. A markdown file has
-# no runtime for any of those to occur in, so those 309 dispatches cannot find a true
-# positive, and a weak model told to over-report will invent candidates that then cost
-# Opus adjudication. That is the worst possible trade.
+# Markdown is 293 of the in-scope files. `state`, `concurrency` and `failure` are
+# leaks, races and missing timeouts -- a markdown file has no runtime for any of them
+# to occur in, so those passes cannot produce a true positive, and a reader told to
+# over-report will invent candidates that then cost adjudication.
 #
-# A and C both stay, and both earn their place. A catches the defect CLAUDE.md says
-# this repo actually has in its docs -- prose asserting behaviour the code does not
-# implement, which is `dead`/`contract`. C catches credential material and stale env
-# var names in documentation, which is not hypothetical here: the Tier 0 sweep found
-# a private key in `VERIFY.md:213`.
+# The other six stay and all earn their place. `dead` and `contract` catch the defect
+# CLAUDE.md says this repo actually has in its docs: prose asserting behaviour the
+# code does not implement. `security` catches credential material in documentation,
+# which is not hypothetical here -- the Tier 0 sweep found a private key in
+# VERIFY.md:213.
 #
-# This is a plan decision, recorded before the run, not a completion claim. A unit
-# whose `bundles_pending` never contained B is never marked as having been read by B.
-BUNDLES_BY_LANGUAGE = {
-    "markdown": ["A", "C"],
-    "legal": ["A", "C"],
-}
+# This is a plan decision recorded before the run, not a completion claim. A unit
+# whose `lenses_planned` never contained `concurrency` is never reported as having
+# been read for concurrency.
+PROSE_LENSES = ["correctness", "contract", "dead", "security", "test_integrity", "config"]
+LENSES_BY_LANGUAGE = {"markdown": PROSE_LENSES, "legal": PROSE_LENSES}
 
 
 def python_boundaries(path: Path) -> list[int] | None:
@@ -65,7 +81,6 @@ def python_boundaries(path: Path) -> list[int] | None:
     lines = {1}
     for node in tree.body:
         lines.add(node.lineno)
-        # A decorated def starts at the decorator, not the `def`.
         for dec in getattr(node, "decorator_list", []):
             lines.add(dec.lineno)
     return sorted(lines)
@@ -79,19 +94,13 @@ def markdown_boundaries(path: Path) -> list[int]:
 def segment(total: int, boundaries: list[int] | None) -> list[tuple[int, int]]:
     """Cut 1..total into <=MAX_UNIT_LINES runs, preferring the given boundaries.
 
-    **Balanced, not greedy.** Taking the largest legal unit each time and letting the
-    remainder fall where it may produced a runt tail in 361 of 439 multi-unit files:
-    466 units of <=20 lines, 42% of the plan, covering 6% of the contract. Each of
-    those still costs three dispatches and three copies of the packet prefix.
-
-    So the file is first divided into `n = ceil(total / MAX)` roughly equal parts, and
-    each cut is then snapped to the nearest structural boundary that keeps every unit
-    within budget. Same boundary-respecting behaviour, without paying dispatch
-    overhead on twenty-line fragments.
+    Balanced, not greedy: the file is divided into `ceil(total / MAX)` roughly equal
+    parts and each cut snapped to the nearest structural boundary that keeps every
+    part within budget. Greedy cutting leaves a runt tail carrying a full pass cost.
     """
     if total <= 0:
         return []
-    n = -(-total // MAX_UNIT_LINES)  # ceil
+    n = -(-total // MAX_UNIT_LINES)
     if n == 1:
         return [(1, total)]
 
@@ -100,12 +109,9 @@ def segment(total: int, boundaries: list[int] | None) -> list[tuple[int, int]]:
     for i in range(1, n):
         prev = starts[-1]
         ideal = round(i * total / n) + 1
-        # The next unit start must keep the current unit within budget, and must
-        # leave enough room for the units still to come.
         lo = max(prev + 1, total - (n - i) * MAX_UNIT_LINES + 1)
         hi = min(prev + MAX_UNIT_LINES, total)
-        if hi < lo:
-            hi = lo
+        hi = max(hi, lo)
         candidates = [b for b in stops if lo <= b <= hi]
         nxt = (
             min(candidates, key=lambda b: (abs(b - ideal), b))
@@ -132,8 +138,8 @@ def main() -> None:
     ]
     in_scope.sort(key=lambda r: r["path"])
 
-    units = []
-    unparseable = []
+    units: list[dict] = []
+    unparseable: list[str] = []
     for rec in in_scope:
         path = REPO / rec["path"]
         if not path.exists():
@@ -148,7 +154,9 @@ def main() -> None:
         else:
             bounds = None
 
-        for start, end in segment(rec["loc"], bounds):
+        lenses = list(LENSES_BY_LANGUAGE.get(rec["language"], LENSES))
+        pieces = segment(rec["loc"], bounds)
+        for start, end in pieces:
             units.append(
                 {
                     "id": f"U-{len(units) + 1:04d}",
@@ -156,16 +164,18 @@ def main() -> None:
                     "language": rec["language"],
                     "line_start": start,
                     "line_end": end,
-                    # `bundles_planned` is immutable; `bundles_pending` drains. Progress
-                    # is the difference between them. Deriving the total as units x 3
-                    # instead reported 316 dispatches already done before the run began.
-                    "bundles_planned": list(BUNDLES_BY_LANGUAGE.get(rec["language"], BUNDLES)),
-                    "bundles_pending": list(BUNDLES_BY_LANGUAGE.get(rec["language"], BUNDLES)),
+                    "whole_file": len(pieces) == 1,
+                    # `lenses_planned` is immutable; `lenses_pending` drains. Progress
+                    # is the difference. Deriving a total any other way once reported
+                    # 316 dispatches already done before the run had begun.
+                    "lenses_planned": list(lenses),
+                    "lenses_pending": list(lenses),
                     "state": "pending",
                 }
             )
 
     contract_lines = sum(r["loc"] for r in in_scope)
+    dispatches = sum(len(u["lenses_planned"]) for u in units)
     plan = {
         "baseline": "677bc94",
         "contract_lines": contract_lines,
@@ -175,19 +185,21 @@ def main() -> None:
             "packages/website/**": "out of Phase 1 scope by instruction; see exclusions.md"
         },
         "max_unit_lines": MAX_UNIT_LINES,
-        "bundles": BUNDLES,
-        "bundles_by_language": BUNDLES_BY_LANGUAGE,
+        "lenses": LENSES,
+        "lenses_by_language": LENSES_BY_LANGUAGE,
+        "reader_model": "opus",
+        "dispatches_planned": dispatches,
         "cursor": 0,
         "units": units,
     }
     OUT.write_text(json.dumps(plan, indent=1), encoding="utf-8")
 
     covered = sum(u["line_end"] - u["line_start"] + 1 for u in units)
-    print(f"units            {len(units)}")
+    whole = sum(1 for u in units if u["whole_file"])
+    print(f"units            {len(units)}  ({whole} whole files, {len(units) - whole} split)")
     print(f"files            {len(in_scope)}")
     print(f"contract lines   {contract_lines}")
     print(f"lines covered    {covered}")
-    dispatches = sum(len(u["bundles_pending"]) for u in units)
     print(f"dispatches       {dispatches}")
     print(f"mean unit lines  {covered / len(units):.1f}")
     over = [u for u in units if u["line_end"] - u["line_start"] + 1 > MAX_UNIT_LINES]

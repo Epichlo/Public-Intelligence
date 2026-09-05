@@ -1,0 +1,15 @@
+LENS: config
+
+Version skew, environment variables read but never set, environment divergence,
+defaults that differ between deployments.
+
+POSITIVE (this IS a defect):
+    allow_origins=["*"], allow_credentials=True
+Reasoning: a wildcard origin combined with credentials does not fail safe —
+Starlette reflects the caller's Origin header back, so any site can make credentialed
+cross-origin requests. This needs an explicit allowlist, or no middleware at all.
+
+NEAR-MISS (this is NOT a defect):
+    allow_origins=["*"], allow_credentials=False
+Reasoning: a wildcard origin without credentials exposes only what an unauthenticated
+caller could already fetch. Do not report every wildcard. Report the combination.

@@ -1,1 +1,0 @@
-{"unit_id": "U-0001", "bundle": "A", "path": ".agents/BRIEFING.md", "line": 10, "class": "dead", "claim": "Claims the Victory Auditor is to be spawned, but lines 22-26 show it already has been spawned with an ID.", "snippet": "- Victory Auditor: to be spawned on victory claim", "off_bundle": false, "state": "unadjudicated"}

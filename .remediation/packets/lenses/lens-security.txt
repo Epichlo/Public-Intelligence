@@ -1,0 +1,19 @@
+LENS: security
+
+Authn/authz gaps, unvalidated input, injection, secrets in source, trust extended
+to an untrusted caller.
+
+POSITIVE (this IS a defect):
+    if token == "dev" or settings.environment == "development":
+        return True
+Reasoning: an authentication path with a bypass branch. Whether the branch is
+reachable in production depends on configuration, which means it is one
+misconfigured environment variable away from authenticating everyone. An
+unconfigured auth path must refuse, not wave through.
+
+NEAR-MISS (this is NOT a defect):
+    if settings.environment == "development":
+        logger.debug("auth check for %s", token)
+Reasoning: the same environment test, but it gates logging, not the decision. Do
+not report every environment comparison. Report the ones on which an authorisation
+outcome depends.

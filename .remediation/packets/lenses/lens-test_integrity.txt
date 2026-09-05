@@ -1,0 +1,20 @@
+LENS: test_integrity
+
+Tests that assert nothing, tests that mock the thing under test, tests that pass
+against a broken implementation.
+
+POSITIVE (this IS a defect):
+    monkeypatch.setattr(store, "persist_node", lambda *a, **k: True)
+    store.persist_node(node)
+    assert store.persist_node(node) is True
+Reasoning: the test replaces the function under test with a stub and then asserts
+the stub's return value. It passes whether or not `persist_node` works, and it will
+keep passing after that function is deleted.
+
+NEAR-MISS (this is NOT a defect):
+    monkeypatch.setattr(store, "_now", lambda: FIXED_TIME)
+    store.persist_node(node)
+    assert store.load_node(node.id).registered_at == FIXED_TIME
+Reasoning: the mock pins a clock — a dependency — and the assertion then exercises
+the real persist/load path. Do not report the presence of a mock. Report a mock
+that stands in for the behaviour the assertion claims to check.

@@ -1,19 +1,18 @@
-"""Phase 1 dispatch mechanics: render a worker packet, then record the result.
+"""Phase 1 dispatch mechanics: render a reader packet, then record the result.
 
 The orchestrator holds no overview. It never loads `plan.json`, `ledger.jsonl`,
 `graph.json` or `inventory.jsonl` into context -- this script reads them, extracts
-exactly what one dispatch needs, and patches the two fields that advance state.
+exactly what one dispatch needs, and patches the fields that advance state.
 
-Subcommands:
+    next                     the next pending (unit, lens), as JSON
+    packet  <unit> <lens>    the full reader packet on stdout, ready to dispatch
+    done    <unit> <lens>    drop that lens from the unit, advance the cursor
+    stats                    progress counters, for the runner and for humans
 
-    next                      the next pending (unit, bundle), as JSON
-    packet  <unit> <bundle>   the full worker packet on stdout, ready to dispatch
-    done    <unit> <bundle>   drop that bundle from the unit, advance the cursor
-    stats                     progress counters, for the runner and for humans
-
-The packet's instruction prefix is stored once, in `packets/prefix.txt`, and
-concatenated here. Three hand-maintained copies of a prefix is how a prefix stops
-being byte-identical, and a varying prefix costs every cache hit in the run.
+The instruction prefix lives once in `packets/prefix.txt` and the nine lens blocks in
+`packets/lenses/`. Concatenation happens here so the prefix stays byte-identical
+across every dispatch: hand-maintained copies are how a prefix stops being identical,
+and a varying prefix costs every prompt-cache hit in the run.
 """
 
 from __future__ import annotations
@@ -27,6 +26,12 @@ REPO = Path(__file__).resolve().parents[2]
 REM = REPO / ".remediation"
 PLAN = REM / "plan.json"
 PACKETS = REM / "packets"
+GRAPH = REM / "graph.json"
+
+# How many dependency edges to name before truncating. The context block is an
+# orientation aid, not an inventory; a file imported by 60 others does not become
+# more comprehensible by listing all 60.
+MAX_EDGES = 12
 
 
 def load_plan() -> dict[str, Any]:
@@ -36,9 +41,8 @@ def load_plan() -> dict[str, Any]:
 def save_plan(plan: dict[str, Any]) -> None:
     """Write via a temp file so a kill mid-write cannot truncate the plan.
 
-    Durability matters more here than anywhere else in the run: `plan.json` is the
-    only record of which units are done. A partial write turns a resumable run into
-    a re-read of the whole repository.
+    `plan.json` is the only record of which units are done. A partial write turns a
+    resumable run into a re-read of the whole repository.
     """
     tmp = PLAN.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(plan, indent=1), encoding="utf-8")
@@ -49,12 +53,12 @@ def find_next(plan: dict[str, Any]) -> tuple[int, dict[str, Any]] | None:
     units = plan["units"]
     start = max(0, min(plan.get("cursor", 0), len(units)))
     for idx in range(start, len(units)):
-        if units[idx]["bundles_pending"]:
+        if units[idx]["lenses_pending"]:
             return idx, units[idx]
-    # The cursor is a hint, not a guarantee. If it has run past pending work --
-    # a crash between the append and the cursor bump -- fall back to a scan.
-    for idx in range(0, start):
-        if units[idx]["bundles_pending"]:
+    # The cursor is a hint, not a guarantee. If it has run past pending work -- a
+    # crash between the append and the cursor bump -- fall back to a full scan.
+    for idx in range(start):
+        if units[idx]["lenses_pending"]:
             return idx, units[idx]
     return None
 
@@ -73,82 +77,124 @@ def cmd_next() -> int:
                 "path": unit["path"],
                 "line_start": unit["line_start"],
                 "line_end": unit["line_end"],
-                "bundle": unit["bundles_pending"][0],
-                "bundles_pending": unit["bundles_pending"],
+                "lens": unit["lenses_pending"][0],
+                "lenses_pending": unit["lenses_pending"],
             }
         )
     )
     return 0
 
 
-def cmd_packet(unit_id: str, bundle: str) -> int:
+def context_block(path: str) -> str:
+    """What this file imports, and what imports it, from the dependency graph.
+
+    This is the half a per-file reader cannot otherwise see. A contract defect is a
+    disagreement between two files, so a reader shown only one of them can at best
+    guess that the other exists.
+    """
+    if not GRAPH.exists():
+        return "(no dependency graph available)"
+    graph = json.loads(GRAPH.read_text(encoding="utf-8"))
+    deps = graph.get("edges", {}).get(path, [])
+    rdeps = graph.get("reverse_edges", {}).get(path, [])
+    ext = graph.get("external_imports", {}).get(path, [])
+
+    def fmt(label: str, items: list[str]) -> str:
+        if not items:
+            return f"{label}: none"
+        shown = ", ".join(sorted(items)[:MAX_EDGES])
+        more = f" (+{len(items) - MAX_EDGES} more)" if len(items) > MAX_EDGES else ""
+        return f"{label}: {shown}{more}"
+
+    return "\n".join(
+        [
+            fmt("imports (first-party)", deps),
+            fmt("imported by", rdeps),
+            fmt("third-party imports", ext),
+        ]
+    )
+
+
+def cmd_packet(unit_id: str, lens: str) -> int:
     plan = load_plan()
     unit = next((u for u in plan["units"] if u["id"] == unit_id), None)
     if unit is None:
         print(f"no such unit: {unit_id}", file=sys.stderr)
         return 2
-    bundle_file = PACKETS / f"bundle-{bundle.upper()}.txt"
-    if not bundle_file.exists():
-        print(f"no such bundle: {bundle}", file=sys.stderr)
+    lens_file = PACKETS / "lenses" / f"lens-{lens}.txt"
+    if not lens_file.exists():
+        print(f"no such lens: {lens}", file=sys.stderr)
         return 2
 
     src = (REPO / unit["path"]).read_text(encoding="utf-8", errors="replace").splitlines()
     lo, hi = unit["line_start"], unit["line_end"]
     numbered = "\n".join(f"{i:>6}  {src[i - 1]}" for i in range(lo, min(hi, len(src)) + 1))
+    scope = (
+        "the WHOLE file"
+        if unit.get("whole_file")
+        else f"lines {lo}-{hi} of a larger file, split at a structural boundary"
+    )
 
-    out = [
-        (PACKETS / "prefix.txt").read_text(encoding="utf-8").rstrip("\n"),
-        "",
-        "--- BUNDLE ---",
-        bundle_file.read_text(encoding="utf-8").rstrip("\n"),
-        "",
-        "--- SLICE ---",
-        f"file: {unit['path']}  lines: {lo}-{hi}",
-        numbered,
-    ]
-    print("\n".join(out))
+    print(
+        "\n".join(
+            [
+                (PACKETS / "prefix.txt").read_text(encoding="utf-8").rstrip("\n"),
+                "",
+                "--- LENS ---",
+                lens_file.read_text(encoding="utf-8").rstrip("\n"),
+                "",
+                "--- CONTEXT ---",
+                f"file: {unit['path']}  ({unit['language']})",
+                f"you are shown: {scope}",
+                context_block(unit["path"]),
+                "",
+                "--- SOURCE ---",
+                numbered,
+            ]
+        )
+    )
     return 0
 
 
-def cmd_done(unit_id: str, bundle: str) -> int:
+def cmd_done(unit_id: str, lens: str) -> int:
     plan = load_plan()
     units = plan["units"]
-    idx = next((i for i, u in enumerate(units) if u["id"] == unit_id), None)
-    if idx is None:
+    unit = next((u for u in units if u["id"] == unit_id), None)
+    if unit is None:
         print(f"no such unit: {unit_id}", file=sys.stderr)
         return 2
-    unit = units[idx]
-    bundle = bundle.upper()
-    if bundle not in unit["bundles_pending"]:
+    if lens not in unit["lenses_pending"]:
         # Idempotent: a retry after a checkpoint must not double-count or error.
-        print(f"{unit_id} bundle {bundle} already recorded", file=sys.stderr)
+        print(f"{unit_id} lens {lens} already recorded", file=sys.stderr)
     else:
-        unit["bundles_pending"].remove(bundle)
-    if not unit["bundles_pending"]:
+        unit["lenses_pending"].remove(lens)
+    if not unit["lenses_pending"]:
         unit["state"] = "read"
     found = find_next(plan)
     plan["cursor"] = found[0] if found else len(units)
     save_plan(plan)
-    print(json.dumps({"id": unit_id, "bundle": bundle, "cursor": plan["cursor"]}))
+    print(json.dumps({"id": unit_id, "lens": lens, "cursor": plan["cursor"]}))
     return 0
 
 
 def cmd_stats() -> int:
     plan = load_plan()
     units = plan["units"]
-    pending_units = [u for u in units if u["bundles_pending"]]
-    dispatches_left = sum(len(u["bundles_pending"]) for u in units)
-    total_dispatches = sum(len(u.get("bundles_planned", plan["bundles"])) for u in units)
-    lines_read = sum(u["line_end"] - u["line_start"] + 1 for u in units if not u["bundles_pending"])
+    pending = [u for u in units if u["lenses_pending"]]
+    left = sum(len(u["lenses_pending"]) for u in units)
+    total = sum(len(u["lenses_planned"]) for u in units)
     print(
         json.dumps(
             {
                 "units_total": len(units),
-                "units_complete": len(units) - len(pending_units),
-                "dispatches_left": dispatches_left,
-                "dispatches_done": total_dispatches - dispatches_left,
+                "units_complete": len(units) - len(pending),
+                "dispatches_planned": total,
+                "dispatches_done": total - left,
+                "dispatches_left": left,
                 "contract_lines": plan["contract_lines"],
-                "lines_fully_read": lines_read,
+                "lines_fully_read": sum(
+                    u["line_end"] - u["line_start"] + 1 for u in units if not u["lenses_pending"]
+                ),
                 "cursor": plan.get("cursor", 0),
             },
             indent=1,
@@ -168,7 +214,7 @@ def main(argv: list[str]) -> int:
         return cmd_stats()
     if cmd in ("packet", "done"):
         if len(args) != 2:
-            print(f"usage: dispatch.py {cmd} <unit-id> <bundle>", file=sys.stderr)
+            print(f"usage: dispatch.py {cmd} <unit-id> <lens>", file=sys.stderr)
             return 2
         return cmd_packet(*args) if cmd == "packet" else cmd_done(*args)
     print(f"unknown command: {cmd}", file=sys.stderr)
