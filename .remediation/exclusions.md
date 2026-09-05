@@ -41,3 +41,37 @@ It is not ignored: it is filed as a ledger entry under Build & config, because a
 stale untracked twin of a shipped package is exactly the thing someone edits by
 mistake. It is also the reason `tests/test_source_parity.py` needed a lint exemption
 at `677bc94` — its only Python is vendored (`node_modules/flatted/python/flatted.py`).
+
+---
+
+## Addendum — 2026-09-05: the deploy checkout was moved out, and the website is out of scope
+
+Two changes, both made at the user's instruction during Session A.
+
+**1. `website-PublicIntelligence/` no longer sits inside this repo.** It was moved to
+`~/Desktop/Projects/Epichlo/website-PublicIntelligence`. Before the move its working
+tree was verified clean — `git status --porcelain` returned 0 entries, nothing was
+unpushed, and it tracks `github.com/Epichlo/website-PublicIntelligence` at `main`,
+last commit `2ce4159`. Nothing was deleted.
+
+The `LINT_EXEMPT_DIRS` entry added for it at `677bc94` is **deliberately left in
+place**. `test_every_python_directory_is_linted_by_the_gate` only skips directories
+that exist, so a stale entry is inert; removing it would re-break the root e2e leg on
+any machine that still has the checkout nested inside the repo.
+
+**2. `packages/website/` is out of the Phase 1 read contract.** Not excluded on the
+build-output/vendored grounds the table above uses — it is authored, tracked source.
+It is descoped by instruction: the audit is to leave the website alone for now.
+
+This is a *scope* decision, not an *exclusion* decision, and the difference matters
+at halt: the Phase 0 contract of 77,928 lines was a measurement of the whole tree.
+Descoping the website does not make that number wrong, it makes it no longer the
+number being read against. Both are stated in `plan.json` so the halt check compares
+like with like.
+
+| Descoped | Files | LOC |
+|---|---:|---:|
+| `packages/website/**` — typescript, typescript-react, javascript, css, json config | 84 | 7,995 |
+
+Revised Phase 1 read contract: **69,933 lines across 563 files.**
+Original Phase 0 contract, unchanged as a measurement of the tree: 77,928 / 647.

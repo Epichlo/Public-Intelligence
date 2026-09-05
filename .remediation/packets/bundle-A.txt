@@ -1,0 +1,55 @@
+BUNDLE A — Logic. Three classes: correctness, contract, dead.
+
+=== class: correctness ===
+Logic inversions, off-by-one, wrong operator, unreachable branches, error paths
+that propagate the wrong thing.
+
+POSITIVE (this IS a defect):
+    if node.last_heartbeat < now - TIMEOUT:
+        node.status = "online"
+Reasoning: the condition tests that the last heartbeat is OLDER than the timeout,
+which means the node is stale; the branch then marks it online. The comparison and
+the assignment disagree. A stale node stays eligible for dispatch forever.
+
+NEAR-MISS (this is NOT a defect):
+    if node.last_heartbeat < now - TIMEOUT:
+        node.status = "offline"
+Reasoning: same comparison, and the assignment now agrees with it. Do not report a
+comparison merely because it involves a subtraction or a negation. Report it when
+the branch body contradicts the condition that guards it.
+
+=== class: contract ===
+Signature and caller disagree, wrong types at a boundary, nullability that is
+undocumented or unhandled.
+
+POSITIVE (this IS a defect):
+    def record_usage(node_id: str, tokens: int) -> None: ...
+    record_usage(node.id, usage.get("total_tokens"))
+Reasoning: `dict.get` returns `int | None`, the parameter is annotated `int`, and
+there is no default. When the key is absent this passes `None` into arithmetic
+downstream and raises a TypeError at a point far from the cause.
+
+NEAR-MISS (this is NOT a defect):
+    def record_usage(node_id: str, tokens: int) -> None: ...
+    record_usage(node.id, usage.get("total_tokens", 0))
+Reasoning: the default makes the return type `int`. Do not report every `.get()`
+call. Report the ones whose result can be `None` and whose consumer cannot take it.
+
+=== class: dead ===
+Code that cannot execute, stubs that return plausible fake values, names that
+promise more than the body delivers.
+
+POSITIVE (this IS a defect):
+    def get_gpu_utilisation(self) -> float:
+        """Return current GPU utilisation as a fraction."""
+        return 0.0
+Reasoning: the name and docstring promise a measurement; the body is a constant.
+A caller scheduling on this value believes every host is idle. A stub returning a
+plausible value is worse than one that raises, because nothing ever notices.
+
+NEAR-MISS (this is NOT a defect):
+    def get_gpu_utilisation(self) -> float:
+        raise NotImplementedError("no GPU backend on this platform")
+Reasoning: also unimplemented, but it announces itself and fails loudly at the
+first call. Do not report unimplemented code that refuses. Report unimplemented
+code that answers.

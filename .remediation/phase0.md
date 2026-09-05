@@ -47,3 +47,48 @@ tool instead.
 - `.remediation/inventory.jsonl` ✅
 - `.remediation/graph.json` ✅
 - `.remediation/exclusions.md` ✅
+
+---
+
+## 5. Tier 0 sweep (step 4) — COMPLETE
+
+Nine analysers run before a single model token was spent. Full detail, including the
+four checks that could **not** run and are therefore `UNVERIFIED` rather than clean,
+is in `tools.md`. Raw output is kept verbatim in `raw/`.
+
+**920 ledger rows.** high 154 / medium 510 / low 256.
+
+Two scoping corrections are recorded there rather than quietly fixed: the first
+bandit run walked untracked `.kilo/` and returned 32,615 results, so every tool was
+re-run against an explicit file list built from `inventory.jsonl`; and a prefix table
+misfiled all 191 `SLF001` findings as high-severity security, which is why the high
+count is 154 and not 345.
+
+## 6. Read plan (step 5) — COMPLETE
+
+`plan.json` — **703 units, 1,793 dispatches, 69,933 lines.** Covered lines reconcile
+exactly against the in-scope contract; no unit exceeds the 200-line cap.
+
+- Units are cut at structural boundaries (`ast` top-level nodes for Python, ATX
+  headings for markdown) and **balanced**, not greedy. Greedy cutting left a runt
+  tail in 361 of 439 multi-unit files: 466 units of <=20 lines, 42% of the plan
+  covering 6% of the contract, each still costing a full set of dispatches. Balanced
+  segmentation lands on 703 units, which is the theoretical minimum.
+- Prose runs bundles A and C, not B. Markdown is 309 of the 703 units; bundle B is
+  state, concurrency and failure, and a markdown file has no runtime for any of them.
+  Recorded per-unit in `bundles_planned` as a plan decision made before the run, so
+  no unit is ever marked read by a bundle that was not run over it.
+
+`packages/website/**` is descoped by instruction — 84 files, 7,995 lines. The Phase 0
+whole-tree measurement of 77,928 lines is unchanged and is retained in `plan.json` as
+`phase0_contract_lines`, so the halt check compares like with like.
+
+## Exit artifacts
+
+- `inventory.jsonl` `graph.json` `exclusions.md` — steps 1-3 ✅
+- `ledger.jsonl` (920 rows) `tools.md` `raw/` — step 4 ✅
+- `plan.json` (703 units) — step 5 ✅
+- `packets/` `scripts/dispatch.py` `runner.sh` `NEXT.md` — Phase 1 machinery ✅
+
+**Phase 1 has not started.** 0 of 1,793 dispatches run. Calibration is due after
+unit 20 and has not run.
