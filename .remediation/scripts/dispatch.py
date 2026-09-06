@@ -18,11 +18,16 @@ and a varying prefix costs every prompt-cache hit in the run.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
+# Calibration renders packets against a mutated copy of the tree. Only the SOURCE
+# body is read from there; the plan, graph and lens text still come from the real
+# repo, so a calibration packet is byte-identical to a real one except for the code.
+SRC_ROOT = Path(os.environ.get("PI_AUDIT_SRC_ROOT", REPO))
 REM = REPO / ".remediation"
 PLAN = REM / "plan.json"
 PACKETS = REM / "packets"
@@ -126,7 +131,7 @@ def cmd_packet(unit_id: str, lens: str) -> int:
         print(f"no such lens: {lens}", file=sys.stderr)
         return 2
 
-    src = (REPO / unit["path"]).read_text(encoding="utf-8", errors="replace").splitlines()
+    src = (SRC_ROOT / unit["path"]).read_text(encoding="utf-8", errors="replace").splitlines()
     lo, hi = unit["line_start"], unit["line_end"]
     numbered = "\n".join(f"{i:>6}  {src[i - 1]}" for i in range(lo, min(hi, len(src)) + 1))
     scope = (

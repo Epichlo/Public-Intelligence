@@ -60,3 +60,8 @@ packages/website/.env.local
 # Default Scheduler state file (ROADMAP C3 turned persistence on by default).
 scheduler-state.db
 scheduler-state.db-*
+
+# Raw reader replies from a calibration run. Regenerable, and 180 files that churn
+# for the duration of the run; committed deliberately at the end as evidence, not
+# incidentally mid-run.
+.remediation/calibration-out/
