@@ -5,12 +5,14 @@
 #
 # Exit codes:
 #   0   reply saved (or already present)
-#   75  RETRYABLE -- session limit or host sleep. No output is kept, so the next
-#       pass re-runs this dispatch. EX_TEMPFAIL, by convention.
-#   1   real failure; the reply is kept as .failed for inspection.
+#   1   failure; whatever came back is kept as .failed for inspection
 #
-# Three things here are load-bearing, and all three were learned by getting them
-# wrong on the first calibration run.
+# A dispatch either produces a reply or fails. There is no retry, no backoff and no
+# special case for any particular kind of failure. If a run stops early, restart it:
+# the skip-if-present check below makes that cheap, because completed dispatches are
+# never redone.
+#
+# Two things here are load-bearing, and both were learned by getting them wrong.
 #
 # THE READER RUNS FROM A NEUTRAL DIRECTORY. `claude -p` invoked inside the repo
 # inherits .claude/settings.json -- defaultMode "plan", the SessionStart hook, the
@@ -21,11 +23,6 @@
 # THE READER GETS NO TOOLS. `--allowed-tools ""` enforces the protocol's rule that
 # workers never explore: no file reads, no grep, no commands. A reader that can
 # wander stops being a reader of the file it was handed.
-#
-# A LIMIT IS NOT A RESULT. The first run wrote 161 `.failed` files that all said
-# "You've hit your session limit", and the scorer then read 19 replies as though
-# they were the whole run and reported 3/20 -- infrastructure failure dressed up as
-# a recall measurement. Retryable conditions now leave no artifact at all.
 set -u
 
 UNIT="$1"; LENS="$2"; OUTDIR="$3"; SRC_ROOT="${4:-}"
@@ -35,6 +32,8 @@ trap 'rm -rf "$NEUTRAL"' EXIT
 
 mkdir -p "$OUTDIR"
 OUT="$OUTDIR/$UNIT.$LENS.json"
+# Resume hygiene: a completed dispatch is never redone, so restarting a stopped run
+# costs only what is actually still missing.
 [ -s "$OUT" ] && exit 0
 
 if [ -n "$SRC_ROOT" ]; then
@@ -50,13 +49,6 @@ claude -p "$(cat packet.txt)" \
   --model opus --max-turns 1 --allowed-tools "" \
   > reply.txt 2>err.txt
 rc=$?
-
-# Retryable: the run did not fail, it did not happen.
-if grep -qiE "hit your (session|usage) limit|went to sleep mid-response|rate.?limit|overloaded" \
-     reply.txt err.txt 2>/dev/null; then
-  echo "RETRY $UNIT/$LENS -- $(head -c 80 reply.txt | tr -d '\n')" >&2
-  exit 75
-fi
 
 if [ $rc -ne 0 ] || [ ! -s reply.txt ]; then
   cp reply.txt "$OUT.failed" 2>/dev/null
