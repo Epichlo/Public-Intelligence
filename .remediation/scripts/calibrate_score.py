@@ -119,6 +119,69 @@ def main() -> int:
 
     caught = [r for r in results if r["caught"]]
     missed = [r for r in results if not r["caught"]]
+
+    # --- Is the catch criterion loose enough to catch noise? ---------------
+    # A defect "caught" inside a window covering half its file is not evidence
+    # of detection. Measure the fraction of lines the run actually flagged, and
+    # what a random placement would have scored against that same mask. The
+    # baseline is computed exactly (Poisson-binomial DP), not sampled, so this
+    # number is reproducible rather than seed-dependent.
+    scratch = Path(key["scratch"])
+    defect_path_by_unit = {d["unit_id"]: d["path"] for d in defects}
+    cover: dict[str, tuple[set[int], int]] = {}
+    covered_lines = total_lines = 0
+    for unit, rel in defect_path_by_unit.items():
+        src = scratch / rel
+        nlines = (
+            len(src.read_text(encoding="utf-8", errors="replace").splitlines())
+            if src.exists()
+            else 0
+        )
+        mask: set[int] = set()
+        for r in by_unit.get(unit, []):
+            for c in r.get("candidates", []):
+                ln = c.get("line")
+                if isinstance(ln, int):
+                    lo = max(1, ln - LINE_TOLERANCE)
+                    hi = min(nlines, ln + LINE_TOLERANCE)
+                    mask |= set(range(lo, hi + 1))
+        cover[unit] = (mask, nlines)
+        covered_lines += len(mask)
+        total_lines += nlines
+
+    probs = [
+        (len(cover[d["unit_id"]][0]) / cover[d["unit_id"]][1])
+        if cover.get(d["unit_id"], (set(), 0))[1]
+        else 0.0
+        for d in defects
+    ]
+    dp = [1.0]
+    for pr in probs:
+        nxt = [0.0] * (len(dp) + 1)
+        for i, v in enumerate(dp):
+            nxt[i] += v * (1 - pr)
+            nxt[i + 1] += v * pr
+        dp = nxt
+    p_chance = sum(dp[THRESHOLD:])
+    expected_chance = sum(probs)
+
+    def strict_count(tol: int, same_lens: bool) -> int:
+        hits = 0
+        for d in defects:
+            for r in by_unit.get(d["unit_id"], []):
+                if same_lens and r["lens"] != d["class"]:
+                    continue
+                if any(
+                    isinstance(c.get("line"), int) and abs(c["line"] - d["line"]) <= tol
+                    for c in r.get("candidates", [])
+                ):
+                    hits += 1
+                    break
+        return hits
+
+    exact_any = strict_count(0, False)
+    tol_same = strict_count(LINE_TOLERANCE, True)
+    exact_same = strict_count(0, True)
     total_cands = sum(len(r.get("candidates", [])) for r in replies)
     malformed = [r for r in replies if r.get("malformed")]
     needs = [r for r in replies if r.get("need")]
@@ -162,6 +225,35 @@ def main() -> int:
     ]
     for cls in sorted({d["class"] for d in defects}):
         lines.append(f"| {cls} | {by_class.get(cls, 0)} | {missed_class.get(cls, 0)} |")
+
+    lines += [
+        "",
+        "## Is the criterion loose enough to catch noise?",
+        "",
+        "A catch inside a window covering half the file would not be evidence of "
+        "detection, so the criterion is measured rather than assumed.",
+        "",
+        f"- Lines flagged by some lens (±{LINE_TOLERANCE} windows, unioned): "
+        f"**{covered_lines} of {total_lines}** = **{100 * covered_lines / max(total_lines, 1):.1f}%** "
+        "of the calibration source.",
+        f"- A randomly placed defect would therefore be 'caught' about "
+        f"{100 * expected_chance / max(len(defects), 1):.0f}% of the time, scoring "
+        f"~{expected_chance:.1f}/{len(defects)} by chance alone.",
+        f"- Probability that random placement reaches the {THRESHOLD}/{len(defects)} "
+        f"threshold: **{p_chance * 100:.2f}%** (exact Poisson-binomial, not sampled).",
+        "",
+        "Tightening the criterion, which the chance baseline cannot survive:",
+        "",
+        "| criterion | score |",
+        "|---|---:|",
+        f"| ±{LINE_TOLERANCE} lines, any lens (headline) | {len(caught)}/{len(defects)} |",
+        f"| exact line, any lens | {exact_any}/{len(defects)} |",
+        f"| ±{LINE_TOLERANCE} lines, lens matching the defect's class | {tol_same}/{len(defects)} |",
+        f"| exact line, lens matching the defect's class | {exact_same}/{len(defects)} |",
+        "",
+        "The headline number is the protocol's. The bottom row is the one that "
+        "rules out saturation: it requires the right lens to name the right line.",
+    ]
 
     lines += ["", "## Misses", ""]
     if not missed:
@@ -217,6 +309,14 @@ def main() -> int:
     verdict = "PASS" if len(caught) >= THRESHOLD else "FAIL"
     print(f"{len(caught)}/{len(defects)} caught — {verdict} (threshold {THRESHOLD})")
     print(f"replies {len(replies)}, malformed {len(malformed)}, candidates {total_cands}")
+    print(
+        f"strict: exact/any {exact_any}, tol/same-lens {tol_same}, "
+        f"exact/same-lens {exact_same} (of {len(defects)})"
+    )
+    print(
+        f"chance baseline: {100 * covered_lines / max(total_lines, 1):.1f}% of lines flagged, "
+        f"P(random >= {THRESHOLD}) = {p_chance * 100:.2f}%"
+    )
     if missed:
         print("missed:", ", ".join(f"{r['id']}({r['class']})" for r in missed))
     print(f"report -> {REPORT.relative_to(REPO)}")

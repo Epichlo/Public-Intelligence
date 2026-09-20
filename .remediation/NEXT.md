@@ -1,46 +1,62 @@
 # NEXT
 
-## Do exactly this
-Run `.venv/bin/python .remediation/scripts/dispatch.py next` — it names one unit and
-one bundle. Render its packet with `dispatch.py packet <unit> <bundle>` and dispatch
-that text, verbatim and unaltered, to ONE Haiku 4.5 subagent. Max 3 turns.
-Append the worker's JSON candidates to `.remediation/candidates.jsonl`, one object
-per line, each with `unit_id`, `bundle` and `path` added. Do not adjudicate yet.
-If the worker returns `{"need":"<path>"}`, append that file's text to the packet and
-re-dispatch once; if it asks again, write the unit to `.remediation/escalated.jsonl`
-and move on.
+## State
 
-## Then
-1. `.venv/bin/python .remediation/scripts/dispatch.py done <unit> <bundle>`
-2. `git add -A && git commit -q -m "audit <unit> bundle <bundle>"`
-3. Rewrite this file with the next unit's id and bundle. Exit.
+Phase 0 complete. Phase 1 calibrated and running.
+
+- Inventory: 653 files. Tier-0 (tool-derived) findings in `ledger.jsonl`: 920 rows.
+- Read contract: 69,933 lines across **560 units**, 552 of them whole files.
+- **Calibration: PASS — 20/20 against a threshold of 18**, scored 2026-09-20.
+  See `calibration.md`, including the chance baseline that makes the number mean
+  something. Phase 1 was gated on this and is now unblocked.
+- Phase 1 dispatches: 4,167 planned. Run `dispatch.py stats` for the live count.
+
+## How phase 1 runs
+
+The shell renders, dispatches and files. **No packet or reply passes through an
+orchestrator's context** — at ~3k tokens a packet, 4,167 of them cannot. The
+orchestrator starts a run and reads a count.
+
+```bash
+.remediation/scripts/phase1_run.sh          # dispatch every pending (unit, lens)
+.venv/bin/python .remediation/scripts/phase1_ingest.py   # replies -> candidates.jsonl
+```
+
+`PI_AUDIT_PARALLEL` sets concurrency (default 4). Both steps are **restartable and
+idempotent**: a dispatch with a reply on disk is never redone, and a reply whose lens
+is no longer pending is never recorded twice. If a run stops early — a session limit
+is the usual reason — just run it again; it costs only what is genuinely missing.
+
+`runner.sh` is the **previous** design: one Opus agent per unit, driven by this file,
+committing as it goes. It is superseded by the two commands above and should not be
+used. It predates the 2026-09-05 redesign and still assumes A/B/C bundles.
 
 ## Standing facts (do not re-derive)
-- Packets: `.remediation/packets/`. Pass them BYTE-FOR-BYTE. Never edit the prefix —
-  a varying prefix costs every prompt-cache hit in a 1,793-dispatch run.
-- Workers never explore. No file reads, no grep, no commands. One slice only.
-- Adjudicate when `candidates.jsonl` reaches 20, in batches of 20, with Opus. Feed
-  each candidate its claim, its snippet and ±10 lines — never a file, never the repo.
-  Promote to `ledger.jsonl`; keep rejections with a one-line reason, they are
-  calibration data. Do not deduplicate across bundles.
-- `ledger.jsonl` already holds 920 Tier 0 rows. Never open it; query it by script.
-- CALIBRATION IS DUE AFTER UNIT 20 AND HAS NOT RUN. Inject 20 synthetic defects
-  across all nine classes into a scratch worktree, record them in
-  `calibration-key.json`, run the pipeline over the mutation without re-reading the
-  key, and report catch rate in `calibration.md`. Below 16/20, improve the worked
-  examples for the missed classes and re-run. Do not proceed on a failed calibration
-  and do not adjust the threshold.
-- Then every 50 units, Opus re-audits 3 units Haiku returned clean. Two consecutive
-  clean-audit failures means the net has a hole: stop and revise the examples.
-- Phase 1 is READ-ONLY against the repo. The only writes are under `.remediation/`
-  and the scratch calibration worktree.
-- `packages/website/**` is descoped by instruction and is not in `plan.json`.
-- Do not read any file not named here. Do not read `plan.json`, `ledger.jsonl`,
-  `graph.json`, `inventory.jsonl`, `run.log`, or the master plan. `dispatch.py`
-  reads them for you.
 
-## State
-Cursor 0 of 703 units. 1,793 dispatches planned, 1 done. 69,933-line contract.
-candidates.jsonl holds 1. HALTED PENDING A COST DECISION -- see cost-measurement.md;
-one dispatch measured 24,997 tokens against a 1,300-token packet.
-Next: U-0001, bundle C.
+- Packets: `.remediation/packets/`, prefix + one lens block, concatenated by
+  `dispatch.py`. Never hand-copy the prefix — a varying prefix costs every
+  prompt-cache hit in the run.
+- Readers never explore. `--allowed-tools ""`, one file, one lens, `--max-turns 1`.
+- Readers run from a neutral temp directory, because `claude -p` inside the repo
+  inherits `.claude/settings.json`, the hooks and `CLAUDE.md`, and answers with prose
+  about a stale gate bundle instead of JSON.
+- Phase 1 is **read-only** against the repo. The only writes are under
+  `.remediation/`.
+- `packages/website/**` is descoped by instruction and is not in `plan.json`.
+- `ledger.jsonl` is regenerated from scratch by `build_ledger.py`. Never append to it
+  directly; findings that no analyser produced go in `observed.jsonl`.
+- Do not read `plan.json`, `ledger.jsonl`, `graph.json` or `inventory.jsonl` into
+  context. The scripts read them for you.
+
+## Still to do
+
+1. **Adjudication has not started.** Candidates land in `candidates.jsonl`
+   unadjudicated. Promote to `ledger.jsonl` in batches of 20, with Opus, feeding each
+   candidate its claim, its snippet and ±10 lines — never a file, never the repo.
+   Keep rejections with a one-line reason; they are calibration data.
+2. **Clean-audit sampling.** Every 50 units, re-audit 3 units that came back clean.
+   Two consecutive clean-audit failures means the net has a hole: stop and revise the
+   lens examples.
+3. **`escalated.jsonl` is a work queue**, not an archive. A malformed reply consumes
+   its lens so the run cannot loop on it forever; re-dispatching those units is a
+   deliberate later pass.

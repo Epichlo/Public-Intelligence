@@ -65,3 +65,4 @@ scheduler-state.db-*
 # for the duration of the run; committed deliberately at the end as evidence, not
 # incidentally mid-run.
 .remediation/calibration-out/
+.remediation/phase1-out/

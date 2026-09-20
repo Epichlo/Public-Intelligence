@@ -56,7 +56,6 @@
     "config"
    ],
    "lenses_pending": [
-    "correctness",
     "contract",
     "dead",
     "security",

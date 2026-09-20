@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Phase 1: dispatch every pending (unit, lens) pair against the real tree.
+#
+# This is the calibration harness pointed at the repository instead of at a mutated
+# copy -- deliberately the same machinery, because that is the machinery calibration
+# measured. A run scored 20/20 with a different runner would be a measurement of
+# something other than what ships.
+#
+# The agent never sees a packet or a reply. At ~3k tokens a packet, routing 4,167 of
+# them through an orchestrator's context is not merely wasteful, it is impossible.
+# The shell renders, dispatches and files; the orchestrator starts this and reads a
+# count. That separation is why `runner.sh` -- which spends an Opus agent per unit to
+# read NEXT.md and drive one dispatch -- is not used here.
+#
+# One pass. If it stops early, restart it: run_dispatch.sh skips any dispatch that
+# already has a reply, so a restart costs only what is genuinely missing. Replies are
+# ingested by phase1_ingest.py, which is what advances plan.json.
+set -u
+
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+OUTDIR="$REPO/.remediation/phase1-out"
+PARALLEL="${PI_AUDIT_PARALLEL:-4}"
+
+cd "$REPO" || exit 1
+mkdir -p "$OUTDIR"
+
+JOBS="$(mktemp)"
+trap 'rm -f "$JOBS"' EXIT
+
+OUTDIR="$OUTDIR" "$REPO/.venv/bin/python" - > "$JOBS" <<'PY'
+import json
+import os
+import pathlib
+
+plan = json.loads(pathlib.Path(".remediation/plan.json").read_text(encoding="utf-8"))
+outdir = os.environ["OUTDIR"]
+for unit in plan["units"]:
+    for lens in unit["lenses_pending"]:
+        print(unit["id"], lens, outdir)
+PY
+
+TOTAL=$(wc -l < "$JOBS" | tr -d ' ')
+if [ "$TOTAL" -eq 0 ]; then
+  echo "0/0 -- nothing pending"
+  exit 0
+fi
+
+# BSD date has no -Is. The calibration runner used it and logged an error on every
+# line for the whole run; the timestamps it was supposed to write never existed.
+stamp() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+echo "$(stamp) phase 1 start: $TOTAL dispatches, parallelism $PARALLEL" >> "$OUTDIR/run.log"
+
+caffeinate -i xargs -P "$PARALLEL" -L 1 "$REPO/.remediation/scripts/run_dispatch.sh" \
+  < "$JOBS" >> "$OUTDIR/run.log" 2>&1
+
+DONE=$(find "$OUTDIR" -name '*.json' ! -name '*.failed' | wc -l | tr -d ' ')
+echo "$(stamp) phase 1 dispatches with a reply: $DONE" >> "$OUTDIR/run.log"
+echo "$DONE replies on disk; $TOTAL were pending at start"
