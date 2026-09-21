@@ -22,6 +22,10 @@ PARALLEL="${PI_CALIB_PARALLEL:-4}"
 cd "$REPO" || exit 1
 mkdir -p "$OUTDIR"
 
+# run_dispatch.sh's circuit breaker is shared; a trip left by an earlier run would
+# otherwise make this one exit without dispatching anything.
+rm -f "$OUTDIR/.halt" "$OUTDIR/.streak"
+
 UNITS=$("$REPO/.venv/bin/python" -c "
 import json, pathlib
 key = json.loads(pathlib.Path('.remediation/calibration-key.json').read_text(encoding='utf-8'))

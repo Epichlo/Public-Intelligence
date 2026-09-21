@@ -38,7 +38,7 @@
  },
  "reader_model": "opus",
  "dispatches_planned": 4167,
- "cursor": 0,
+ "cursor": 3,
  "units": [
   {
    "id": "U-0001",
@@ -55,14 +55,8 @@
     "test_integrity",
     "config"
    ],
-   "lenses_pending": [
-    "contract",
-    "dead",
-    "security",
-    "test_integrity",
-    "config"
-   ],
-   "state": "pending"
+   "lenses_pending": [],
+   "state": "read"
   },
   {
    "id": "U-0002",
@@ -79,15 +73,8 @@
     "test_integrity",
     "config"
    ],
-   "lenses_pending": [
-    "correctness",
-    "contract",
-    "dead",
-    "security",
-    "test_integrity",
-    "config"
-   ],
-   "state": "pending"
+   "lenses_pending": [],
+   "state": "read"
   },
   {
    "id": "U-0003",
@@ -104,15 +91,8 @@
     "test_integrity",
     "config"
    ],
-   "lenses_pending": [
-    "correctness",
-    "contract",
-    "dead",
-    "security",
-    "test_integrity",
-    "config"
-   ],
-   "state": "pending"
+   "lenses_pending": [],
+   "state": "read"
   },
   {
    "id": "U-0004",
@@ -130,10 +110,7 @@
     "config"
    ],
    "lenses_pending": [
-    "correctness",
-    "contract",
     "dead",
-    "security",
     "test_integrity",
     "config"
    ],
@@ -181,7 +158,6 @@
    ],
    "lenses_pending": [
     "correctness",
-    "contract",
     "dead",
     "security",
     "test_integrity",

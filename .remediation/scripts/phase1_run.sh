@@ -24,6 +24,9 @@ PARALLEL="${PI_AUDIT_PARALLEL:-4}"
 cd "$REPO" || exit 1
 mkdir -p "$OUTDIR"
 
+# A breaker tripped by a previous run must not stop this one before it starts.
+rm -f "$OUTDIR/.halt" "$OUTDIR/.streak"
+
 JOBS="$(mktemp)"
 trap 'rm -f "$JOBS"' EXIT
 
@@ -55,5 +58,17 @@ caffeinate -i xargs -P "$PARALLEL" -L 1 "$REPO/.remediation/scripts/run_dispatch
   < "$JOBS" >> "$OUTDIR/run.log" 2>&1
 
 DONE=$(find "$OUTDIR" -name '*.json' ! -name '*.failed' | wc -l | tr -d ' ')
-echo "$(stamp) phase 1 dispatches with a reply: $DONE" >> "$OUTDIR/run.log"
+FAILED=$(find "$OUTDIR" -name '*.failed' | wc -l | tr -d ' ')
+echo "$(stamp) phase 1 replies: $DONE, failures this pass: $FAILED" >> "$OUTDIR/run.log"
+
+# A stopped run is not a finished one, and the difference has to survive being read
+# quickly. The calibration scorer refuses to grade a partial run for the same reason:
+# a rate limiter's verdict must never be presentable as the pipeline's.
+if [ -e "$OUTDIR/.halt" ]; then
+  echo "$(stamp) HALTED on consecutive failures" >> "$OUTDIR/run.log"
+  echo "HALTED: the run stopped on consecutive failures -- $DONE replies on disk."
+  echo "This is NOT a completed pass. Inspect a .failed file, then re-run to resume."
+  exit 75
+fi
+
 echo "$DONE replies on disk; $TOTAL were pending at start"

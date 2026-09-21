@@ -12,6 +12,18 @@
 # the skip-if-present check below makes that cheap, because completed dispatches are
 # never redone.
 #
+# THERE IS ONE CIRCUIT BREAKER, AND IT IS NOT LIMIT HANDLING. After
+# PI_AUDIT_MAX_CONSECUTIVE_FAILURES dispatches fail in a row, the run stops trying.
+# It does not classify the failure, sleep, or retry -- it gives up, which is the
+# opposite of the retry machinery that was deliberately removed.
+#
+# It exists because the first real phase-1 run met a session limit nine dispatches in
+# and then spent 4,145 more attempts failing against it, one per pending pair, before
+# reporting "22 replies on disk" as though it had run. Every one of those attempts
+# was free of tokens and full of noise, and the queue was consumed to produce it. A
+# systemic failure -- a limit, a bad credential, a broken renderer -- looks identical
+# from here, and continuing is waste under all of them.
+#
 # Two things here are load-bearing, and both were learned by getting them wrong.
 #
 # THE READER RUNS FROM A NEUTRAL DIRECTORY. `claude -p` invoked inside the repo
@@ -32,16 +44,42 @@ trap 'rm -rf "$NEUTRAL"' EXIT
 
 mkdir -p "$OUTDIR"
 OUT="$OUTDIR/$UNIT.$LENS.json"
+HALT="$OUTDIR/.halt"
+STREAK="$OUTDIR/.streak"
+MAX_STREAK="${PI_AUDIT_MAX_CONSECUTIVE_FAILURES:-25}"
+
+# The run has been declared systemically broken. Exit before spending anything, and
+# leave no artifact, so this pair stays pending and a later run simply picks it up.
+[ -e "$HALT" ] && exit 0
+
+# Every failure exits through here, so no failure path can bypass the breaker. A
+# renderer that cannot produce a packet is as systemic as a limit, and was the case
+# the first version of this missed.
+fail() {
+  echo "FAIL $UNIT/$LENS $1" >&2
+  # One byte per consecutive failure. O_APPEND of a single byte is atomic enough for
+  # a heuristic shared by a handful of xargs workers: this counts failures, it does
+  # not account for them.
+  printf F >>"$STREAK"
+  if [ "$(wc -c <"$STREAK" | tr -d ' ')" -ge "$MAX_STREAK" ]; then
+    : >"$HALT"
+    echo "HALT: $MAX_STREAK consecutive failures -- stopping the run" >&2
+  fi
+  exit 1
+}
+
 # Resume hygiene: a completed dispatch is never redone, so restarting a stopped run
 # costs only what is actually still missing.
 [ -s "$OUT" ] && exit 0
 
 if [ -n "$SRC_ROOT" ]; then
   PI_AUDIT_SRC_ROOT="$SRC_ROOT" "$REPO/.venv/bin/python" \
-    "$REPO/.remediation/scripts/dispatch.py" packet "$UNIT" "$LENS" > "$NEUTRAL/packet.txt" || exit 1
+    "$REPO/.remediation/scripts/dispatch.py" packet "$UNIT" "$LENS" > "$NEUTRAL/packet.txt" ||
+    fail "packet render failed"
 else
   "$REPO/.venv/bin/python" \
-    "$REPO/.remediation/scripts/dispatch.py" packet "$UNIT" "$LENS" > "$NEUTRAL/packet.txt" || exit 1
+    "$REPO/.remediation/scripts/dispatch.py" packet "$UNIT" "$LENS" > "$NEUTRAL/packet.txt" ||
+    fail "packet render failed"
 fi
 
 cd "$NEUTRAL" || exit 1
@@ -52,9 +90,9 @@ rc=$?
 
 if [ $rc -ne 0 ] || [ ! -s reply.txt ]; then
   cp reply.txt "$OUT.failed" 2>/dev/null
-  echo "FAIL $UNIT/$LENS rc=$rc" >&2
-  exit 1
+  fail "rc=$rc"
 fi
 
+: >"$STREAK"
 cp reply.txt "$OUT"
 echo "ok $UNIT/$LENS ($(wc -c < "$OUT" | tr -d ' ') bytes)"
