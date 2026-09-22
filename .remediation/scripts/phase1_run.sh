@@ -27,6 +27,12 @@ mkdir -p "$OUTDIR"
 # A breaker tripped by a previous run must not stop this one before it starts.
 rm -f "$OUTDIR/.halt" "$OUTDIR/.streak"
 
+# Clear last pass's failures. A .failed from an earlier pass is not evidence about
+# this one, and leaving them made the closing count a lie: the first report of
+# "failures this pass: 4145" was the directory's whole history, most of it from a run
+# two days earlier. run.log keeps the per-pass record, which is where history belongs.
+find "$OUTDIR" -name '*.failed' -delete
+
 JOBS="$(mktemp)"
 trap 'rm -f "$JOBS"' EXIT
 
