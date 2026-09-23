@@ -18,10 +18,11 @@ looked wrong:
 A comment would not have caught either. This does.
 """
 
+import importlib.util
 import json
 import re
-import sys
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -44,11 +45,23 @@ def declared_candidate_fields() -> set[str]:
     return set(re.findall(r'"(\w+)"\s*:', block))
 
 
-@pytest.fixture
-def recorder(tmp_path, monkeypatch):
-    sys.path.insert(0, str(REM / "scripts"))
-    import record
+def _load_recorder() -> ModuleType:
+    """Load `.remediation/scripts/record.py` by path.
 
+    It is a script, not an installed module, so there is no import path to it. Saying
+    that explicitly beats a sys.path insertion that mypy cannot follow and a reader
+    cannot either.
+    """
+    spec = importlib.util.spec_from_file_location("audit_record", REM / "scripts" / "record.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def recorder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    record = _load_recorder()
     monkeypatch.setattr(record, "CANDIDATES", tmp_path / "candidates.jsonl")
     monkeypatch.setattr(record, "ESCALATED", tmp_path / "escalated.jsonl")
     return record
@@ -65,7 +78,7 @@ def test_prefix_declares_the_fields_this_test_knows_about() -> None:
     }
 
 
-def test_every_declared_field_survives_recording(recorder) -> None:
+def test_every_declared_field_survives_recording(recorder: ModuleType) -> None:
     declared = declared_candidate_fields()
     reply = {
         "candidates": [
@@ -94,7 +107,7 @@ def test_every_declared_field_survives_recording(recorder) -> None:
     assert row["line"] == 42
 
 
-def test_class_is_the_dispatched_lens_not_a_reply_field(recorder) -> None:
+def test_class_is_the_dispatched_lens_not_a_reply_field(recorder: ModuleType) -> None:
     """The lens IS the class. A reader is never asked for one and must not be trusted
     to supply it -- reading it off the reply is what made `off_lens` meaningless."""
     reply = {
