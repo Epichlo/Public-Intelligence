@@ -13,10 +13,24 @@ clean, and only one of those is a result.
 
 This module is keyed on LENSES, not on the A/B/C bundles the first design used. The
 2026-09-05 redesign replaced three bundled passes with nine single-lens passes, and
-this file was the last place still expecting a bundle name. Left as it was, every
-candidate in the run would have been stamped `off_bundle` -- `VALID_CLASSES.get()`
-on a lens name returns the empty set, so nothing matches and every row is flagged.
-A flag that fires on everything carries no signal.
+this file was the last place still expecting a bundle name.
+
+THE ROW MUST MATCH THE PACKET CONTRACT, AND TWICE IT DID NOT. `packets/prefix.txt`
+asks a reader for exactly five fields: line, claim, consequence, snippet, confidence.
+
+- `consequence` was never stored. The prefix devotes a paragraph to demanding a
+  concrete one ("a second concurrent request reads a half-written cache entry and
+  returns another user's data", not "could cause problems"), every one of the first
+  1,049 candidates supplied one, and all 1,049 were dropped on the floor here. It is
+  the field that makes a claim adjudicable at all.
+- `class` was read off the candidate, which never carries it. The lens IS the class:
+  a pass looks for one defect class and the prefix forbids reporting others. So it is
+  stamped from the dispatched lens rather than hopefully extracted from the reply.
+
+The old `off_lens` flag is gone with it. It compared a field that did not exist
+against the lens, so it was True on every row ever written -- and a flag that fires
+on everything carries no signal. Under single-lens passes a reader has no way to
+express drift anyway.
 """
 
 from __future__ import annotations
@@ -92,15 +106,12 @@ def record_reply(unit_id: str, lens: str, raw: str, plan: dict[str, Any] | None 
                 "lens": lens,
                 "path": path,
                 "line": cand.get("line"),
-                "class": cand.get("class"),
+                # The lens is the class. The reply is never asked for one.
+                "class": lens,
                 "claim": cand.get("claim"),
+                "consequence": cand.get("consequence"),
                 "snippet": cand.get("snippet"),
                 "confidence": cand.get("confidence"),
-                # A class other than the dispatched lens means the reader drifted off
-                # its lens. Kept, but flagged, because it is calibration data -- and
-                # because calibration showed cross-lens hits are often the real find
-                # (CAL-17 was missed by `config` and caught by three other lenses).
-                "off_lens": cand.get("class") != lens,
                 "state": "unadjudicated",
             }
             fh.write(json.dumps(row) + "\n")
