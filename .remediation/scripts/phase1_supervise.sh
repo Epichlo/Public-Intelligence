@@ -66,7 +66,14 @@ while [ "$pass_no" -lt "$MAX_PASSES" ]; do
   # the only lever here; the alternative is spinning through the queue, which is the
   # failure the breaker exists to stop.
   [ "$after" -eq 0 ] && continue
-  sleep "$INTERVAL"
+
+  # THE WAIT IS THE PART THAT HAS TO SURVIVE, AND IT WAS THE PART LEFT UNPROTECTED.
+  # phase1_run.sh wraps its dispatches in `caffeinate -i`, so a pass keeps the host
+  # awake while it works -- and then the supervisor slept between passes with nothing
+  # holding the machine up. Measured: a 30-minute interval took 97 minutes of wall
+  # clock across three host sleeps, and a run that is already days long cannot absorb
+  # a 3x stretch on every gap. This is where the process spends almost all its time.
+  caffeinate -i sleep "$INTERVAL"
 done
 
 echo "$(stamp) supervisor: stopped after $MAX_PASSES passes with $(outstanding) outstanding" >&2
