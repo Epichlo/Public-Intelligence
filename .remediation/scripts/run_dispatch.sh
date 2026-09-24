@@ -57,6 +57,12 @@ MAX_STREAK="${PI_AUDIT_MAX_CONSECUTIVE_FAILURES:-25}"
 # the first version of this missed.
 fail() {
   echo "FAIL $UNIT/$LENS $1" >&2
+  # Every failure leaves a self-describing artifact, including the ones that never
+  # reached the model. A render failure used to leave nothing at all, so a halt
+  # caused by it reported "no failure artifacts" and named no cause. The guard keeps
+  # the richer artifact the dispatch branch has already written.
+  [ -s "$OUT.failed" ] || printf 'rc=?\n--- stdout ---\n\n--- stderr ---\n%s\n' "$1" \
+    >"$OUT.failed" 2>/dev/null
   # One byte per consecutive failure. O_APPEND of a single byte is atomic enough for
   # a heuristic shared by a handful of xargs workers: this counts failures, it does
   # not account for them.
@@ -89,7 +95,18 @@ claude -p "$(cat packet.txt)" \
 rc=$?
 
 if [ $rc -ne 0 ] || [ ! -s reply.txt ]; then
-  cp reply.txt "$OUT.failed" 2>/dev/null
+  # THE ARTIFACT MUST SAY WHY, NOT JUST THAT. This used to copy stdout alone, so a
+  # SIGKILLed dispatch left a zero-byte file -- indistinguishable from any other
+  # failure, and read by a human as the last cause they had seen. A quarantined
+  # binary was killed on launch for nine hours while the run was reported as rate
+  # limited, because an empty file cannot contradict a guess.
+  {
+    echo "rc=$rc"
+    echo "--- stdout ---"
+    cat reply.txt
+    echo "--- stderr ---"
+    cat err.txt
+  } >"$OUT.failed" 2>/dev/null
   fail "rc=$rc"
 fi
 

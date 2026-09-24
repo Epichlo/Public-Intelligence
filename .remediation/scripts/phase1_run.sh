@@ -73,7 +73,14 @@ echo "$(stamp) phase 1 replies: $DONE, failures this pass: $FAILED" >> "$OUTDIR/
 if [ -e "$OUTDIR/.halt" ]; then
   echo "$(stamp) HALTED on consecutive failures" >> "$OUTDIR/run.log"
   echo "HALTED: the run stopped on consecutive failures -- $DONE replies on disk."
-  echo "This is NOT a completed pass. Inspect a .failed file, then re-run to resume."
+  echo "This is NOT a completed pass."
+  # A HALT MUST NAME ITS OWN CAUSE. "Inspect a .failed file" is how a SIGKILLed,
+  # quarantined binary spent nine hours being reported as a rate limit: the summary
+  # said only THAT dispatches failed, and a guess supplied the why. The cause is
+  # already written in those files, so print it rather than describe where it lives.
+  echo "Why they failed:"
+  "$REPO/.venv/bin/python" "$REPO/.remediation/scripts/summarize_failures.py" "$OUTDIR"
+  echo "Re-run to resume; dispatches that already have a reply are never redone."
   exit 75
 fi
 
