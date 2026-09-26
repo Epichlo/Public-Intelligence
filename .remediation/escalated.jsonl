@@ -1,1 +1,7 @@
 {"unit_id": "U-0205", "lens": "dead", "reason": "reader requested '.claude/hooks/require-proof-stop.py'", "raw": "{\"need\":\".claude/hooks/require-proof-stop.py\"}"}
+{"unit_id": "U-0256", "lens": "correctness", "reason": "reader requested 'experimental/node/local_boundary.py'", "raw": "{\"need\":\"experimental/node/local_boundary.py\"}"}
+{"unit_id": "U-0257", "lens": "contract", "reason": "reader requested 'packages/node/src/node/models/sharding.py'", "raw": "{\"need\":\"packages/node/src/node/models/sharding.py\"}"}
+{"unit_id": "U-0257", "lens": "correctness", "reason": "reader requested 'packages/node/src/node/models/sharding.py'", "raw": "{\"need\":\"packages/node/src/node/models/sharding.py\"}"}
+{"unit_id": "U-0261", "lens": "contract", "reason": "reader requested 'experimental/node/kv_cache.py'", "raw": "{\"need\":\"experimental/node/kv_cache.py\"}"}
+{"unit_id": "U-0270", "lens": "contract", "reason": "reader requested 'packages/scheduler/src/scheduler/models/pipeline.py'", "raw": "{\"need\":\"packages/scheduler/src/scheduler/models/pipeline.py\"}"}
+{"unit_id": "U-0270", "lens": "failure", "reason": "reader requested 'packages/scheduler/src/scheduler/models/pipeline.py'", "raw": "{\"need\":\"packages/scheduler/src/scheduler/models/pipeline.py\"}"}
