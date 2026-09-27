@@ -7,3 +7,4 @@
 {"unit_id": "U-0270", "lens": "failure", "reason": "reader requested 'packages/scheduler/src/scheduler/models/pipeline.py'", "raw": "{\"need\":\"packages/scheduler/src/scheduler/models/pipeline.py\"}"}
 {"unit_id": "U-0308", "lens": "config", "reason": "reader requested 'packages/node/src/node/core/configuration.py'", "raw": "{\"need\":\"packages/node/src/node/core/configuration.py\"}"}
 {"unit_id": "U-0308", "lens": "contract", "reason": "reader requested 'packages/node/src/node/core/configuration.py'", "raw": "{\"need\":\"packages/node/src/node/core/configuration.py\"}"}
+{"unit_id": "U-0355", "lens": "contract", "reason": "reader requested 'packages/node/src/node/models/__init__.py'", "raw": "{\"need\":\"packages/node/src/node/models/__init__.py\"}"}
