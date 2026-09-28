@@ -8,3 +8,4 @@
 {"unit_id": "U-0308", "lens": "config", "reason": "reader requested 'packages/node/src/node/core/configuration.py'", "raw": "{\"need\":\"packages/node/src/node/core/configuration.py\"}"}
 {"unit_id": "U-0308", "lens": "contract", "reason": "reader requested 'packages/node/src/node/core/configuration.py'", "raw": "{\"need\":\"packages/node/src/node/core/configuration.py\"}"}
 {"unit_id": "U-0355", "lens": "contract", "reason": "reader requested 'packages/node/src/node/models/__init__.py'", "raw": "{\"need\":\"packages/node/src/node/models/__init__.py\"}"}
+{"unit_id": "U-0369", "lens": "contract", "reason": "reader requested 'packages/node/src/node/core/runtime.py'", "raw": "{\"need\":\"packages/node/src/node/core/runtime.py\"}"}
