@@ -12,3 +12,4 @@
 {"unit_id": "U-0394", "lens": "contract", "reason": "reader requested 'packages/scheduler/src/scheduler/registry/node_registry.py'", "raw": "{\"need\":\"packages/scheduler/src/scheduler/registry/node_registry.py\"}"}
 {"unit_id": "U-0400", "lens": "config", "reason": "reader requested 'packages/scheduler/src/scheduler/api/auth.py'", "raw": "{\"need\":\"packages/scheduler/src/scheduler/api/auth.py\"}"}
 {"unit_id": "U-0446", "lens": "contract", "reason": "reader requested 'packages/scheduler/src/scheduler/main.py'", "raw": "{\"need\":\"packages/scheduler/src/scheduler/main.py\"}"}
+{"unit_id": "U-0452", "lens": "contract", "reason": "reader requested 'packages/scheduler/src/scheduler/core/credit_ledger.py'", "raw": "{\"need\":\"packages/scheduler/src/scheduler/core/credit_ledger.py\"}"}
