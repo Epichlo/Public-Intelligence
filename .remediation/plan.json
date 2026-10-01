@@ -38,7 +38,7 @@
  },
  "reader_model": "opus",
  "dispatches_planned": 4167,
- "cursor": 429,
+ "cursor": 444,
  "units": [
   {
    "id": "U-0001",
@@ -8287,10 +8287,8 @@
     "test_integrity",
     "config"
    ],
-   "lenses_pending": [
-    "config"
-   ],
-   "state": "pending"
+   "lenses_pending": [],
+   "state": "read"
   },
   {
    "id": "U-0431",
@@ -8310,18 +8308,8 @@
     "test_integrity",
     "config"
    ],
-   "lenses_pending": [
-    "correctness",
-    "contract",
-    "dead",
-    "state",
-    "concurrency",
-    "failure",
-    "security",
-    "test_integrity",
-    "config"
-   ],
-   "state": "pending"
+   "lenses_pending": [],
+   "state": "read"
   },
   {
    "id": "U-0432",
@@ -8341,18 +8329,8 @@
     "test_integrity",
     "config"
    ],
-   "lenses_pending": [
-    "correctness",
-    "contract",
-    "dead",
-    "state",
-    "concurrency",
-    "failure",
-    "security",
-    "test_integrity",
-    "config"
-   ],
-   "state": "pending"
+   "lenses_pending": [],
+   "state": "read"
   },
   {
    "id": "U-0433",
@@ -8372,18 +8350,8 @@
     "test_integrity",
     "config"
    ],
-   "lenses_pending": [
-    "correctness",
-    "contract",
-    "dead",
-    "state",
-    "concurrency",
-    "failure",
-    "security",
-    "test_integrity",
-    "config"
-   ],
-   "state": "pending"
+   "lenses_pending": [],
+   "state": "read"
   },
   {
    "id": "U-0434",
@@ -8403,18 +8371,8 @@
     "test_integrity",
     "config"
    ],
-   "lenses_pending": [
-    "correctness",
-    "contract",
-    "dead",
-    "state",
-    "concurrency",
-    "failure",
-    "security",
-    "test_integrity",
-    "config"
-   ],
-   "state": "pending"
+   "lenses_pending": [],
+   "state": "read"
   },
   {
    "id": "U-0435",
@@ -8434,18 +8392,8 @@
     "test_integrity",
     "config"
    ],
-   "lenses_pending": [
-    "correctness",
-    "contract",
-    "dead",
-    "state",
-    "concurrency",
-    "failure",
-    "security",
-    "test_integrity",
-    "config"
-   ],
-   "state": "pending"
+   "lenses_pending": [],
+   "state": "read"
   },
   {
    "id": "U-0436",
@@ -8465,18 +8413,8 @@
     "test_integrity",
     "config"
    ],
-   "lenses_pending": [
-    "correctness",
-    "contract",
-    "dead",
-    "state",
-    "concurrency",
-    "failure",
-    "security",
-    "test_integrity",
-    "config"
-   ],
-   "state": "pending"
+   "lenses_pending": [],
+   "state": "read"
   },
   {
    "id": "U-0437",
@@ -8496,18 +8434,8 @@
     "test_integrity",
     "config"
    ],
-   "lenses_pending": [
-    "correctness",
-    "contract",
-    "dead",
-    "state",
-    "concurrency",
-    "failure",
-    "security",
-    "test_integrity",
-    "config"
-   ],
-   "state": "pending"
+   "lenses_pending": [],
+   "state": "read"
   },
   {
    "id": "U-0438",
@@ -8527,18 +8455,8 @@
     "test_integrity",
     "config"
    ],
-   "lenses_pending": [
-    "correctness",
-    "contract",
-    "dead",
-    "state",
-    "concurrency",
-    "failure",
-    "security",
-    "test_integrity",
-    "config"
-   ],
-   "state": "pending"
+   "lenses_pending": [],
+   "state": "read"
   },
   {
    "id": "U-0439",
@@ -8558,18 +8476,8 @@
     "test_integrity",
     "config"
    ],
-   "lenses_pending": [
-    "correctness",
-    "contract",
-    "dead",
-    "state",
-    "concurrency",
-    "failure",
-    "security",
-    "test_integrity",
-    "config"
-   ],
-   "state": "pending"
+   "lenses_pending": [],
+   "state": "read"
   },
   {
    "id": "U-0440",
@@ -8589,18 +8497,8 @@
     "test_integrity",
     "config"
    ],
-   "lenses_pending": [
-    "correctness",
-    "contract",
-    "dead",
-    "state",
-    "concurrency",
-    "failure",
-    "security",
-    "test_integrity",
-    "config"
-   ],
-   "state": "pending"
+   "lenses_pending": [],
+   "state": "read"
   },
   {
    "id": "U-0441",
@@ -8620,18 +8518,8 @@
     "test_integrity",
     "config"
    ],
-   "lenses_pending": [
-    "correctness",
-    "contract",
-    "dead",
-    "state",
-    "concurrency",
-    "failure",
-    "security",
-    "test_integrity",
-    "config"
-   ],
-   "state": "pending"
+   "lenses_pending": [],
+   "state": "read"
   },
   {
    "id": "U-0442",
@@ -8651,18 +8539,8 @@
     "test_integrity",
     "config"
    ],
-   "lenses_pending": [
-    "correctness",
-    "contract",
-    "dead",
-    "state",
-    "concurrency",
-    "failure",
-    "security",
-    "test_integrity",
-    "config"
-   ],
-   "state": "pending"
+   "lenses_pending": [],
+   "state": "read"
   },
   {
    "id": "U-0443",
@@ -8682,18 +8560,8 @@
     "test_integrity",
     "config"
    ],
-   "lenses_pending": [
-    "correctness",
-    "contract",
-    "dead",
-    "state",
-    "concurrency",
-    "failure",
-    "security",
-    "test_integrity",
-    "config"
-   ],
-   "state": "pending"
+   "lenses_pending": [],
+   "state": "read"
   },
   {
    "id": "U-0444",
@@ -8713,18 +8581,8 @@
     "test_integrity",
     "config"
    ],
-   "lenses_pending": [
-    "correctness",
-    "contract",
-    "dead",
-    "state",
-    "concurrency",
-    "failure",
-    "security",
-    "test_integrity",
-    "config"
-   ],
-   "state": "pending"
+   "lenses_pending": [],
+   "state": "read"
   },
   {
    "id": "U-0445",
@@ -8745,15 +8603,7 @@
     "config"
    ],
    "lenses_pending": [
-    "correctness",
-    "contract",
-    "dead",
-    "state",
-    "concurrency",
-    "failure",
-    "security",
-    "test_integrity",
-    "config"
+    "test_integrity"
    ],
    "state": "pending"
   },
@@ -8776,8 +8626,6 @@
     "config"
    ],
    "lenses_pending": [
-    "correctness",
-    "contract",
     "dead",
     "state",
     "concurrency",
