@@ -13,3 +13,6 @@
 {"unit_id": "U-0400", "lens": "config", "reason": "reader requested 'packages/scheduler/src/scheduler/api/auth.py'", "raw": "{\"need\":\"packages/scheduler/src/scheduler/api/auth.py\"}"}
 {"unit_id": "U-0446", "lens": "contract", "reason": "reader requested 'packages/scheduler/src/scheduler/main.py'", "raw": "{\"need\":\"packages/scheduler/src/scheduler/main.py\"}"}
 {"unit_id": "U-0452", "lens": "contract", "reason": "reader requested 'packages/scheduler/src/scheduler/core/credit_ledger.py'", "raw": "{\"need\":\"packages/scheduler/src/scheduler/core/credit_ledger.py\"}"}
+{"unit_id": "U-0466", "lens": "contract", "reason": "reader requested 'packages/scheduler/src/scheduler/models/heartbeat.py'", "raw": "{\"need\":\"packages/scheduler/src/scheduler/models/heartbeat.py\"}"}
+{"unit_id": "U-0467", "lens": "contract", "reason": "reader requested 'packages/scheduler/src/scheduler/models/node.py'", "raw": "{\"need\":\"packages/scheduler/src/scheduler/models/node.py\"}"}
+{"unit_id": "U-0475", "lens": "contract", "reason": "reader requested 'packages/scheduler/src/scheduler/core/rate_limiter.py'", "raw": "{\"need\":\"packages/scheduler/src/scheduler/core/rate_limiter.py\"}"}
