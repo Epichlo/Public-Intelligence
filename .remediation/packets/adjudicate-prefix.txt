@@ -29,6 +29,13 @@ For each candidate, decide one of:
   need        The verdict genuinely turns on a file you were not given -- not on
               general uncertainty. Give its repository path in `need`.
 
+Reachability. You see one file, not its callers. Do NOT reject because nothing in
+THIS file triggers the defect when the code is something other modules can use: a
+public function, class, field or default, or anything the CONTEXT block shows is
+imported elsewhere. A path you cannot see being taken is not a refuted path. Reject
+on reachability only when the file itself proves no caller anywhere can reach it
+(a private helper with no call site, a branch behind a constant) -- and say so.
+
 Severity (confirmed only):
   high    security exposure, data loss or corruption, a crash or hang on a normal
           path, a test that passes while the behaviour it guards is broken
@@ -47,3 +54,5 @@ candidate exactly once:
 "severity":"high|medium|low","reason":"<one sentence citing lines>",
 "duplicate_of":"<id>","need":"<path>"}]}
 Omit `severity` unless confirmed, `duplicate_of` unless duplicate, `need` unless need.
+Inside a reason, quote code with backticks, never with double quotes -- an unescaped
+double quote breaks the JSON and voids every verdict in the reply.

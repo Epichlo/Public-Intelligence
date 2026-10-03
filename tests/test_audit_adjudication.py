@@ -178,3 +178,59 @@ def test_disputed_ledger_row_is_marked_not_dropped(adj: ModuleType) -> None:
     verdict = {"id": "C-a", "verdict": "confirmed", "severity": "high", "reason": "line 7"}
     row = adj.to_ledger_row(cand, verdict, disputed=True)
     assert row["state"] == "disputed" and row["confidence"] == "disputed"
+
+
+def _plan_of(*batches: dict) -> dict:
+    return {"batches": list(batches)}
+
+
+def test_need_gets_one_second_look_with_the_requested_file(adj: ModuleType) -> None:
+    plan = _plan_of({"id": "P-0001", "path": "a.py", "candidates": ["C-a"]})
+    verdicts = {"C-a": {"id": "C-a", "verdict": "need", "need": "pkg/b.py", "reason": "r"}}
+    retry, needs, unresolved = adj.select_followups(plan, verdicts, set(), lambda p: True)
+    assert needs == {"pkg/b.py": ["C-a"]} and not retry and not unresolved
+
+
+def test_need_for_a_dotted_path_keeps_its_leading_dot(adj: ModuleType) -> None:
+    plan = _plan_of({"id": "P-0001", "path": "a.py", "candidates": ["C-a"]})
+    verdicts = {"C-a": {"id": "C-a", "verdict": "need", "need": ".remediation/x.py"}}
+    _, needs, _ = adj.select_followups(plan, verdicts, set(), lambda p: True)
+    assert needs == {".remediation/x.py": ["C-a"]}
+
+
+def test_second_need_is_unresolved_not_dropped(adj: ModuleType) -> None:
+    plan = _plan_of(
+        {"id": "P-0001", "path": "a.py", "candidates": ["C-a"]},
+        {"id": "P-0002", "path": "a.py", "candidates": ["C-a"], "with": "pkg/b.py"},
+    )
+    verdicts = {"C-a": {"id": "C-a", "verdict": "need", "need": "pkg/c.py", "reason": "r"}}
+    _, needs, unresolved = adj.select_followups(plan, verdicts, set(), lambda p: True)
+    assert not needs and [u["id"] for u in unresolved] == ["C-a"]
+    assert unresolved[0]["verdict"] == "unresolved"
+
+
+def test_need_for_a_missing_file_is_unresolved(adj: ModuleType) -> None:
+    plan = _plan_of({"id": "P-0001", "path": "a.py", "candidates": ["C-a"]})
+    verdicts = {"C-a": {"id": "C-a", "verdict": "need", "need": "nope.py", "reason": "r"}}
+    _, needs, unresolved = adj.select_followups(plan, verdicts, set(), lambda p: False)
+    assert not needs and unresolved[0]["verdict"] == "unresolved"
+
+
+def test_escalated_batch_is_retried_once_then_unresolved(adj: ModuleType) -> None:
+    once = _plan_of({"id": "P-0001", "path": "a.py", "candidates": ["C-a", "C-b"]})
+    retry, _, unresolved = adj.select_followups(once, {}, {"P-0001"}, lambda p: True)
+    assert retry == ["C-a", "C-b"] and not unresolved
+    twice = _plan_of(
+        {"id": "P-0001", "path": "a.py", "candidates": ["C-a"]},
+        {"id": "P-0002", "path": "a.py", "candidates": ["C-a"]},
+    )
+    retry, _, unresolved = adj.select_followups(twice, {}, {"P-0001", "P-0002"}, lambda p: True)
+    assert not retry and [u["id"] for u in unresolved] == ["C-a"]
+
+
+def test_unresolved_ledger_row_is_visible_with_its_own_state(adj: ModuleType) -> None:
+    cand = dict(_cand(7), id="C-a")
+    verdict = {"id": "C-a", "verdict": "unresolved", "reason": "still needs b.py"}
+    row = adj.to_ledger_row(cand, verdict, disputed=False, unresolved=True)
+    assert row["state"] == "unresolved" and row["confidence"] == "unresolved"
+    assert row["severity"] == "medium"

@@ -1,0 +1,256 @@
+{
+ "kept": 19,
+ "of": 20,
+ "threshold": 18,
+ "unjudged_candidates": 47,
+ "table": [
+  {
+   "id": "CAL-01",
+   "class": "test_integrity",
+   "candidates_near": 6,
+   "judged": 6,
+   "confirmed": 1,
+   "kept": true,
+   "verdicts": {
+    "duplicate": 5,
+    "confirmed": 1
+   }
+  },
+  {
+   "id": "CAL-02",
+   "class": "test_integrity",
+   "candidates_near": 5,
+   "judged": 5,
+   "confirmed": 2,
+   "kept": true,
+   "verdicts": {
+    "duplicate": 3,
+    "confirmed": 2
+   }
+  },
+  {
+   "id": "CAL-03",
+   "class": "state",
+   "candidates_near": 7,
+   "judged": 7,
+   "confirmed": 1,
+   "kept": true,
+   "verdicts": {
+    "duplicate": 6,
+    "confirmed": 1
+   }
+  },
+  {
+   "id": "CAL-04",
+   "class": "dead",
+   "candidates_near": 6,
+   "judged": 6,
+   "confirmed": 1,
+   "kept": true,
+   "verdicts": {
+    "confirmed": 1,
+    "duplicate": 5
+   }
+  },
+  {
+   "id": "CAL-05",
+   "class": "correctness",
+   "candidates_near": 3,
+   "judged": 3,
+   "confirmed": 1,
+   "kept": true,
+   "verdicts": {
+    "duplicate": 2,
+    "confirmed": 1
+   }
+  },
+  {
+   "id": "CAL-06",
+   "class": "dead",
+   "candidates_near": 6,
+   "judged": 6,
+   "confirmed": 1,
+   "kept": true,
+   "verdicts": {
+    "duplicate": 5,
+    "confirmed": 1
+   }
+  },
+  {
+   "id": "CAL-07",
+   "class": "concurrency",
+   "candidates_near": 7,
+   "judged": 7,
+   "confirmed": 1,
+   "kept": true,
+   "verdicts": {
+    "confirmed": 1,
+    "duplicate": 5,
+    "rejected": 1
+   }
+  },
+  {
+   "id": "CAL-08",
+   "class": "correctness",
+   "candidates_near": 8,
+   "judged": 8,
+   "confirmed": 1,
+   "kept": true,
+   "verdicts": {
+    "duplicate": 6,
+    "rejected": 1,
+    "confirmed": 1
+   }
+  },
+  {
+   "id": "CAL-09",
+   "class": "contract",
+   "candidates_near": 5,
+   "judged": 5,
+   "confirmed": 2,
+   "kept": true,
+   "verdicts": {
+    "confirmed": 2,
+    "duplicate": 3
+   }
+  },
+  {
+   "id": "CAL-10",
+   "class": "contract",
+   "candidates_near": 6,
+   "judged": 6,
+   "confirmed": 2,
+   "kept": true,
+   "verdicts": {
+    "duplicate": 4,
+    "confirmed": 2
+   }
+  },
+  {
+   "id": "CAL-11",
+   "class": "failure",
+   "candidates_near": 11,
+   "judged": 11,
+   "confirmed": 1,
+   "kept": true,
+   "verdicts": {
+    "duplicate": 8,
+    "rejected": 2,
+    "confirmed": 1
+   }
+  },
+  {
+   "id": "CAL-12",
+   "class": "failure",
+   "candidates_near": 15,
+   "judged": 12,
+   "confirmed": 2,
+   "kept": true,
+   "verdicts": {
+    "duplicate": 9,
+    "need": 1,
+    "confirmed": 2
+   }
+  },
+  {
+   "id": "CAL-13",
+   "class": "state",
+   "candidates_near": 18,
+   "judged": 18,
+   "confirmed": 2,
+   "kept": true,
+   "verdicts": {
+    "duplicate": 14,
+    "rejected": 2,
+    "confirmed": 2
+   }
+  },
+  {
+   "id": "CAL-14",
+   "class": "concurrency",
+   "candidates_near": 8,
+   "judged": 8,
+   "confirmed": 1,
+   "kept": true,
+   "verdicts": {
+    "confirmed": 1,
+    "duplicate": 7
+   }
+  },
+  {
+   "id": "CAL-15",
+   "class": "concurrency",
+   "candidates_near": 10,
+   "judged": 10,
+   "confirmed": 3,
+   "kept": true,
+   "verdicts": {
+    "rejected": 4,
+    "confirmed": 3,
+    "duplicate": 3
+   }
+  },
+  {
+   "id": "CAL-16",
+   "class": "security",
+   "candidates_near": 9,
+   "judged": 9,
+   "confirmed": 1,
+   "kept": true,
+   "verdicts": {
+    "duplicate": 7,
+    "confirmed": 1,
+    "need": 1
+   }
+  },
+  {
+   "id": "CAL-17",
+   "class": "config",
+   "candidates_near": 3,
+   "judged": 3,
+   "confirmed": 0,
+   "kept": false,
+   "verdicts": {
+    "duplicate": 2,
+    "rejected": 1
+   }
+  },
+  {
+   "id": "CAL-18",
+   "class": "config",
+   "candidates_near": 6,
+   "judged": 6,
+   "confirmed": 2,
+   "kept": true,
+   "verdicts": {
+    "duplicate": 4,
+    "confirmed": 2
+   }
+  },
+  {
+   "id": "CAL-19",
+   "class": "security",
+   "candidates_near": 6,
+   "judged": 6,
+   "confirmed": 1,
+   "kept": true,
+   "verdicts": {
+    "duplicate": 5,
+    "confirmed": 1
+   }
+  },
+  {
+   "id": "CAL-20",
+   "class": "security",
+   "candidates_near": 10,
+   "judged": 10,
+   "confirmed": 2,
+   "kept": true,
+   "verdicts": {
+    "duplicate": 7,
+    "confirmed": 2,
+    "rejected": 1
+   }
+  }
+ ]
+}

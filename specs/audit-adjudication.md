@@ -51,11 +51,25 @@ reachable. A rejection must name *why* in terms of the code ("line 88 already ch
 `None` before the dereference"), not a generic "unlikely". A reason that does not
 cite code is treated as a malformed verdict.
 
-**D-A4. Stale claims are settled without a model.** The source tree has barely moved
-since `remediation/baseline` (one test file added). Before rendering, each
-candidate's `snippet` is checked against HEAD within ±3 lines of `line`. Not found →
-verdict `stale`, deterministic, recorded with the evidence. The model never judges a
-line that no longer exists.
+**D-A4. Stale claims are settled without a model — but only in changed files.** The
+source tree has barely moved since `remediation/baseline`. For files that differ
+between the baseline and HEAD, a candidate whose `snippet` is not within ±3 lines of
+`line` is settled `stale`. In an unchanged file the same miss means the reader
+paraphrased the snippet, not that the code moved, so it goes to the model: settling
+it as stale would bury a possibly-real defect where nobody looks again.
+
+**D-A8. `need` gets a second look; what is still open is `unresolved`, not rejected.**
+Measured on calibration v1: 11% of verdicts were `need`, overwhelmingly contract
+claims whose truth lives in the other file. That is where cross-file defects are,
+so they cannot be left open. A `need` candidate is re-judged once with the requested
+file attached. A second `need`, a request for a file that does not exist, or a batch
+whose reply was malformed twice is settled `unresolved` and enters the ledger in
+that state (severity medium, visibly not judged) for Phase 2 to settle by running it.
+
+**D-A9. "Nothing in this file calls it" is not a refutation.** Calibration v1 lost
+CAL-17 this way: a zeroed default on a public model was rejected because no code in
+its own file constructed the model. The prefix now says that reachability can only
+refute a defect when the file itself proves no caller anywhere can reach it.
 
 **D-A5. One copy of the machinery.** Dispatch, the circuit breaker, self-describing
 failure artifacts and the supervisor are reused from phase 1 by parameterising them
@@ -96,6 +110,9 @@ visible to Phase 2, not silently dropped and not silently trusted.
   the adjudicator confirms.** The same threshold the readers met.
 - Fail: the adjudicator prefix is revised and calibration re-run. The main run does
   not start on a failing adjudicator. Results written to `adjudication.md`.
+- **Any change to the prefix re-runs calibration in full.** v1 scored 19/20 and was
+  then revised (D-A9); the gate is the score of the prefix that actually runs, so v1
+  is archived (`calib-v1-*`) and v2 is measured from scratch, need round included.
 
 ### 2. Main run
 

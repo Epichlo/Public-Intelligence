@@ -48,7 +48,7 @@ PASSES = ("calib", "primary", "second")
 VERDICT_KINDS = ("confirmed", "rejected", "duplicate", "need")
 SEVERITIES = ("high", "medium", "low")
 # Terminal for reconciliation: a candidate with one of these needs nothing more.
-TERMINAL = ("confirmed", "rejected", "duplicate", "stale")
+TERMINAL = ("confirmed", "rejected", "duplicate", "stale", "unresolved")
 
 MAX_BATCH = 20
 STALE_WINDOW = 3
@@ -197,8 +197,12 @@ def ingest_replies(
     return rows, escalations
 
 
-def to_ledger_row(cand: dict[str, Any], verdict: dict[str, Any], disputed: bool) -> dict[str, Any]:
+def to_ledger_row(
+    cand: dict[str, Any], verdict: dict[str, Any], disputed: bool, unresolved: bool = False
+) -> dict[str, Any]:
+    """One ledger row. `disputed` and `unresolved` are states, not reasons to drop."""
     lens = cand["lens"]
+    state = "unresolved" if unresolved else "disputed" if disputed else "open"
     return {
         "id": "M-" + hashlib.sha256(cand["id"].encode()).hexdigest()[:10],
         "candidate_id": cand["id"],
@@ -211,9 +215,11 @@ def to_ledger_row(cand: dict[str, Any], verdict: dict[str, Any], disputed: bool)
         "claim": cand.get("claim"),
         "consequence": cand.get("consequence"),
         "snippet": cand.get("snippet"),
-        "severity": verdict["severity"],
-        "confidence": "disputed" if disputed else "adjudicated",
-        "state": "disputed" if disputed else "open",
+        # An unresolved question has no judged severity; medium keeps it in Phase 2's
+        # view without claiming the judge rated it.
+        "severity": verdict.get("severity") or "medium",
+        "confidence": "adjudicated" if state == "open" else state,
+        "state": state,
         "repro": "static-only",
         "adjudication": verdict.get("reason", ""),
     }
@@ -352,18 +358,100 @@ def _settled_ids(pass_name: str) -> set[str]:
     return {r["id"] for r in read_jsonl(verdicts_file(pass_name)) if r.get("pass") == pass_name}
 
 
+def select_followups(
+    plan: dict[str, Any],
+    verdicts: dict[str, dict[str, Any]],
+    escalated_batches: set[str],
+    exists: Any,
+) -> tuple[list[str], dict[str, list[str]], list[dict[str, Any]]]:
+    """Which candidates get one more look, and which are settled as `unresolved`.
+
+    Returns (retry ids, {needed path: ids}, unresolved verdict rows).
+
+    - A candidate whose only batch was escalated gets one retry. Twice malformed, it
+      is unresolved -- never silently dropped.
+    - A `need` verdict gets one second look with the requested file attached. A
+      second `need`, or a request for a file that does not exist, is unresolved.
+
+    `unresolved` is not a rejection. It enters the ledger, visible to Phase 2: a
+    question the judge could not answer from what it was given is still open.
+    """
+    attempts: Counter[str] = Counter()
+    looked_with: set[str] = set()
+    for b in plan["batches"]:
+        for cid in b["candidates"]:
+            attempts[cid] += 1
+            if b.get("with"):
+                looked_with.add(cid)
+
+    retry: list[str] = []
+    needs: dict[str, list[str]] = defaultdict(list)
+    unresolved: list[dict[str, Any]] = []
+    for b in plan["batches"]:
+        if b["id"] not in escalated_batches:
+            continue
+        for cid in b["candidates"]:
+            if cid in verdicts or cid in retry:
+                continue
+            if attempts[cid] < 2:
+                retry.append(cid)
+            elif not any(u["id"] == cid for u in unresolved):
+                unresolved.append(
+                    {
+                        "id": cid,
+                        "verdict": "unresolved",
+                        "reason": "adjudicator reply malformed twice",
+                    }
+                )
+    for cid, v in verdicts.items():
+        if v["verdict"] != "need":
+            continue
+        path = str(v.get("need", "")).strip().removeprefix("./")
+        if cid in looked_with:
+            unresolved.append(
+                {
+                    "id": cid,
+                    "verdict": "unresolved",
+                    "reason": f"still needs {path} after a second look: {v.get('reason', '')}",
+                }
+            )
+        elif not exists(path):
+            unresolved.append(
+                {
+                    "id": cid,
+                    "verdict": "unresolved",
+                    "reason": f"asked for {path}, which does not exist: {v.get('reason', '')}",
+                }
+            )
+        else:
+            needs[path].append(cid)
+    return retry, dict(needs), unresolved
+
+
 def cmd_plan(pass_name: str) -> int:
     plan = load_plan(pass_name)
     planned = {cid for b in plan["batches"] for cid in b["candidates"]}
     cands = candidates_for(pass_name)
     by_id = {c["id"]: c for c in cands}
+    prefix = {"calib": "K", "primary": "P", "second": "S"}[pass_name]
 
+    retry: list[str] = []
+    needs: dict[str, list[str]] = {}
+    unresolved: list[dict[str, Any]] = []
     if pass_name == "second":
         pool = _second_opinion_pool(by_id)
     else:
-        pool = [
-            c for c in cands if c["id"] not in planned and c["id"] not in _settled_ids(pass_name)
-        ]
+        latest = outcome(
+            [r for r in read_jsonl(verdicts_file(pass_name)) if r.get("pass") == pass_name]
+        )
+        escalated = {e["batch"] for e in read_jsonl(ESCALATED) if e.get("pass") == pass_name}
+        retry, needs, unresolved = select_followups(
+            plan, latest, escalated, lambda p: (REPO / p).is_file()
+        )
+        pool = [c for c in cands if c["id"] not in planned and c["id"] not in latest]
+        pool += [by_id[cid] for cid in retry if cid in by_id]
+        for row in unresolved:
+            row.update(batch=None, **{"pass": pass_name})
 
     # Stale claims are settled here, deterministically, and never reach a model.
     stale: list[dict[str, Any]] = []
@@ -387,17 +475,25 @@ def cmd_plan(pass_name: str) -> int:
         else:
             live.append(c)
 
-    prefix = {"calib": "K", "primary": "P", "second": "S"}[pass_name]
     new = build_batches(live, prefix, start=len(plan["batches"]) + 1)
+    for path in sorted(needs):
+        group = [by_id[cid] for cid in needs[path] if cid in by_id]
+        extra = build_batches(group, prefix, start=len(plan["batches"]) + len(new) + 1)
+        for b in extra:
+            b["with"] = path
+        new += extra
     plan["batches"].extend(new)
     save_plan(pass_name, plan)
-    append_jsonl(verdicts_file(pass_name), stale)
+    append_jsonl(verdicts_file(pass_name), stale + unresolved)
     print(
         json.dumps(
             {
                 "pass": pass_name,
                 "new_batches": len(new),
                 "candidates": len(live),
+                "retried": len(retry),
+                "need_second_looks": sum(len(v) for v in needs.values()),
+                "unresolved": len(unresolved),
                 "stale": len(stale),
                 "batches_total": len(plan["batches"]),
             }
@@ -446,6 +542,22 @@ def cmd_jobs(pass_name: str) -> int:
     return 0
 
 
+def _with_block(path: str | None, pass_name: str) -> list[str]:
+    """The file an earlier look asked for, for a candidate's second look."""
+    if not path:
+        return []
+    src = source_lines(src_root(pass_name), path) or source_lines(REPO, path) or []
+    return [
+        "--- SECOND LOOK ---",
+        f"An earlier adjudicator could not decide these candidates without {path}.",
+        "It is included below. Answer `need` again only if a DIFFERENT file is required.",
+        "",
+        f"--- ADDITIONAL FILE: {path} ---",
+        "\n".join(f"{i:>6}  {line}" for i, line in enumerate(src, 1)),
+        "",
+    ]
+
+
 def cmd_packet(batch_id: str, pass_name: str) -> int:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from dispatch import context_block
@@ -487,6 +599,7 @@ def cmd_packet(batch_id: str, pass_name: str) -> int:
                 "--- SOURCE ---",
                 "\n".join(f"{i:>6}  {line}" for i, line in enumerate(src, 1)),
                 "",
+                *_with_block(batch.get("with"), pass_name),
                 f"--- CANDIDATES ({len(shown)}) ---",
                 "\n".join(json.dumps(s) for s in shown),
             ]
@@ -544,6 +657,7 @@ def calib_score() -> dict[str, Any]:
                 "judged": len(judged),
                 "confirmed": judged.count("confirmed"),
                 "kept": "confirmed" in judged,
+                "verdicts": dict(Counter(judged)),
             }
         )
     unjudged = sum(1 for c in cands if c not in verdicts)
@@ -582,6 +696,8 @@ def resolve() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             ledger[cid] = to_ledger_row(cands[cid], v, disputed)
         elif v["verdict"] == "rejected" and s is not None and s["verdict"] == "confirmed":
             ledger[cid] = to_ledger_row(cands[cid], s, disputed=True)
+        elif v["verdict"] == "unresolved":
+            ledger[cid] = to_ledger_row(cands[cid], v, disputed=False, unresolved=True)
 
     for cid, v in first.items():
         if v["verdict"] == "duplicate" and v.get("duplicate_of") in ledger:
@@ -612,7 +728,7 @@ def cmd_stats() -> int:
                 "need": by_verdict.get("need", 0),
                 "unaccounted": unaccounted,
                 "ledger_rows": len(ledger),
-                "ledger_disputed": sum(1 for r in ledger if r["state"] == "disputed"),
+                "ledger_by_state": dict(Counter(r["state"] for r in ledger)),
                 "second_opinion": agree,
                 "calibration": {k: v for k, v in calib_score().items() if k != "table"},
             },
