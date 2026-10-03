@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # One dispatch: render a packet, send it to a cold reader, save the raw reply.
 #
-#   run_dispatch.sh <unit-id> <lens> <out-dir> [src-root]
+#   run_dispatch.sh <unit-id> <lens> <out-dir> [src-root|-] [renderer]
+#
+# The renderer is a script in this directory answering `packet <a> <b>`; it defaults
+# to dispatch.py (a phase-1 reader packet). Adjudication passes adjudicate.py, whose
+# <a> <b> are a batch id and a pass name. Everything below -- the breaker, the
+# self-describing failure artifact, the neutral directory -- is shared, because it is
+# the part that was learned by getting it wrong and must not be relearned per stage.
 #
 # Exit codes:
 #   0   reply saved (or already present)
@@ -37,7 +43,8 @@
 # wander stops being a reader of the file it was handed.
 set -u
 
-UNIT="$1"; LENS="$2"; OUTDIR="$3"; SRC_ROOT="${4:-}"
+UNIT="$1"; LENS="$2"; OUTDIR="$3"; SRC_ROOT="${4:-}"; RENDER="${5:-dispatch.py}"
+[ "$SRC_ROOT" = "-" ] && SRC_ROOT=""
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 NEUTRAL="$(mktemp -d)"
 trap 'rm -rf "$NEUTRAL"' EXIT
@@ -79,12 +86,12 @@ fail() {
 [ -s "$OUT" ] && exit 0
 
 if [ -n "$SRC_ROOT" ]; then
-  PI_AUDIT_SRC_ROOT="$SRC_ROOT" "$REPO/.venv/bin/python" \
-    "$REPO/.remediation/scripts/dispatch.py" packet "$UNIT" "$LENS" > "$NEUTRAL/packet.txt" ||
+  PI_AUDIT_SRC_ROOT="$SRC_ROOT" PI_CALIB_ROOT="$SRC_ROOT" "$REPO/.venv/bin/python" \
+    "$REPO/.remediation/scripts/$RENDER" packet "$UNIT" "$LENS" > "$NEUTRAL/packet.txt" ||
     fail "packet render failed"
 else
   "$REPO/.venv/bin/python" \
-    "$REPO/.remediation/scripts/dispatch.py" packet "$UNIT" "$LENS" > "$NEUTRAL/packet.txt" ||
+    "$REPO/.remediation/scripts/$RENDER" packet "$UNIT" "$LENS" > "$NEUTRAL/packet.txt" ||
     fail "packet render failed"
 fi
 

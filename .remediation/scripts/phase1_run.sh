@@ -15,11 +15,22 @@
 # One pass. If it stops early, restart it: run_dispatch.sh skips any dispatch that
 # already has a reply, so a restart costs only what is genuinely missing. Replies are
 # ingested by phase1_ingest.py, which is what advances plan.json.
+#
+# PI_AUDIT_STAGE selects what is dispatched: `phase1` (default) for reader packets, or
+# an adjudication pass -- `calib`, `primary`, `second` -- whose job list and reply
+# directory come from adjudicate.py. One runner, so every stage inherits the breaker
+# and the failure reporting that phase 1 paid to learn.
 set -u
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
-OUTDIR="$REPO/.remediation/phase1-out"
+STAGE="${PI_AUDIT_STAGE:-phase1}"
 PARALLEL="${PI_AUDIT_PARALLEL:-4}"
+if [ "$STAGE" = "phase1" ]; then
+  OUTDIR="$REPO/.remediation/phase1-out"
+else
+  OUTDIR="$("$REPO/.venv/bin/python" "$REPO/.remediation/scripts/adjudicate.py" outdir "$STAGE")" ||
+    exit 2
+fi
 
 cd "$REPO" || exit 1
 mkdir -p "$OUTDIR"
@@ -36,6 +47,10 @@ find "$OUTDIR" -name '*.failed' -delete
 JOBS="$(mktemp)"
 trap 'rm -f "$JOBS"' EXIT
 
+if [ "$STAGE" != "phase1" ]; then
+  "$REPO/.venv/bin/python" "$REPO/.remediation/scripts/adjudicate.py" jobs "$STAGE" > "$JOBS" ||
+    exit 2
+else
 OUTDIR="$OUTDIR" "$REPO/.venv/bin/python" - > "$JOBS" <<'PY'
 import json
 import os
@@ -47,6 +62,7 @@ for unit in plan["units"]:
     for lens in unit["lenses_pending"]:
         print(unit["id"], lens, outdir)
 PY
+fi
 
 TOTAL=$(wc -l < "$JOBS" | tr -d ' ')
 if [ "$TOTAL" -eq 0 ]; then
@@ -58,14 +74,14 @@ fi
 # line for the whole run; the timestamps it was supposed to write never existed.
 stamp() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
-echo "$(stamp) phase 1 start: $TOTAL dispatches, parallelism $PARALLEL" >> "$OUTDIR/run.log"
+echo "$(stamp) $STAGE start: $TOTAL dispatches, parallelism $PARALLEL" >> "$OUTDIR/run.log"
 
 caffeinate -i xargs -P "$PARALLEL" -L 1 "$REPO/.remediation/scripts/run_dispatch.sh" \
   < "$JOBS" >> "$OUTDIR/run.log" 2>&1
 
 DONE=$(find "$OUTDIR" -name '*.json' ! -name '*.failed' | wc -l | tr -d ' ')
 FAILED=$(find "$OUTDIR" -name '*.failed' | wc -l | tr -d ' ')
-echo "$(stamp) phase 1 replies: $DONE, failures this pass: $FAILED" >> "$OUTDIR/run.log"
+echo "$(stamp) $STAGE replies: $DONE, failures this pass: $FAILED" >> "$OUTDIR/run.log"
 
 # A stopped run is not a finished one, and the difference has to survive being read
 # quickly. The calibration scorer refuses to grade a partial run for the same reason:

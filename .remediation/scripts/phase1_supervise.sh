@@ -19,7 +19,14 @@
 set -u
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
-OUTDIR="$REPO/.remediation/phase1-out"
+STAGE="${PI_AUDIT_STAGE:-phase1}"
+export PI_AUDIT_STAGE="$STAGE"
+if [ "$STAGE" = "phase1" ]; then
+  OUTDIR="$REPO/.remediation/phase1-out"
+else
+  OUTDIR="$("$REPO/.venv/bin/python" "$REPO/.remediation/scripts/adjudicate.py" outdir "$STAGE")" ||
+    exit 2
+fi
 INTERVAL="${PI_AUDIT_RETRY_INTERVAL:-1800}"
 MAX_PASSES="${PI_AUDIT_MAX_PASSES:-60}"
 
@@ -30,6 +37,13 @@ stamp() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 # advanced by ingestion, so a pair already answered but not yet ingested must not be
 # counted as outstanding -- otherwise this never terminates.
 outstanding() {
+  if [ "$STAGE" != "phase1" ]; then
+    # Batches not yet ingested, minus those whose reply is already on disk.
+    "$REPO/.venv/bin/python" "$REPO/.remediation/scripts/adjudicate.py" jobs "$STAGE" |
+      while read -r id pass dir _; do [ -s "$dir/$id.$pass.json" ] || echo x; done |
+      wc -l | tr -d ' '
+    return
+  fi
   OUTDIR="$OUTDIR" "$REPO/.venv/bin/python" - <<'PY'
 import json
 import os
@@ -51,7 +65,7 @@ pass_no=0
 while [ "$pass_no" -lt "$MAX_PASSES" ]; do
   left="$(outstanding)"
   if [ "$left" -eq 0 ]; then
-    echo "$(stamp) supervisor: nothing outstanding -- phase 1 dispatch complete"
+    echo "$(stamp) supervisor: nothing outstanding -- $STAGE dispatch complete"
     exit 0
   fi
 

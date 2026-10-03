@@ -172,8 +172,12 @@ class Ledger:
         return len(self.reverse.get(path, []))
 
     def add(self, **kw: Any) -> None:
-        basis = f"{kw.get('source')}|{kw.get('file')}|{kw.get('line')}|{kw.get('class')}"
-        kw["id"] = "T-" + hashlib.sha256(basis.encode()).hexdigest()[:10]
+        # A model finding arrives with its own id, derived from the candidate it was
+        # promoted from: two different claims about the same line and class are two
+        # findings, which a source|file|line|class hash would merge into one.
+        if "id" not in kw:
+            basis = f"{kw.get('source')}|{kw.get('file')}|{kw.get('line')}|{kw.get('class')}"
+            kw["id"] = "T-" + hashlib.sha256(basis.encode()).hexdigest()[:10]
         kw.setdefault("unit_id", None)
         kw.setdefault("lens", "tool")
         kw.setdefault("confidence", "certain")
@@ -423,6 +427,21 @@ def load_observed(led: Ledger) -> int:
     return n
 
 
+def load_adjudicated(led: Ledger) -> int:
+    """Phase-1 candidates that adjudication confirmed, or that its two passes disputed.
+
+    `adjudicate.resolve()` owns the decision; this only loads its result, so the rule
+    for what enters the ledger is written once. Rejections stay in
+    `adjudicated.jsonl` with their reasons and never become ledger rows.
+    """
+    from adjudicate import resolve
+
+    rows, _ = resolve()
+    for row in rows:
+        led.add(**row)
+    return len(rows)
+
+
 def main() -> None:
     graph = json.loads((REPO / ".remediation" / "graph.json").read_text(encoding="utf-8"))
     led = Ledger(graph.get("reverse_edges", {}))
@@ -434,6 +453,7 @@ def main() -> None:
     secrets_n = load_detect_secrets(led)
     npm_n = load_npm_audit(led)
     observed_n = load_observed(led)
+    adjudicated_n = load_adjudicated(led)
 
     led.write()
 
@@ -446,6 +466,7 @@ def main() -> None:
     print(f"detect-secrets  promoted={secrets_n:5d}  (confidence=candidate)")
     print(f"npm audit       promoted={npm_n:5d}  (state=deferred, website descoped)")
     print(f"observed        promoted={observed_n:5d}  (found by hand, not by a tool)")
+    print(f"adjudicated     promoted={adjudicated_n:5d}  (phase-1 candidates, confirmed)")
     print(f"\nledger rows: {len(led.rows)} -> {OUT.relative_to(REPO)}")
 
     by_sev: dict[str, int] = {}

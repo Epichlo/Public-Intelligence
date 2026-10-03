@@ -71,10 +71,14 @@ def escalate(unit_id: str, lens: str, reason: str, raw: str) -> int:
     return 1
 
 
-def record_reply(unit_id: str, lens: str, raw: str, plan: dict[str, Any] | None = None) -> int:
-    """Validate one reply and append its candidates. Returns rows written, or -1.
+def rows_from_reply(
+    unit_id: str, lens: str, raw: str, plan: dict[str, Any] | None = None
+) -> list[dict[str, Any]] | str:
+    """Validate one reply and build its candidate rows, writing nothing.
 
-    -1 means the reply was escalated rather than recorded.
+    Returns the rows, or a string naming why the reply cannot be recorded. Kept apart
+    from the append so adjudication calibration builds its rows through exactly this
+    code -- a second copy of the row shape is how a field goes missing in one of them.
     """
     raw = raw.strip()
     # Readers are told to emit bare JSON, but a fenced block is the most common
@@ -85,23 +89,20 @@ def record_reply(unit_id: str, lens: str, raw: str, plan: dict[str, Any] | None 
     try:
         payload: Any = json.loads(raw)
     except json.JSONDecodeError as exc:
-        escalate(unit_id, lens, f"unparseable JSON: {exc}", raw)
-        return -1
+        return f"unparseable JSON: {exc}"
 
     if isinstance(payload, dict) and "need" in payload:
-        escalate(unit_id, lens, f"reader requested {payload['need']!r}", raw)
-        return -1
+        return f"reader requested {payload['need']!r}"
     if not isinstance(payload, dict) or not isinstance(payload.get("candidates"), list):
-        escalate(unit_id, lens, "no 'candidates' list in reply", raw)
-        return -1
+        return "no 'candidates' list in reply"
 
     path = unit_path(unit_id, plan)
-    written = 0
-    with CANDIDATES.open("a", encoding="utf-8") as fh:
-        for cand in payload["candidates"][:MAX_CANDIDATES]:
-            if not isinstance(cand, dict):
-                continue
-            row = {
+    rows: list[dict[str, Any]] = []
+    for cand in payload["candidates"][:MAX_CANDIDATES]:
+        if not isinstance(cand, dict):
+            continue
+        rows.append(
+            {
                 "unit_id": unit_id,
                 "lens": lens,
                 "path": path,
@@ -114,9 +115,30 @@ def record_reply(unit_id: str, lens: str, raw: str, plan: dict[str, Any] | None 
                 "confidence": cand.get("confidence"),
                 "state": "unadjudicated",
             }
-            fh.write(json.dumps(row) + "\n")
-            written += 1
-    return written
+        )
+    return rows
+
+
+def record_reply(
+    unit_id: str,
+    lens: str,
+    raw: str,
+    plan: dict[str, Any] | None = None,
+    extra: dict[str, Any] | None = None,
+) -> int:
+    """Validate one reply and append its candidates. Returns rows written, or -1.
+
+    -1 means the reply was escalated rather than recorded. `extra` is merged into each
+    row -- how a follow-up dispatch marks its candidates as such.
+    """
+    rows = rows_from_reply(unit_id, lens, raw, plan)
+    if isinstance(rows, str):
+        escalate(unit_id, lens, rows, raw.strip())
+        return -1
+    with CANDIDATES.open("a", encoding="utf-8") as fh:
+        for row in rows:
+            fh.write(json.dumps(dict(row, **(extra or {}))) + "\n")
+    return len(rows)
 
 
 def main(argv: list[str]) -> int:
