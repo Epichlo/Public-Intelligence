@@ -37,7 +37,7 @@ def adj() -> ModuleType:
 
 
 def _cand(line: int, claim: str = "x is None here", lens: str = "contract") -> dict:
-    row = {
+    return {
         "unit_id": "U-0001",
         "lens": lens,
         "path": "pkg/mod.py",
@@ -49,7 +49,6 @@ def _cand(line: int, claim: str = "x is None here", lens: str = "contract") -> d
         "confidence": "high",
         "state": "unadjudicated",
     }
-    return row
 
 
 def test_candidate_id_is_stable_and_content_derived(adj: ModuleType) -> None:
@@ -130,7 +129,7 @@ def test_well_formed_reply_parses_including_fenced(adj: ModuleType) -> None:
 def test_batches_group_by_file_and_cap_size(adj: ModuleType) -> None:
     rows = [dict(_cand(i), id=f"C-{i:03d}") for i in range(1, 46)]
     other = dict(_cand(5), path="pkg/other.py", id="C-x")
-    batches = adj.build_batches(rows + [other], "P", max_n=20)
+    batches = adj.build_batches([*rows, other], "P", max_n=20)
     assert [len(b["candidates"]) for b in batches] == [20, 20, 5, 1]
     assert {b["path"] for b in batches[:3]} == {"pkg/mod.py"}
     assert batches[0]["id"] == "P-0001"
