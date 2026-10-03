@@ -2,14 +2,18 @@
 
 ## State
 
-Phase 0 complete. Phase 1 calibrated and running.
+Phase 0 complete. **Phase 1 dispatch complete 2026-10-03**: all 4,167 dispatches
+answered and ingested, all 560 units and 69,933 contract lines read. 11,665
+candidates in `candidates.jsonl`, none adjudicated. 21 escalations queued, every one
+the `need` form (a reader asking for a neighbouring file), none malformed.
+Next is "Still to do" below, starting with adjudication.
 
 - Inventory: 653 files. Tier-0 (tool-derived) findings in `ledger.jsonl`: 920 rows.
 - Read contract: 69,933 lines across **560 units**, 552 of them whole files.
 - **Calibration: PASS — 20/20 against a threshold of 18**, scored 2026-09-20.
   See `calibration.md`, including the chance baseline that makes the number mean
   something. Phase 1 was gated on this and is now unblocked.
-- Phase 1 dispatches: 4,167 planned. Run `dispatch.py stats` for the live count.
+- Phase 1 dispatches: 4,167 planned, 4,167 done. `dispatch.py stats` confirms.
 
 ## How phase 1 runs
 

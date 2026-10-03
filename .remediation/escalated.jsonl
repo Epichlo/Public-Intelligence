@@ -18,3 +18,4 @@
 {"unit_id": "U-0475", "lens": "contract", "reason": "reader requested 'packages/scheduler/src/scheduler/core/rate_limiter.py'", "raw": "{\"need\":\"packages/scheduler/src/scheduler/core/rate_limiter.py\"}"}
 {"unit_id": "U-0478", "lens": "contract", "reason": "reader requested 'packages/scheduler/src/scheduler/registry/node_registry.py'", "raw": "{\"need\":\"packages/scheduler/src/scheduler/registry/node_registry.py\"}"}
 {"unit_id": "U-0543", "lens": "contract", "reason": "reader requested 'scripts/economics.py'", "raw": "{\"need\":\"scripts/economics.py\"}"}
+{"unit_id": "U-0558", "lens": "contract", "reason": "reader requested 'scripts/generate_status.py'", "raw": "{\"need\":\"scripts/generate_status.py\"}"}
