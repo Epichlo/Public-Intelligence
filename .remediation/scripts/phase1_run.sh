@@ -24,11 +24,14 @@ set -u
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 STAGE="${PI_AUDIT_STAGE:-phase1}"
+# Which script owns a non-phase1 stage's job list and reply directory.
+STAGE_SCRIPT="adjudicate.py"
+[ "$STAGE" = "followup" ] && STAGE_SCRIPT="followup.py"
 PARALLEL="${PI_AUDIT_PARALLEL:-4}"
 if [ "$STAGE" = "phase1" ]; then
   OUTDIR="$REPO/.remediation/phase1-out"
 else
-  OUTDIR="$("$REPO/.venv/bin/python" "$REPO/.remediation/scripts/adjudicate.py" outdir "$STAGE")" ||
+  OUTDIR="$("$REPO/.venv/bin/python" "$REPO/.remediation/scripts/$STAGE_SCRIPT" outdir "$STAGE")" ||
     exit 2
 fi
 
@@ -48,7 +51,7 @@ JOBS="$(mktemp)"
 trap 'rm -f "$JOBS"' EXIT
 
 if [ "$STAGE" != "phase1" ]; then
-  "$REPO/.venv/bin/python" "$REPO/.remediation/scripts/adjudicate.py" jobs "$STAGE" > "$JOBS" ||
+  "$REPO/.venv/bin/python" "$REPO/.remediation/scripts/$STAGE_SCRIPT" jobs "$STAGE" > "$JOBS" ||
     exit 2
 else
 OUTDIR="$OUTDIR" "$REPO/.venv/bin/python" - > "$JOBS" <<'PY'

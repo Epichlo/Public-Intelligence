@@ -20,11 +20,14 @@ set -u
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 STAGE="${PI_AUDIT_STAGE:-phase1}"
+# Which script owns a non-phase1 stage's job list and reply directory.
+STAGE_SCRIPT="adjudicate.py"
+[ "$STAGE" = "followup" ] && STAGE_SCRIPT="followup.py"
 export PI_AUDIT_STAGE="$STAGE"
 if [ "$STAGE" = "phase1" ]; then
   OUTDIR="$REPO/.remediation/phase1-out"
 else
-  OUTDIR="$("$REPO/.venv/bin/python" "$REPO/.remediation/scripts/adjudicate.py" outdir "$STAGE")" ||
+  OUTDIR="$("$REPO/.venv/bin/python" "$REPO/.remediation/scripts/$STAGE_SCRIPT" outdir "$STAGE")" ||
     exit 2
 fi
 INTERVAL="${PI_AUDIT_RETRY_INTERVAL:-1800}"
@@ -39,7 +42,7 @@ stamp() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 outstanding() {
   if [ "$STAGE" != "phase1" ]; then
     # Batches not yet ingested, minus those whose reply is already on disk.
-    "$REPO/.venv/bin/python" "$REPO/.remediation/scripts/adjudicate.py" jobs "$STAGE" |
+    "$REPO/.venv/bin/python" "$REPO/.remediation/scripts/$STAGE_SCRIPT" jobs "$STAGE" |
       while read -r id pass dir _; do [ -s "$dir/$id.$pass.json" ] || echo x; done |
       wc -l | tr -d ' '
     return

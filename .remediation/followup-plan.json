@@ -1,0 +1,348 @@
+{
+ "seed": 20261004,
+ "entries": [
+  {
+   "unit": "U-0205",
+   "lens": "dead",
+   "kind": "need",
+   "with": ".claude/hooks/require-proof-stop.py"
+  },
+  {
+   "unit": "U-0256",
+   "lens": "correctness",
+   "kind": "need",
+   "with": "experimental/node/local_boundary.py"
+  },
+  {
+   "unit": "U-0257",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/node/src/node/models/sharding.py"
+  },
+  {
+   "unit": "U-0257",
+   "lens": "correctness",
+   "kind": "need",
+   "with": "packages/node/src/node/models/sharding.py"
+  },
+  {
+   "unit": "U-0261",
+   "lens": "contract",
+   "kind": "need",
+   "with": "experimental/node/kv_cache.py"
+  },
+  {
+   "unit": "U-0270",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/scheduler/src/scheduler/models/pipeline.py"
+  },
+  {
+   "unit": "U-0270",
+   "lens": "failure",
+   "kind": "need",
+   "with": "packages/scheduler/src/scheduler/models/pipeline.py"
+  },
+  {
+   "unit": "U-0308",
+   "lens": "config",
+   "kind": "need",
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "unit": "U-0308",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "unit": "U-0355",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/node/src/node/models/__init__.py"
+  },
+  {
+   "unit": "U-0369",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/node/src/node/core/runtime.py"
+  },
+  {
+   "unit": "U-0394",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+  },
+  {
+   "unit": "U-0400",
+   "lens": "config",
+   "kind": "need",
+   "with": "packages/scheduler/src/scheduler/api/auth.py"
+  },
+  {
+   "unit": "U-0446",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "unit": "U-0452",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/scheduler/src/scheduler/core/credit_ledger.py"
+  },
+  {
+   "unit": "U-0466",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/scheduler/src/scheduler/models/heartbeat.py"
+  },
+  {
+   "unit": "U-0467",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/scheduler/src/scheduler/models/node.py"
+  },
+  {
+   "unit": "U-0475",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/scheduler/src/scheduler/core/rate_limiter.py"
+  },
+  {
+   "unit": "U-0478",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+  },
+  {
+   "unit": "U-0543",
+   "lens": "contract",
+   "kind": "need",
+   "with": "scripts/economics.py"
+  },
+  {
+   "unit": "U-0558",
+   "lens": "contract",
+   "kind": "need",
+   "with": "scripts/generate_status.py"
+  },
+  {
+   "unit": "U-0008",
+   "lens": "security",
+   "kind": "resample",
+   "group": 0
+  },
+  {
+   "unit": "U-0003",
+   "lens": "contract",
+   "kind": "resample",
+   "group": 0
+  },
+  {
+   "unit": "U-0041",
+   "lens": "config",
+   "kind": "resample",
+   "group": 0
+  },
+  {
+   "unit": "U-0082",
+   "lens": "correctness",
+   "kind": "resample",
+   "group": 1
+  },
+  {
+   "unit": "U-0090",
+   "lens": "security",
+   "kind": "resample",
+   "group": 1
+  },
+  {
+   "unit": "U-0079",
+   "lens": "dead",
+   "kind": "resample",
+   "group": 1
+  },
+  {
+   "unit": "U-0132",
+   "lens": "test_integrity",
+   "kind": "resample",
+   "group": 2
+  },
+  {
+   "unit": "U-0110",
+   "lens": "dead",
+   "kind": "resample",
+   "group": 2
+  },
+  {
+   "unit": "U-0149",
+   "lens": "correctness",
+   "kind": "resample",
+   "group": 2
+  },
+  {
+   "unit": "U-0158",
+   "lens": "dead",
+   "kind": "resample",
+   "group": 3
+  },
+  {
+   "unit": "U-0176",
+   "lens": "config",
+   "kind": "resample",
+   "group": 3
+  },
+  {
+   "unit": "U-0159",
+   "lens": "config",
+   "kind": "resample",
+   "group": 3
+  },
+  {
+   "unit": "U-0235",
+   "lens": "contract",
+   "kind": "resample",
+   "group": 4
+  },
+  {
+   "unit": "U-0244",
+   "lens": "security",
+   "kind": "resample",
+   "group": 4
+  },
+  {
+   "unit": "U-0227",
+   "lens": "test_integrity",
+   "kind": "resample",
+   "group": 4
+  },
+  {
+   "unit": "U-0267",
+   "lens": "contract",
+   "kind": "resample",
+   "group": 5
+  },
+  {
+   "unit": "U-0267",
+   "lens": "correctness",
+   "kind": "resample",
+   "group": 5
+  },
+  {
+   "unit": "U-0256",
+   "lens": "failure",
+   "kind": "resample",
+   "group": 5
+  },
+  {
+   "unit": "U-0311",
+   "lens": "contract",
+   "kind": "resample",
+   "group": 6
+  },
+  {
+   "unit": "U-0307",
+   "lens": "security",
+   "kind": "resample",
+   "group": 6
+  },
+  {
+   "unit": "U-0311",
+   "lens": "failure",
+   "kind": "resample",
+   "group": 6
+  },
+  {
+   "unit": "U-0384",
+   "lens": "correctness",
+   "kind": "resample",
+   "group": 7
+  },
+  {
+   "unit": "U-0376",
+   "lens": "contract",
+   "kind": "resample",
+   "group": 7
+  },
+  {
+   "unit": "U-0371",
+   "lens": "state",
+   "kind": "resample",
+   "group": 7
+  },
+  {
+   "unit": "U-0417",
+   "lens": "security",
+   "kind": "resample",
+   "group": 8
+  },
+  {
+   "unit": "U-0423",
+   "lens": "test_integrity",
+   "kind": "resample",
+   "group": 8
+  },
+  {
+   "unit": "U-0408",
+   "lens": "test_integrity",
+   "kind": "resample",
+   "group": 8
+  },
+  {
+   "unit": "U-0466",
+   "lens": "dead",
+   "kind": "resample",
+   "group": 9
+  },
+  {
+   "unit": "U-0488",
+   "lens": "security",
+   "kind": "resample",
+   "group": 9
+  },
+  {
+   "unit": "U-0488",
+   "lens": "test_integrity",
+   "kind": "resample",
+   "group": 9
+  },
+  {
+   "unit": "U-0510",
+   "lens": "security",
+   "kind": "resample",
+   "group": 10
+  },
+  {
+   "unit": "U-0536",
+   "lens": "state",
+   "kind": "resample",
+   "group": 10
+  },
+  {
+   "unit": "U-0506",
+   "lens": "concurrency",
+   "kind": "resample",
+   "group": 10
+  },
+  {
+   "unit": "U-0555",
+   "lens": "security",
+   "kind": "resample",
+   "group": 11
+  },
+  {
+   "unit": "U-0556",
+   "lens": "concurrency",
+   "kind": "resample",
+   "group": 11
+  },
+  {
+   "unit": "U-0557",
+   "lens": "concurrency",
+   "kind": "resample",
+   "group": 11
+  }
+ ],
+ "groups": 12
+}

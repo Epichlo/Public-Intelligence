@@ -120,7 +120,7 @@ def context_block(path: str) -> str:
     )
 
 
-def cmd_packet(unit_id: str, lens: str) -> int:
+def cmd_packet(unit_id: str, lens: str, with_path: str | None = None) -> int:
     plan = load_plan()
     unit = next((u for u in plan["units"] if u["id"] == unit_id), None)
     if unit is None:
@@ -155,10 +155,27 @@ def cmd_packet(unit_id: str, lens: str) -> int:
                 "",
                 "--- SOURCE ---",
                 numbered,
+                *_requested_block(with_path),
             ]
         )
     )
     return 0
+
+
+def _requested_block(path: str | None) -> list[str]:
+    """A file the reader asked for with `need`, attached on its re-dispatch.
+
+    Empty when there is none, so every first-pass packet stays byte-identical --
+    a varying packet would cost prompt-cache hits across the whole run.
+    """
+    if not path:
+        return []
+    src = (REPO / path).read_text(encoding="utf-8", errors="replace").splitlines()
+    return [
+        "",
+        f"--- REQUESTED FILE: {path} (you asked for it; judge the file above) ---",
+        "\n".join(f"{i:>6}  {line}" for i, line in enumerate(src, 1)),
+    ]
 
 
 def cmd_done(unit_id: str, lens: str) -> int:

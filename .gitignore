@@ -67,3 +67,4 @@ scheduler-state.db-*
 .remediation/calibration-out/
 .remediation/phase1-out/
 .remediation/adjudication/*-out/
+.remediation/followup-out/
