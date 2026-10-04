@@ -69,6 +69,20 @@ class ReplyError(ValueError):
     """A reply that cannot be recorded as given. It is escalated, never patched."""
 
 
+class IncompleteReplyError(ReplyError):
+    """A well-formed reply that skipped some candidates.
+
+    The verdicts it DID give are real and are recorded; only the skipped candidates
+    go back for another look. Discarding answered verdicts protects nothing -- it
+    once turned one consistently skipped candidate into twenty unresolved ones.
+    """
+
+    def __init__(self, verdicts: list[dict[str, Any]], missing: list[str]) -> None:
+        super().__init__(f"no verdict for {', '.join(missing)}")
+        self.verdicts = verdicts
+        self.missing = missing
+
+
 # --- pure functions (tested in tests/test_audit_adjudication.py) ------------------
 
 
@@ -168,7 +182,12 @@ def parse_reply(raw: str, expected: list[str]) -> list[dict[str, Any]]:
 
     missing = [cid for cid in expected if cid not in seen]
     if missing:
-        raise ReplyError(f"no verdict for {', '.join(missing)}")
+        # A duplicate pointing at a skipped candidate has nothing to attach to.
+        if any(v.get("duplicate_of") in missing for v in seen.values()):
+            raise ReplyError(
+                f"duplicate_of points at a skipped candidate; no verdict for {missing}"
+            )
+        raise IncompleteReplyError([seen[c] for c in expected if c in seen], missing)
     return [seen[cid] for cid in expected]
 
 
@@ -187,6 +206,18 @@ def ingest_replies(
         raw = reply.read_text(encoding="utf-8")
         try:
             verdicts = parse_reply(raw, batch["candidates"])
+        except IncompleteReplyError as exc:
+            rows.extend(dict(v, batch=batch["id"], **{"pass": pass_name}) for v in exc.verdicts)
+            escalations.append(
+                {
+                    "batch": batch["id"],
+                    "pass": pass_name,
+                    "reason": str(exc),
+                    "missing": exc.missing,
+                    "raw": raw[:2000],
+                }
+            )
+            continue
         except ReplyError as exc:
             escalations.append(
                 {"batch": batch["id"], "pass": pass_name, "reason": str(exc), "raw": raw[:2000]}
@@ -376,53 +407,46 @@ def select_followups(
     `unresolved` is not a rejection. It enters the ledger, visible to Phase 2: a
     question the judge could not answer from what it was given is still open.
     """
-    attempts: Counter[str] = Counter()
-    looked_with: set[str] = set()
+    # Everything is decided from each candidate's LATEST batch, and from whether that
+    # batch actually produced its verdict. A batch that is planned but unanswered is
+    # pending work: treating "a second look was planned" as "a second look happened"
+    # once filed 103 calibration candidates as unresolved while 32 batches were still
+    # waiting on a session limit.
+    last: dict[str, dict[str, Any]] = {}
+    escalations: Counter[str] = Counter()
     for b in plan["batches"]:
         for cid in b["candidates"]:
-            attempts[cid] += 1
-            if b.get("with"):
-                looked_with.add(cid)
+            last[cid] = b
+            escalations[cid] += b["id"] in escalated_batches
 
     retry: list[str] = []
     needs: dict[str, list[str]] = defaultdict(list)
     unresolved: list[dict[str, Any]] = []
-    for b in plan["batches"]:
-        if b["id"] not in escalated_batches:
-            continue
-        for cid in b["candidates"]:
-            if cid in verdicts or cid in retry:
-                continue
-            if attempts[cid] < 2:
+
+    def settle(cid: str, reason: str) -> None:
+        unresolved.append({"id": cid, "verdict": "unresolved", "reason": reason})
+
+    for cid, b in last.items():
+        v = verdicts.get(cid)
+        answered = v is not None and v.get("batch") == b["id"]
+        if b["id"] in escalated_batches and not answered:
+            if escalations[cid] >= 2:
+                settle(cid, "adjudicator reply malformed twice")
+            elif b.get("with"):
+                needs[b["with"]].append(cid)
+            else:
                 retry.append(cid)
-            elif not any(u["id"] == cid for u in unresolved):
-                unresolved.append(
-                    {
-                        "id": cid,
-                        "verdict": "unresolved",
-                        "reason": "adjudicator reply malformed twice",
-                    }
-                )
-    for cid, v in verdicts.items():
+            continue
+        if not answered:
+            continue  # its latest batch has not answered yet
         if v["verdict"] != "need":
             continue
         path = str(v.get("need", "")).strip().removeprefix("./")
-        if cid in looked_with:
-            unresolved.append(
-                {
-                    "id": cid,
-                    "verdict": "unresolved",
-                    "reason": f"still needs {path} after a second look: {v.get('reason', '')}",
-                }
-            )
+        why = v.get("reason", "")
+        if b.get("with"):
+            settle(cid, f"still needs {path} after a second look with {b['with']}: {why}")
         elif not exists(path):
-            unresolved.append(
-                {
-                    "id": cid,
-                    "verdict": "unresolved",
-                    "reason": f"asked for {path}, which does not exist: {v.get('reason', '')}",
-                }
-            )
+            settle(cid, f"asked for {path}, which does not exist: {why}")
         else:
             needs[path].append(cid)
     return retry, dict(needs), unresolved

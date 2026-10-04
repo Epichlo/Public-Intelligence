@@ -2032,6 +2032,55 @@
     "C-50768cfdfd"
    ],
    "with": "tests/test_mesh_protocol_parity.py"
+  },
+  {
+   "id": "K-0117",
+   "path": "experimental/scheduler/consensus.py",
+   "candidates": [
+    "C-57f8efc375"
+   ],
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+  },
+  {
+   "id": "K-0118",
+   "path": "packages/node/tests/test_mesh_inference_server.py",
+   "candidates": [
+    "C-99a6f58ee5"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "K-0119",
+   "path": "packages/node/tests/test_mesh_inference_server.py",
+   "candidates": [
+    "C-8cf7d5815a",
+    "C-33b68e3d06"
+   ],
+   "with": "packages/node/src/node/clients/mesh_inference_server.py"
+  },
+  {
+   "id": "K-0120",
+   "path": "packages/node/tests/test_mesh_inference_server.py",
+   "candidates": [
+    "C-d59e03360d"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "K-0121",
+   "path": "packages/node/tests/test_mesh_inference_server.py",
+   "candidates": [
+    "C-2cec5c86fc"
+   ],
+   "with": "packages/node/src/node/core/mesh_protocol.py"
+  },
+  {
+   "id": "K-0122",
+   "path": "packages/node/tests/test_mesh_inference_server.py",
+   "candidates": [
+    "C-758bee695b"
+   ],
+   "with": "packages/node/src/node/models/__init__.py"
   }
  ]
 }

@@ -78,11 +78,13 @@ def _reply(verdicts: list[dict]) -> str:
     return json.dumps({"verdicts": verdicts})
 
 
-def test_reply_missing_a_candidate_is_rejected_whole(adj: ModuleType) -> None:
+def test_reply_missing_a_candidate_keeps_what_it_did_answer(adj: ModuleType) -> None:
     ids = ["C-a", "C-b"]
     raw = _reply([{"id": "C-a", "verdict": "confirmed", "severity": "high", "reason": "line 3"}])
-    with pytest.raises(adj.ReplyError, match="C-b"):
+    with pytest.raises(adj.IncompleteReplyError, match="C-b") as info:
         adj.parse_reply(raw, ids)
+    assert [v["id"] for v in info.value.verdicts] == ["C-a"]
+    assert info.value.missing == ["C-b"]
 
 
 def test_reply_naming_an_unknown_id_is_rejected(adj: ModuleType) -> None:
@@ -147,7 +149,7 @@ def test_ingest_is_idempotent(adj: ModuleType, tmp_path: Path) -> None:
     assert again == [] and esc2 == []
 
 
-def test_ingest_escalates_a_malformed_reply_without_recording(
+def test_ingest_records_given_verdicts_and_escalates_only_the_skipped(
     adj: ModuleType, tmp_path: Path
 ) -> None:
     plan = {"batches": [{"id": "P-0001", "path": "pkg/mod.py", "candidates": ["C-a", "C-b"]}]}
@@ -156,8 +158,22 @@ def test_ingest_escalates_a_malformed_reply_without_recording(
         encoding="utf-8",
     )
     rows, esc = adj.ingest_replies(tmp_path, plan, "primary", done_batches=set())
-    assert rows == []
-    assert len(esc) == 1 and esc[0]["batch"] == "P-0001"
+    assert [r["id"] for r in rows] == ["C-a"]
+    assert len(esc) == 1 and esc[0]["batch"] == "P-0001" and esc[0]["missing"] == ["C-b"]
+
+
+def test_ingest_escalates_a_confused_reply_whole(adj: ModuleType, tmp_path: Path) -> None:
+    plan = {"batches": [{"id": "P-0001", "path": "pkg/mod.py", "candidates": ["C-a"]}]}
+    (tmp_path / "P-0001.primary.json").write_text("not json", encoding="utf-8")
+    rows, esc = adj.ingest_replies(tmp_path, plan, "primary", done_batches=set())
+    assert rows == [] and len(esc) == 1
+
+
+def test_skipped_candidate_is_retried_and_answered_ones_are_not(adj: ModuleType) -> None:
+    plan = _plan_of({"id": "P-0001", "path": "a.py", "candidates": ["C-a", "C-b"]})
+    verdicts = {"C-a": {"id": "C-a", "verdict": "rejected", "reason": "line 2", "batch": "P-0001"}}
+    retry, needs, unresolved = adj.select_followups(plan, verdicts, {"P-0001"}, lambda p: True)
+    assert retry == ["C-b"] and not needs and not unresolved
 
 
 def test_ledger_row_carries_verdict_and_severity(adj: ModuleType) -> None:
@@ -186,14 +202,24 @@ def _plan_of(*batches: dict) -> dict:
 
 def test_need_gets_one_second_look_with_the_requested_file(adj: ModuleType) -> None:
     plan = _plan_of({"id": "P-0001", "path": "a.py", "candidates": ["C-a"]})
-    verdicts = {"C-a": {"id": "C-a", "verdict": "need", "need": "pkg/b.py", "reason": "r"}}
+    verdicts = {
+        "C-a": {
+            "id": "C-a",
+            "verdict": "need",
+            "need": "pkg/b.py",
+            "reason": "r",
+            "batch": "P-0001",
+        }
+    }
     retry, needs, unresolved = adj.select_followups(plan, verdicts, set(), lambda p: True)
     assert needs == {"pkg/b.py": ["C-a"]} and not retry and not unresolved
 
 
 def test_need_for_a_dotted_path_keeps_its_leading_dot(adj: ModuleType) -> None:
     plan = _plan_of({"id": "P-0001", "path": "a.py", "candidates": ["C-a"]})
-    verdicts = {"C-a": {"id": "C-a", "verdict": "need", "need": ".remediation/x.py"}}
+    verdicts = {
+        "C-a": {"id": "C-a", "verdict": "need", "need": ".remediation/x.py", "batch": "P-0001"}
+    }
     _, needs, _ = adj.select_followups(plan, verdicts, set(), lambda p: True)
     assert needs == {".remediation/x.py": ["C-a"]}
 
@@ -203,7 +229,16 @@ def test_second_need_is_unresolved_not_dropped(adj: ModuleType) -> None:
         {"id": "P-0001", "path": "a.py", "candidates": ["C-a"]},
         {"id": "P-0002", "path": "a.py", "candidates": ["C-a"], "with": "pkg/b.py"},
     )
-    verdicts = {"C-a": {"id": "C-a", "verdict": "need", "need": "pkg/c.py", "reason": "r"}}
+    # The second look itself (P-0002) answered `need` again.
+    verdicts = {
+        "C-a": {
+            "id": "C-a",
+            "verdict": "need",
+            "need": "pkg/c.py",
+            "reason": "r",
+            "batch": "P-0002",
+        }
+    }
     _, needs, unresolved = adj.select_followups(plan, verdicts, set(), lambda p: True)
     assert not needs and [u["id"] for u in unresolved] == ["C-a"]
     assert unresolved[0]["verdict"] == "unresolved"
@@ -211,7 +246,9 @@ def test_second_need_is_unresolved_not_dropped(adj: ModuleType) -> None:
 
 def test_need_for_a_missing_file_is_unresolved(adj: ModuleType) -> None:
     plan = _plan_of({"id": "P-0001", "path": "a.py", "candidates": ["C-a"]})
-    verdicts = {"C-a": {"id": "C-a", "verdict": "need", "need": "nope.py", "reason": "r"}}
+    verdicts = {
+        "C-a": {"id": "C-a", "verdict": "need", "need": "nope.py", "reason": "r", "batch": "P-0001"}
+    }
     _, needs, unresolved = adj.select_followups(plan, verdicts, set(), lambda p: False)
     assert not needs and unresolved[0]["verdict"] == "unresolved"
 
@@ -234,3 +271,25 @@ def test_unresolved_ledger_row_is_visible_with_its_own_state(adj: ModuleType) ->
     row = adj.to_ledger_row(cand, verdict, disputed=False, unresolved=True)
     assert row["state"] == "unresolved" and row["confidence"] == "unresolved"
     assert row["severity"] == "medium"
+
+
+def test_planned_but_unanswered_second_look_settles_nothing(adj: ModuleType) -> None:
+    # The need came from P-0001; its second look P-0002 is planned but has not been
+    # answered. That is pending work, not an unresolved candidate.
+    plan = _plan_of(
+        {"id": "P-0001", "path": "a.py", "candidates": ["C-a"]},
+        {"id": "P-0002", "path": "a.py", "candidates": ["C-a"], "with": "pkg/b.py"},
+    )
+    verdicts = {"C-a": {"id": "C-a", "verdict": "need", "need": "pkg/b.py", "batch": "P-0001"}}
+    retry, needs, unresolved = adj.select_followups(plan, verdicts, set(), lambda p: True)
+    assert not retry and not needs and not unresolved
+
+
+def test_escalated_second_look_is_retried_with_its_file(adj: ModuleType) -> None:
+    plan = _plan_of(
+        {"id": "P-0001", "path": "a.py", "candidates": ["C-a"]},
+        {"id": "P-0002", "path": "a.py", "candidates": ["C-a"], "with": "pkg/b.py"},
+    )
+    verdicts = {"C-a": {"id": "C-a", "verdict": "need", "need": "pkg/b.py", "batch": "P-0001"}}
+    retry, needs, unresolved = adj.select_followups(plan, verdicts, {"P-0002"}, lambda p: True)
+    assert needs == {"pkg/b.py": ["C-a"]} and not retry and not unresolved
