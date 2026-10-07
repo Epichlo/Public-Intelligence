@@ -16564,6 +16564,642 @@
     "C-e9e308efe9",
     "C-8fd94f4093"
    ]
+  },
+  {
+   "id": "P-0818",
+   "path": ".agents/challenger_1/DISPATCH.md",
+   "candidates": [
+    "C-1af0289887",
+    "C-eecf02a940",
+    "C-07ff8a21da"
+   ]
+  },
+  {
+   "id": "P-0819",
+   "path": ".agents/explorer_survey_2/BRIEFING.md",
+   "candidates": [
+    "C-134589343b",
+    "C-d72d13089f",
+    "C-d1d8e45085"
+   ]
+  },
+  {
+   "id": "P-0820",
+   "path": ".agents/explorer_survey_3/survey_report.md",
+   "candidates": [
+    "C-fea53c430a"
+   ]
+  },
+  {
+   "id": "P-0821",
+   "path": ".agents/m1_challenger_1/test_empirical_m1.py",
+   "candidates": [
+    "C-df6bd12df6"
+   ]
+  },
+  {
+   "id": "P-0822",
+   "path": ".agents/m1_worker_remediation/BRIEFING.md",
+   "candidates": [
+    "C-5286692bfb",
+    "C-2b4278c6e6",
+    "C-360f1cccea"
+   ]
+  },
+  {
+   "id": "P-0823",
+   "path": ".agents/m2_worker/DISPATCH.md",
+   "candidates": [
+    "C-cad1ebaf94",
+    "C-67b6e3553b",
+    "C-d0e52a37ed",
+    "C-15f313e9af",
+    "C-1dab2b1d1c"
+   ]
+  },
+  {
+   "id": "P-0824",
+   "path": ".claude/rules/verification.md",
+   "candidates": [
+    "C-b35d80a85e",
+    "C-7723e7b96b",
+    "C-cc482572d0",
+    "C-30725dcd16",
+    "C-c7e7bba791",
+    "C-dc43805d7f"
+   ]
+  },
+  {
+   "id": "P-0825",
+   "path": "experimental/node/boundary_engine.py",
+   "candidates": [
+    "C-d416d9ee2a"
+   ]
+  },
+  {
+   "id": "P-0826",
+   "path": "experimental/node/kv_cache.py",
+   "candidates": [
+    "C-2ed4f68b67",
+    "C-934346751b",
+    "C-906bd9cadc",
+    "C-d9c7dc8b4a",
+    "C-7271944409",
+    "C-d802aeb679",
+    "C-d864746a4a",
+    "C-3516c7ecd6",
+    "C-c31812509e"
+   ]
+  },
+  {
+   "id": "P-0827",
+   "path": "experimental/node/tests/test_kv_cache_checkpointing.py",
+   "candidates": [
+    "C-5c7a8664f0"
+   ]
+  },
+  {
+   "id": "P-0828",
+   "path": "experimental/scheduler/kv_cache.py",
+   "candidates": [
+    "C-7b186cd969",
+    "C-3f106c5635",
+    "C-148b6fbbd7",
+    "C-ef14a00bdd",
+    "C-9155ab6bca",
+    "C-ad29778aea",
+    "C-14805cadd3",
+    "C-d14323c13e",
+    "C-cbf6413070"
+   ]
+  },
+  {
+   "id": "P-0829",
+   "path": "packages/node/src/node/api/auth.py",
+   "candidates": [
+    "C-5f94cf2a6b",
+    "C-7882c79704",
+    "C-6cc406f0ac",
+    "C-ec2aa39a41",
+    "C-7a922c4e90",
+    "C-8682b75c98",
+    "C-adac772778",
+    "C-9595cbfcd6"
+   ]
+  },
+  {
+   "id": "P-0830",
+   "path": "packages/node/tests/test_models.py",
+   "candidates": [
+    "C-9d3e82bb96",
+    "C-d4e76c667b",
+    "C-019ff04db5",
+    "C-291caa9667",
+    "C-8d9379af34",
+    "C-8a2e4794bc"
+   ]
+  },
+  {
+   "id": "P-0831",
+   "path": "packages/node/tests/test_worktree_manager.py",
+   "candidates": [
+    "C-d72aef1355",
+    "C-ea07ab64e6",
+    "C-b67d21e83f",
+    "C-6f3f8631d3"
+   ]
+  },
+  {
+   "id": "P-0832",
+   "path": "packages/scheduler/src/scheduler/api/heartbeat.py",
+   "candidates": [
+    "C-fb28157061",
+    "C-f077c1dd5e"
+   ]
+  },
+  {
+   "id": "P-0833",
+   "path": "packages/scheduler/src/scheduler/api/telemetry.py",
+   "candidates": [
+    "C-437a11ddc6",
+    "C-99e721ecc4",
+    "C-ec77437292"
+   ]
+  },
+  {
+   "id": "P-0834",
+   "path": "packages/scheduler/tests/test_batch_auth.py",
+   "candidates": [
+    "C-7c5edd5b69",
+    "C-2556a805c2",
+    "C-8d337cf171",
+    "C-25018f8b78",
+    "C-53c58e84f1"
+   ]
+  },
+  {
+   "id": "P-0835",
+   "path": "packages/scheduler/tests/test_cpu_host_contribution.py",
+   "candidates": [
+    "C-a0bc91c74b"
+   ]
+  },
+  {
+   "id": "P-0836",
+   "path": "packages/scheduler/tests/test_models/test_node.py",
+   "candidates": [
+    "C-a9311c4518",
+    "C-b0a9bee7e3"
+   ]
+  },
+  {
+   "id": "P-0837",
+   "path": "packages/scheduler/tests/test_rate_limiter_clock.py",
+   "candidates": [
+    "C-fe35fcf464",
+    "C-32cd88ec54",
+    "C-a73f8e0fbc",
+    "C-fc08d2a224"
+   ]
+  },
+  {
+   "id": "P-0838",
+   "path": "tests/test_economics.py",
+   "candidates": [
+    "C-bc6526918d",
+    "C-e27d96f630"
+   ]
+  },
+  {
+   "id": "P-0839",
+   "path": "tests/test_status_reports_ci_honestly.py",
+   "candidates": [
+    "C-2e43b67e4b",
+    "C-c0254c75a5",
+    "C-349d103b86"
+   ]
+  },
+  {
+   "id": "P-0840",
+   "path": ".agents/challenger_1/handoff.md",
+   "candidates": [
+    "C-f6a55ef9e7"
+   ],
+   "with": ".agents/challenger_1/extended_stress_harness.py"
+  },
+  {
+   "id": "P-0841",
+   "path": ".agents/challenger_1/handoff.md",
+   "candidates": [
+    "C-1059ab1410"
+   ],
+   "with": ".agents/challenger_1/stress_harness.py"
+  },
+  {
+   "id": "P-0842",
+   "path": ".agents/m1_challenger_2/handoff.md",
+   "candidates": [
+    "C-fa168b4266",
+    "C-e746815aab"
+   ],
+   "with": ".agents/m1_challenger_2/verify_m1.py"
+  },
+  {
+   "id": "P-0843",
+   "path": ".agents/m1_challenger_2/verify_m1.py",
+   "candidates": [
+    "C-4f5bb8477a",
+    "C-d2ec9b96d7"
+   ],
+   "with": "packages/scheduler/pyproject.toml"
+  },
+  {
+   "id": "P-0844",
+   "path": ".agents/challenger_1/extended_stress_harness.py",
+   "candidates": [
+    "C-d7fd62595f"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/rate_limiter.py"
+  },
+  {
+   "id": "P-0845",
+   "path": ".agents/challenger_1/stress_harness.py",
+   "candidates": [
+    "C-6fb731ad12",
+    "C-9bbdd604ad"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/rate_limiter.py"
+  },
+  {
+   "id": "P-0846",
+   "path": ".agents/m1_challenger_1/test_empirical_m1.py",
+   "candidates": [
+    "C-38050aa889"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/rate_limiter.py"
+  },
+  {
+   "id": "P-0847",
+   "path": ".agents/challenger_1/extended_stress_harness.py",
+   "candidates": [
+    "C-85b37632f2",
+    "C-3b78e64387",
+    "C-612aeddb7f",
+    "C-9e052951e7"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "P-0848",
+   "path": ".agents/challenger_1/stress_harness.py",
+   "candidates": [
+    "C-50d108357e",
+    "C-7b45a230ca",
+    "C-7437651ec8",
+    "C-e589496f02",
+    "C-63caa21456",
+    "C-4d936449c3",
+    "C-4f02861067",
+    "C-ed2c697628",
+    "C-ded795e86d"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "P-0849",
+   "path": ".agents/m1_challenger_1/test_empirical_m1.py",
+   "candidates": [
+    "C-c928e445d2",
+    "C-ca842660d1",
+    "C-77af2f691e",
+    "C-d406b35084",
+    "C-4b91d34f04",
+    "C-577527d48a",
+    "C-653fc0e86b",
+    "C-4912067fd2"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "P-0850",
+   "path": ".agents/m1_challenger_2/verify_m1.py",
+   "candidates": [
+    "C-80a9f5c82a",
+    "C-a5ade2b8d4",
+    "C-49472941ea",
+    "C-6e1128b432",
+    "C-56b8f23391"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "P-0851",
+   "path": ".agents/m1_challenger_1/test_empirical_m1.py",
+   "candidates": [
+    "C-215f2eca5f"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/node.py"
+  },
+  {
+   "id": "P-0852",
+   "path": ".agents/m1_challenger_2/verify_m1.py",
+   "candidates": [
+    "C-6b9101281c"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/node.py"
+  },
+  {
+   "id": "P-0853",
+   "path": ".agents/auditor_1/handoff.md",
+   "candidates": [
+    "C-f1b7f1c28d"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "P-0854",
+   "path": ".agents/challenger_2/handoff.md",
+   "candidates": [
+    "C-f77a7d7035",
+    "C-bc75e0c9b4"
+   ],
+   "with": "packages/node/src/node/api/control.py"
+  },
+  {
+   "id": "P-0855",
+   "path": ".agents/explorer_survey_1/handoff.md",
+   "candidates": [
+    "C-a514681517"
+   ],
+   "with": "packages/node/src/node/api/inference.py"
+  },
+  {
+   "id": "P-0856",
+   "path": ".agents/explorer_survey_3/survey_report.md",
+   "candidates": [
+    "C-e1a0430765",
+    "C-65014614da"
+   ],
+   "with": "packages/node/src/node/api/inference.py"
+  },
+  {
+   "id": "P-0857",
+   "path": ".agents/explorer_survey_3/survey_report.md",
+   "candidates": [
+    "C-5ffb64bfdf",
+    "C-af62ed72d6"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "P-0858",
+   "path": ".agents/explorer_survey_3/survey_report.md",
+   "candidates": [
+    "C-dd0a2e0f1a",
+    "C-056720adc8",
+    "C-f590a0027c"
+   ],
+   "with": "packages/node/src/node/core/runtime.py"
+  },
+  {
+   "id": "P-0859",
+   "path": ".agents/explorer_survey_1/survey_report.md",
+   "candidates": [
+    "C-54c06cc54e"
+   ],
+   "with": "packages/node/src/node/core/telemetry.py"
+  },
+  {
+   "id": "P-0860",
+   "path": ".agents/explorer_survey_3/survey_report.md",
+   "candidates": [
+    "C-6a4e5a02d4"
+   ],
+   "with": "packages/node/src/node/core/telemetry.py"
+  },
+  {
+   "id": "P-0861",
+   "path": ".agents/explorer_1/analysis.md",
+   "candidates": [
+    "C-aef2d24093"
+   ],
+   "with": "packages/node/src/node/models/sharding.py"
+  },
+  {
+   "id": "P-0862",
+   "path": ".agents/explorer_survey_3/survey_report.md",
+   "candidates": [
+    "C-2bc403205d"
+   ],
+   "with": "packages/node/src/node/telemetry/collector.py"
+  },
+  {
+   "id": "P-0863",
+   "path": ".agents/challenger_2/progress.md",
+   "candidates": [
+    "C-689e983d31"
+   ],
+   "with": "packages/node/tests/test_installer_launcher.py"
+  },
+  {
+   "id": "P-0864",
+   "path": ".agents/e2e_test_writer/handoff.md",
+   "candidates": [
+    "C-3df8a8db94"
+   ],
+   "with": "packages/node/tests/test_worktree_manager.py"
+  },
+  {
+   "id": "P-0865",
+   "path": ".agents/m1_reviewer_2/handoff.md",
+   "candidates": [
+    "C-a1ef77f549"
+   ],
+   "with": "packages/scheduler/pyproject.toml"
+  },
+  {
+   "id": "P-0866",
+   "path": ".agents/e2e_test_writer/changes.md",
+   "candidates": [
+    "C-a97af5d8f3"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/health.py"
+  },
+  {
+   "id": "P-0867",
+   "path": ".agents/explorer_survey_2/handoff.md",
+   "candidates": [
+    "C-d33abfaacb"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/ingress.py"
+  },
+  {
+   "id": "P-0868",
+   "path": ".agents/m1_auditor_1/handoff.md",
+   "candidates": [
+    "C-1bc2d5ce23"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/ingress.py"
+  },
+  {
+   "id": "P-0869",
+   "path": ".agents/explorer_survey_1/survey_report.md",
+   "candidates": [
+    "C-4b66835cde"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/nodes.py"
+  },
+  {
+   "id": "P-0870",
+   "path": ".agents/m1_auditor_1/handoff.md",
+   "candidates": [
+    "C-0bed386407",
+    "C-b90fcaec6f"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/openai.py"
+  },
+  {
+   "id": "P-0871",
+   "path": ".agents/m1_auditor_re-eval/handoff.md",
+   "candidates": [
+    "C-6eb1b4d678"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/openai.py"
+  },
+  {
+   "id": "P-0872",
+   "path": ".agents/m1_challenger_1/handoff.md",
+   "candidates": [
+    "C-401cc4bc0f"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/openai.py"
+  },
+  {
+   "id": "P-0873",
+   "path": ".agents/m1_reviewer_2/handoff.md",
+   "candidates": [
+    "C-0daea47ea5",
+    "C-180bf6a111"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/openai.py"
+  },
+  {
+   "id": "P-0874",
+   "path": ".agents/m1_auditor_1/handoff.md",
+   "candidates": [
+    "C-011d7cf4fd",
+    "C-8e0c17f27a"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/telemetry.py"
+  },
+  {
+   "id": "P-0875",
+   "path": ".agents/m1_auditor_re-eval/handoff.md",
+   "candidates": [
+    "C-e500fec580"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/telemetry.py"
+  },
+  {
+   "id": "P-0876",
+   "path": ".agents/m1_challenger_1/handoff.md",
+   "candidates": [
+    "C-3dc2c16bb4",
+    "C-b789e82716"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/telemetry.py"
+  },
+  {
+   "id": "P-0877",
+   "path": ".agents/m1_reviewer_2/handoff.md",
+   "candidates": [
+    "C-982379689c"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/telemetry.py"
+  },
+  {
+   "id": "P-0878",
+   "path": ".agents/explorer_survey_2/handoff.md",
+   "candidates": [
+    "C-db3cd5fd39"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/rate_limiter.py"
+  },
+  {
+   "id": "P-0879",
+   "path": ".agents/explorer_survey_2/survey_report.md",
+   "candidates": [
+    "C-962fd6b1b8"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/rate_limiter.py"
+  },
+  {
+   "id": "P-0880",
+   "path": ".agents/m1_auditor_1/handoff.md",
+   "candidates": [
+    "C-e3ca4ef499"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/rate_limiter.py"
+  },
+  {
+   "id": "P-0881",
+   "path": ".agents/explorer_survey_1/survey_report.md",
+   "candidates": [
+    "C-2450841c73",
+    "C-e410d2e8d7"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/zenoh_router.py"
+  },
+  {
+   "id": "P-0882",
+   "path": ".agents/m1_auditor_1/handoff.md",
+   "candidates": [
+    "C-72399b5de3"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "P-0883",
+   "path": ".agents/m1_auditor_re-eval/handoff.md",
+   "candidates": [
+    "C-d1ec1d5494"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "P-0884",
+   "path": ".agents/m1_reviewer_2/handoff.md",
+   "candidates": [
+    "C-cfab79784c",
+    "C-91f49822c2"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "P-0885",
+   "path": ".agents/explorer_survey_1/handoff.md",
+   "candidates": [
+    "C-6d4d049898"
+   ],
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+  },
+  {
+   "id": "P-0886",
+   "path": ".agents/explorer_survey_2/survey_report.md",
+   "candidates": [
+    "C-3e0893d13f"
+   ],
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+  },
+  {
+   "id": "P-0887",
+   "path": ".agents/m1_auditor_1/handoff.md",
+   "candidates": [
+    "C-284f9971cc",
+    "C-34805dfadc",
+    "C-e2e62b2e9f"
+   ],
+   "with": "packages/scheduler/tests/test_openai_gateway.py"
   }
  ]
 }

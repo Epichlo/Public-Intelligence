@@ -293,3 +293,26 @@ def test_escalated_second_look_is_retried_with_its_file(adj: ModuleType) -> None
     verdicts = {"C-a": {"id": "C-a", "verdict": "need", "need": "pkg/b.py", "batch": "P-0001"}}
     retry, needs, unresolved = adj.select_followups(plan, verdicts, {"P-0002"}, lambda p: True)
     assert needs == {"pkg/b.py": ["C-a"]} and not retry and not unresolved
+
+
+def test_need_for_a_pre_monorepo_path_resolves_to_its_new_home(adj: ModuleType) -> None:
+    # Historical docs still say Node/... and Scheduler/...; those files moved under
+    # packages/ on 2026-08-04. "Does not exist" would close a question about a file
+    # that does exist.
+    real = {"packages/node/src/node/core/transport.py", "packages/scheduler/pyproject.toml"}
+    assert adj.resolve_need_path("Node/src/node/core/transport.py", real.__contains__) == (
+        "packages/node/src/node/core/transport.py"
+    )
+    assert adj.resolve_need_path("./Scheduler/pyproject.toml", real.__contains__) == (
+        "packages/scheduler/pyproject.toml"
+    )
+    assert adj.resolve_need_path("Node/gone.py", real.__contains__) is None
+
+
+def test_select_followups_uses_the_resolved_path(adj: ModuleType) -> None:
+    plan = _plan_of({"id": "P-0001", "path": "a.py", "candidates": ["C-a"]})
+    verdicts = {"C-a": {"id": "C-a", "verdict": "need", "need": "Node/x.py", "batch": "P-0001"}}
+    _, needs, unresolved = adj.select_followups(
+        plan, verdicts, set(), {"packages/node/x.py"}.__contains__
+    )
+    assert needs == {"packages/node/x.py": ["C-a"]} and not unresolved

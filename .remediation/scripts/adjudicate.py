@@ -389,6 +389,26 @@ def _settled_ids(pass_name: str) -> set[str]:
     return {r["id"] for r in read_jsonl(verdicts_file(pass_name)) if r.get("pass") == pass_name}
 
 
+# Pre-monorepo prefixes. Historical docs in the tree still name files this way; the
+# three components moved under packages/ on 2026-08-04 (CLAUDE.md).
+LEGACY_PREFIXES = {
+    "Node/": "packages/node/",
+    "Scheduler/": "packages/scheduler/",
+    "website/": "packages/website/",
+}
+
+
+def resolve_need_path(path: str, exists: Any) -> str | None:
+    """The repository path a `need` request means, or None if there is no such file."""
+    path = path.strip().removeprefix("./")
+    if exists(path):
+        return path
+    for old, new in LEGACY_PREFIXES.items():
+        if path.startswith(old) and exists(new + path[len(old) :]):
+            return new + path[len(old) :]
+    return None
+
+
 def select_followups(
     plan: dict[str, Any],
     verdicts: dict[str, dict[str, Any]],
@@ -441,14 +461,15 @@ def select_followups(
             continue  # its latest batch has not answered yet
         if v["verdict"] != "need":
             continue
-        path = str(v.get("need", "")).strip().removeprefix("./")
+        asked = str(v.get("need", "")).strip().removeprefix("./")
         why = v.get("reason", "")
+        resolved = resolve_need_path(asked, exists)
         if b.get("with"):
-            settle(cid, f"still needs {path} after a second look with {b['with']}: {why}")
-        elif not exists(path):
-            settle(cid, f"asked for {path}, which does not exist: {why}")
+            settle(cid, f"still needs {asked} after a second look with {b['with']}: {why}")
+        elif resolved is None:
+            settle(cid, f"asked for {asked}, which does not exist: {why}")
         else:
-            needs[path].append(cid)
+            needs[resolved].append(cid)
     return retry, dict(needs), unresolved
 
 

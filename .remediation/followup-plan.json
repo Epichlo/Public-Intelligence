@@ -5,175 +5,204 @@
    "unit": "U-0205",
    "lens": "dead",
    "kind": "need",
-   "with": ".claude/hooks/require-proof-stop.py"
+   "with": ".claude/hooks/require-proof-stop.py",
+   "state": "recorded 6"
   },
   {
    "unit": "U-0256",
    "lens": "correctness",
    "kind": "need",
-   "with": "experimental/node/local_boundary.py"
+   "with": "experimental/node/local_boundary.py",
+   "state": "recorded 1"
   },
   {
    "unit": "U-0257",
    "lens": "contract",
    "kind": "need",
-   "with": "packages/node/src/node/models/sharding.py"
+   "with": "packages/node/src/node/models/sharding.py",
+   "state": "recorded 5"
   },
   {
    "unit": "U-0257",
    "lens": "correctness",
    "kind": "need",
-   "with": "packages/node/src/node/models/sharding.py"
+   "with": "packages/node/src/node/models/sharding.py",
+   "state": "recorded 4"
   },
   {
    "unit": "U-0261",
    "lens": "contract",
    "kind": "need",
-   "with": "experimental/node/kv_cache.py"
+   "with": "experimental/node/kv_cache.py",
+   "state": "recorded 1"
   },
   {
    "unit": "U-0270",
    "lens": "contract",
    "kind": "need",
-   "with": "packages/scheduler/src/scheduler/models/pipeline.py"
+   "with": "packages/scheduler/src/scheduler/models/pipeline.py",
+   "state": "recorded 6"
   },
   {
    "unit": "U-0270",
    "lens": "failure",
    "kind": "need",
-   "with": "packages/scheduler/src/scheduler/models/pipeline.py"
+   "with": "packages/scheduler/src/scheduler/models/pipeline.py",
+   "state": "recorded 3"
   },
   {
    "unit": "U-0308",
    "lens": "config",
    "kind": "need",
-   "with": "packages/node/src/node/core/configuration.py"
+   "with": "packages/node/src/node/core/configuration.py",
+   "state": "recorded 4"
   },
   {
    "unit": "U-0308",
    "lens": "contract",
    "kind": "need",
-   "with": "packages/node/src/node/core/configuration.py"
+   "with": "packages/node/src/node/core/configuration.py",
+   "state": "recorded 4"
   },
   {
    "unit": "U-0355",
    "lens": "contract",
    "kind": "need",
-   "with": "packages/node/src/node/models/__init__.py"
+   "with": "packages/node/src/node/models/__init__.py",
+   "state": "recorded 6"
   },
   {
    "unit": "U-0369",
    "lens": "contract",
    "kind": "need",
-   "with": "packages/node/src/node/core/runtime.py"
+   "with": "packages/node/src/node/core/runtime.py",
+   "state": "recorded 4"
   },
   {
    "unit": "U-0394",
    "lens": "contract",
    "kind": "need",
-   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "state": "recorded 2"
   },
   {
    "unit": "U-0400",
    "lens": "config",
    "kind": "need",
-   "with": "packages/scheduler/src/scheduler/api/auth.py"
+   "with": "packages/scheduler/src/scheduler/api/auth.py",
+   "state": "recorded 3"
   },
   {
    "unit": "U-0446",
    "lens": "contract",
    "kind": "need",
-   "with": "packages/scheduler/src/scheduler/main.py"
+   "with": "packages/scheduler/src/scheduler/main.py",
+   "state": "recorded 5"
   },
   {
    "unit": "U-0452",
    "lens": "contract",
    "kind": "need",
-   "with": "packages/scheduler/src/scheduler/core/credit_ledger.py"
+   "with": "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "state": "recorded 1"
   },
   {
    "unit": "U-0466",
    "lens": "contract",
    "kind": "need",
-   "with": "packages/scheduler/src/scheduler/models/heartbeat.py"
+   "with": "packages/scheduler/src/scheduler/models/heartbeat.py",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0467",
    "lens": "contract",
    "kind": "need",
-   "with": "packages/scheduler/src/scheduler/models/node.py"
+   "with": "packages/scheduler/src/scheduler/models/node.py",
+   "state": "recorded 2"
   },
   {
    "unit": "U-0475",
    "lens": "contract",
    "kind": "need",
-   "with": "packages/scheduler/src/scheduler/core/rate_limiter.py"
+   "with": "packages/scheduler/src/scheduler/core/rate_limiter.py",
+   "state": "recorded 4"
   },
   {
    "unit": "U-0478",
    "lens": "contract",
    "kind": "need",
-   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "state": "escalated"
   },
   {
    "unit": "U-0543",
    "lens": "contract",
    "kind": "need",
-   "with": "scripts/economics.py"
+   "with": "scripts/economics.py",
+   "state": "recorded 2"
   },
   {
    "unit": "U-0558",
    "lens": "contract",
    "kind": "need",
-   "with": "scripts/generate_status.py"
+   "with": "scripts/generate_status.py",
+   "state": "recorded 3"
   },
   {
    "unit": "U-0008",
    "lens": "security",
    "kind": "resample",
-   "group": 0
+   "group": 0,
+   "state": "recorded 3"
   },
   {
    "unit": "U-0003",
    "lens": "contract",
    "kind": "resample",
-   "group": 0
+   "group": 0,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0041",
    "lens": "config",
    "kind": "resample",
-   "group": 0
+   "group": 0,
+   "state": "recorded 3"
   },
   {
    "unit": "U-0082",
    "lens": "correctness",
    "kind": "resample",
-   "group": 1
+   "group": 1,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0090",
    "lens": "security",
    "kind": "resample",
-   "group": 1
+   "group": 1,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0079",
    "lens": "dead",
    "kind": "resample",
-   "group": 1
+   "group": 1,
+   "state": "recorded 3"
   },
   {
    "unit": "U-0132",
    "lens": "test_integrity",
    "kind": "resample",
-   "group": 2
+   "group": 2,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0110",
    "lens": "dead",
    "kind": "resample",
-   "group": 2
+   "group": 2,
+   "state": "recorded 5"
   },
   {
    "unit": "U-0149",
