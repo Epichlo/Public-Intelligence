@@ -398,6 +398,9 @@ LEGACY_PREFIXES = {
 }
 
 
+SOURCE_ROOTS = ("packages/scheduler/src/", "packages/node/src/", "packages/shared/src/")
+
+
 def resolve_need_path(path: str, exists: Any) -> str | None:
     """The repository path a `need` request means, or None if there is no such file."""
     path = path.strip().removeprefix("./")
@@ -406,6 +409,12 @@ def resolve_need_path(path: str, exists: Any) -> str | None:
     for old, new in LEGACY_PREFIXES.items():
         if path.startswith(old) and exists(new + path[len(old) :]):
             return new + path[len(old) :]
+    # Import-style paths, relative to a package's source root: `scheduler/core/x.py`.
+    # Never resolved by file name alone -- that maps node's config.py onto the
+    # scheduler's, and the wrong file is worse than an open question.
+    for root in SOURCE_ROOTS:
+        if exists(root + path.removeprefix("src/")):
+            return root + path.removeprefix("src/")
     return None
 
 

@@ -316,3 +316,17 @@ def test_select_followups_uses_the_resolved_path(adj: ModuleType) -> None:
         plan, verdicts, set(), {"packages/node/x.py"}.__contains__
     )
     assert needs == {"packages/node/x.py": ["C-a"]} and not unresolved
+
+
+def test_need_relative_to_a_package_source_root_resolves(adj: ModuleType) -> None:
+    real = {"packages/scheduler/src/scheduler/core/invites.py"}
+    assert adj.resolve_need_path("scheduler/core/invites.py", real.__contains__) == (
+        "packages/scheduler/src/scheduler/core/invites.py"
+    )
+
+
+def test_need_is_never_resolved_by_file_name_alone(adj: ModuleType) -> None:
+    # Node/src/node/config.py does not exist; the scheduler's config.py is a different
+    # file. Handing the judge the wrong file is worse than leaving the question open.
+    real = {"packages/scheduler/src/scheduler/core/config.py"}
+    assert adj.resolve_need_path("Node/src/node/config.py", real.__contains__) is None

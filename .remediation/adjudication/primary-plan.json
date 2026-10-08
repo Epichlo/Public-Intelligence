@@ -17463,6 +17463,1484 @@
     "C-34b96d3cd7"
    ],
    "with": "packages/scheduler/tests/test_openai_gateway.py"
+  },
+  {
+   "id": "P-0919",
+   "path": ".agents/reviewer_1/handoff.md",
+   "candidates": [
+    "C-a6d37e3730"
+   ]
+  },
+  {
+   "id": "P-0920",
+   "path": ".claude/rules/verification.md",
+   "candidates": [
+    "C-9e3defabd8"
+   ]
+  },
+  {
+   "id": "P-0921",
+   "path": "PROJECT.md",
+   "candidates": [
+    "C-88d95b6634"
+   ]
+  },
+  {
+   "id": "P-0922",
+   "path": "experimental/node/transport.py",
+   "candidates": [
+    "C-1847ccc74e"
+   ]
+  },
+  {
+   "id": "P-0923",
+   "path": ".agents/reviewer_1/BRIEFING.md",
+   "candidates": [
+    "C-cb54d6cf7b",
+    "C-90432ac3d0",
+    "C-0887c1d173",
+    "C-46817da9ba"
+   ],
+   "with": ".agents/reviewer_1/handoff.md"
+  },
+  {
+   "id": "P-0924",
+   "path": ".agents/victory_auditor_phase4_5/progress.md",
+   "candidates": [
+    "C-d21bb250fd"
+   ],
+   "with": ".agents/victory_auditor_phase4_5/audit_report.md"
+  },
+  {
+   "id": "P-0925",
+   "path": ".claude/agents/implementer.md",
+   "candidates": [
+    "C-7edddaf0dd"
+   ],
+   "with": ".claude/agents/independent-verifier.md"
+  },
+  {
+   "id": "P-0926",
+   "path": ".claude/rules/verification.md",
+   "candidates": [
+    "C-7cf1da3ed7",
+    "C-8640aec1e2"
+   ],
+   "with": ".claude/agents/independent-verifier.md"
+  },
+  {
+   "id": "P-0927",
+   "path": ".claude/settings.json",
+   "candidates": [
+    "C-3134a92995"
+   ],
+   "with": ".claude/hooks/block-protected-paths.py"
+  },
+  {
+   "id": "P-0928",
+   "path": "CLAUDE.md",
+   "candidates": [
+    "C-b6ae5f5563"
+   ],
+   "with": ".claude/hooks/block-protected-paths.py"
+  },
+  {
+   "id": "P-0929",
+   "path": ".claude/hooks/sessionstart-context.py",
+   "candidates": [
+    "C-2e571aef7e"
+   ],
+   "with": ".claude/hooks/require-proof-stop.py"
+  },
+  {
+   "id": "P-0930",
+   "path": ".claude/rules/verification.md",
+   "candidates": [
+    "C-6788908aec",
+    "C-5bd9112de0"
+   ],
+   "with": ".claude/hooks/require-proof-stop.py"
+  },
+  {
+   "id": "P-0931",
+   "path": "CLAUDE.md",
+   "candidates": [
+    "C-d7bcaed3d4"
+   ],
+   "with": ".claude/hooks/require-proof-stop.py"
+  },
+  {
+   "id": "P-0932",
+   "path": ".claude/agents/implementer.md",
+   "candidates": [
+    "C-9582e2be20"
+   ],
+   "with": ".claude/settings.json"
+  },
+  {
+   "id": "P-0933",
+   "path": ".claude/hooks/block-protected-paths.py",
+   "candidates": [
+    "C-bbb1097cd7"
+   ],
+   "with": ".claude/settings.json"
+  },
+  {
+   "id": "P-0934",
+   "path": ".claude/rules/verification.md",
+   "candidates": [
+    "C-54c2b5e639"
+   ],
+   "with": ".claude/settings.json"
+  },
+  {
+   "id": "P-0935",
+   "path": ".agents/worker_doc_sync/changes.md",
+   "candidates": [
+    "C-bfe1a4cf37"
+   ],
+   "with": ".gitignore"
+  },
+  {
+   "id": "P-0936",
+   "path": ".claude/hooks/require-proof-stop.py",
+   "candidates": [
+    "C-e8d57e2599"
+   ],
+   "with": ".gitignore"
+  },
+  {
+   "id": "P-0937",
+   "path": ".claude/hooks/sessionstart-context.py",
+   "candidates": [
+    "C-9809523227"
+   ],
+   "with": ".gitignore"
+  },
+  {
+   "id": "P-0938",
+   "path": "AGENTS.md",
+   "candidates": [
+    "C-7c7a89b8b7"
+   ],
+   "with": ".gitignore"
+  },
+  {
+   "id": "P-0939",
+   "path": ".agents/worker_doc_sync/changes.md",
+   "candidates": [
+    "C-1753260b8c"
+   ],
+   "with": "AGENTS.md"
+  },
+  {
+   "id": "P-0940",
+   "path": "docs/decisions/D7-second-pair-of-eyes.md",
+   "candidates": [
+    "C-f1cf516669"
+   ],
+   "with": "CONTRIBUTING.md"
+  },
+  {
+   "id": "P-0941",
+   "path": "docs/PREMISES.md",
+   "candidates": [
+    "C-aeb4b1bfad"
+   ],
+   "with": "README.md"
+  },
+  {
+   "id": "P-0942",
+   "path": "docs/decisions/D3-terms-and-liability.md",
+   "candidates": [
+    "C-db80b9a08a"
+   ],
+   "with": "ROADMAP.md"
+  },
+  {
+   "id": "P-0943",
+   "path": ".claude/rules/security.md",
+   "candidates": [
+    "C-936c09ae3d"
+   ],
+   "with": "VERIFY.md"
+  },
+  {
+   "id": "P-0944",
+   "path": ".claude/skills/test-first/SKILL.md",
+   "candidates": [
+    "C-5420d06a58"
+   ],
+   "with": "VERIFY.md"
+  },
+  {
+   "id": "P-0945",
+   "path": ".claude/skills/verify-before-done/SKILL.md",
+   "candidates": [
+    "C-06b2cf6acf",
+    "C-4df8a7a594",
+    "C-5506e20ecc"
+   ],
+   "with": "VERIFY.md"
+  },
+  {
+   "id": "P-0946",
+   "path": "CLAUDE.md",
+   "candidates": [
+    "C-7fc9ba18b4"
+   ],
+   "with": "VERIFY.md"
+  },
+  {
+   "id": "P-0947",
+   "path": "docs/decisions/D7-second-pair-of-eyes.md",
+   "candidates": [
+    "C-5ade517730",
+    "C-f2a68e8b39"
+   ],
+   "with": "VERIFY.md"
+  },
+  {
+   "id": "P-0948",
+   "path": ".github/workflows/ci.yml",
+   "candidates": [
+    "C-0e0d7ae607",
+    "C-6ff7691761",
+    "C-df62202a95",
+    "C-05f0ae7167",
+    "C-59ad274c06",
+    "C-a36c9f3d2d"
+   ],
+   "with": "docker-compose.test.yml"
+  },
+  {
+   "id": "P-0949",
+   "path": "docs/review/model-review-2026-08-23.md",
+   "candidates": [
+    "C-64e8589aea"
+   ],
+   "with": "docker-compose.test.yml"
+  },
+  {
+   "id": "P-0950",
+   "path": "docs/decisions/D3-terms-and-liability.md",
+   "candidates": [
+    "C-a92ebedf87",
+    "C-4389d26cb4"
+   ],
+   "with": "docs/OPERATING.md"
+  },
+  {
+   "id": "P-0951",
+   "path": "docs/decisions/D7-second-pair-of-eyes.md",
+   "candidates": [
+    "C-bc9668b920"
+   ],
+   "with": "docs/PREMISES.md"
+  },
+  {
+   "id": "P-0952",
+   "path": "docs/decisions/D7-second-pair-of-eyes.md",
+   "candidates": [
+    "C-a197e16412"
+   ],
+   "with": "docs/decisions/D1-execution-integrity.md"
+  },
+  {
+   "id": "P-0953",
+   "path": "docs/decisions/D7-second-pair-of-eyes.md",
+   "candidates": [
+    "C-42e9334184"
+   ],
+   "with": "docs/decisions/D2-economics.md"
+  },
+  {
+   "id": "P-0954",
+   "path": "docs/decisions/D7-second-pair-of-eyes.md",
+   "candidates": [
+    "C-e2a9ff0251"
+   ],
+   "with": "docs/decisions/D3-terms-and-liability.md"
+  },
+  {
+   "id": "P-0955",
+   "path": "docs/decisions/D1-execution-integrity.md",
+   "candidates": [
+    "C-de9ae3f4c9"
+   ],
+   "with": "docs/decisions/D4-sybil-resistance.md"
+  },
+  {
+   "id": "P-0956",
+   "path": "docs/decisions/README.md",
+   "candidates": [
+    "C-74e0b2515b"
+   ],
+   "with": "docs/decisions/D4-sybil-resistance.md"
+  },
+  {
+   "id": "P-0957",
+   "path": "docs/decisions/README.md",
+   "candidates": [
+    "C-658cb23cfb"
+   ],
+   "with": "docs/decisions/D5-decentralisation-claim.md"
+  },
+  {
+   "id": "P-0958",
+   "path": "docs/decisions/README.md",
+   "candidates": [
+    "C-5d997f02e1",
+    "C-da342f9d0f"
+   ],
+   "with": "docs/decisions/D6-is-there-a-network.md"
+  },
+  {
+   "id": "P-0959",
+   "path": "experimental/node/local_boundary.py",
+   "candidates": [
+    "C-7ee3f22771"
+   ],
+   "with": "experimental/node/boundary_engine.py"
+  },
+  {
+   "id": "P-0960",
+   "path": "experimental/node/tests/test_kv_cache_checkpointing.py",
+   "candidates": [
+    "C-6563806147"
+   ],
+   "with": "experimental/node/kv_cache.py"
+  },
+  {
+   "id": "P-0961",
+   "path": "experimental/node/tests/test_local_boundary.py",
+   "candidates": [
+    "C-46779ea2fc",
+    "C-1808a745af"
+   ],
+   "with": "experimental/node/local_boundary.py"
+  },
+  {
+   "id": "P-0962",
+   "path": "experimental/node/tests/test_local_boundary_challenger.py",
+   "candidates": [
+    "C-2289d7a9d2"
+   ],
+   "with": "experimental/node/local_boundary.py"
+  },
+  {
+   "id": "P-0963",
+   "path": "experimental/node/tests/test_speculative_fp8.py",
+   "candidates": [
+    "C-9840588027"
+   ],
+   "with": "experimental/node/local_boundary.py"
+  },
+  {
+   "id": "P-0964",
+   "path": "experimental/node/tests/test_transport.py",
+   "candidates": [
+    "C-e826c75079",
+    "C-1ee716302a",
+    "C-094db772c5",
+    "C-f4e82ceed9",
+    "C-9a554fa85a",
+    "C-a9364ecb33",
+    "C-f6c8ccd622"
+   ],
+   "with": "experimental/node/transport.py"
+  },
+  {
+   "id": "P-0965",
+   "path": "experimental/scheduler/tests/test_local_boundary_boundary_engine.py",
+   "candidates": [
+    "C-a1201c8ac1"
+   ],
+   "with": "experimental/scheduler/boundary_engine.py"
+  },
+  {
+   "id": "P-0966",
+   "path": "experimental/scheduler/tests/test_consensus.py",
+   "candidates": [
+    "C-4010a6fc54",
+    "C-4418ab1b2a",
+    "C-9a12daf2a4",
+    "C-be191f06da",
+    "C-f49ce158e9",
+    "C-4e35c91865",
+    "C-c96c4fd09b",
+    "C-a11cc2286d",
+    "C-c2a766d5ec"
+   ],
+   "with": "experimental/scheduler/consensus.py"
+  },
+  {
+   "id": "P-0967",
+   "path": "experimental/scheduler/tests/test_kv_cache_checkpointing.py",
+   "candidates": [
+    "C-1848b0c414",
+    "C-d92b748d4b",
+    "C-92261f2e44"
+   ],
+   "with": "experimental/scheduler/kv_cache.py"
+  },
+  {
+   "id": "P-0968",
+   "path": "experimental/scheduler/boundary_engine.py",
+   "candidates": [
+    "C-47de79d074"
+   ],
+   "with": "experimental/scheduler/local_boundary.py"
+  },
+  {
+   "id": "P-0969",
+   "path": "experimental/scheduler/tests/test_local_boundary_boundary_engine.py",
+   "candidates": [
+    "C-918aee86d1"
+   ],
+   "with": "experimental/scheduler/local_boundary.py"
+  },
+  {
+   "id": "P-0970",
+   "path": "experimental/scheduler/tests/test_speculative_fp8.py",
+   "candidates": [
+    "C-dca7be9f06",
+    "C-df8ab18031"
+   ],
+   "with": "experimental/scheduler/local_boundary.py"
+  },
+  {
+   "id": "P-0971",
+   "path": "experimental/scheduler/quantization.py",
+   "candidates": [
+    "C-f060748f50"
+   ],
+   "with": "experimental/scheduler/tests/test_speculative_fp8.py"
+  },
+  {
+   "id": "P-0972",
+   "path": "experimental/scheduler/transport.py",
+   "candidates": [
+    "C-341a26844e",
+    "C-8de4ace64b"
+   ],
+   "with": "experimental/scheduler/tests/test_transport.py"
+  },
+  {
+   "id": "P-0973",
+   "path": "experimental/scheduler/tests/test_transport.py",
+   "candidates": [
+    "C-f43ca8f569",
+    "C-c81536e54e",
+    "C-26a293d7e3",
+    "C-a7229ea5e9",
+    "C-83c5efe084",
+    "C-30175f818d",
+    "C-0783f96999",
+    "C-77b50b183e"
+   ],
+   "with": "experimental/scheduler/transport.py"
+  },
+  {
+   "id": "P-0974",
+   "path": ".agents/victory_auditor_phase4_5/audit_report.md",
+   "candidates": [
+    "C-6cc6ec6368"
+   ],
+   "with": "install.sh"
+  },
+  {
+   "id": "P-0975",
+   "path": ".agents/worker_doc_sync/changes.md",
+   "candidates": [
+    "C-c3e0022235"
+   ],
+   "with": "install.sh"
+  },
+  {
+   "id": "P-0976",
+   "path": ".agents/worker_m4/changes.md",
+   "candidates": [
+    "C-8b29b5e426",
+    "C-1c9fc020d4",
+    "C-2d5adcd320",
+    "C-43e36ce0b7"
+   ],
+   "with": "install.sh"
+  },
+  {
+   "id": "P-0977",
+   "path": ".agents/worker_m4/handoff.md",
+   "candidates": [
+    "C-bacfb6fbd2"
+   ],
+   "with": "install.sh"
+  },
+  {
+   "id": "P-0978",
+   "path": ".gitignore",
+   "candidates": [
+    "C-5872a2155f"
+   ],
+   "with": "install.sh"
+  },
+  {
+   "id": "P-0979",
+   "path": "PROJECT.md",
+   "candidates": [
+    "C-4027b68d52"
+   ],
+   "with": "install.sh"
+  },
+  {
+   "id": "P-0980",
+   "path": "README.md",
+   "candidates": [
+    "C-b3d9cd8033"
+   ],
+   "with": "install.sh"
+  },
+  {
+   "id": "P-0981",
+   "path": ".agents/worker_doc_sync/changes.md",
+   "candidates": [
+    "C-4ffcbdbdce"
+   ],
+   "with": "packages/node/docs/STATUS.md"
+  },
+  {
+   "id": "P-0982",
+   "path": ".agents/victory_auditor_phase4_5/audit_report.md",
+   "candidates": [
+    "C-fae7041c2c"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "P-0983",
+   "path": ".agents/worker_m4/changes.md",
+   "candidates": [
+    "C-aea462946a"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "P-0984",
+   "path": ".agents/worker_m4/handoff.md",
+   "candidates": [
+    "C-bf3eeaec6b",
+    "C-964ca908be"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "P-0985",
+   "path": ".claude/skills/test-first/SKILL.md",
+   "candidates": [
+    "C-e12cb6b97c"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "P-0986",
+   "path": "README.md",
+   "candidates": [
+    "C-ef4a17543c"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "P-0987",
+   "path": ".agents/orchestrator_phase4_5/SCOPE.md",
+   "candidates": [
+    "C-b2a95ed20d"
+   ],
+   "with": "packages/node/src/node/api/control.py"
+  },
+  {
+   "id": "P-0988",
+   "path": ".agents/reviewer_2/handoff.md",
+   "candidates": [
+    "C-ac99299e90",
+    "C-5216ff6988"
+   ],
+   "with": "packages/node/src/node/api/control.py"
+  },
+  {
+   "id": "P-0989",
+   "path": ".agents/victory_auditor_phase4_5/audit_report.md",
+   "candidates": [
+    "C-994d8cd312"
+   ],
+   "with": "packages/node/src/node/api/control.py"
+  },
+  {
+   "id": "P-0990",
+   "path": "AGENTS.md",
+   "candidates": [
+    "C-095cd0b9c3"
+   ],
+   "with": "packages/node/src/node/api/control.py"
+  },
+  {
+   "id": "P-0991",
+   "path": "PROJECT.md",
+   "candidates": [
+    "C-789ecde74e",
+    "C-3d53c04301"
+   ],
+   "with": "packages/node/src/node/api/control.py"
+  },
+  {
+   "id": "P-0992",
+   "path": "AGENTS.md",
+   "candidates": [
+    "C-0deb342dc3"
+   ],
+   "with": "packages/node/src/node/core/runtime.py"
+  },
+  {
+   "id": "P-0993",
+   "path": "AGENTS.md",
+   "candidates": [
+    "C-85dc627f7a",
+    "C-436a371598"
+   ],
+   "with": "packages/node/src/node/core/telemetry.py"
+  },
+  {
+   "id": "P-0994",
+   "path": ".agents/worker_m4/changes.md",
+   "candidates": [
+    "C-51fc5410de",
+    "C-04044f28e5",
+    "C-0aed20ab4d",
+    "C-c926178a87"
+   ],
+   "with": "packages/node/src/node/main.py"
+  },
+  {
+   "id": "P-0995",
+   "path": ".agents/worker_m4/handoff.md",
+   "candidates": [
+    "C-1fa506ba34",
+    "C-8354ba5a44"
+   ],
+   "with": "packages/node/src/node/main.py"
+  },
+  {
+   "id": "P-0996",
+   "path": ".agents/orchestrator_phase4_6/PROJECT.md",
+   "candidates": [
+    "C-0cc085aa72"
+   ],
+   "with": "packages/node/src/node/models/sharding.py"
+  },
+  {
+   "id": "P-0997",
+   "path": ".agents/worker_m1/BRIEFING.md",
+   "candidates": [
+    "C-0749600d1b",
+    "C-eafb9701f7"
+   ],
+   "with": "packages/node/src/node/models/sharding.py"
+  },
+  {
+   "id": "P-0998",
+   "path": "experimental/node/kv_cache.py",
+   "candidates": [
+    "C-f087702bf6",
+    "C-2ebc9fefdc",
+    "C-ce235800cf"
+   ],
+   "with": "packages/node/src/node/models/sharding.py"
+  },
+  {
+   "id": "P-0999",
+   "path": "experimental/node/local_boundary.py",
+   "candidates": [
+    "C-426bb15c2b",
+    "C-18e7858a73"
+   ],
+   "with": "packages/node/src/node/models/sharding.py"
+  },
+  {
+   "id": "P-1000",
+   "path": "experimental/node/tests/test_kv_cache_checkpointing.py",
+   "candidates": [
+    "C-354465347a"
+   ],
+   "with": "packages/node/src/node/models/sharding.py"
+  },
+  {
+   "id": "P-1001",
+   "path": "experimental/node/tests/test_local_boundary.py",
+   "candidates": [
+    "C-07806ce6d4",
+    "C-ab5f97463e",
+    "C-46d14414cf"
+   ],
+   "with": "packages/node/src/node/models/sharding.py"
+  },
+  {
+   "id": "P-1002",
+   "path": "experimental/node/tests/test_local_boundary_challenger.py",
+   "candidates": [
+    "C-b56e2dc23c",
+    "C-314c399486",
+    "C-68d3b7023d",
+    "C-12bc481c88"
+   ],
+   "with": "packages/node/src/node/models/sharding.py"
+  },
+  {
+   "id": "P-1003",
+   "path": "experimental/node/tests/test_speculative_fp8.py",
+   "candidates": [
+    "C-5a0c2f44ac"
+   ],
+   "with": "packages/node/src/node/models/sharding.py"
+  },
+  {
+   "id": "P-1004",
+   "path": "experimental/node/transport.py",
+   "candidates": [
+    "C-02d3f15cdd",
+    "C-3ae30a735e"
+   ],
+   "with": "packages/node/src/node/models/sharding.py"
+  },
+  {
+   "id": "P-1005",
+   "path": "CLAUDE.md",
+   "candidates": [
+    "C-9147722035"
+   ],
+   "with": "packages/node/src/node/runtime.py"
+  },
+  {
+   "id": "P-1006",
+   "path": ".agents/worker_m4/changes.md",
+   "candidates": [
+    "C-7250d05231",
+    "C-5b66469950"
+   ],
+   "with": "packages/node/tests/test_installer_launcher.py"
+  },
+  {
+   "id": "P-1007",
+   "path": ".agents/worker_m4/changes.md",
+   "candidates": [
+    "C-62a837d0ea"
+   ],
+   "with": "packages/node/tests/test_main.py"
+  },
+  {
+   "id": "P-1008",
+   "path": ".agents/worker_m4/handoff.md",
+   "candidates": [
+    "C-da5826d885"
+   ],
+   "with": "packages/node/tests/test_main.py"
+  },
+  {
+   "id": "P-1009",
+   "path": ".agents/victory_auditor_phase4_5/audit_report.md",
+   "candidates": [
+    "C-bf8bd3555e"
+   ],
+   "with": "packages/node/tests/test_worktree_manager.py"
+  },
+  {
+   "id": "P-1010",
+   "path": "AGENTS.md",
+   "candidates": [
+    "C-0947d816ad"
+   ],
+   "with": "packages/node/tests/test_worktree_manager.py"
+  },
+  {
+   "id": "P-1011",
+   "path": ".agents/worker_doc_sync/changes.md",
+   "candidates": [
+    "C-57273e9afb"
+   ],
+   "with": "packages/scheduler/docs/STATUS.md"
+  },
+  {
+   "id": "P-1012",
+   "path": "AGENTS.md",
+   "candidates": [
+    "C-c7f4682063"
+   ],
+   "with": "packages/scheduler/pyproject.toml"
+  },
+  {
+   "id": "P-1013",
+   "path": "docs/review/model-review-2026-08-23.md",
+   "candidates": [
+    "C-3f1d7cf270"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/auth.py"
+  },
+  {
+   "id": "P-1014",
+   "path": ".agents/orchestrator_phase4_5/SCOPE.md",
+   "candidates": [
+    "C-dd1327bd32"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/openai.py"
+  },
+  {
+   "id": "P-1015",
+   "path": ".agents/orchestrator_phase4_5/handoff.md",
+   "candidates": [
+    "C-d8be099340",
+    "C-9008287b2d"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/openai.py"
+  },
+  {
+   "id": "P-1016",
+   "path": ".agents/victory_auditor_phase4_5/audit_report.md",
+   "candidates": [
+    "C-747b8557e0"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/openai.py"
+  },
+  {
+   "id": "P-1017",
+   "path": ".agents/worker_m3/DISPATCH.md",
+   "candidates": [
+    "C-8293d5f114",
+    "C-bfb0052331"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/openai.py"
+  },
+  {
+   "id": "P-1018",
+   "path": ".agents/worker_m3/handoff.md",
+   "candidates": [
+    "C-948d55242e"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/openai.py"
+  },
+  {
+   "id": "P-1019",
+   "path": "PROJECT.md",
+   "candidates": [
+    "C-95a27ec883"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/openai.py"
+  },
+  {
+   "id": "P-1020",
+   "path": ".agents/reviewer_2/handoff.md",
+   "candidates": [
+    "C-9905220b56"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/telemetry.py"
+  },
+  {
+   "id": "P-1021",
+   "path": "PROJECT.md",
+   "candidates": [
+    "C-42fadc7de3",
+    "C-b6b15f862a"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/telemetry.py"
+  },
+  {
+   "id": "P-1022",
+   "path": "experimental/scheduler/tests/test_kv_cache_checkpointing.py",
+   "candidates": [
+    "C-d411c8cc5c",
+    "C-211ea435c5",
+    "C-af3398799d"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/engine.py"
+  },
+  {
+   "id": "P-1023",
+   "path": ".agents/reviewer_2/handoff.md",
+   "candidates": [
+    "C-cde1aa76ca"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/rate_limiter.py"
+  },
+  {
+   "id": "P-1024",
+   "path": "AGENTS.md",
+   "candidates": [
+    "C-b81b1c29dc"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/zenoh_router.py"
+  },
+  {
+   "id": "P-1025",
+   "path": ".agents/reviewer_2/handoff.md",
+   "candidates": [
+    "C-e68c1402d3"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "P-1026",
+   "path": "PROJECT.md",
+   "candidates": [
+    "C-fd74740824"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "P-1027",
+   "path": "experimental/scheduler/tests/test_consensus.py",
+   "candidates": [
+    "C-9b5fc61a8e"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/node.py"
+  },
+  {
+   "id": "P-1028",
+   "path": ".agents/orchestrator_phase4_5/SCOPE.md",
+   "candidates": [
+    "C-214258c2fa"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/openai.py"
+  },
+  {
+   "id": "P-1029",
+   "path": ".agents/worker_m3/handoff.md",
+   "candidates": [
+    "C-ba888724cc",
+    "C-c55fe2e289"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/pipeline.py"
+  },
+  {
+   "id": "P-1030",
+   "path": "experimental/scheduler/kv_cache.py",
+   "candidates": [
+    "C-b2da002cab",
+    "C-8ab5fb7f27",
+    "C-89f886b2a0",
+    "C-6d6a88d989"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/pipeline.py"
+  },
+  {
+   "id": "P-1031",
+   "path": "experimental/scheduler/local_boundary.py",
+   "candidates": [
+    "C-2cb84a9e90",
+    "C-a706e5e627"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/pipeline.py"
+  },
+  {
+   "id": "P-1032",
+   "path": "experimental/scheduler/tests/test_kv_cache_checkpointing.py",
+   "candidates": [
+    "C-20945d809f",
+    "C-77b6eed373",
+    "C-c5c4ddf839"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/pipeline.py"
+  },
+  {
+   "id": "P-1033",
+   "path": "experimental/scheduler/tests/test_local_boundary_boundary_engine.py",
+   "candidates": [
+    "C-c47dde1754",
+    "C-141a2e580f",
+    "C-0c372af41d",
+    "C-766a8e96cc"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/pipeline.py"
+  },
+  {
+   "id": "P-1034",
+   "path": "experimental/scheduler/tests/test_speculative_fp8.py",
+   "candidates": [
+    "C-11ec73cc48",
+    "C-56bf575b88"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/pipeline.py"
+  },
+  {
+   "id": "P-1035",
+   "path": "experimental/scheduler/transport.py",
+   "candidates": [
+    "C-dc7495d113"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/pipeline.py"
+  },
+  {
+   "id": "P-1036",
+   "path": "experimental/scheduler/consensus.py",
+   "candidates": [
+    "C-9dff89d56f"
+   ],
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+  },
+  {
+   "id": "P-1037",
+   "path": "experimental/scheduler/tests/test_kv_cache_checkpointing.py",
+   "candidates": [
+    "C-b8e03a3df1"
+   ],
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+  },
+  {
+   "id": "P-1038",
+   "path": "CLAUDE.md",
+   "candidates": [
+    "C-586c6b3321"
+   ],
+   "with": "packages/shared/pyproject.toml"
+  },
+  {
+   "id": "P-1039",
+   "path": "CONTRIBUTING.md",
+   "candidates": [
+    "C-47fd4e2247"
+   ],
+   "with": "packages/shared/pyproject.toml"
+  },
+  {
+   "id": "P-1040",
+   "path": ".agents/orchestrator_phase4_5/SCOPE.md",
+   "candidates": [
+    "C-048fd866f0"
+   ],
+   "with": "packages/website/package.json"
+  },
+  {
+   "id": "P-1041",
+   "path": ".claude/rules/website.md",
+   "candidates": [
+    "C-189c23e6f7"
+   ],
+   "with": "packages/website/package.json"
+  },
+  {
+   "id": "P-1042",
+   "path": "PROJECT.md",
+   "candidates": [
+    "C-765147924d"
+   ],
+   "with": "packages/website/package.json"
+  },
+  {
+   "id": "P-1043",
+   "path": ".agents/reviewer_1/handoff.md",
+   "candidates": [
+    "C-c565bc8f90",
+    "C-661818fb85"
+   ],
+   "with": "packages/website/src/app/api/chat/completions/route.ts"
+  },
+  {
+   "id": "P-1044",
+   "path": ".agents/worker_m3/changes.md",
+   "candidates": [
+    "C-8b1ccf47ea",
+    "C-ed40771f44"
+   ],
+   "with": "packages/website/src/app/api/chat/completions/route.ts"
+  },
+  {
+   "id": "P-1045",
+   "path": ".agents/worker_m3/changes.md",
+   "candidates": [
+    "C-5f9f2663fc"
+   ],
+   "with": "packages/website/src/app/api/models/route.ts"
+  },
+  {
+   "id": "P-1046",
+   "path": ".agents/orchestrator_phase4_5/handoff.md",
+   "candidates": [
+    "C-79c6063120"
+   ],
+   "with": "packages/website/src/app/api/node/control/route.ts"
+  },
+  {
+   "id": "P-1047",
+   "path": ".agents/reviewer_1/handoff.md",
+   "candidates": [
+    "C-64a38d02d9"
+   ],
+   "with": "packages/website/src/app/api/node/control/route.ts"
+  },
+  {
+   "id": "P-1048",
+   "path": ".agents/worker_m3/changes.md",
+   "candidates": [
+    "C-131a2f808d",
+    "C-7e9697af0e"
+   ],
+   "with": "packages/website/src/app/api/node/control/route.ts"
+  },
+  {
+   "id": "P-1049",
+   "path": ".agents/worker_m3/changes.md",
+   "candidates": [
+    "C-060e543be0"
+   ],
+   "with": "packages/website/src/app/api/node/telemetry/route.ts"
+  },
+  {
+   "id": "P-1050",
+   "path": ".agents/orchestrator_phase4_5/handoff.md",
+   "candidates": [
+    "C-5212918cdb"
+   ],
+   "with": "packages/website/src/app/api/sandbox/logs/stream/route.ts"
+  },
+  {
+   "id": "P-1051",
+   "path": ".agents/reviewer_1/handoff.md",
+   "candidates": [
+    "C-83dd72bcf0"
+   ],
+   "with": "packages/website/src/app/api/sandbox/logs/stream/route.ts"
+  },
+  {
+   "id": "P-1052",
+   "path": ".agents/worker_m3/changes.md",
+   "candidates": [
+    "C-5f1ad51ffe",
+    "C-6116c7fd7b"
+   ],
+   "with": "packages/website/src/app/api/sandbox/logs/stream/route.ts"
+  },
+  {
+   "id": "P-1053",
+   "path": ".agents/reviewer_1/handoff.md",
+   "candidates": [
+    "C-30c9860cce",
+    "C-5efb591922"
+   ],
+   "with": "packages/website/src/app/api/telemetry/all/route.ts"
+  },
+  {
+   "id": "P-1054",
+   "path": ".agents/worker_m3/changes.md",
+   "candidates": [
+    "C-b5294f1291",
+    "C-d2b3178c0f"
+   ],
+   "with": "packages/website/src/app/api/telemetry/all/route.ts"
+  },
+  {
+   "id": "P-1055",
+   "path": "PROJECT.md",
+   "candidates": [
+    "C-6964eecc58"
+   ],
+   "with": "packages/website/src/app/playground/page.tsx"
+  },
+  {
+   "id": "P-1056",
+   "path": ".agents/worker_m3/changes.md",
+   "candidates": [
+    "C-a9f3334cda"
+   ],
+   "with": "packages/website/src/components/playground/playground-controls.tsx"
+  },
+  {
+   "id": "P-1057",
+   "path": ".agents/worker_m3/changes.md",
+   "candidates": [
+    "C-40092264dd",
+    "C-cd3890be86",
+    "C-0ad6334f3b"
+   ],
+   "with": "packages/website/src/components/telemetry-gauge.tsx"
+  },
+  {
+   "id": "P-1058",
+   "path": "docs/PREMISES.md",
+   "candidates": [
+    "C-9589f5a5bf"
+   ],
+   "with": "scripts/economics.py"
+  },
+  {
+   "id": "P-1059",
+   "path": "CONTRIBUTING.md",
+   "candidates": [
+    "C-63f7303fda"
+   ],
+   "with": "scripts/generate_status.py"
+  },
+  {
+   "id": "P-1060",
+   "path": "README.md",
+   "candidates": [
+    "C-8350bab495"
+   ],
+   "with": "scripts/generate_status.py"
+  },
+  {
+   "id": "P-1061",
+   "path": ".agents/worker_m4/changes.md",
+   "candidates": [
+    "C-695c341aa7"
+   ],
+   "with": "scripts/launch_host_node.sh"
+  },
+  {
+   "id": "P-1062",
+   "path": ".agents/worker_m4/handoff.md",
+   "candidates": [
+    "C-b4ab4494ce",
+    "C-f0104bf336"
+   ],
+   "with": "scripts/launch_host_node.sh"
+  },
+  {
+   "id": "P-1063",
+   "path": "install.sh",
+   "candidates": [
+    "C-ace7ee33a3"
+   ],
+   "with": "scripts/launch_host_node.sh"
+  },
+  {
+   "id": "P-1064",
+   "path": "docs/decisions/D4-sybil-resistance.md",
+   "candidates": [
+    "C-ebfceb5620"
+   ],
+   "with": "scripts/mint_invite.py"
+  },
+  {
+   "id": "P-1065",
+   "path": ".github/workflows/ci.yml",
+   "candidates": [
+    "C-845acced86",
+    "C-8b0aca78f9"
+   ],
+   "with": "scripts/mint_token.py"
+  },
+  {
+   "id": "P-1066",
+   "path": ".claude/hooks/require-proof-stop.py",
+   "candidates": [
+    "C-2b385ca13d",
+    "C-3a8b02aa55",
+    "C-d03c3085ff"
+   ],
+   "with": "scripts/state_fingerprint.py"
+  },
+  {
+   "id": "P-1067",
+   "path": ".claude/hooks/sessionstart-context.py",
+   "candidates": [
+    "C-69505a479f",
+    "C-fad45989b4"
+   ],
+   "with": "scripts/state_fingerprint.py"
+  },
+  {
+   "id": "P-1068",
+   "path": ".claude/hooks/sessionstart-context.py",
+   "candidates": [
+    "C-0d253f6d80"
+   ],
+   "with": "scripts/verify.sh"
+  },
+  {
+   "id": "P-1069",
+   "path": ".claude/rules/verification.md",
+   "candidates": [
+    "C-22acda4fac"
+   ],
+   "with": "scripts/verify.sh"
+  },
+  {
+   "id": "P-1070",
+   "path": ".claude/rules/website.md",
+   "candidates": [
+    "C-007b1f6c66"
+   ],
+   "with": "scripts/verify.sh"
+  },
+  {
+   "id": "P-1071",
+   "path": ".github/workflows/ci.yml",
+   "candidates": [
+    "C-71b46e3770",
+    "C-964e67313e"
+   ],
+   "with": "scripts/verify.sh"
+  },
+  {
+   "id": "P-1072",
+   "path": "CLAUDE.md",
+   "candidates": [
+    "C-1211e25f5b",
+    "C-9f4b12df9f"
+   ],
+   "with": "scripts/verify.sh"
+  },
+  {
+   "id": "P-1073",
+   "path": "CONTRIBUTING.md",
+   "candidates": [
+    "C-74195fb4d4",
+    "C-90e46c92ce"
+   ],
+   "with": "scripts/verify.sh"
+  },
+  {
+   "id": "P-1074",
+   "path": "README.md",
+   "candidates": [
+    "C-e34f5776e0"
+   ],
+   "with": "scripts/verify.sh"
+  },
+  {
+   "id": "P-1075",
+   "path": "docs/PREMISES.md",
+   "candidates": [
+    "C-0c1fd278c1"
+   ],
+   "with": "scripts/verify.sh"
+  },
+  {
+   "id": "P-1076",
+   "path": "docs/decisions/D9-admission-is-not-identity.md",
+   "candidates": [
+    "C-ff26a669af",
+    "C-552fbf83f6",
+    "C-dc9862662c"
+   ],
+   "with": "tests/test_admission_is_not_identity.py"
+  },
+  {
+   "id": "P-1077",
+   "path": ".claude/hooks/block-protected-paths.py",
+   "candidates": [
+    "C-c20a628d99"
+   ],
+   "with": "tests/test_agent_governance.py"
+  },
+  {
+   "id": "P-1078",
+   "path": "docs/PREMISES.md",
+   "candidates": [
+    "C-cdf0c26c7d"
+   ],
+   "with": "tests/test_economics.py"
+  },
+  {
+   "id": "P-1079",
+   "path": "docs/decisions/D2-economics.md",
+   "candidates": [
+    "C-5c752bee3e",
+    "C-9c39cb085b",
+    "C-5663287d84",
+    "C-d16c73198a"
+   ],
+   "with": "tests/test_economics.py"
+  },
+  {
+   "id": "P-1080",
+   "path": "docs/decisions/D6-is-there-a-network.md",
+   "candidates": [
+    "C-6e855b78aa"
+   ],
+   "with": "tests/test_installer_defaults.py"
+  },
+  {
+   "id": "P-1081",
+   "path": "docs/PREMISES.md",
+   "candidates": [
+    "C-5fe1b05be1"
+   ],
+   "with": "tests/test_metering_privacy.py"
+  },
+  {
+   "id": "P-1082",
+   "path": "docs/decisions/D3-terms-and-liability.md",
+   "candidates": [
+    "C-bcd59e68bc",
+    "C-e0aa98cc37"
+   ],
+   "with": "tests/test_metering_privacy.py"
+  },
+  {
+   "id": "P-1083",
+   "path": "CONTRIBUTING.md",
+   "candidates": [
+    "C-7bb993e06c"
+   ],
+   "with": "tests/test_source_parity.py"
+  },
+  {
+   "id": "P-1084",
+   "path": "docs/PREMISES.md",
+   "candidates": [
+    "C-f72ea19f22"
+   ],
+   "with": "tests/test_source_parity.py"
+  },
+  {
+   "id": "P-1085",
+   "path": "PROJECT.md",
+   "candidates": [
+    "C-8d0741b1c0"
+   ]
+  },
+  {
+   "id": "P-1086",
+   "path": "docs/decisions/D1-execution-integrity.md",
+   "candidates": [
+    "C-1e4ec27533",
+    "C-684704e8e4"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/nodes.py"
+  },
+  {
+   "id": "P-1087",
+   "path": "docs/decisions/D1-execution-integrity.md",
+   "candidates": [
+    "C-500457148b"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/canary.py"
+  },
+  {
+   "id": "P-1088",
+   "path": "docs/decisions/D1-execution-integrity.md",
+   "candidates": [
+    "C-1d44290bdd"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/invites.py"
+  },
+  {
+   "id": "P-1089",
+   "path": "docs/decisions/D4-sybil-resistance.md",
+   "candidates": [
+    "C-5ff9074672",
+    "C-73bd6ab872",
+    "C-c1a43b2c51",
+    "C-6c7e54e4b5",
+    "C-656d6bbae1",
+    "C-856454348b"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/invites.py"
+  },
+  {
+   "id": "P-1090",
+   "path": "docs/decisions/D1-execution-integrity.md",
+   "candidates": [
+    "C-6687784749"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/matchmaker.py"
   }
  ]
 }
