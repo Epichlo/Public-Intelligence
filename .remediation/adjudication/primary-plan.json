@@ -17200,6 +17200,269 @@
     "C-e2e62b2e9f"
    ],
    "with": "packages/scheduler/tests/test_openai_gateway.py"
+  },
+  {
+   "id": "P-0888",
+   "path": ".agents/m4_auditor_1/handoff.md",
+   "candidates": [
+    "C-2fab02a1fe",
+    "C-845e37766c"
+   ]
+  },
+  {
+   "id": "P-0889",
+   "path": ".agents/orchestrator/DISPATCH.md",
+   "candidates": [
+    "C-86d4778cd4"
+   ]
+  },
+  {
+   "id": "P-0890",
+   "path": "docs/decisions/D5-decentralisation-claim.md",
+   "candidates": [
+    "C-700cd54867",
+    "C-ec9806af40"
+   ]
+  },
+  {
+   "id": "P-0891",
+   "path": "packages/scheduler/.env.example",
+   "candidates": [
+    "C-23b31f6414",
+    "C-89f1ec1cdf"
+   ]
+  },
+  {
+   "id": "P-0892",
+   "path": "packages/scheduler/tests/test_models/test_heartbeat.py",
+   "candidates": [
+    "C-f1c1c321e1",
+    "C-9088ce0367"
+   ]
+  },
+  {
+   "id": "P-0893",
+   "path": "scripts/watch_scheduler.py",
+   "candidates": [
+    "C-7d93ce0e42",
+    "C-14c2acc1ff"
+   ]
+  },
+  {
+   "id": "P-0894",
+   "path": ".agents/m3_challenger_1/handoff.md",
+   "candidates": [
+    "C-0766f0753d"
+   ],
+   "with": ".agents/m3_challenger_1/test_m3_split_pipeline_challenge.py"
+  },
+  {
+   "id": "P-0895",
+   "path": ".agents/m4_reviewer_1/BRIEFING.md",
+   "candidates": [
+    "C-0152205f10"
+   ],
+   "with": ".agents/m4_reviewer_1/handoff.md"
+  },
+  {
+   "id": "P-0896",
+   "path": ".agents/m3_challenger_1/BRIEFING.md",
+   "candidates": [
+    "C-7bbabfef85"
+   ],
+   "with": "PROJECT.md"
+  },
+  {
+   "id": "P-0897",
+   "path": ".agents/m2_auditor_re-eval/DISPATCH.md",
+   "candidates": [
+    "C-125c7fde09"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "P-0898",
+   "path": ".agents/m4_challenger_1/handoff.md",
+   "candidates": [
+    "C-b717ddca8d"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "P-0899",
+   "path": ".agents/m2_explorer_remediation_1/fix_strategy.md",
+   "candidates": [
+    "C-cd468ffdc6"
+   ],
+   "with": "packages/node/src/node/main.py"
+  },
+  {
+   "id": "P-0900",
+   "path": ".agents/m2_worker_remediation/handoff.md",
+   "candidates": [
+    "C-17be772f7f"
+   ],
+   "with": "packages/node/src/node/main.py"
+  },
+  {
+   "id": "P-0901",
+   "path": ".agents/m2_explorer_remediation_1/fix_strategy.md",
+   "candidates": [
+    "C-47ab5db4ee",
+    "C-046cf4d410",
+    "C-282c046945",
+    "C-bfb7a23a0b"
+   ],
+   "with": "packages/node/tests/test_m2_adversarial.py"
+  },
+  {
+   "id": "P-0902",
+   "path": ".agents/m2_worker_remediation/handoff.md",
+   "candidates": [
+    "C-004c9f1e79"
+   ],
+   "with": "packages/node/tests/test_m2_adversarial.py"
+  },
+  {
+   "id": "P-0903",
+   "path": ".agents/m1_worker_remediation/handoff.md",
+   "candidates": [
+    "C-2832d96286",
+    "C-da57e33369"
+   ],
+   "with": "packages/scheduler/pyproject.toml"
+  },
+  {
+   "id": "P-0904",
+   "path": ".agents/m3_challenger_2/DISPATCH.md",
+   "candidates": [
+    "C-6fd17e9acf"
+   ],
+   "with": "packages/scheduler/pyproject.toml"
+  },
+  {
+   "id": "P-0905",
+   "path": ".agents/m4_challenger_1/handoff.md",
+   "candidates": [
+    "C-1ac0af1b16"
+   ],
+   "with": "packages/scheduler/pyproject.toml"
+  },
+  {
+   "id": "P-0906",
+   "path": ".agents/m4_reviewer_1/handoff.md",
+   "candidates": [
+    "C-443c2e3411",
+    "C-e582a71234"
+   ],
+   "with": "packages/scheduler/pyproject.toml"
+  },
+  {
+   "id": "P-0907",
+   "path": ".agents/m4_reviewer_1/handoff.md",
+   "candidates": [
+    "C-92ff8800c8"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/health.py"
+  },
+  {
+   "id": "P-0908",
+   "path": ".agents/m1_worker/DISPATCH.md",
+   "candidates": [
+    "C-6db3bde2ba"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/openai.py"
+  },
+  {
+   "id": "P-0909",
+   "path": ".agents/m1_worker/handoff.md",
+   "candidates": [
+    "C-c31da591fe",
+    "C-79dba53e69"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/openai.py"
+  },
+  {
+   "id": "P-0910",
+   "path": ".agents/m3_auditor_1/handoff.md",
+   "candidates": [
+    "C-1b71be94ae"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/openai.py"
+  },
+  {
+   "id": "P-0911",
+   "path": ".agents/m1_worker/handoff.md",
+   "candidates": [
+    "C-dd2d21514c"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/telemetry.py"
+  },
+  {
+   "id": "P-0912",
+   "path": ".agents/m3_challenger_1/DISPATCH.md",
+   "candidates": [
+    "C-762dace32f",
+    "C-119b3e2581",
+    "C-303f329c83"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/engine.py"
+  },
+  {
+   "id": "P-0913",
+   "path": ".agents/m3_challenger_1/test_m3_split_pipeline_challenge.py",
+   "candidates": [
+    "C-370d7508ba",
+    "C-e217da4160"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/engine.py"
+  },
+  {
+   "id": "P-0914",
+   "path": ".agents/m1_worker/DISPATCH.md",
+   "candidates": [
+    "C-5c1b2ccc1e"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "P-0915",
+   "path": ".agents/m3_challenger_1/test_m3_split_pipeline_challenge.py",
+   "candidates": [
+    "C-d726a60765"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/node.py"
+  },
+  {
+   "id": "P-0916",
+   "path": ".agents/m3_challenger_1/test_m3_split_pipeline_challenge.py",
+   "candidates": [
+    "C-d7bee27130"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/pipeline.py"
+  },
+  {
+   "id": "P-0917",
+   "path": ".agents/m3_challenger_1/test_m3_split_pipeline_challenge.py",
+   "candidates": [
+    "C-9b8360a333",
+    "C-17c2837ef9"
+   ],
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+  },
+  {
+   "id": "P-0918",
+   "path": ".agents/m1_worker/handoff.md",
+   "candidates": [
+    "C-9bad58b791",
+    "C-4ece85f1ad",
+    "C-5d3a05a891",
+    "C-8828205487",
+    "C-a64cd9bb29",
+    "C-e9abd5b11b",
+    "C-34b96d3cd7"
+   ],
+   "with": "packages/scheduler/tests/test_openai_gateway.py"
   }
  ]
 }

@@ -208,169 +208,197 @@
    "unit": "U-0149",
    "lens": "correctness",
    "kind": "resample",
-   "group": 2
+   "group": 2,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0158",
    "lens": "dead",
    "kind": "resample",
-   "group": 3
+   "group": 3,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0176",
    "lens": "config",
    "kind": "resample",
-   "group": 3
+   "group": 3,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0159",
    "lens": "config",
    "kind": "resample",
-   "group": 3
+   "group": 3,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0235",
    "lens": "contract",
    "kind": "resample",
-   "group": 4
+   "group": 4,
+   "state": "recorded 2"
   },
   {
    "unit": "U-0244",
    "lens": "security",
    "kind": "resample",
-   "group": 4
+   "group": 4,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0227",
    "lens": "test_integrity",
    "kind": "resample",
-   "group": 4
+   "group": 4,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0267",
    "lens": "contract",
    "kind": "resample",
-   "group": 5
+   "group": 5,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0267",
    "lens": "correctness",
    "kind": "resample",
-   "group": 5
+   "group": 5,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0256",
    "lens": "failure",
    "kind": "resample",
-   "group": 5
+   "group": 5,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0311",
    "lens": "contract",
    "kind": "resample",
-   "group": 6
+   "group": 6,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0307",
    "lens": "security",
    "kind": "resample",
-   "group": 6
+   "group": 6,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0311",
    "lens": "failure",
    "kind": "resample",
-   "group": 6
+   "group": 6,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0384",
    "lens": "correctness",
    "kind": "resample",
-   "group": 7
+   "group": 7,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0376",
    "lens": "contract",
    "kind": "resample",
-   "group": 7
+   "group": 7,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0371",
    "lens": "state",
    "kind": "resample",
-   "group": 7
+   "group": 7,
+   "state": "recorded 2"
   },
   {
    "unit": "U-0417",
    "lens": "security",
    "kind": "resample",
-   "group": 8
+   "group": 8,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0423",
    "lens": "test_integrity",
    "kind": "resample",
-   "group": 8
+   "group": 8,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0408",
    "lens": "test_integrity",
    "kind": "resample",
-   "group": 8
+   "group": 8,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0466",
    "lens": "dead",
    "kind": "resample",
-   "group": 9
+   "group": 9,
+   "state": "recorded 2"
   },
   {
    "unit": "U-0488",
    "lens": "security",
    "kind": "resample",
-   "group": 9
+   "group": 9,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0488",
    "lens": "test_integrity",
    "kind": "resample",
-   "group": 9
+   "group": 9,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0510",
    "lens": "security",
    "kind": "resample",
-   "group": 10
+   "group": 10,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0536",
    "lens": "state",
    "kind": "resample",
-   "group": 10
+   "group": 10,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0506",
    "lens": "concurrency",
    "kind": "resample",
-   "group": 10
+   "group": 10,
+   "state": "recorded 2"
   },
   {
    "unit": "U-0555",
    "lens": "security",
    "kind": "resample",
-   "group": 11
+   "group": 11,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0556",
    "lens": "concurrency",
    "kind": "resample",
-   "group": 11
+   "group": 11,
+   "state": "recorded 0"
   },
   {
    "unit": "U-0557",
    "lens": "concurrency",
    "kind": "resample",
-   "group": 11
+   "group": 11,
+   "state": "recorded 0"
   }
  ],
  "groups": 12
