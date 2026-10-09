@@ -18941,6 +18941,743 @@
     "C-6687784749"
    ],
    "with": "packages/scheduler/src/scheduler/core/matchmaker.py"
+  },
+  {
+   "id": "P-1091",
+   "path": "packages/node/README.md",
+   "candidates": [
+    "C-2fa2194eb3"
+   ]
+  },
+  {
+   "id": "P-1092",
+   "path": "packages/node/src/node/clients/ollama.py",
+   "candidates": [
+    "C-7ecc996406",
+    "C-86a3c87058",
+    "C-5067d64f88",
+    "C-ddc9f9ff50",
+    "C-23d23bf99c",
+    "C-e741561abc",
+    "C-678a1ac5ac",
+    "C-75bfa8fa6a",
+    "C-999911479d",
+    "C-db008e85b1",
+    "C-75d3124a9c",
+    "C-933593ebb0",
+    "C-f6ab4a7bf3",
+    "C-fe6fa6e197",
+    "C-96d516d1c7",
+    "C-02577c3338",
+    "C-37d60d076b",
+    "C-7213720bd4",
+    "C-62d7e98cc9"
+   ]
+  },
+  {
+   "id": "P-1093",
+   "path": "docker-compose.test.yml",
+   "candidates": [
+    "C-be8196718c"
+   ],
+   "with": ".github/workflows/ci.yml"
+  },
+  {
+   "id": "P-1094",
+   "path": "docs/ACCEPTABLE_USE.md",
+   "candidates": [
+    "C-7a91780e21"
+   ],
+   "with": "ROADMAP.md"
+  },
+  {
+   "id": "P-1095",
+   "path": "SECURITY.md",
+   "candidates": [
+    "C-024476878d"
+   ],
+   "with": "VERIFY.md"
+  },
+  {
+   "id": "P-1096",
+   "path": "packages/node/examples/demo.md",
+   "candidates": [
+    "C-8080101448",
+    "C-3b61e74b9f",
+    "C-2298bd8b8b"
+   ],
+   "with": "packages/node/.env.example"
+  },
+  {
+   "id": "P-1097",
+   "path": "packages/node/AGENTS.md",
+   "candidates": [
+    "C-8bdcfa4159"
+   ],
+   "with": "packages/node/.gitignore"
+  },
+  {
+   "id": "P-1098",
+   "path": "packages/node/docker-compose.yml",
+   "candidates": [
+    "C-a3b5a6d4a9",
+    "C-9b12b3f609"
+   ],
+   "with": "packages/node/Dockerfile"
+  },
+  {
+   "id": "P-1099",
+   "path": "packages/node/AGENTS.md",
+   "candidates": [
+    "C-6056caa0fc"
+   ],
+   "with": "packages/node/docs/AUTOMATION_WORKFLOW.md"
+  },
+  {
+   "id": "P-1100",
+   "path": "packages/node/AGENTS.md",
+   "candidates": [
+    "C-6a8625d6b9"
+   ],
+   "with": "packages/node/docs/STATUS.md"
+  },
+  {
+   "id": "P-1101",
+   "path": "packages/node/examples/demo.md",
+   "candidates": [
+    "C-3098748d77",
+    "C-3ad28d12a9",
+    "C-74fafbbcea",
+    "C-cbc455eab6"
+   ],
+   "with": "packages/node/examples/demo.py"
+  },
+  {
+   "id": "P-1102",
+   "path": "packages/node/.github/workflows/ci.yml",
+   "candidates": [
+    "C-a4e3b2bd4d",
+    "C-7ab0e1b872",
+    "C-cccd2a33f0"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "P-1103",
+   "path": "packages/node/docs/STATUS.md",
+   "candidates": [
+    "C-84305e1ecc"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "P-1104",
+   "path": "packages/node/examples/demo.md",
+   "candidates": [
+    "C-17e265b68d"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "P-1105",
+   "path": "packages/node/src/node/api/control.py",
+   "candidates": [
+    "C-6ce5ecd385"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "P-1106",
+   "path": "packages/node/src/node/clients/ollama.py",
+   "candidates": [
+    "C-65729e31e1"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "P-1107",
+   "path": "packages/node/src/node/core/mesh_auth.py",
+   "candidates": [
+    "C-629882de24"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "P-1108",
+   "path": "packages/node/src/node/core/mesh_protocol.py",
+   "candidates": [
+    "C-a2f8987ec2"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "P-1109",
+   "path": "packages/node/.github/workflows/ci.yml",
+   "candidates": [
+    "C-6dfbbef55c",
+    "C-725e88a9c7"
+   ],
+   "with": "packages/node/scripts/lint.sh"
+  },
+  {
+   "id": "P-1110",
+   "path": "packages/node/src/node/core/configuration.py",
+   "candidates": [
+    "C-9c14e5bf51",
+    "C-517c7ea172",
+    "C-b40e870442"
+   ],
+   "with": "packages/node/src/node/api/auth.py"
+  },
+  {
+   "id": "P-1111",
+   "path": "packages/node/src/node/core/runtime.py",
+   "candidates": [
+    "C-68b8a57bd1",
+    "C-0f61567675"
+   ],
+   "with": "packages/node/src/node/api/control.py"
+  },
+  {
+   "id": "P-1112",
+   "path": "packages/node/AGENTS.md",
+   "candidates": [
+    "C-4e890794b3",
+    "C-5c49a01df3"
+   ],
+   "with": "packages/node/src/node/api/inference.py"
+  },
+  {
+   "id": "P-1113",
+   "path": "packages/node/src/node/core/completion_cache.py",
+   "candidates": [
+    "C-c838bab21e",
+    "C-0f2c508390",
+    "C-e56f27f7d3",
+    "C-04f632d7a8",
+    "C-71b57b1a42"
+   ],
+   "with": "packages/node/src/node/api/inference.py"
+  },
+  {
+   "id": "P-1114",
+   "path": "packages/node/examples/demo.py",
+   "candidates": [
+    "C-35623ecf0f",
+    "C-6cade830a9",
+    "C-4bc62677aa"
+   ],
+   "with": "packages/node/src/node/clients/__init__.py"
+  },
+  {
+   "id": "P-1115",
+   "path": "packages/node/src/node/api/inference.py",
+   "candidates": [
+    "C-6bcda57585",
+    "C-9c93e2a5ea",
+    "C-e30c32acdf",
+    "C-317395fc28",
+    "C-731fac8a52",
+    "C-4d0f442060",
+    "C-849bce5619",
+    "C-7baeef2076",
+    "C-f4c3979da6"
+   ],
+   "with": "packages/node/src/node/clients/__init__.py"
+  },
+  {
+   "id": "P-1116",
+   "path": "packages/node/src/node/clients/mesh_inference_server.py",
+   "candidates": [
+    "C-abc8e2e101",
+    "C-f1a2d92a3a",
+    "C-763441c5b3"
+   ],
+   "with": "packages/node/src/node/clients/ollama.py"
+  },
+  {
+   "id": "P-1117",
+   "path": "packages/node/docs/ARCHITECTURE.md",
+   "candidates": [
+    "C-671562d393",
+    "C-426aab55bd",
+    "C-2426cfc9dc",
+    "C-1e9a442c8c",
+    "C-7a09a92b8f"
+   ],
+   "with": "packages/node/src/node/clients/scheduler.py"
+  },
+  {
+   "id": "P-1118",
+   "path": "packages/node/src/node/core/configuration.py",
+   "candidates": [
+    "C-c5667a896c"
+   ],
+   "with": "packages/node/src/node/clients/scheduler.py"
+  },
+  {
+   "id": "P-1119",
+   "path": "packages/node/AGENTS.md",
+   "candidates": [
+    "C-84648faeab"
+   ],
+   "with": "packages/node/src/node/clients/zenoh_heartbeat.py"
+  },
+  {
+   "id": "P-1120",
+   "path": "packages/node/src/node/core/configuration.py",
+   "candidates": [
+    "C-98d22f445e",
+    "C-b7abab00db",
+    "C-d9bcb61504",
+    "C-3ff52781fd"
+   ],
+   "with": "packages/node/src/node/clients/zenoh_heartbeat.py"
+  },
+  {
+   "id": "P-1121",
+   "path": "packages/node/src/node/core/hardware.py",
+   "candidates": [
+    "C-32b59c9d02",
+    "C-86bf3d02a3",
+    "C-725c639f77",
+    "C-7af073fd93"
+   ],
+   "with": "packages/node/src/node/core/apple_silicon.py"
+  },
+  {
+   "id": "P-1122",
+   "path": "packages/node/src/node/api/inference.py",
+   "candidates": [
+    "C-692a5ae7ad",
+    "C-ead2b7ce73"
+   ],
+   "with": "packages/node/src/node/core/completion_cache.py"
+  },
+  {
+   "id": "P-1123",
+   "path": "packages/node/examples/demo.py",
+   "candidates": [
+    "C-1be4b86fe3",
+    "C-64bbcf62da",
+    "C-00d4c3d317",
+    "C-4009ba03a9"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "P-1124",
+   "path": "packages/node/src/node/api/auth.py",
+   "candidates": [
+    "C-c03b2e5109"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "P-1125",
+   "path": "packages/node/src/node/api/control.py",
+   "candidates": [
+    "C-d2e71c072f"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "P-1126",
+   "path": "packages/node/src/node/clients/mesh_inference_server.py",
+   "candidates": [
+    "C-12ece617b3",
+    "C-de42a218ee"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "P-1127",
+   "path": "packages/node/src/node/clients/ollama.py",
+   "candidates": [
+    "C-63bc3a2a94"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "P-1128",
+   "path": "packages/node/src/node/clients/scheduler.py",
+   "candidates": [
+    "C-594f7aaa8d",
+    "C-b11d177e1e",
+    "C-35d7cce7c6"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "P-1129",
+   "path": "packages/node/src/node/clients/zenoh_heartbeat.py",
+   "candidates": [
+    "C-0ad28922f8",
+    "C-fc4c037bad",
+    "C-8f8b8ee017",
+    "C-903b7d1324",
+    "C-1805ebf993",
+    "C-a7286b0035",
+    "C-c9f64cca5c",
+    "C-f2e3d3b7c6"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "P-1130",
+   "path": "packages/node/src/node/clients/mesh_inference_server.py",
+   "candidates": [
+    "C-07b5af11d3",
+    "C-59e9a304bb",
+    "C-7deda7850d",
+    "C-26048e3ce1",
+    "C-87607ed117",
+    "C-18a3164b7b"
+   ],
+   "with": "packages/node/src/node/core/mesh_protocol.py"
+  },
+  {
+   "id": "P-1131",
+   "path": "packages/node/AGENTS.md",
+   "candidates": [
+    "C-3883205422",
+    "C-145da4ae8a",
+    "C-387cf3657c"
+   ],
+   "with": "packages/node/src/node/core/runtime.py"
+  },
+  {
+   "id": "P-1132",
+   "path": "packages/node/src/node/api/control.py",
+   "candidates": [
+    "C-958ad5e75e",
+    "C-99b608080e",
+    "C-a5d09cadbf",
+    "C-6082ac2875",
+    "C-853972397d",
+    "C-2865e0d515",
+    "C-5eb5f217c4"
+   ],
+   "with": "packages/node/src/node/core/runtime.py"
+  },
+  {
+   "id": "P-1133",
+   "path": "packages/node/Dockerfile",
+   "candidates": [
+    "C-56aa9c9fb0",
+    "C-89f7169815",
+    "C-c9c226fb7c"
+   ],
+   "with": "packages/node/src/node/main.py"
+  },
+  {
+   "id": "P-1134",
+   "path": "packages/node/README.md",
+   "candidates": [
+    "C-1dac946937",
+    "C-b45e9bc1c6"
+   ],
+   "with": "packages/node/src/node/main.py"
+  },
+  {
+   "id": "P-1135",
+   "path": "packages/node/pyproject.toml",
+   "candidates": [
+    "C-10816221fd"
+   ],
+   "with": "packages/node/src/node/main.py"
+  },
+  {
+   "id": "P-1136",
+   "path": "packages/node/src/node/api/__init__.py",
+   "candidates": [
+    "C-e63f1f559e"
+   ],
+   "with": "packages/node/src/node/main.py"
+  },
+  {
+   "id": "P-1137",
+   "path": "packages/node/src/node/core/completion_cache.py",
+   "candidates": [
+    "C-160c3fec01"
+   ],
+   "with": "packages/node/src/node/main.py"
+  },
+  {
+   "id": "P-1138",
+   "path": "packages/node/src/node/core/configuration.py",
+   "candidates": [
+    "C-611b07aa4e"
+   ],
+   "with": "packages/node/src/node/main.py"
+  },
+  {
+   "id": "P-1139",
+   "path": "packages/node/src/node/core/logging.py",
+   "candidates": [
+    "C-923b00a4fd",
+    "C-b8c1f0d788"
+   ],
+   "with": "packages/node/src/node/main.py"
+  },
+  {
+   "id": "P-1140",
+   "path": "packages/node/src/node/api/inference.py",
+   "candidates": [
+    "C-65d4c17e14",
+    "C-fa52ac2e6a",
+    "C-77f7686231",
+    "C-8135908d66",
+    "C-ae8dd84577"
+   ],
+   "with": "packages/node/src/node/models/__init__.py"
+  },
+  {
+   "id": "P-1141",
+   "path": "packages/node/src/node/clients/scheduler.py",
+   "candidates": [
+    "C-24233f8a2b"
+   ],
+   "with": "packages/node/src/node/models/__init__.py"
+  },
+  {
+   "id": "P-1142",
+   "path": "packages/node/src/node/clients/zenoh_heartbeat.py",
+   "candidates": [
+    "C-895d24e449"
+   ],
+   "with": "packages/node/src/node/models/__init__.py"
+  },
+  {
+   "id": "P-1143",
+   "path": "packages/node/AGENTS.md",
+   "candidates": [
+    "C-2b159fa068"
+   ],
+   "with": "packages/node/src/node/runtime.py"
+  },
+  {
+   "id": "P-1144",
+   "path": "packages/node/src/node/api/control.py",
+   "candidates": [
+    "C-91431f760c"
+   ],
+   "with": "packages/node/src/node/runtime.py"
+  },
+  {
+   "id": "P-1145",
+   "path": "packages/node/src/node/core/completion_cache.py",
+   "candidates": [
+    "C-968cc749f6",
+    "C-d519d775c6"
+   ],
+   "with": "packages/node/src/node/runtime.py"
+  },
+  {
+   "id": "P-1146",
+   "path": "packages/node/src/node/core/hardware.py",
+   "candidates": [
+    "C-2e5a5e2b09"
+   ],
+   "with": "packages/node/src/node/runtime.py"
+  },
+  {
+   "id": "P-1147",
+   "path": "packages/node/src/node/api/control.py",
+   "candidates": [
+    "C-47b3ff018b",
+    "C-6d8156ca56",
+    "C-ec9387962e",
+    "C-7e7642521e"
+   ],
+   "with": "packages/node/src/node/telemetry/collector.py"
+  },
+  {
+   "id": "P-1148",
+   "path": "packages/node/src/node/core/hardware.py",
+   "candidates": [
+    "C-e95916140d",
+    "C-eccb817ac8",
+    "C-aa2b0b225f"
+   ],
+   "with": "packages/node/src/node/telemetry/collector.py"
+  },
+  {
+   "id": "P-1149",
+   "path": "packages/node/src/node/core/configuration.py",
+   "candidates": [
+    "C-c8f8e027e7"
+   ],
+   "with": "packages/node/tests/test_configuration.py"
+  },
+  {
+   "id": "P-1150",
+   "path": "packages/node/src/node/core/hardware.py",
+   "candidates": [
+    "C-7f9704cd3d"
+   ],
+   "with": "packages/node/tests/test_hardware_profile.py"
+  },
+  {
+   "id": "P-1151",
+   "path": "packages/node/src/node/core/mesh_protocol.py",
+   "candidates": [
+    "C-13fb6b0eba",
+    "C-3df2bb77ab"
+   ],
+   "with": "packages/node/tests/test_mesh_protocol.py"
+  },
+  {
+   "id": "P-1152",
+   "path": "packages/node/src/node/core/apple_silicon.py",
+   "candidates": [
+    "C-7756a8ffcf"
+   ],
+   "with": "packages/node/tests/test_phase4_9_apple_silicon.py"
+  },
+  {
+   "id": "P-1153",
+   "path": "packages/node/src/node/core/mesh_protocol.py",
+   "candidates": [
+    "C-b63c4f69fb"
+   ],
+   "with": "packages/node/tests/test_runtime_mesh_wiring.py"
+  },
+  {
+   "id": "P-1154",
+   "path": "packages/node/README.md",
+   "candidates": [
+    "C-bfa9d81ebd"
+   ],
+   "with": "packages/node/tests/test_worker_loop_is_gone.py"
+  },
+  {
+   "id": "P-1155",
+   "path": "packages/node/src/node/core/mesh_auth.py",
+   "candidates": [
+    "C-3591c5e15f"
+   ],
+   "with": "packages/node/tests/test_zenoh_client.py"
+  },
+  {
+   "id": "P-1156",
+   "path": "packages/node/.env.example",
+   "candidates": [
+    "C-fe7c04dc75"
+   ],
+   "with": "packages/scheduler/.env.example"
+  },
+  {
+   "id": "P-1157",
+   "path": "packages/node/docs/API.md",
+   "candidates": [
+    "C-5924edfd88"
+   ],
+   "with": "packages/scheduler/docs/API.md"
+  },
+  {
+   "id": "P-1158",
+   "path": "TEST_READY.md",
+   "candidates": [
+    "C-a794d7e2a1"
+   ],
+   "with": "packages/scheduler/pyproject.toml"
+  },
+  {
+   "id": "P-1159",
+   "path": "VERIFY.md",
+   "candidates": [
+    "C-44327063f2"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/config.py"
+  },
+  {
+   "id": "P-1160",
+   "path": "packages/node/examples/demo.py",
+   "candidates": [
+    "C-d2b05fe37d",
+    "C-4ad9376f87"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "P-1161",
+   "path": "packages/node/src/node/core/mesh_auth.py",
+   "candidates": [
+    "C-83188234c2",
+    "C-8b99aa10ef"
+   ],
+   "with": "packages/shared/src/pi_shared/mesh_auth.py"
+  },
+  {
+   "id": "P-1162",
+   "path": "packages/node/src/node/core/mesh_protocol.py",
+   "candidates": [
+    "C-3321449c0a"
+   ],
+   "with": "packages/shared/src/pi_shared/mesh_protocol.py"
+  },
+  {
+   "id": "P-1163",
+   "path": "STATUS.md",
+   "candidates": [
+    "C-1d1efd2d96",
+    "C-3dd50114d4",
+    "C-5a88214d15",
+    "C-67dbea8e43",
+    "C-d1d9b678c8"
+   ],
+   "with": "scripts/generate_status.py"
+  },
+  {
+   "id": "P-1164",
+   "path": "docs/ACCEPTABLE_USE.md",
+   "candidates": [
+    "C-5a2cb5916a"
+   ],
+   "with": "scripts/mint_invite.py"
+  },
+  {
+   "id": "P-1165",
+   "path": "docs/OPERATING.md",
+   "candidates": [
+    "C-48ffa9278d",
+    "C-d6bbed1ef7"
+   ],
+   "with": "scripts/mint_invite.py"
+  },
+  {
+   "id": "P-1166",
+   "path": "docker-compose.test.yml",
+   "candidates": [
+    "C-f399a60160"
+   ],
+   "with": "tests/test_compose_env_matches_settings.py"
+  },
+  {
+   "id": "P-1167",
+   "path": "packages/node/src/node/core/mesh_protocol.py",
+   "candidates": [
+    "C-ce33bb1a11"
+   ],
+   "with": "tests/test_mesh_protocol_parity.py"
+  },
+  {
+   "id": "P-1168",
+   "path": "docs/OPERATING.md",
+   "candidates": [
+    "C-659f6ed74c"
+   ],
+   "with": "tests/test_metering_privacy.py"
+  },
+  {
+   "id": "P-1169",
+   "path": "TEST_READY.md",
+   "candidates": [
+    "C-ace643805f",
+    "C-0466326e03"
+   ],
+   "with": "tests/test_phase4_5_e2e.py"
   }
  ]
 }
