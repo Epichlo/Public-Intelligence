@@ -23197,6 +23197,956 @@
     "C-8c7a81f171"
    ],
    "with": "tests/test_source_parity.py"
+  },
+  {
+   "id": "P-1542",
+   "path": "specs/scheduler-persistence.md",
+   "candidates": [
+    "C-ae735d88d3"
+   ]
+  },
+  {
+   "id": "P-1543",
+   "path": "tests/test_phase4_5_e2e.py",
+   "candidates": [
+    "C-fce2ace0ec"
+   ]
+  },
+  {
+   "id": "P-1544",
+   "path": ".agents/m1_worker_remediation/BRIEFING.md",
+   "candidates": [
+    "C-360f1cccea"
+   ],
+   "with": ".agents/m1_worker_remediation/handoff.md"
+  },
+  {
+   "id": "P-1545",
+   "path": ".claude/rules/verification.md",
+   "candidates": [
+    "C-30725dcd16"
+   ],
+   "with": ".claude/agents/independent-verifier.md"
+  },
+  {
+   "id": "P-1546",
+   "path": "tests/test_agent_governance.py",
+   "candidates": [
+    "C-8b1d0f7d8d",
+    "C-6cffe2b411",
+    "C-eec61c2d0f"
+   ],
+   "with": ".claude/hooks/block-protected-paths.py"
+  },
+  {
+   "id": "P-1547",
+   "path": "zones/README.md",
+   "candidates": [
+    "C-00e71079b0",
+    "C-43f0a32496"
+   ],
+   "with": ".claude/hooks/block-protected-paths.py"
+  },
+  {
+   "id": "P-1548",
+   "path": ".claude/rules/verification.md",
+   "candidates": [
+    "C-b35d80a85e",
+    "C-7723e7b96b",
+    "C-cc482572d0",
+    "C-9e3defabd8",
+    "C-c7e7bba791",
+    "C-dc43805d7f"
+   ],
+   "with": ".claude/hooks/require-proof-stop.py"
+  },
+  {
+   "id": "P-1549",
+   "path": "scripts/verify.sh",
+   "candidates": [
+    "C-3f2ad5551c",
+    "C-16d196c628",
+    "C-1a4225e61d"
+   ],
+   "with": ".claude/hooks/require-proof-stop.py"
+  },
+  {
+   "id": "P-1550",
+   "path": "tests/test_agent_governance.py",
+   "candidates": [
+    "C-9037e0b524"
+   ],
+   "with": ".claude/hooks/require-proof-stop.py"
+  },
+  {
+   "id": "P-1551",
+   "path": "tests/test_agent_governance.py",
+   "candidates": [
+    "C-320b6ccc96"
+   ],
+   "with": ".claude/hooks/sessionstart-context.py"
+  },
+  {
+   "id": "P-1552",
+   "path": "specs/the-agent-cannot-certify-itself.md",
+   "candidates": [
+    "C-9b65256e8b"
+   ],
+   "with": ".claude/settings.json"
+  },
+  {
+   "id": "P-1553",
+   "path": "zones/README.md",
+   "candidates": [
+    "C-4375aaecce",
+    "C-764b078084",
+    "C-ab8b1d876a",
+    "C-5e09f3053c",
+    "C-4aa9e6b730",
+    "C-6cdb4ca9fd"
+   ],
+   "with": ".claude/settings.json"
+  },
+  {
+   "id": "P-1554",
+   "path": "specs/fix-ci-failures.md",
+   "candidates": [
+    "C-bdfa3629a1"
+   ],
+   "with": ".github/workflows/ci.yml"
+  },
+  {
+   "id": "P-1555",
+   "path": "scripts/verify.sh",
+   "candidates": [
+    "C-afbee4289a"
+   ],
+   "with": ".gitignore"
+  },
+  {
+   "id": "P-1556",
+   "path": "scripts/verify_install.sh",
+   "candidates": [
+    "C-0153ca511a"
+   ],
+   "with": ".gitignore"
+  },
+  {
+   "id": "P-1557",
+   "path": "zones/README.md",
+   "candidates": [
+    "C-8fd94f4093"
+   ],
+   "with": "STATUS.md"
+  },
+  {
+   "id": "P-1558",
+   "path": "specs/TEMPLATE.md",
+   "candidates": [
+    "C-3c080a1ef2"
+   ],
+   "with": "VERIFY.md"
+  },
+  {
+   "id": "P-1559",
+   "path": "tests/test_experimental_is_quarantined.py",
+   "candidates": [
+    "C-2c32136d41",
+    "C-e577394c83"
+   ],
+   "with": "experimental/README.md"
+  },
+  {
+   "id": "P-1560",
+   "path": "experimental/node/boundary_engine.py",
+   "candidates": [
+    "C-d416d9ee2a"
+   ],
+   "with": "experimental/node/local_boundary.py"
+  },
+  {
+   "id": "P-1561",
+   "path": "specs/installer-actually-installs.md",
+   "candidates": [
+    "C-5bd2065cbe"
+   ],
+   "with": "install.ps1"
+  },
+  {
+   "id": "P-1562",
+   "path": "scripts/verify_install.sh",
+   "candidates": [
+    "C-65ee320c55"
+   ],
+   "with": "install.sh"
+  },
+  {
+   "id": "P-1563",
+   "path": "specs/installer-actually-installs.md",
+   "candidates": [
+    "C-ab4d95dffb",
+    "C-2f7ce35605"
+   ],
+   "with": "install.sh"
+  },
+  {
+   "id": "P-1564",
+   "path": "specs/node-control-api-auth.md",
+   "candidates": [
+    "C-d8d1e6f01f"
+   ],
+   "with": "install.sh"
+  },
+  {
+   "id": "P-1565",
+   "path": "specs/single-command-node-hosting.md",
+   "candidates": [
+    "C-3957854da6",
+    "C-adf8f3430e"
+   ],
+   "with": "install.sh"
+  },
+  {
+   "id": "P-1566",
+   "path": "specs/what-two-machines-found.md",
+   "candidates": [
+    "C-ac8f928d3f"
+   ],
+   "with": "install.sh"
+  },
+  {
+   "id": "P-1567",
+   "path": "tests/test_installer_defaults.py",
+   "candidates": [
+    "C-b0f6bde798",
+    "C-86ee91dcfb"
+   ],
+   "with": "install.sh"
+  },
+  {
+   "id": "P-1568",
+   "path": "tests/test_mesh_protocol_parity.py",
+   "candidates": [
+    "C-e09c35e246"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "P-1569",
+   "path": "tests/test_mesh_inference_e2e.py",
+   "candidates": [
+    "C-848fe6c2bc",
+    "C-44a066fa4f",
+    "C-57dbfff4bf",
+    "C-dc5036250a",
+    "C-f6e26d34b7",
+    "C-916d1a4849",
+    "C-104655151e",
+    "C-23ad9c6198",
+    "C-8cc952f54a"
+   ],
+   "with": "packages/node/src/node/clients/mesh_inference_server.py"
+  },
+  {
+   "id": "P-1570",
+   "path": "packages/node/src/node/api/auth.py",
+   "candidates": [
+    "C-5f94cf2a6b",
+    "C-6cc406f0ac",
+    "C-7a922c4e90",
+    "C-adac772778"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "P-1571",
+   "path": "tests/test_admission_is_not_identity.py",
+   "candidates": [
+    "C-01b5807443"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "P-1572",
+   "path": "tests/test_installer_defaults.py",
+   "candidates": [
+    "C-32a75146f3",
+    "C-1d9730ab99"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "P-1573",
+   "path": "tests/test_mesh_inference_e2e.py",
+   "candidates": [
+    "C-3f3f7bafc3",
+    "C-688027e18c",
+    "C-01eca25686"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "P-1574",
+   "path": "tests/test_wire_contract.py",
+   "candidates": [
+    "C-217a927806",
+    "C-2dce85283c",
+    "C-5ddeb7e0fe"
+   ],
+   "with": "packages/node/src/node/core/hardware.py"
+  },
+  {
+   "id": "P-1575",
+   "path": "tests/test_mesh_protocol_parity.py",
+   "candidates": [
+    "C-7a5ea55159"
+   ],
+   "with": "packages/node/src/node/core/mesh_auth.py"
+  },
+  {
+   "id": "P-1576",
+   "path": "specs/node-reachability.md",
+   "candidates": [
+    "C-8323bf5cf9"
+   ],
+   "with": "packages/node/src/node/core/mesh_protocol.py"
+  },
+  {
+   "id": "P-1577",
+   "path": "tests/test_mesh_protocol_parity.py",
+   "candidates": [
+    "C-f51466dc95"
+   ],
+   "with": "packages/node/src/node/core/mesh_protocol.py"
+  },
+  {
+   "id": "P-1578",
+   "path": "packages/node/tests/test_worktree_manager.py",
+   "candidates": [
+    "C-ea07ab64e6",
+    "C-b67d21e83f"
+   ],
+   "with": "packages/node/src/node/core/runtime.py"
+  },
+  {
+   "id": "P-1579",
+   "path": "specs/close-the-open-http-surface.md",
+   "candidates": [
+    "C-8a06eeb34a"
+   ],
+   "with": "packages/node/src/node/main.py"
+  },
+  {
+   "id": "P-1580",
+   "path": "tests/test_phase4_5_e2e.py",
+   "candidates": [
+    "C-b23c39593e",
+    "C-4f7fadcaca",
+    "C-f68c2d59cd",
+    "C-c0a975d3ab"
+   ],
+   "with": "packages/node/src/node/main.py"
+  },
+  {
+   "id": "P-1581",
+   "path": "packages/node/tests/test_models.py",
+   "candidates": [
+    "C-9d3e82bb96",
+    "C-d4e76c667b",
+    "C-019ff04db5",
+    "C-291caa9667",
+    "C-8d9379af34",
+    "C-8a2e4794bc"
+   ],
+   "with": "packages/node/src/node/models/__init__.py"
+  },
+  {
+   "id": "P-1582",
+   "path": "experimental/node/kv_cache.py",
+   "candidates": [
+    "C-934346751b"
+   ],
+   "with": "packages/node/src/node/models/sharding.py"
+  },
+  {
+   "id": "P-1583",
+   "path": "experimental/node/tests/test_kv_cache_checkpointing.py",
+   "candidates": [
+    "C-5c7a8664f0"
+   ],
+   "with": "packages/node/src/node/models/sharding.py"
+  },
+  {
+   "id": "P-1584",
+   "path": "specs/real-heartbeat-metrics.md",
+   "candidates": [
+    "C-f604d9809f"
+   ],
+   "with": "packages/node/src/node/runtime.py"
+  },
+  {
+   "id": "P-1585",
+   "path": "specs/scheduler-outage-resilience.md",
+   "candidates": [
+    "C-5e588d1632",
+    "C-f88c0e400f"
+   ],
+   "with": "packages/node/src/node/runtime.py"
+  },
+  {
+   "id": "P-1586",
+   "path": "specs/real-hardware-advertisement.md",
+   "candidates": [
+    "C-636f2ad08f"
+   ],
+   "with": "packages/node/src/node/telemetry/collector.py"
+  },
+  {
+   "id": "P-1587",
+   "path": "packages/node/tests/test_worktree_manager.py",
+   "candidates": [
+    "C-d72aef1355"
+   ],
+   "with": "packages/node/tests/conftest.py"
+  },
+  {
+   "id": "P-1588",
+   "path": "specs/node-control-api-auth.md",
+   "candidates": [
+    "C-e4a65fb207",
+    "C-90b1df74ab"
+   ],
+   "with": "packages/node/tests/test_control_api_auth.py"
+  },
+  {
+   "id": "P-1589",
+   "path": "specs/real-hardware-advertisement.md",
+   "candidates": [
+    "C-4c23f82434"
+   ],
+   "with": "packages/node/tests/test_hardware_profile.py"
+  },
+  {
+   "id": "P-1590",
+   "path": "specs/real-heartbeat-metrics.md",
+   "candidates": [
+    "C-7b324407d5",
+    "C-ed9a1bf1d5",
+    "C-72f9ffaa31",
+    "C-bcc8b3714b"
+   ],
+   "with": "packages/node/tests/test_heartbeat_metrics.py"
+  },
+  {
+   "id": "P-1591",
+   "path": "specs/node-reachability.md",
+   "candidates": [
+    "C-bef06146d4"
+   ],
+   "with": "packages/node/tests/test_mesh_protocol.py"
+  },
+  {
+   "id": "P-1592",
+   "path": "specs/truthful-model-catalogue.md",
+   "candidates": [
+    "C-beaaf2fd69",
+    "C-fe2de312d5"
+   ],
+   "with": "packages/node/tests/test_model_catalogue_refresh.py"
+  },
+  {
+   "id": "P-1593",
+   "path": "specs/real-hardware-advertisement.md",
+   "candidates": [
+    "C-bde404d663"
+   ],
+   "with": "packages/node/tests/test_registration_hardware.py"
+  },
+  {
+   "id": "P-1594",
+   "path": "specs/scheduler-outage-resilience.md",
+   "candidates": [
+    "C-5d0e0c9947"
+   ],
+   "with": "packages/node/tests/test_scheduler_outage.py"
+  },
+  {
+   "id": "P-1595",
+   "path": "packages/scheduler/tests/test_rate_limiter_clock.py",
+   "candidates": [
+    "C-fe35fcf464"
+   ],
+   "with": "packages/scheduler/pyproject.toml"
+  },
+  {
+   "id": "P-1596",
+   "path": "specs/lint-the-tests-and-the-encodings.md",
+   "candidates": [
+    "C-d4e44e7c46",
+    "C-e6bf83bc88",
+    "C-e8904e05df",
+    "C-086affaedc",
+    "C-67603836e4"
+   ],
+   "with": "packages/scheduler/pyproject.toml"
+  },
+  {
+   "id": "P-1597",
+   "path": "packages/scheduler/src/scheduler/api/heartbeat.py",
+   "candidates": [
+    "C-fb28157061"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/auth.py"
+  },
+  {
+   "id": "P-1598",
+   "path": "packages/scheduler/src/scheduler/api/telemetry.py",
+   "candidates": [
+    "C-437a11ddc6"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/auth.py"
+  },
+  {
+   "id": "P-1599",
+   "path": "specs/close-the-open-http-surface.md",
+   "candidates": [
+    "C-5d9a311465"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/ingress.py"
+  },
+  {
+   "id": "P-1600",
+   "path": "specs/remove-dev-token-bypass.md",
+   "candidates": [
+    "C-b017cda562"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/ingress.py"
+  },
+  {
+   "id": "P-1601",
+   "path": "specs/scheduler-node-auth.md",
+   "candidates": [
+    "C-dfc0c08afb"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/nodes.py"
+  },
+  {
+   "id": "P-1602",
+   "path": "specs/stop-returning-fabricated-completions.md",
+   "candidates": [
+    "C-9bca7d5fee",
+    "C-8a55acabb6",
+    "C-b406f66e21"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/openai.py"
+  },
+  {
+   "id": "P-1603",
+   "path": "tests/test_admission_is_not_identity.py",
+   "candidates": [
+    "C-f6598b4b72"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/config.py"
+  },
+  {
+   "id": "P-1604",
+   "path": "tests/test_phase4_5_e2e.py",
+   "candidates": [
+    "C-5727c6079b"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/config.py"
+  },
+  {
+   "id": "P-1605",
+   "path": "tests/test_mesh_inference_e2e.py",
+   "candidates": [
+    "C-41792a2b24",
+    "C-26eea0aaf0",
+    "C-282adcb502"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/mesh_inference_client.py"
+  },
+  {
+   "id": "P-1606",
+   "path": "tests/test_mesh_inference_e2e.py",
+   "candidates": [
+    "C-0c9d65c88d",
+    "C-516d166ae4"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/mesh_protocol.py"
+  },
+  {
+   "id": "P-1607",
+   "path": "tests/test_metering_privacy.py",
+   "candidates": [
+    "C-13b68582af",
+    "C-19fa36f8c7",
+    "C-18928e9620",
+    "C-3ffd770d89",
+    "C-41942bbe60",
+    "C-a32fc1989b",
+    "C-bca93228d8"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/metering.py"
+  },
+  {
+   "id": "P-1608",
+   "path": "packages/scheduler/tests/test_rate_limiter_clock.py",
+   "candidates": [
+    "C-fc08d2a224"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/rate_limiter.py"
+  },
+  {
+   "id": "P-1609",
+   "path": "tests/test_phase4_5_e2e.py",
+   "candidates": [
+    "C-3eaf93b38b",
+    "C-f98caaffec"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/rate_limiter.py"
+  },
+  {
+   "id": "P-1610",
+   "path": "tests/test_admission_is_not_identity.py",
+   "candidates": [
+    "C-812e0a31a8",
+    "C-3984ab18ff",
+    "C-053843f72a",
+    "C-ccaa7f0a25"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "P-1611",
+   "path": "tests/test_phase4_5_e2e.py",
+   "candidates": [
+    "C-0dee831427",
+    "C-10068166d6",
+    "C-43ce20c3af",
+    "C-59a1f358cc"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "P-1612",
+   "path": "tests/test_wire_contract.py",
+   "candidates": [
+    "C-460467bd51"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/heartbeat.py"
+  },
+  {
+   "id": "P-1613",
+   "path": "packages/scheduler/tests/test_models/test_node.py",
+   "candidates": [
+    "C-a9311c4518"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/node.py"
+  },
+  {
+   "id": "P-1614",
+   "path": "tests/test_phase4_5_e2e.py",
+   "candidates": [
+    "C-71a56fa2fe",
+    "C-9737c6f104"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/node.py"
+  },
+  {
+   "id": "P-1615",
+   "path": "tests/test_wire_contract.py",
+   "candidates": [
+    "C-948615c4eb"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/node.py"
+  },
+  {
+   "id": "P-1616",
+   "path": "experimental/scheduler/kv_cache.py",
+   "candidates": [
+    "C-3f106c5635"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/pipeline.py"
+  },
+  {
+   "id": "P-1617",
+   "path": "specs/scheduler-persistence.md",
+   "candidates": [
+    "C-c86fe7cdfb"
+   ],
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+  },
+  {
+   "id": "P-1618",
+   "path": "specs/close-the-open-http-surface.md",
+   "candidates": [
+    "C-5a49ad06d2"
+   ],
+   "with": "packages/scheduler/tests/test_batch_auth.py"
+  },
+  {
+   "id": "P-1619",
+   "path": "specs/close-the-open-http-surface.md",
+   "candidates": [
+    "C-091445e579"
+   ],
+   "with": "packages/scheduler/tests/test_cors_policy.py"
+  },
+  {
+   "id": "P-1620",
+   "path": "specs/eviction-reports-what-it-did.md",
+   "candidates": [
+    "C-2f09e5d98b",
+    "C-66fa797eab",
+    "C-e8064f719e"
+   ],
+   "with": "packages/scheduler/tests/test_eviction_reporting.py"
+  },
+  {
+   "id": "P-1621",
+   "path": "specs/real-heartbeat-metrics.md",
+   "candidates": [
+    "C-f6e8c6a17d"
+   ],
+   "with": "packages/scheduler/tests/test_heartbeat_driven_scheduling.py"
+  },
+  {
+   "id": "P-1622",
+   "path": "specs/authenticated-mesh-ingress.md",
+   "candidates": [
+    "C-23f046e304",
+    "C-ff1da98ce3"
+   ],
+   "with": "packages/scheduler/tests/test_mesh_ingress_auth.py"
+  },
+  {
+   "id": "P-1623",
+   "path": "specs/scheduler-persistence.md",
+   "candidates": [
+    "C-53d43b241b",
+    "C-4e142aad24"
+   ],
+   "with": "packages/scheduler/tests/test_persistence.py"
+  },
+  {
+   "id": "P-1624",
+   "path": "specs/authenticate-the-read-surface.md",
+   "candidates": [
+    "C-bd84777880",
+    "C-86967068f1",
+    "C-b03a02939a"
+   ],
+   "with": "packages/scheduler/tests/test_read_surface_auth.py"
+  },
+  {
+   "id": "P-1625",
+   "path": "tests/test_mesh_protocol_parity.py",
+   "candidates": [
+    "C-8360f0f0c5"
+   ],
+   "with": "packages/shared/src/pi_shared/mesh_protocol.py"
+  },
+  {
+   "id": "P-1626",
+   "path": "specs/remove-dev-token-bypass.md",
+   "candidates": [
+    "C-9445ea3639"
+   ],
+   "with": "packages/website/src/app/api/chat/completions/route.ts"
+  },
+  {
+   "id": "P-1627",
+   "path": "scripts/verify_install.sh",
+   "candidates": [
+    "C-0e07cdabc2",
+    "C-cce19c92ea",
+    "C-2ec700eb13"
+   ],
+   "with": "scripts/bootstrap.sh"
+  },
+  {
+   "id": "P-1628",
+   "path": "tests/test_single_command_host.py",
+   "candidates": [
+    "C-304f1858fa",
+    "C-a6d7832213",
+    "C-2dfc1bcb9d"
+   ],
+   "with": "scripts/bootstrap.sh"
+  },
+  {
+   "id": "P-1629",
+   "path": "tests/test_economics.py",
+   "candidates": [
+    "C-6daf9aa3b9",
+    "C-51829df71b",
+    "C-a2b9d6edcb"
+   ],
+   "with": "scripts/economics.py"
+  },
+  {
+   "id": "P-1630",
+   "path": "specs/the-agent-cannot-certify-itself.md",
+   "candidates": [
+    "C-af9ffa84c1"
+   ],
+   "with": "scripts/generate_status.py"
+  },
+  {
+   "id": "P-1631",
+   "path": "tests/test_ci_rest_fallback.py",
+   "candidates": [
+    "C-04c0844813",
+    "C-6de17e477d",
+    "C-93d546c2f2",
+    "C-2c48f77dd0",
+    "C-bef86c1f2a",
+    "C-c0ffe6b09b",
+    "C-d56b9e7aca",
+    "C-1aac383f4c",
+    "C-6010158146"
+   ],
+   "with": "scripts/generate_status.py"
+  },
+  {
+   "id": "P-1632",
+   "path": "tests/test_status_reports_ci_honestly.py",
+   "candidates": [
+    "C-f044a4273d",
+    "C-9080029da4",
+    "C-1fb4df740a",
+    "C-2e43b67e4b",
+    "C-c0254c75a5"
+   ],
+   "with": "scripts/generate_status.py"
+  },
+  {
+   "id": "P-1633",
+   "path": "scripts/verify_install.sh",
+   "candidates": [
+    "C-84bc19e5af"
+   ],
+   "with": "scripts/launch_host_node.sh"
+  },
+  {
+   "id": "P-1634",
+   "path": "specs/single-command-node-hosting.md",
+   "candidates": [
+    "C-91df3fb38e"
+   ],
+   "with": "scripts/launch_host_node.sh"
+  },
+  {
+   "id": "P-1635",
+   "path": "tests/test_agent_governance.py",
+   "candidates": [
+    "C-222b7f9dc7",
+    "C-481e980a92"
+   ],
+   "with": "scripts/state_fingerprint.py"
+  },
+  {
+   "id": "P-1636",
+   "path": "zones/README.md",
+   "candidates": [
+    "C-13cd042ba9",
+    "C-cc3357f642"
+   ],
+   "with": "scripts/state_fingerprint.py"
+  },
+  {
+   "id": "P-1637",
+   "path": "specs/lint-the-tests-and-the-encodings.md",
+   "candidates": [
+    "C-ee9fdc1c1b"
+   ],
+   "with": "scripts/verify.sh"
+  },
+  {
+   "id": "P-1638",
+   "path": "zones/README.md",
+   "candidates": [
+    "C-b369585795",
+    "C-bbfe58e17f"
+   ],
+   "with": "scripts/verify.sh"
+  },
+  {
+   "id": "P-1639",
+   "path": "scripts/verify.sh",
+   "candidates": [
+    "C-b96586cdfb"
+   ],
+   "with": "scripts/verify_install.sh"
+  },
+  {
+   "id": "P-1640",
+   "path": "specs/installer-actually-installs.md",
+   "candidates": [
+    "C-f6a1e77b92"
+   ],
+   "with": "scripts/verify_install.sh"
+  },
+  {
+   "id": "P-1641",
+   "path": "specs/single-command-node-hosting.md",
+   "candidates": [
+    "C-2e615fb3e6"
+   ],
+   "with": "scripts/verify_install.sh"
+  },
+  {
+   "id": "P-1642",
+   "path": "tests/test_alerting.py",
+   "candidates": [
+    "C-6227a80083",
+    "C-7cd322a1c8",
+    "C-2b8d18482b"
+   ],
+   "with": "scripts/watch_scheduler.py"
+  },
+  {
+   "id": "P-1643",
+   "path": "tests/test_compose_env_matches_settings.py",
+   "candidates": [
+    "C-02fa28ae6a"
+   ],
+   "with": "tests/env_binding.py"
+  },
+  {
+   "id": "P-1644",
+   "path": "specs/stage-d-decisions-and-licence.md",
+   "candidates": [
+    "C-08d37f9bd6"
+   ],
+   "with": "tests/test_economics.py"
+  },
+  {
+   "id": "P-1645",
+   "path": "specs/installer-actually-installs.md",
+   "candidates": [
+    "C-5b3183e48a",
+    "C-9b6ef08f61",
+    "C-b0269ec67b"
+   ],
+   "with": "tests/test_installer_paths.py"
+  },
+  {
+   "id": "P-1646",
+   "path": "specs/ci-green-on-windows.md",
+   "candidates": [
+    "C-faa653eecc"
+   ],
+   "with": "tests/test_line_endings.py"
+  },
+  {
+   "id": "P-1647",
+   "path": "specs/the-agent-cannot-certify-itself.md",
+   "candidates": [
+    "C-27e1e2e7d8"
+   ],
+   "with": "tests/test_source_parity.py"
   }
  ]
 }
