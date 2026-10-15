@@ -24147,6 +24147,81 @@
     "C-27e1e2e7d8"
    ],
    "with": "tests/test_source_parity.py"
+  },
+  {
+   "id": "P-1648",
+   "path": "docs/decisions/D5-decentralisation-claim.md",
+   "candidates": [
+    "C-700cd54867"
+   ],
+   "with": "docs/decisions/D6-is-there-a-network.md"
+  },
+  {
+   "id": "P-1649",
+   "path": "packages/node/README.md",
+   "candidates": [
+    "C-2fa2194eb3"
+   ],
+   "with": "packages/node/examples/demo.md"
+  },
+  {
+   "id": "P-1650",
+   "path": "packages/node/src/node/clients/ollama.py",
+   "candidates": [
+    "C-23d23bf99c"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "P-1651",
+   "path": "packages/node/src/node/clients/ollama.py",
+   "candidates": [
+    "C-5067d64f88",
+    "C-e741561abc"
+   ],
+   "with": "packages/node/src/node/clients/mesh_inference_server.py"
+  },
+  {
+   "id": "P-1652",
+   "path": "packages/node/src/node/clients/ollama.py",
+   "candidates": [
+    "C-86a3c87058"
+   ],
+   "with": "packages/node/src/node/models/__init__.py"
+  },
+  {
+   "id": "P-1653",
+   "path": "packages/scheduler/src/scheduler/models/health.py",
+   "candidates": [
+    "C-5b86b847ca"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/health.py"
+  },
+  {
+   "id": "P-1654",
+   "path": "packages/scheduler/tests/test_persistence_and_limits_are_honest.py",
+   "candidates": [
+    "C-1a81cd87dd"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/rate_limiter.py"
+  },
+  {
+   "id": "P-1655",
+   "path": "packages/scheduler/tests/test_mesh_ingress_auth.py",
+   "candidates": [
+    "C-874032939e",
+    "C-a9e9d414a9",
+    "C-5d81522023"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/zenoh_router.py"
+  },
+  {
+   "id": "P-1656",
+   "path": "packages/scheduler/tests/test_heartbeat_driven_scheduling.py",
+   "candidates": [
+    "C-b8f4d703b4"
+   ],
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
   }
  ]
 }
