@@ -80,6 +80,34 @@ def has_hole(results: dict[int, str]) -> bool:
     return any(a == b == "fail" for a, b in itertools.pairwise(ordered))
 
 
+def file_kind(path: str) -> str:
+    """notes | docs | tests | code. Notes are agent briefings and historical records."""
+    if path.startswith((".agents/", "docs/historical/")):
+        return "notes"
+    if path.endswith(".md"):
+        return "docs"
+    if path.startswith("tests/") or "/tests/" in path:
+        return "tests"
+    return "code"
+
+
+def reread_pairs(
+    empty: list[tuple[str, str]], paths: dict[str, str], already: set[tuple[str, str]]
+) -> list[dict[str, Any]]:
+    """Every empty code or test pair not already re-read: a second, independent read.
+
+    Resampling found the first read misses at random rather than by lens (2 of 17
+    code/test pairs held a confirmed defect a fresh reader saw). Randomness is fixed
+    by reading again, not by rewording a lens. Notes are excluded and recorded as a
+    known gap: they are records, not running behaviour.
+    """
+    return [
+        {"unit": u, "lens": lens, "kind": "reread"}
+        for u, lens in sorted(empty)
+        if (u, lens) not in already and file_kind(paths.get(u, "")) in ("code", "tests")
+    ]
+
+
 # --- commands ---------------------------------------------------------------------
 
 
@@ -135,6 +163,17 @@ def cmd_plan() -> int:
         added += len(picks)
     save(plan)
     print(json.dumps({"added": added, "skipped": skipped, "entries": len(plan["entries"])}))
+    return 0
+
+
+def cmd_plan_reread() -> int:
+    plan = load()
+    already = {(e["unit"], e["lens"]) for e in plan["entries"]}
+    paths = {u["id"]: u["path"] for u in json.loads((REM / "plan.json").read_text())["units"]}
+    picks = reread_pairs(_empty_pairs(), paths, already)
+    plan["entries"] += picks
+    save(plan)
+    print(json.dumps({"added": len(picks), "entries": len(plan["entries"])}))
     return 0
 
 
@@ -202,6 +241,8 @@ def main(argv: list[str]) -> int:
     cmd, args = (argv[0], argv[1:]) if argv else ("", [])
     if cmd == "plan":
         return cmd_plan()
+    if cmd == "plan-reread":
+        return cmd_plan_reread()
     if cmd == "jobs":
         return cmd_jobs()
     if cmd == "outdir":

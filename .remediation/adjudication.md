@@ -55,3 +55,42 @@ trusting a single verdict.
 inspected CAL-17's verdicts after v1 scored it lost. The v2 change is a general rule
 about single-file reachability, not a rule about CAL-17's file; it is stated here so
 the 20/20 can be weighed with that in view.
+
+## Primary run — complete 2026-10-16
+
+All 11,753 candidates have a terminal verdict (`adjudicate.py stats`: unaccounted 0):
+confirmed 4,816 · rejected 2,439 · duplicate 4,011 · unresolved 484 · stale 3.
+
+Unresolved means the judge could not decide from what it was given, either because
+it named a file that does not exist under any resolvable name, or because a second
+look with the requested file attached asked for yet another one (claims spanning
+three or more files). These go into the ledger as `unresolved`: visible, not rejected.
+
+## Clean-unit resampling — THE NET HAS A HOLE
+
+36 empty (unit, lens) pairs, 3 per 50 units, seeded, went to a fresh reader. **7 of
+12 groups failed**, including groups 0–2 and 9–10 consecutively, so the NEXT.md rule
+fires: phase 1's "nothing found" cannot be taken at face value.
+
+| file kind | pairs resampled | pairs with a confirmed miss |
+|---|---:|---:|
+| agent / historical notes | 13 | 3 |
+| other docs | 6 | 1 |
+| code | 12 | 1 |
+| tests | 5 | 1 |
+
+The 13 confirmed misses were 3 medium and 10 low, none high. The code and test
+misses (`scripts/watch_scheduler.py` concurrency, `test_heartbeat.py` weak
+assertions) do not point at a defective lens definition. A second read simply saw
+what the first did not. That is sampling noise, and it is fixed by reading again,
+not by rewording a lens.
+
+**Response:** every one of the 588 empty code and test pairs gets a second,
+independent read (571 after the 17 already resampled); their candidates go through
+the same adjudication.
+
+**Known gap, not a pass:** the 802 empty pairs over agent briefings and historical
+notes (`.agents/`, `docs/historical/`) are NOT re-read. Measured miss rate there is
+about 3 in 13. They are records of past work, not shipped behaviour, so a defect in
+one is a wrong sentence about history. Recorded here so the ledger is never read as
+covering them fully.

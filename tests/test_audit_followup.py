@@ -63,3 +63,37 @@ def test_group_failure_needs_a_confirmed_resample_candidate(fu: ModuleType) -> N
 def test_two_consecutive_failing_groups_is_a_hole(fu: ModuleType) -> None:
     assert fu.has_hole({0: "pass", 1: "fail", 2: "fail", 3: "pass"})
     assert not fu.has_hole({0: "fail", 1: "pass", 2: "fail"})
+
+
+def test_reread_takes_every_empty_code_and_test_pair_not_already_resampled(
+    fu: ModuleType,
+) -> None:
+    paths = {
+        "U-0001": "packages/node/src/node/x.py",
+        "U-0002": "packages/node/tests/test_x.py",
+        "U-0003": ".agents/worker/DISPATCH.md",
+        "U-0004": "docs/OPERATING.md",
+    }
+    empty = [
+        ("U-0001", "state"),
+        ("U-0001", "dead"),
+        ("U-0002", "test_integrity"),
+        ("U-0003", "dead"),
+        ("U-0004", "config"),
+    ]
+    already = {("U-0001", "dead")}
+    picks = fu.reread_pairs(empty, paths, already)
+    assert {(p["unit"], p["lens"]) for p in picks} == {
+        ("U-0001", "state"),
+        ("U-0002", "test_integrity"),
+    }
+    assert all(p["kind"] == "reread" for p in picks)
+
+
+def test_file_kind_separates_notes_from_code(fu: ModuleType) -> None:
+    assert fu.file_kind(".agents/m2_worker/DISPATCH.md") == "notes"
+    assert fu.file_kind("docs/historical/x.md") == "notes"
+    assert fu.file_kind("README.md") == "docs"
+    assert fu.file_kind("tests/test_wire_contract.py") == "tests"
+    assert fu.file_kind("packages/scheduler/tests/test_models/test_heartbeat.py") == "tests"
+    assert fu.file_kind("scripts/watch_scheduler.py") == "code"
