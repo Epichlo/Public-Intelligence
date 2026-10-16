@@ -94,3 +94,21 @@ notes (`.agents/`, `docs/historical/`) are NOT re-read. Measured miss rate there
 about 3 in 13. They are records of past work, not shipped behaviour, so a defect in
 one is a wrong sentence about history. Recorded here so the ledger is never read as
 covering them fully.
+
+## Second opinions — the rejection limit tripped
+
+Sampled so far: high confirmations overturned 0 of 105, medium 1 of 31, low 6 of 80.
+**Rejections overturned 15 of 64 (23%), against the spec's 10% limit.**
+
+The 15 were 14 low and 1 medium (a real one: `runtime.py` `stop()` re-raises a
+background task's exception and skips the rest of shutdown). Most are judgment calls
+on whether a true but documented limitation is a defect; the prefix says it is (confirm
+it at low), and the first judge sometimes did not follow that.
+
+**Departure from the spec, deliberately:** the spec said revise the prefix and
+re-judge rejections in the affected lenses. Instead, **every rejection (2,424) gets an
+independent second verdict.** Rewording the prefix would be a guess and would void
+the 20/20 calibration; a second judgement on each rejection is a measurement. A
+rejection the second judge overturns, or cannot decide, enters the ledger as
+`disputed`, not as a silent rejection. Second-opinion `need` verdicts get the same
+second look with the requested file as primary ones.

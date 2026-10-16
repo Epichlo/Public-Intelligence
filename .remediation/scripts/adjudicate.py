@@ -55,7 +55,10 @@ STALE_WINDOW = 3
 # Fixed and recorded, so the second-opinion sample is reproducible and nobody --
 # including the orchestrator -- picks which verdicts get checked.
 SEED = 20261003
-SECOND_REJECTED_RATE = 0.10
+# Every rejection, not a sample. The 10% sample overturned 23% of rejections against
+# a 10% limit (adjudication.md). Rewording the prefix would be a guess and would need
+# recalibrating; a second independent verdict on each rejection is a measurement.
+SECOND_REJECTED_RATE = 1.0
 SECOND_CONFIRMED_RATE = 0.05
 CALIB_THRESHOLD = 18
 CALIB_WINDOW = 3
@@ -492,20 +495,22 @@ def cmd_plan(pass_name: str) -> int:
     retry: list[str] = []
     needs: dict[str, list[str]] = {}
     unresolved: list[dict[str, Any]] = []
+    # Follow-ups apply to every pass. A second opinion that answers `need` is not
+    # agreement with the first verdict; it gets the same second look as anything else.
+    latest = outcome(
+        [r for r in read_jsonl(verdicts_file(pass_name)) if r.get("pass") == pass_name]
+    )
+    escalated = {e["batch"] for e in read_jsonl(ESCALATED) if e.get("pass") == pass_name}
+    retry, needs, unresolved = select_followups(
+        plan, latest, escalated, lambda p: (REPO / p).is_file()
+    )
     if pass_name == "second":
         pool = _second_opinion_pool(by_id)
     else:
-        latest = outcome(
-            [r for r in read_jsonl(verdicts_file(pass_name)) if r.get("pass") == pass_name]
-        )
-        escalated = {e["batch"] for e in read_jsonl(ESCALATED) if e.get("pass") == pass_name}
-        retry, needs, unresolved = select_followups(
-            plan, latest, escalated, lambda p: (REPO / p).is_file()
-        )
         pool = [c for c in cands if c["id"] not in planned and c["id"] not in latest]
-        pool += [by_id[cid] for cid in retry if cid in by_id]
-        for row in unresolved:
-            row.update(batch=None, **{"pass": pass_name})
+    pool += [by_id[cid] for cid in retry if cid in by_id]
+    for row in unresolved:
+        row.update(batch=None, **{"pass": pass_name})
 
     # Stale claims are settled here, deterministically, and never reach a model.
     stale: list[dict[str, Any]] = []
@@ -556,25 +561,29 @@ def cmd_plan(pass_name: str) -> int:
     return 0
 
 
-def _second_opinion_pool(by_id: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
-    """Every high confirmation, plus seeded samples of rejections and other confirmations."""
-    primary = [r for r in read_jsonl(VERDICTS) if r.get("pass") == "primary"]
-    already = _settled_ids("second") | {
-        cid for b in load_plan("second")["batches"] for cid in b["candidates"]
-    }
+def second_opinion_ids(primary: list[dict[str, Any]], already: set[str]) -> list[str]:
+    """Every rejection and every high confirmation, plus a seeded sample of the rest."""
     rng = random.Random(SEED)
-    pool: list[str] = []
     rates = {"rejected": SECOND_REJECTED_RATE, "confirmed": SECOND_CONFIRMED_RATE}
-    for r in sorted(primary, key=lambda r: r["id"]):
+    pool: list[str] = []
+    for r in sorted(outcome(primary).values(), key=lambda r: r["id"]):
         # One draw per row, always, before any filtering: the sample must not depend
         # on what an earlier `plan second` already took, or re-planning changes it.
         draw = rng.random()
-        if r["id"] in already or r["id"] not in by_id:
+        if r["id"] in already:
             continue
         high = r["verdict"] == "confirmed" and r.get("severity") == "high"
         if high or draw < rates.get(r["verdict"], 0.0):
             pool.append(r["id"])
-    return [by_id[cid] for cid in pool]
+    return pool
+
+
+def _second_opinion_pool(by_id: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    primary = [r for r in read_jsonl(VERDICTS) if r.get("pass") == "primary"]
+    already = _settled_ids("second") | {
+        cid for b in load_plan("second")["batches"] for cid in b["candidates"]
+    }
+    return [by_id[cid] for cid in second_opinion_ids(primary, already) if cid in by_id]
 
 
 def _done_batches(pass_name: str) -> set[str]:
@@ -749,6 +758,9 @@ def resolve() -> tuple[list[dict[str, Any]], dict[str, Any]]:
             disputed = s is not None and s["verdict"] == "rejected"
             ledger[cid] = to_ledger_row(cands[cid], v, disputed)
         elif v["verdict"] == "rejected" and s is not None and s["verdict"] == "confirmed":
+            ledger[cid] = to_ledger_row(cands[cid], s, disputed=True)
+        elif v["verdict"] == "rejected" and s is not None and s["verdict"] == "unresolved":
+            # A second judge that could not decide has not agreed with the rejection.
             ledger[cid] = to_ledger_row(cands[cid], s, disputed=True)
         elif v["verdict"] == "unresolved":
             ledger[cid] = to_ledger_row(cands[cid], v, disputed=False, unresolved=True)

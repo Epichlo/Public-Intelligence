@@ -24222,6 +24222,46 @@
     "C-b8f4d703b4"
    ],
    "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+  },
+  {
+   "id": "P-1657",
+   "path": ".claude/settings.json",
+   "candidates": [
+    "C-ff1331a0fb"
+   ]
+  },
+  {
+   "id": "P-1658",
+   "path": ".gitattributes",
+   "candidates": [
+    "C-54e200d4ff"
+   ]
+  },
+  {
+   "id": "P-1659",
+   "path": ".gitignore",
+   "candidates": [
+    "C-b0e2d9e791"
+   ]
+  },
+  {
+   "id": "P-1660",
+   "path": "experimental/node/boundary_engine.py",
+   "candidates": [
+    "C-f79998212b"
+   ]
+  },
+  {
+   "id": "P-1661",
+   "path": "experimental/node/tests/test_kv_cache_checkpointing.py",
+   "candidates": [
+    "C-5f1ea5faaf",
+    "C-6eeacd6575",
+    "C-df704fc67d",
+    "C-5e059be2fc",
+    "C-245cbb6ceb",
+    "C-aca29e3df4"
+   ]
   }
  ]
 }

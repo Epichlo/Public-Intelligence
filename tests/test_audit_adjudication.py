@@ -330,3 +330,17 @@ def test_need_is_never_resolved_by_file_name_alone(adj: ModuleType) -> None:
     # file. Handing the judge the wrong file is worse than leaving the question open.
     real = {"packages/scheduler/src/scheduler/core/config.py"}
     assert adj.resolve_need_path("Node/src/node/config.py", real.__contains__) is None
+
+
+def test_every_rejection_gets_a_second_opinion(adj: ModuleType) -> None:
+    # The sampled overturn rate was 23% against a 10% limit, so no rejection is
+    # trusted on one verdict: a rejected candidate is never looked at again.
+    primary = [{"id": f"C-{i:03d}", "verdict": "rejected"} for i in range(50)]
+    primary += [{"id": "C-hi", "verdict": "confirmed", "severity": "high"}]
+    ids = adj.second_opinion_ids(primary, already=set())
+    assert {f"C-{i:03d}" for i in range(50)} <= set(ids) and "C-hi" in ids
+
+
+def test_second_opinion_skips_what_is_already_planned(adj: ModuleType) -> None:
+    primary = [{"id": "C-a", "verdict": "rejected"}, {"id": "C-b", "verdict": "rejected"}]
+    assert adj.second_opinion_ids(primary, already={"C-a"}) == ["C-b"]

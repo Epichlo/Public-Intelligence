@@ -2350,6 +2350,5803 @@
     "C-aab4a229bd",
     "C-ce9ac636a7"
    ]
+  },
+  {
+   "id": "S-0286",
+   "path": ".agents/auditor_1/handoff.md",
+   "candidates": [
+    "C-491f02954f",
+    "C-867ecfca87",
+    "C-40b8fa4513",
+    "C-2dec35ab23",
+    "C-421f9c19cf",
+    "C-7e4d5e9d94",
+    "C-03af92d189",
+    "C-f1b7f1c28d"
+   ]
+  },
+  {
+   "id": "S-0287",
+   "path": ".agents/challenger_1/extended_stress_harness.py",
+   "candidates": [
+    "C-2fc7fcf147",
+    "C-267f19163c",
+    "C-e27ecdb8e5",
+    "C-3b78e64387",
+    "C-b98c6dad50",
+    "C-e78c2a24f7",
+    "C-92851c56af",
+    "C-a7d1c1ed34",
+    "C-e4298f9201",
+    "C-ec62b3bce4",
+    "C-65e0869440",
+    "C-2e4e81a25b",
+    "C-59f63e5e81",
+    "C-f05b4ca1cf",
+    "C-49412037d1",
+    "C-7c89983f22",
+    "C-fbdedb7ebd",
+    "C-c3f0acf526",
+    "C-799c01be27",
+    "C-384e89bccb"
+   ]
+  },
+  {
+   "id": "S-0288",
+   "path": ".agents/challenger_1/extended_stress_harness.py",
+   "candidates": [
+    "C-cf087e9ad3",
+    "C-6ea3b63219",
+    "C-87d9a6e912",
+    "C-2517d2eae1",
+    "C-45e3edf141",
+    "C-1bcf302389"
+   ]
+  },
+  {
+   "id": "S-0289",
+   "path": ".agents/challenger_1/handoff.md",
+   "candidates": [
+    "C-1059ab1410",
+    "C-89db5202f9",
+    "C-927fb02bfe"
+   ]
+  },
+  {
+   "id": "S-0290",
+   "path": ".agents/challenger_1/stress_harness.py",
+   "candidates": [
+    "C-be3c5155b0",
+    "C-6fb731ad12",
+    "C-e03f678eb6",
+    "C-27cd3dd2d7",
+    "C-7b45a230ca",
+    "C-44255802e8",
+    "C-496142727d",
+    "C-ec2b5af840",
+    "C-14b68db850",
+    "C-f669df8b80",
+    "C-e589496f02",
+    "C-9137abd11d",
+    "C-2581f79d0a",
+    "C-84e56e5e0e",
+    "C-c92f9a7c6f",
+    "C-fa49e61841",
+    "C-04383f24a6",
+    "C-76083615cf",
+    "C-24883127f0",
+    "C-839ef7ef82"
+   ]
+  },
+  {
+   "id": "S-0291",
+   "path": ".agents/challenger_1/stress_harness.py",
+   "candidates": [
+    "C-2cface3e70",
+    "C-763e70bd6d",
+    "C-1f201c8718",
+    "C-a92a1d4cc2",
+    "C-a6210c2f5b",
+    "C-cb51f3cc69"
+   ]
+  },
+  {
+   "id": "S-0292",
+   "path": ".agents/challenger_2/handoff.md",
+   "candidates": [
+    "C-ccdf3a2896",
+    "C-faa683a827",
+    "C-a8a5e62be8",
+    "C-8fd6a1135b",
+    "C-a2c55af932",
+    "C-bc75e0c9b4"
+   ]
+  },
+  {
+   "id": "S-0293",
+   "path": ".agents/challenger_2/progress.md",
+   "candidates": [
+    "C-c0309a9141",
+    "C-4fab8eb6a0",
+    "C-55826dce21"
+   ]
+  },
+  {
+   "id": "S-0294",
+   "path": ".agents/e2e_test_writer/changes.md",
+   "candidates": [
+    "C-448558a261",
+    "C-a97af5d8f3",
+    "C-49c01b39dd",
+    "C-767dd57f7d"
+   ]
+  },
+  {
+   "id": "S-0295",
+   "path": ".agents/e2e_test_writer/handoff.md",
+   "candidates": [
+    "C-a1c7fd2fd9",
+    "C-773acc425a",
+    "C-f4a95881bf"
+   ]
+  },
+  {
+   "id": "S-0296",
+   "path": ".agents/explorer_1/analysis.md",
+   "candidates": [
+    "C-9d4882ac01",
+    "C-7c7ddaa3fd",
+    "C-7b414cc32d",
+    "C-709a5baa71",
+    "C-bce6155734",
+    "C-a97a6d5aa0",
+    "C-f7d6f4ee14",
+    "C-e63684acc4",
+    "C-aef2d24093",
+    "C-c38b75bddd",
+    "C-03c74c8eb5",
+    "C-368dcf6059",
+    "C-a38c324bcc",
+    "C-ffb03fd59e",
+    "C-9c901e5e38",
+    "C-1e7b6785a7",
+    "C-7e4bab532c",
+    "C-54bf92ec23"
+   ]
+  },
+  {
+   "id": "S-0297",
+   "path": ".agents/explorer_2/analysis.md",
+   "candidates": [
+    "C-4c21522456",
+    "C-e65e5c5229",
+    "C-ff0da3df9b",
+    "C-565a080945"
+   ]
+  },
+  {
+   "id": "S-0298",
+   "path": ".agents/explorer_2/handoff.md",
+   "candidates": [
+    "C-41122aff86",
+    "C-e55e0893ae",
+    "C-b35ce284d3",
+    "C-078e113707",
+    "C-5986ddf64e"
+   ]
+  },
+  {
+   "id": "S-0299",
+   "path": ".agents/explorer_3/analysis.md",
+   "candidates": [
+    "C-5e5ce65c46",
+    "C-4c41c5a0e1",
+    "C-84c7b2c26f",
+    "C-95cf140f5d",
+    "C-ec5af43afb"
+   ]
+  },
+  {
+   "id": "S-0300",
+   "path": ".agents/explorer_3/handoff.md",
+   "candidates": [
+    "C-a391d3ae4a"
+   ]
+  },
+  {
+   "id": "S-0301",
+   "path": ".agents/explorer_survey_1/handoff.md",
+   "candidates": [
+    "C-a514681517",
+    "C-6d4d049898",
+    "C-33f084f68d"
+   ]
+  },
+  {
+   "id": "S-0302",
+   "path": ".agents/explorer_survey_1/survey_report.md",
+   "candidates": [
+    "C-fcb51645ea",
+    "C-0ca0ca6e2e",
+    "C-e410d2e8d7",
+    "C-a8acb7ed49",
+    "C-8ed608492d",
+    "C-28315384f5"
+   ]
+  },
+  {
+   "id": "S-0303",
+   "path": ".agents/explorer_survey_2/BRIEFING.md",
+   "candidates": [
+    "C-134589343b"
+   ]
+  },
+  {
+   "id": "S-0304",
+   "path": ".agents/explorer_survey_2/handoff.md",
+   "candidates": [
+    "C-7d15425efc",
+    "C-24ccd783c4",
+    "C-db3cd5fd39",
+    "C-c8d6f6dbcd",
+    "C-678f0a4e6d",
+    "C-718851eab4"
+   ]
+  },
+  {
+   "id": "S-0305",
+   "path": ".agents/explorer_survey_2/survey_report.md",
+   "candidates": [
+    "C-962fd6b1b8",
+    "C-b6d34d7315",
+    "C-d732ba6a04"
+   ]
+  },
+  {
+   "id": "S-0306",
+   "path": ".agents/explorer_survey_3/handoff.md",
+   "candidates": [
+    "C-782bbe9d7d",
+    "C-fcea392938"
+   ]
+  },
+  {
+   "id": "S-0307",
+   "path": ".agents/explorer_survey_3/survey_report.md",
+   "candidates": [
+    "C-dd0a2e0f1a",
+    "C-056720adc8",
+    "C-e1a0430765",
+    "C-f61b081dda",
+    "C-bb701e6fb6",
+    "C-e9b8f0f356",
+    "C-6e0853cf6b",
+    "C-f3b902e095",
+    "C-f32d1fd399",
+    "C-5ffb64bfdf",
+    "C-65014614da"
+   ]
+  },
+  {
+   "id": "S-0308",
+   "path": ".agents/m1_auditor_1/BRIEFING.md",
+   "candidates": [
+    "C-1f548187be",
+    "C-323f5f08e4",
+    "C-1a3026a8d7",
+    "C-06eab653d9"
+   ]
+  },
+  {
+   "id": "S-0309",
+   "path": ".agents/m1_auditor_1/handoff.md",
+   "candidates": [
+    "C-1391b4aeb3",
+    "C-b90fcaec6f",
+    "C-8e0c17f27a",
+    "C-3126c21b62",
+    "C-c4d6f41f23",
+    "C-0642e90d57",
+    "C-c561a59bfe",
+    "C-d56019fa00",
+    "C-284f9971cc",
+    "C-34805dfadc",
+    "C-e2e62b2e9f"
+   ]
+  },
+  {
+   "id": "S-0310",
+   "path": ".agents/m1_auditor_re-eval/handoff.md",
+   "candidates": [
+    "C-082c584085",
+    "C-6eb1b4d678",
+    "C-d1ec1d5494"
+   ]
+  },
+  {
+   "id": "S-0311",
+   "path": ".agents/m1_challenger_1/handoff.md",
+   "candidates": [
+    "C-401cc4bc0f",
+    "C-b789e82716",
+    "C-e60af90662",
+    "C-8a3bd9e987",
+    "C-68402ec731",
+    "C-5fd1df8e7b",
+    "C-4b0f4b987d",
+    "C-c62de4af03"
+   ]
+  },
+  {
+   "id": "S-0312",
+   "path": ".agents/m1_challenger_1/test_empirical_m1.py",
+   "candidates": [
+    "C-079650b805",
+    "C-1f961b1b3f",
+    "C-c1148d1dc7",
+    "C-0a099be4fe",
+    "C-158671d338",
+    "C-181da53dfc",
+    "C-38050aa889",
+    "C-7dbfac0065",
+    "C-0672133781",
+    "C-2343bdb36e",
+    "C-4db3519f81",
+    "C-5501e1cec1",
+    "C-922ea8ea82",
+    "C-c928e445d2",
+    "C-caec98cabb",
+    "C-208f258a54",
+    "C-802ed20b60",
+    "C-8b23398c65",
+    "C-bd344ccb2c",
+    "C-215f2eca5f"
+   ]
+  },
+  {
+   "id": "S-0313",
+   "path": ".agents/m1_challenger_1/test_empirical_m1.py",
+   "candidates": [
+    "C-2312e4f74d",
+    "C-b028596da0",
+    "C-6d4d785ba2",
+    "C-1897f4e448",
+    "C-c11d05e7a8",
+    "C-c83c3e40d5",
+    "C-36ea84bc81",
+    "C-b5b56aa746",
+    "C-85129203a9",
+    "C-05bfc765d7",
+    "C-5894c624a1",
+    "C-b37b957871",
+    "C-96a083399d",
+    "C-d2756e1b8f",
+    "C-e5e45fd87a",
+    "C-2d4bacd3e6",
+    "C-04d9e87926",
+    "C-2ec0a52dcf",
+    "C-4e841d7761",
+    "C-f08a98f379"
+   ]
+  },
+  {
+   "id": "S-0314",
+   "path": ".agents/m1_challenger_1/test_empirical_m1.py",
+   "candidates": [
+    "C-0a5cb7267b",
+    "C-7547150249",
+    "C-45b1801951",
+    "C-d073fe1082",
+    "C-8609c0a410",
+    "C-44fdf6dacb",
+    "C-567e7de8ec",
+    "C-61668a5186",
+    "C-f9be0f43aa",
+    "C-1af0ee5128"
+   ]
+  },
+  {
+   "id": "S-0315",
+   "path": ".agents/m1_challenger_2/handoff.md",
+   "candidates": [
+    "C-8a9d9f53eb",
+    "C-fa168b4266",
+    "C-3fe536a1ed"
+   ]
+  },
+  {
+   "id": "S-0316",
+   "path": ".agents/m1_challenger_2/verify_m1.py",
+   "candidates": [
+    "C-4f5bb8477a",
+    "C-bec52c1a9e",
+    "C-99697c3ab7",
+    "C-f8d00fe153",
+    "C-47e7ee07a1",
+    "C-57e66d5c3f",
+    "C-b2066197fc",
+    "C-43be34acbe",
+    "C-54759f923f",
+    "C-80a9f5c82a",
+    "C-60a4345c4e",
+    "C-bcdfb8ef15",
+    "C-eac4a40908",
+    "C-6b9101281c",
+    "C-2bd3482fd7",
+    "C-e5ba5e1300",
+    "C-34e50e1a2e",
+    "C-57e2c0e88c",
+    "C-12c440016d",
+    "C-567b052a90"
+   ]
+  },
+  {
+   "id": "S-0317",
+   "path": ".agents/m1_challenger_2/verify_m1.py",
+   "candidates": [
+    "C-fce7647ba8",
+    "C-dab3504b79",
+    "C-4a5bc2e1f7",
+    "C-9eed28b80a",
+    "C-fa5936184b",
+    "C-68bc1f6703",
+    "C-92eaafeb43",
+    "C-9cf5e5ee28",
+    "C-324e7aa14f",
+    "C-5e7c3a4eab",
+    "C-7be81950cd",
+    "C-f7fb3970a0",
+    "C-e277d8f41d",
+    "C-56b8f23391",
+    "C-4bd3b1316b"
+   ]
+  },
+  {
+   "id": "S-0318",
+   "path": ".agents/m1_reviewer_2/handoff.md",
+   "candidates": [
+    "C-0daea47ea5",
+    "C-982379689c",
+    "C-649fbe5c36",
+    "C-72b242ed5e",
+    "C-cfab79784c",
+    "C-140dba591b",
+    "C-3ffdeed19a",
+    "C-aa3d574c84",
+    "C-8f8d2f0607"
+   ]
+  },
+  {
+   "id": "S-0319",
+   "path": ".agents/m1_worker/DISPATCH.md",
+   "candidates": [
+    "C-5c1b2ccc1e",
+    "C-6db3bde2ba",
+    "C-c310e63325"
+   ]
+  },
+  {
+   "id": "S-0320",
+   "path": ".agents/m1_worker/handoff.md",
+   "candidates": [
+    "C-dd2d21514c",
+    "C-4ece85f1ad",
+    "C-5d3a05a891",
+    "C-8828205487",
+    "C-e9abd5b11b",
+    "C-c12793997c"
+   ]
+  },
+  {
+   "id": "S-0321",
+   "path": ".agents/m1_worker_remediation/BRIEFING.md",
+   "candidates": [
+    "C-5286692bfb",
+    "C-360f1cccea"
+   ]
+  },
+  {
+   "id": "S-0322",
+   "path": ".agents/m1_worker_remediation/handoff.md",
+   "candidates": [
+    "C-53589a4f73",
+    "C-2832d96286",
+    "C-f1aa23ce4b",
+    "C-da57e33369"
+   ]
+  },
+  {
+   "id": "S-0323",
+   "path": ".agents/m2_auditor_1/BRIEFING.md",
+   "candidates": [
+    "C-d36d42be6e",
+    "C-48e3b82561",
+    "C-8a8496f61d"
+   ]
+  },
+  {
+   "id": "S-0324",
+   "path": ".agents/m2_auditor_1/handoff.md",
+   "candidates": [
+    "C-412db64414"
+   ]
+  },
+  {
+   "id": "S-0325",
+   "path": ".agents/m2_auditor_re-eval/DISPATCH.md",
+   "candidates": [
+    "C-4911b12549",
+    "C-125c7fde09",
+    "C-a79faf55e3"
+   ]
+  },
+  {
+   "id": "S-0326",
+   "path": ".agents/m2_challenger_1/DISPATCH.md",
+   "candidates": [
+    "C-9ce2c4e2dd",
+    "C-08a228c8dc",
+    "C-a8ca259818"
+   ]
+  },
+  {
+   "id": "S-0327",
+   "path": ".agents/m2_challenger_2/handoff.md",
+   "candidates": [
+    "C-1bc56dbe1a",
+    "C-2b9cfa6825"
+   ]
+  },
+  {
+   "id": "S-0328",
+   "path": ".agents/m2_explorer_remediation_1/fix_strategy.md",
+   "candidates": [
+    "C-47ab5db4ee",
+    "C-046cf4d410",
+    "C-282c046945",
+    "C-eccb59fac9",
+    "C-4aa8cb056c",
+    "C-fa4ba3ca59"
+   ]
+  },
+  {
+   "id": "S-0329",
+   "path": ".agents/m2_explorer_remediation_1/handoff.md",
+   "candidates": [
+    "C-895fc7af2a",
+    "C-b762b5a234",
+    "C-925f2840a7",
+    "C-bf2620a929",
+    "C-7e4e84d0c5"
+   ]
+  },
+  {
+   "id": "S-0330",
+   "path": ".agents/m2_reviewer_1/handoff.md",
+   "candidates": [
+    "C-19e38478da",
+    "C-88a56754a1"
+   ]
+  },
+  {
+   "id": "S-0331",
+   "path": ".agents/m2_reviewer_2/DISPATCH.md",
+   "candidates": [
+    "C-22af1ad610"
+   ]
+  },
+  {
+   "id": "S-0332",
+   "path": ".agents/m2_worker/handoff.md",
+   "candidates": [
+    "C-b81ff5acb4",
+    "C-43f14a30c9"
+   ]
+  },
+  {
+   "id": "S-0333",
+   "path": ".agents/m2_worker_remediation/DISPATCH.md",
+   "candidates": [
+    "C-5695482be5",
+    "C-e764192f7b",
+    "C-c58e8ad1c3",
+    "C-5464ac153b"
+   ]
+  },
+  {
+   "id": "S-0334",
+   "path": ".agents/m2_worker_remediation/handoff.md",
+   "candidates": [
+    "C-004c9f1e79",
+    "C-17be772f7f",
+    "C-a6d3f2ac40",
+    "C-f866bb792b",
+    "C-2511870a0c"
+   ]
+  },
+  {
+   "id": "S-0335",
+   "path": ".agents/m2_worker_remediation/progress.md",
+   "candidates": [
+    "C-8835a0e679",
+    "C-cef2b4cad7"
+   ]
+  },
+  {
+   "id": "S-0336",
+   "path": ".agents/m3_auditor_1/handoff.md",
+   "candidates": [
+    "C-b200d5ac93"
+   ]
+  },
+  {
+   "id": "S-0337",
+   "path": ".agents/m3_challenger_1/DISPATCH.md",
+   "candidates": [
+    "C-106c3e6bfb",
+    "C-2ff6f3ad6a",
+    "C-251610f512",
+    "C-119b3e2581",
+    "C-303f329c83"
+   ]
+  },
+  {
+   "id": "S-0338",
+   "path": ".agents/m3_challenger_1/handoff.md",
+   "candidates": [
+    "C-0766f0753d",
+    "C-a605b1ff4f",
+    "C-ac98c052ef"
+   ]
+  },
+  {
+   "id": "S-0339",
+   "path": ".agents/m3_challenger_1/test_m3_split_pipeline_challenge.py",
+   "candidates": [
+    "C-d726a60765",
+    "C-9b8360a333",
+    "C-17c2837ef9",
+    "C-370d7508ba",
+    "C-acb0da2cd5",
+    "C-4ec9817823",
+    "C-d7bee27130"
+   ]
+  },
+  {
+   "id": "S-0340",
+   "path": ".agents/m3_challenger_2/BRIEFING.md",
+   "candidates": [
+    "C-599961efb9",
+    "C-5167b2141a"
+   ]
+  },
+  {
+   "id": "S-0341",
+   "path": ".agents/m3_challenger_2/DISPATCH.md",
+   "candidates": [
+    "C-6fd17e9acf"
+   ]
+  },
+  {
+   "id": "S-0342",
+   "path": ".agents/m3_reviewer_1/BRIEFING.md",
+   "candidates": [
+    "C-c9762865bc",
+    "C-9a5a415b22"
+   ]
+  },
+  {
+   "id": "S-0343",
+   "path": ".agents/m3_reviewer_2/BRIEFING.md",
+   "candidates": [
+    "C-1221646db5",
+    "C-2c9764e722"
+   ]
+  },
+  {
+   "id": "S-0344",
+   "path": ".agents/m3_reviewer_2/DISPATCH.md",
+   "candidates": [
+    "C-7b87147176"
+   ]
+  },
+  {
+   "id": "S-0345",
+   "path": ".agents/m3_reviewer_2/handoff.md",
+   "candidates": [
+    "C-feb015ca7c",
+    "C-51fa1aac75",
+    "C-73bb3fdb2b",
+    "C-982ce1bb55",
+    "C-897f056e97"
+   ]
+  },
+  {
+   "id": "S-0346",
+   "path": ".agents/m4_auditor_1/BRIEFING.md",
+   "candidates": [
+    "C-58f07af591"
+   ]
+  },
+  {
+   "id": "S-0347",
+   "path": ".agents/m4_auditor_1/DISPATCH.md",
+   "candidates": [
+    "C-9d043df32c"
+   ]
+  },
+  {
+   "id": "S-0348",
+   "path": ".agents/m4_auditor_1/handoff.md",
+   "candidates": [
+    "C-b3b27a046f",
+    "C-8129f22f07",
+    "C-845e37766c",
+    "C-5aa7ecdbce"
+   ]
+  },
+  {
+   "id": "S-0349",
+   "path": ".agents/m4_auditor_1/progress.md",
+   "candidates": [
+    "C-b43eea258f",
+    "C-cd0d58d368"
+   ]
+  },
+  {
+   "id": "S-0350",
+   "path": ".agents/m4_challenger_1/BRIEFING.md",
+   "candidates": [
+    "C-1e71a3cac2"
+   ]
+  },
+  {
+   "id": "S-0351",
+   "path": ".agents/m4_challenger_1/DISPATCH.md",
+   "candidates": [
+    "C-0de3e41d78"
+   ]
+  },
+  {
+   "id": "S-0352",
+   "path": ".agents/m4_challenger_1/handoff.md",
+   "candidates": [
+    "C-fd2cb5f800"
+   ]
+  },
+  {
+   "id": "S-0353",
+   "path": ".agents/m4_challenger_1/progress.md",
+   "candidates": [
+    "C-f78393eb92"
+   ]
+  },
+  {
+   "id": "S-0354",
+   "path": ".agents/m4_reviewer_1/BRIEFING.md",
+   "candidates": [
+    "C-91c4b0ed7e",
+    "C-245375b200",
+    "C-0152205f10",
+    "C-d63d3a02a6",
+    "C-8567c21b05"
+   ]
+  },
+  {
+   "id": "S-0355",
+   "path": ".agents/m4_reviewer_1/DISPATCH.md",
+   "candidates": [
+    "C-8c87d0d42f"
+   ]
+  },
+  {
+   "id": "S-0356",
+   "path": ".agents/m4_reviewer_1/handoff.md",
+   "candidates": [
+    "C-a0d49e1a8d",
+    "C-92ff8800c8",
+    "C-443c2e3411",
+    "C-798bee6f29",
+    "C-e582a71234"
+   ]
+  },
+  {
+   "id": "S-0357",
+   "path": ".agents/orchestrator/BRIEFING.md",
+   "candidates": [
+    "C-75f7904700",
+    "C-ca63f7341a"
+   ]
+  },
+  {
+   "id": "S-0358",
+   "path": ".agents/orchestrator/DISPATCH.md",
+   "candidates": [
+    "C-86d4778cd4",
+    "C-dbe550869f",
+    "C-90eac3eff0"
+   ]
+  },
+  {
+   "id": "S-0359",
+   "path": ".agents/orchestrator/GATE_STATUS.md",
+   "candidates": [
+    "C-c36266ac8b"
+   ]
+  },
+  {
+   "id": "S-0360",
+   "path": ".agents/orchestrator/handoff.md",
+   "candidates": [
+    "C-e8ec2b410c"
+   ]
+  },
+  {
+   "id": "S-0361",
+   "path": ".agents/orchestrator/progress.md",
+   "candidates": [
+    "C-56fa129dad"
+   ]
+  },
+  {
+   "id": "S-0362",
+   "path": ".agents/orchestrator_phase4_5/BRIEFING.md",
+   "candidates": [
+    "C-14695a2851"
+   ]
+  },
+  {
+   "id": "S-0363",
+   "path": ".agents/orchestrator_phase4_5/DISPATCH.md",
+   "candidates": [
+    "C-3a837bf50d",
+    "C-2b6305e87c",
+    "C-599ff56808"
+   ]
+  },
+  {
+   "id": "S-0364",
+   "path": ".agents/orchestrator_phase4_5/GATE_STATUS.md",
+   "candidates": [
+    "C-2746c52fb9",
+    "C-a4cdfec8d7"
+   ]
+  },
+  {
+   "id": "S-0365",
+   "path": ".agents/orchestrator_phase4_5/SCOPE.md",
+   "candidates": [
+    "C-dd1327bd32",
+    "C-b2a95ed20d",
+    "C-89d96480a9",
+    "C-8f26122cb3"
+   ]
+  },
+  {
+   "id": "S-0366",
+   "path": ".agents/orchestrator_phase4_5/handoff.md",
+   "candidates": [
+    "C-d8be099340",
+    "C-1ff8ccd6d2",
+    "C-2b2fc98376",
+    "C-c7652257c6",
+    "C-dc8c4a020f",
+    "C-8b2a0157eb"
+   ]
+  },
+  {
+   "id": "S-0367",
+   "path": ".agents/orchestrator_phase4_5/progress.md",
+   "candidates": [
+    "C-64f37a3f81"
+   ]
+  },
+  {
+   "id": "S-0368",
+   "path": ".agents/orchestrator_phase4_6/DISPATCH.md",
+   "candidates": [
+    "C-d0b47196d1"
+   ]
+  },
+  {
+   "id": "S-0369",
+   "path": ".agents/orchestrator_phase4_6/PROJECT.md",
+   "candidates": [
+    "C-f2f83275ed"
+   ]
+  },
+  {
+   "id": "S-0370",
+   "path": ".agents/orchestrator_phase4_6/handoff.md",
+   "candidates": [
+    "C-87c55945bd"
+   ]
+  },
+  {
+   "id": "S-0371",
+   "path": ".agents/orchestrator_phase4_6/progress.md",
+   "candidates": [
+    "C-a4934a869c",
+    "C-3b19874736"
+   ]
+  },
+  {
+   "id": "S-0372",
+   "path": ".agents/reviewer_1/BRIEFING.md",
+   "candidates": [
+    "C-cb54d6cf7b",
+    "C-d3e93cff2a"
+   ]
+  },
+  {
+   "id": "S-0373",
+   "path": ".agents/reviewer_1/handoff.md",
+   "candidates": [
+    "C-3306783284",
+    "C-5efb591922",
+    "C-bc41537061",
+    "C-661818fb85",
+    "C-e9648bf813"
+   ]
+  },
+  {
+   "id": "S-0374",
+   "path": ".agents/reviewer_1/progress.md",
+   "candidates": [
+    "C-63ec3daa53",
+    "C-5f1904fb66"
+   ]
+  },
+  {
+   "id": "S-0375",
+   "path": ".agents/reviewer_2/BRIEFING.md",
+   "candidates": [
+    "C-98124bfeea",
+    "C-f461b61281"
+   ]
+  },
+  {
+   "id": "S-0376",
+   "path": ".agents/reviewer_2/DISPATCH.md",
+   "candidates": [
+    "C-0745816843"
+   ]
+  },
+  {
+   "id": "S-0377",
+   "path": ".agents/reviewer_2/handoff.md",
+   "candidates": [
+    "C-cde1aa76ca",
+    "C-9905220b56",
+    "C-a62496589e",
+    "C-ac99299e90",
+    "C-5216ff6988"
+   ]
+  },
+  {
+   "id": "S-0378",
+   "path": ".agents/sentinel/BRIEFING.md",
+   "candidates": [
+    "C-04e3c266d3",
+    "C-242fd03e0c",
+    "C-ce6e80f3da",
+    "C-605946f8f5"
+   ]
+  },
+  {
+   "id": "S-0379",
+   "path": ".agents/sentinel/handoff.md",
+   "candidates": [
+    "C-939d02da4a"
+   ]
+  },
+  {
+   "id": "S-0380",
+   "path": ".agents/victory_auditor_phase4_5/BRIEFING.md",
+   "candidates": [
+    "C-7ac223d22e",
+    "C-35508414f8",
+    "C-1263951ee8"
+   ]
+  },
+  {
+   "id": "S-0381",
+   "path": ".agents/victory_auditor_phase4_5/DISPATCH.md",
+   "candidates": [
+    "C-314ced5c3c",
+    "C-2d1b71d099"
+   ]
+  },
+  {
+   "id": "S-0382",
+   "path": ".agents/victory_auditor_phase4_5/audit_report.md",
+   "candidates": [
+    "C-19ce54e33d",
+    "C-b90e147b42",
+    "C-e241251cf9",
+    "C-bf8bd3555e",
+    "C-fae7041c2c",
+    "C-6cc6ec6368"
+   ]
+  },
+  {
+   "id": "S-0383",
+   "path": ".agents/victory_auditor_phase4_5/handoff.md",
+   "candidates": [
+    "C-11a5f3ae34",
+    "C-e3fca1bf87",
+    "C-ce27b425c5",
+    "C-ae76f0abaa"
+   ]
+  },
+  {
+   "id": "S-0384",
+   "path": ".agents/victory_auditor_phase4_5/progress.md",
+   "candidates": [
+    "C-d21bb250fd",
+    "C-1ac9c116c8"
+   ]
+  },
+  {
+   "id": "S-0385",
+   "path": ".agents/worker_doc_sync/BRIEFING.md",
+   "candidates": [
+    "C-c6960a63d8",
+    "C-140d5eb1f2"
+   ]
+  },
+  {
+   "id": "S-0386",
+   "path": ".agents/worker_doc_sync/changes.md",
+   "candidates": [
+    "C-57273e9afb",
+    "C-4ffcbdbdce",
+    "C-6ed2ce5991",
+    "C-1753260b8c",
+    "C-bfe1a4cf37"
+   ]
+  },
+  {
+   "id": "S-0387",
+   "path": ".agents/worker_doc_sync/handoff.md",
+   "candidates": [
+    "C-561e592f7b",
+    "C-ef7e6bdb35",
+    "C-6d3443e227"
+   ]
+  },
+  {
+   "id": "S-0388",
+   "path": ".agents/worker_doc_sync/progress.md",
+   "candidates": [
+    "C-7147ee63d0",
+    "C-cc26e82412",
+    "C-049369c6a8"
+   ]
+  },
+  {
+   "id": "S-0389",
+   "path": ".agents/worker_m1/BRIEFING.md",
+   "candidates": [
+    "C-0749600d1b",
+    "C-a97ca08544"
+   ]
+  },
+  {
+   "id": "S-0390",
+   "path": ".agents/worker_m1/DISPATCH.md",
+   "candidates": [
+    "C-a17b7f5fad",
+    "C-2165422cae"
+   ]
+  },
+  {
+   "id": "S-0391",
+   "path": ".agents/worker_m1/progress.md",
+   "candidates": [
+    "C-d42528ed71"
+   ]
+  },
+  {
+   "id": "S-0392",
+   "path": ".agents/worker_m3/BRIEFING.md",
+   "candidates": [
+    "C-449a2c0a69",
+    "C-022a6b807f"
+   ]
+  },
+  {
+   "id": "S-0393",
+   "path": ".agents/worker_m3/DISPATCH.md",
+   "candidates": [
+    "C-d49d43486f",
+    "C-b78422aca0",
+    "C-8293d5f114",
+    "C-bfb0052331",
+    "C-22b0776e7f",
+    "C-50b1f47bab",
+    "C-48072fe9ed"
+   ]
+  },
+  {
+   "id": "S-0394",
+   "path": ".agents/worker_m3/changes.md",
+   "candidates": [
+    "C-8b1ccf47ea",
+    "C-ed40771f44",
+    "C-5f9f2663fc",
+    "C-060e543be0",
+    "C-131a2f808d",
+    "C-d2b3178c0f",
+    "C-e3b1a23eb2"
+   ]
+  },
+  {
+   "id": "S-0395",
+   "path": ".agents/worker_m3/handoff.md",
+   "candidates": [
+    "C-ba888724cc",
+    "C-d7ddfdb8ac",
+    "C-c55fe2e289",
+    "C-c494e19c35"
+   ]
+  },
+  {
+   "id": "S-0396",
+   "path": ".agents/worker_m4/BRIEFING.md",
+   "candidates": [
+    "C-6ec6b21776"
+   ]
+  },
+  {
+   "id": "S-0397",
+   "path": ".agents/worker_m4/DISPATCH.md",
+   "candidates": [
+    "C-9c961f8f4c",
+    "C-f4a5a32356",
+    "C-530fa9dc5a",
+    "C-58b243f0b0",
+    "C-9c43ae4b37",
+    "C-478d16743b",
+    "C-73b1255f1c"
+   ]
+  },
+  {
+   "id": "S-0398",
+   "path": ".agents/worker_m4/changes.md",
+   "candidates": [
+    "C-8b29b5e426",
+    "C-1c9fc020d4",
+    "C-aea462946a",
+    "C-04044f28e5",
+    "C-0aed20ab4d",
+    "C-62a837d0ea"
+   ]
+  },
+  {
+   "id": "S-0399",
+   "path": ".agents/worker_m4/handoff.md",
+   "candidates": [
+    "C-1fa506ba34",
+    "C-8354ba5a44",
+    "C-bf3eeaec6b",
+    "C-bacfb6fbd2",
+    "C-d0ff513297",
+    "C-da5826d885",
+    "C-f0104bf336",
+    "C-b1931e1a7e"
+   ]
+  },
+  {
+   "id": "S-0400",
+   "path": ".agents/worker_m4/progress.md",
+   "candidates": [
+    "C-26170138e0"
+   ]
+  },
+  {
+   "id": "S-0401",
+   "path": ".claude/agents/explorer.md",
+   "candidates": [
+    "C-310b60a889"
+   ]
+  },
+  {
+   "id": "S-0402",
+   "path": ".claude/agents/implementer.md",
+   "candidates": [
+    "C-b6aee0f961",
+    "C-7edddaf0dd"
+   ]
+  },
+  {
+   "id": "S-0403",
+   "path": ".claude/agents/independent-verifier.md",
+   "candidates": [
+    "C-00b5a3d4d6",
+    "C-a53cebbe2c"
+   ]
+  },
+  {
+   "id": "S-0404",
+   "path": ".claude/agents/planner.md",
+   "candidates": [
+    "C-891945c512"
+   ]
+  },
+  {
+   "id": "S-0405",
+   "path": ".claude/hooks/require-proof-stop.py",
+   "candidates": [
+    "C-64c30e63d5",
+    "C-685be6e8fb",
+    "C-6cde389241",
+    "C-1ad12bb4f5",
+    "C-fd2756c43d",
+    "C-fc98b555c9"
+   ]
+  },
+  {
+   "id": "S-0406",
+   "path": ".claude/hooks/sessionstart-context.py",
+   "candidates": [
+    "C-7ca3233d4c",
+    "C-6c71fa232b",
+    "C-fad45989b4",
+    "C-fd593e0fa5"
+   ]
+  },
+  {
+   "id": "S-0407",
+   "path": ".claude/rules/node.md",
+   "candidates": [
+    "C-f12a44af6b",
+    "C-966d179d86",
+    "C-7b23848338"
+   ]
+  },
+  {
+   "id": "S-0408",
+   "path": ".claude/rules/scheduler.md",
+   "candidates": [
+    "C-e8808e481f",
+    "C-a5675b4d75",
+    "C-cc89dcad5b",
+    "C-756db9d4a0"
+   ]
+  },
+  {
+   "id": "S-0409",
+   "path": ".claude/rules/verification.md",
+   "candidates": [
+    "C-54c2b5e639",
+    "C-b291fd51ae",
+    "C-8640aec1e2",
+    "C-c58914ddd3",
+    "C-bee4455427"
+   ]
+  },
+  {
+   "id": "S-0410",
+   "path": ".claude/rules/website.md",
+   "candidates": [
+    "C-b233bf82f2",
+    "C-007b1f6c66"
+   ]
+  },
+  {
+   "id": "S-0411",
+   "path": ".claude/settings.json",
+   "candidates": [
+    "C-80235be7cc"
+   ]
+  },
+  {
+   "id": "S-0412",
+   "path": ".claude/skills/test-first/SKILL.md",
+   "candidates": [
+    "C-45707bcce8",
+    "C-5420d06a58"
+   ]
+  },
+  {
+   "id": "S-0413",
+   "path": ".claude/skills/verify-before-done/SKILL.md",
+   "candidates": [
+    "C-1c6564be0d",
+    "C-06b2cf6acf",
+    "C-4df8a7a594",
+    "C-5506e20ecc"
+   ]
+  },
+  {
+   "id": "S-0414",
+   "path": ".gitattributes",
+   "candidates": [
+    "C-b1cd391683"
+   ]
+  },
+  {
+   "id": "S-0415",
+   "path": ".github/workflows/ci.yml",
+   "candidates": [
+    "C-55329c5ff7",
+    "C-71b46e3770",
+    "C-964e67313e",
+    "C-ea70b6c829",
+    "C-4ad118a557",
+    "C-845acced86",
+    "C-0e0d7ae607",
+    "C-8b0aca78f9",
+    "C-6ff7691761",
+    "C-df62202a95",
+    "C-05f0ae7167"
+   ]
+  },
+  {
+   "id": "S-0416",
+   "path": ".gitignore",
+   "candidates": [
+    "C-4c40ec9efc",
+    "C-77947c904b",
+    "C-71341b59df",
+    "C-5872a2155f",
+    "C-3a3a6ddf89",
+    "C-995e758a2c"
+   ]
+  },
+  {
+   "id": "S-0417",
+   "path": "AGENTS.md",
+   "candidates": [
+    "C-b81b1c29dc",
+    "C-0deb342dc3",
+    "C-64a8505427",
+    "C-93ab72cbaa",
+    "C-28dbfa61c7",
+    "C-095cd0b9c3",
+    "C-b2511a9f53"
+   ]
+  },
+  {
+   "id": "S-0418",
+   "path": "CLAUDE.md",
+   "candidates": [
+    "C-586c6b3321",
+    "C-9f4b12df9f",
+    "C-a71c7de863",
+    "C-d7bcaed3d4",
+    "C-b6ae5f5563",
+    "C-f3a6e413e1",
+    "C-8e99ab96d1",
+    "C-e2885fbf8c",
+    "C-595a2c87d1",
+    "C-6e16be8134",
+    "C-7fc9ba18b4"
+   ]
+  },
+  {
+   "id": "S-0419",
+   "path": "CONTRIBUTING.md",
+   "candidates": [
+    "C-47fd4e2247",
+    "C-74195fb4d4",
+    "C-90e46c92ce",
+    "C-63f7303fda",
+    "C-7cbbb507c0",
+    "C-6db605df68",
+    "C-0dd0306eb3"
+   ]
+  },
+  {
+   "id": "S-0420",
+   "path": "ORIGINAL_REQUEST.md",
+   "candidates": [
+    "C-a19e36d5c2"
+   ]
+  },
+  {
+   "id": "S-0421",
+   "path": "PROJECT.md",
+   "candidates": [
+    "C-765147924d",
+    "C-6964eecc58",
+    "C-42fadc7de3",
+    "C-edec53e2bb",
+    "C-fd74740824",
+    "C-789ecde74e",
+    "C-4ee48de816",
+    "C-b6b15f862a",
+    "C-3d53c04301",
+    "C-b8ab161e7d",
+    "C-588c11e642"
+   ]
+  },
+  {
+   "id": "S-0422",
+   "path": "README.md",
+   "candidates": [
+    "C-73e0317fd4",
+    "C-02e17fa93c",
+    "C-77e444db89",
+    "C-ef4a17543c",
+    "C-db16fc0d4a",
+    "C-b3d9cd8033",
+    "C-ccc171b289"
+   ]
+  },
+  {
+   "id": "S-0423",
+   "path": "ROADMAP.md",
+   "candidates": [
+    "C-b4157cf459",
+    "C-4f3e790adf",
+    "C-513a99c2da"
+   ]
+  },
+  {
+   "id": "S-0424",
+   "path": "SECURITY.md",
+   "candidates": [
+    "C-85c424757f"
+   ]
+  },
+  {
+   "id": "S-0425",
+   "path": "STATUS.md",
+   "candidates": [
+    "C-62f2fe6bce",
+    "C-5817ad8e6f",
+    "C-ae372870a1",
+    "C-b73dce28ab",
+    "C-3dd50114d4",
+    "C-4b70cf03f6",
+    "C-b028b9408d",
+    "C-13b52ea979"
+   ]
+  },
+  {
+   "id": "S-0426",
+   "path": "TEST_READY.md",
+   "candidates": [
+    "C-9cac91c720",
+    "C-aa96f87d55",
+    "C-be5b0ea534",
+    "C-f2b5781d48",
+    "C-3f766ba011",
+    "C-7994e6fdcf",
+    "C-43c34e9241"
+   ]
+  },
+  {
+   "id": "S-0427",
+   "path": "VERIFY.md",
+   "candidates": [
+    "C-ee53c9718e",
+    "C-294222b99f",
+    "C-2b3b1112af",
+    "C-8dede25e2c",
+    "C-6ec129848e",
+    "C-8fa29854c2"
+   ]
+  },
+  {
+   "id": "S-0428",
+   "path": "docker-compose.test.yml",
+   "candidates": [
+    "C-4dbe7dfbec",
+    "C-be8196718c",
+    "C-6a8f38dce1",
+    "C-6714d78a87",
+    "C-a9678ce423",
+    "C-3436d0aa86",
+    "C-f399a60160"
+   ]
+  },
+  {
+   "id": "S-0429",
+   "path": "docs/ACCEPTABLE_USE.md",
+   "candidates": [
+    "C-b88e163210",
+    "C-7a91780e21",
+    "C-5a2cb5916a"
+   ]
+  },
+  {
+   "id": "S-0430",
+   "path": "docs/CLAUDE_CODE_ARCHITECTURE.md",
+   "candidates": [
+    "C-3d84a79c66",
+    "C-df23beb51c",
+    "C-2483b7b6a5"
+   ]
+  },
+  {
+   "id": "S-0431",
+   "path": "docs/OPERATING.md",
+   "candidates": [
+    "C-e8577b6b60",
+    "C-d6bbed1ef7",
+    "C-0ff547be72",
+    "C-4a299598f3"
+   ]
+  },
+  {
+   "id": "S-0432",
+   "path": "docs/PREMISES.md",
+   "candidates": [
+    "C-5f68fb1418",
+    "C-5b7c1c542b",
+    "C-f72ea19f22",
+    "C-0c1fd278c1",
+    "C-76f499b7ce",
+    "C-324f6003b9",
+    "C-9589f5a5bf"
+   ]
+  },
+  {
+   "id": "S-0433",
+   "path": "docs/decisions/D1-execution-integrity.md",
+   "candidates": [
+    "C-500457148b",
+    "C-6687784749",
+    "C-de9ae3f4c9"
+   ]
+  },
+  {
+   "id": "S-0434",
+   "path": "docs/decisions/D2-economics.md",
+   "candidates": [
+    "C-5c752bee3e",
+    "C-9c39cb085b",
+    "C-d16c73198a",
+    "C-013020a12a",
+    "C-4c81ff33f4"
+   ]
+  },
+  {
+   "id": "S-0435",
+   "path": "docs/decisions/D3-terms-and-liability.md",
+   "candidates": [
+    "C-10efadc671",
+    "C-e88b16337e",
+    "C-7e6189ca66",
+    "C-7f71fc0632",
+    "C-50fb872447",
+    "C-db80b9a08a",
+    "C-4389d26cb4"
+   ]
+  },
+  {
+   "id": "S-0436",
+   "path": "docs/decisions/D4-sybil-resistance.md",
+   "candidates": [
+    "C-5ff9074672",
+    "C-07f3fa77d9",
+    "C-c1a43b2c51",
+    "C-6c7e54e4b5",
+    "C-656d6bbae1",
+    "C-1f1a9db6ba",
+    "C-856454348b"
+   ]
+  },
+  {
+   "id": "S-0437",
+   "path": "docs/decisions/D5-decentralisation-claim.md",
+   "candidates": [
+    "C-2c484dc849",
+    "C-afb1be64ba",
+    "C-f1f5918490",
+    "C-700cd54867",
+    "C-f6c7488cf0",
+    "C-3533d25e8d"
+   ]
+  },
+  {
+   "id": "S-0438",
+   "path": "docs/decisions/D6-is-there-a-network.md",
+   "candidates": [
+    "C-4b281b4787",
+    "C-586c9fa79b",
+    "C-edbd6a53aa"
+   ]
+  },
+  {
+   "id": "S-0439",
+   "path": "docs/decisions/D7-second-pair-of-eyes.md",
+   "candidates": [
+    "C-39ece325cf",
+    "C-bc9668b920",
+    "C-f1cf516669",
+    "C-f2a68e8b39"
+   ]
+  },
+  {
+   "id": "S-0440",
+   "path": "docs/decisions/D8-the-wedge.md",
+   "candidates": [
+    "C-110c63d909",
+    "C-a017053d44",
+    "C-9c6be6163f",
+    "C-7bf1bdfe48"
+   ]
+  },
+  {
+   "id": "S-0441",
+   "path": "docs/decisions/D9-admission-is-not-identity.md",
+   "candidates": [
+    "C-ff26a669af",
+    "C-552fbf83f6",
+    "C-dc9862662c"
+   ]
+  },
+  {
+   "id": "S-0442",
+   "path": "docs/decisions/README.md",
+   "candidates": [
+    "C-74e0b2515b",
+    "C-5d997f02e1",
+    "C-73c6b226f7",
+    "C-da342f9d0f",
+    "C-52f45409ec",
+    "C-658cb23cfb"
+   ]
+  },
+  {
+   "id": "S-0443",
+   "path": "docs/historical/ARCHITECTURE_OVERVIEW.md",
+   "candidates": [
+    "C-616d93d18b",
+    "C-998c2d37b7",
+    "C-b93a12bcbd",
+    "C-393c2f7ff2",
+    "C-86eb2c3e6e",
+    "C-9c5d6d19e2",
+    "C-dd99b3c4e3",
+    "C-e2ac280e8b",
+    "C-fbf54dc5ae",
+    "C-53ddb6d837"
+   ]
+  },
+  {
+   "id": "S-0444",
+   "path": "docs/historical/ROADMAP.md",
+   "candidates": [
+    "C-2cfba5d580",
+    "C-ba647545c4",
+    "C-81cbd27712",
+    "C-c3d8fbb7b0"
+   ]
+  },
+  {
+   "id": "S-0445",
+   "path": "docs/historical/architecture/phase2_inference.md",
+   "candidates": [
+    "C-8b756e57d3",
+    "C-5d4572e339",
+    "C-8a52f8f7d7"
+   ]
+  },
+  {
+   "id": "S-0446",
+   "path": "docs/historical/architecture/phase2_scheduling.md",
+   "candidates": [
+    "C-7091a934b4",
+    "C-207128b83a",
+    "C-6876ab5832",
+    "C-b111c79c0b",
+    "C-1c343f7439",
+    "C-100856e036",
+    "C-5453387a59",
+    "C-220fe8a6b8",
+    "C-342a5798d5"
+   ]
+  },
+  {
+   "id": "S-0447",
+   "path": "docs/historical/architecture/phase4_8_kv_cache_checkpointing.md",
+   "candidates": [
+    "C-4b25367472"
+   ]
+  },
+  {
+   "id": "S-0448",
+   "path": "docs/review/desk-review-2026-08-14.md",
+   "candidates": [
+    "C-95113d36f4",
+    "C-b25d76097d",
+    "C-8925569124"
+   ]
+  },
+  {
+   "id": "S-0449",
+   "path": "docs/review/model-review-2026-08-23.md",
+   "candidates": [
+    "C-eb73e115e4",
+    "C-337a5d321c",
+    "C-64e8589aea",
+    "C-599bff4607",
+    "C-a18808f0c7"
+   ]
+  },
+  {
+   "id": "S-0450",
+   "path": "experimental/README.md",
+   "candidates": [
+    "C-c4e718f8b8",
+    "C-fd5fec58fc",
+    "C-b4d8b38fd4",
+    "C-9a802b9706",
+    "C-4db51212ec",
+    "C-2c270536c8",
+    "C-d293324743",
+    "C-8e351ef22c"
+   ]
+  },
+  {
+   "id": "S-0451",
+   "path": "experimental/node/boundary_engine.py",
+   "candidates": [
+    "C-0dd1d0f1d0"
+   ]
+  },
+  {
+   "id": "S-0452",
+   "path": "experimental/node/kv_cache.py",
+   "candidates": [
+    "C-f087702bf6",
+    "C-2ed4f68b67",
+    "C-cab0ef0851",
+    "C-2ebc9fefdc",
+    "C-ce235800cf",
+    "C-8b74787079"
+   ]
+  },
+  {
+   "id": "S-0453",
+   "path": "experimental/node/local_boundary.py",
+   "candidates": [
+    "C-ed8e2253e5",
+    "C-426bb15c2b",
+    "C-18e7858a73",
+    "C-4cf8523435",
+    "C-7c884f73fb"
+   ]
+  },
+  {
+   "id": "S-0454",
+   "path": "experimental/node/quantization.py",
+   "candidates": [
+    "C-c9dce8233a",
+    "C-fe780d6724"
+   ]
+  },
+  {
+   "id": "S-0455",
+   "path": "experimental/node/tests/test_kv_cache_checkpointing.py",
+   "candidates": [
+    "C-6563806147",
+    "C-354465347a",
+    "C-5c7a8664f0",
+    "C-d5cd50c108"
+   ]
+  },
+  {
+   "id": "S-0456",
+   "path": "experimental/node/tests/test_local_boundary.py",
+   "candidates": [
+    "C-609e99cf0d",
+    "C-46779ea2fc",
+    "C-07806ce6d4",
+    "C-1808a745af",
+    "C-ab5f97463e",
+    "C-46d14414cf"
+   ]
+  },
+  {
+   "id": "S-0457",
+   "path": "experimental/node/tests/test_local_boundary_challenger.py",
+   "candidates": [
+    "C-b56e2dc23c",
+    "C-1d08f36020",
+    "C-314c399486",
+    "C-521cec4a86",
+    "C-3fbf979ad0",
+    "C-68d3b7023d",
+    "C-12bc481c88",
+    "C-81e53eadbf"
+   ]
+  },
+  {
+   "id": "S-0458",
+   "path": "experimental/node/tests/test_speculative_fp8.py",
+   "candidates": [
+    "C-18a27fbc31",
+    "C-5aafb8d2ee",
+    "C-9840588027",
+    "C-5a0c2f44ac"
+   ]
+  },
+  {
+   "id": "S-0459",
+   "path": "experimental/node/tests/test_transport.py",
+   "candidates": [
+    "C-d5e0a94fa8",
+    "C-e826c75079",
+    "C-1f5c9c6142",
+    "C-7b75bc4254",
+    "C-1ee716302a",
+    "C-4e569bc7e6",
+    "C-c24ad81db2",
+    "C-be6078bef7",
+    "C-e78bc64f5d",
+    "C-094db772c5",
+    "C-f6c8ccd622"
+   ]
+  },
+  {
+   "id": "S-0460",
+   "path": "experimental/node/transport.py",
+   "candidates": [
+    "C-afa7fd260c",
+    "C-02d3f15cdd"
+   ]
+  },
+  {
+   "id": "S-0461",
+   "path": "experimental/scheduler/boundary_engine.py",
+   "candidates": [
+    "C-47de79d074"
+   ]
+  },
+  {
+   "id": "S-0462",
+   "path": "experimental/scheduler/consensus.py",
+   "candidates": [
+    "C-9dff89d56f",
+    "C-68632f71d0",
+    "C-704e9119db"
+   ]
+  },
+  {
+   "id": "S-0463",
+   "path": "experimental/scheduler/kv_cache.py",
+   "candidates": [
+    "C-b2da002cab",
+    "C-7b186cd969",
+    "C-89f886b2a0",
+    "C-9155ab6bca",
+    "C-ad29778aea",
+    "C-cbf6413070"
+   ]
+  },
+  {
+   "id": "S-0464",
+   "path": "experimental/scheduler/local_boundary.py",
+   "candidates": [
+    "C-8ccdd04d43",
+    "C-a706e5e627",
+    "C-2f97fdf4c5",
+    "C-ff437129e0"
+   ]
+  },
+  {
+   "id": "S-0465",
+   "path": "experimental/scheduler/tests/test_consensus.py",
+   "candidates": [
+    "C-48a3b831bf",
+    "C-9b5fc61a8e",
+    "C-256ec29412",
+    "C-9d09929882",
+    "C-4418ab1b2a",
+    "C-0138737824",
+    "C-be191f06da",
+    "C-d76cda0c22",
+    "C-f49ce158e9",
+    "C-7b1c567631",
+    "C-4e35c91865",
+    "C-c96c4fd09b",
+    "C-dfd43ab80c",
+    "C-a11cc2286d",
+    "C-17d001670b",
+    "C-c2a766d5ec",
+    "C-7e4c973462"
+   ]
+  },
+  {
+   "id": "S-0466",
+   "path": "experimental/scheduler/tests/test_kv_cache_checkpointing.py",
+   "candidates": [
+    "C-e2f65f1dfe",
+    "C-20945d809f",
+    "C-77b6eed373",
+    "C-1848b0c414",
+    "C-bc580cc993",
+    "C-b8e03a3df1",
+    "C-92261f2e44",
+    "C-c5c4ddf839",
+    "C-211ea435c5",
+    "C-ba52c107e7"
+   ]
+  },
+  {
+   "id": "S-0467",
+   "path": "experimental/scheduler/tests/test_local_boundary_boundary_engine.py",
+   "candidates": [
+    "C-bd27fc0248",
+    "C-a1201c8ac1",
+    "C-c47dde1754",
+    "C-0c372af41d",
+    "C-766a8e96cc",
+    "C-918aee86d1"
+   ]
+  },
+  {
+   "id": "S-0468",
+   "path": "experimental/scheduler/tests/test_speculative_fp8.py",
+   "candidates": [
+    "C-f23ad45d93",
+    "C-27e066f835",
+    "C-dca7be9f06",
+    "C-df8ab18031",
+    "C-11ec73cc48"
+   ]
+  },
+  {
+   "id": "S-0469",
+   "path": "experimental/scheduler/tests/test_transport.py",
+   "candidates": [
+    "C-4e908de1d9",
+    "C-f43ca8f569",
+    "C-c81536e54e",
+    "C-577fb4dfbd",
+    "C-d82635f90e",
+    "C-26a293d7e3",
+    "C-eb0935c224",
+    "C-a7229ea5e9",
+    "C-896045b248",
+    "C-0783f96999",
+    "C-fca79add16"
+   ]
+  },
+  {
+   "id": "S-0470",
+   "path": "experimental/scheduler/transport.py",
+   "candidates": [
+    "C-d6b133984a",
+    "C-1526ecd906",
+    "C-47b7b0e35e",
+    "C-dc7495d113",
+    "C-8588c3d09a",
+    "C-341a26844e",
+    "C-d8caa92c62",
+    "C-7a39610722",
+    "C-8de4ace64b"
+   ]
+  },
+  {
+   "id": "S-0471",
+   "path": "install.ps1",
+   "candidates": [
+    "C-35d9c8795a",
+    "C-750bd0385b",
+    "C-31eda48622",
+    "C-560602ed24"
+   ]
+  },
+  {
+   "id": "S-0472",
+   "path": "install.sh",
+   "candidates": [
+    "C-b0eef49f4e",
+    "C-1221098c7a",
+    "C-a95b72e2b2",
+    "C-91dc8979c4",
+    "C-94a8dbb3d1",
+    "C-7f22e81750",
+    "C-fc43bcc84f",
+    "C-431f7a768f",
+    "C-5bda4bad1a",
+    "C-f89901a447",
+    "C-ace7ee33a3"
+   ]
+  },
+  {
+   "id": "S-0473",
+   "path": "kilo.json",
+   "candidates": [
+    "C-1a21e503ef",
+    "C-3b6d440885",
+    "C-968f006465",
+    "C-9d0a58aaaf",
+    "C-48b2516f93",
+    "C-60efe03b4b"
+   ]
+  },
+  {
+   "id": "S-0474",
+   "path": "packages/node/.env.example",
+   "candidates": [
+    "C-574b9e649c",
+    "C-3e9e421963"
+   ]
+  },
+  {
+   "id": "S-0475",
+   "path": "packages/node/.github/workflows/ci.yml",
+   "candidates": [
+    "C-502bebf3c1",
+    "C-7ab0e1b872",
+    "C-6dfbbef55c",
+    "C-cccd2a33f0"
+   ]
+  },
+  {
+   "id": "S-0476",
+   "path": "packages/node/AGENTS.md",
+   "candidates": [
+    "C-4e890794b3",
+    "C-3883205422",
+    "C-6a8625d6b9",
+    "C-145da4ae8a",
+    "C-0fd6fdbc50"
+   ]
+  },
+  {
+   "id": "S-0477",
+   "path": "packages/node/Dockerfile",
+   "candidates": [
+    "C-0a2ac31bda"
+   ]
+  },
+  {
+   "id": "S-0478",
+   "path": "packages/node/README.md",
+   "candidates": [
+    "C-da560d06a8",
+    "C-2a0a25649e",
+    "C-b45e9bc1c6",
+    "C-2fa2194eb3",
+    "C-b0c81f6ce2"
+   ]
+  },
+  {
+   "id": "S-0479",
+   "path": "packages/node/deploy/public-intelligence-node.service",
+   "candidates": [
+    "C-495af7d988",
+    "C-71c9954a9a"
+   ]
+  },
+  {
+   "id": "S-0480",
+   "path": "packages/node/docs/API.md",
+   "candidates": [
+    "C-652651bcc7",
+    "C-28188e086b",
+    "C-62e3b73504",
+    "C-5924edfd88",
+    "C-88d04284c9"
+   ]
+  },
+  {
+   "id": "S-0481",
+   "path": "packages/node/docs/ARCHITECTURE.md",
+   "candidates": [
+    "C-671562d393",
+    "C-2426cfc9dc",
+    "C-1e9a442c8c",
+    "C-7a09a92b8f",
+    "C-edba5bf396"
+   ]
+  },
+  {
+   "id": "S-0482",
+   "path": "packages/node/docs/AUTOMATION_WORKFLOW.md",
+   "candidates": [
+    "C-1d7b271de3"
+   ]
+  },
+  {
+   "id": "S-0483",
+   "path": "packages/node/docs/ROADMAP.md",
+   "candidates": [
+    "C-ec08f1bdfb",
+    "C-15ecccafd3"
+   ]
+  },
+  {
+   "id": "S-0484",
+   "path": "packages/node/docs/STATUS.md",
+   "candidates": [
+    "C-84305e1ecc"
+   ]
+  },
+  {
+   "id": "S-0485",
+   "path": "packages/node/examples/check_health.py",
+   "candidates": [
+    "C-090e56cbdd"
+   ]
+  },
+  {
+   "id": "S-0486",
+   "path": "packages/node/examples/demo.md",
+   "candidates": [
+    "C-8080101448",
+    "C-3b61e74b9f",
+    "C-2298bd8b8b",
+    "C-3098748d77"
+   ]
+  },
+  {
+   "id": "S-0487",
+   "path": "packages/node/examples/demo.py",
+   "candidates": [
+    "C-1be4b86fe3",
+    "C-b067f27a9b",
+    "C-00d4c3d317",
+    "C-297c542bd5"
+   ]
+  },
+  {
+   "id": "S-0488",
+   "path": "packages/node/pyproject.toml",
+   "candidates": [
+    "C-10816221fd",
+    "C-6505332be7"
+   ]
+  },
+  {
+   "id": "S-0489",
+   "path": "packages/node/scripts/lint.sh",
+   "candidates": [
+    "C-d1d3c674ed",
+    "C-51d812dcbe"
+   ]
+  },
+  {
+   "id": "S-0490",
+   "path": "packages/node/src/node/api/auth.py",
+   "candidates": [
+    "C-ec2aa39a41"
+   ]
+  },
+  {
+   "id": "S-0491",
+   "path": "packages/node/src/node/api/control.py",
+   "candidates": [
+    "C-d2e71c072f",
+    "C-47b3ff018b",
+    "C-3025c68988",
+    "C-91431f760c",
+    "C-7e7642521e",
+    "C-2d89a6129c",
+    "C-99b608080e",
+    "C-a5d09cadbf",
+    "C-4bf901556b",
+    "C-2865e0d515",
+    "C-5eb5f217c4",
+    "C-6ce5ecd385",
+    "C-d580c30ec9"
+   ]
+  },
+  {
+   "id": "S-0492",
+   "path": "packages/node/src/node/api/inference.py",
+   "candidates": [
+    "C-09f0dbee78",
+    "C-692a5ae7ad",
+    "C-ead2b7ce73"
+   ]
+  },
+  {
+   "id": "S-0493",
+   "path": "packages/node/src/node/clients/mesh_inference_server.py",
+   "candidates": [
+    "C-de42a218ee",
+    "C-0a1dc67f33",
+    "C-ec2cfedf7d",
+    "C-3718313c9d",
+    "C-f40a001a9d",
+    "C-58dd704373",
+    "C-f1a2d92a3a",
+    "C-763441c5b3"
+   ]
+  },
+  {
+   "id": "S-0494",
+   "path": "packages/node/src/node/clients/ollama.py",
+   "candidates": [
+    "C-6ff46e5eb9",
+    "C-27ea7e1f19",
+    "C-f5582b888f",
+    "C-5067d64f88",
+    "C-23d23bf99c",
+    "C-e741561abc",
+    "C-96d516d1c7",
+    "C-37d60d076b"
+   ]
+  },
+  {
+   "id": "S-0495",
+   "path": "packages/node/src/node/clients/scheduler.py",
+   "candidates": [
+    "C-594f7aaa8d",
+    "C-b11d177e1e",
+    "C-35d7cce7c6"
+   ]
+  },
+  {
+   "id": "S-0496",
+   "path": "packages/node/src/node/clients/zenoh_heartbeat.py",
+   "candidates": [
+    "C-fc4c037bad",
+    "C-8f8b8ee017",
+    "C-903b7d1324",
+    "C-1805ebf993",
+    "C-a7286b0035",
+    "C-b298bf4503",
+    "C-778467caa1",
+    "C-bec22e591c",
+    "C-c9f64cca5c",
+    "C-f2e3d3b7c6",
+    "C-0626d55a01"
+   ]
+  },
+  {
+   "id": "S-0497",
+   "path": "packages/node/src/node/core/apple_silicon.py",
+   "candidates": [
+    "C-7756a8ffcf"
+   ]
+  },
+  {
+   "id": "S-0498",
+   "path": "packages/node/src/node/core/completion_cache.py",
+   "candidates": [
+    "C-274d1b360d",
+    "C-160c3fec01",
+    "C-5f8a665322",
+    "C-bfc7f3724b",
+    "C-0f2c508390",
+    "C-71b57b1a42",
+    "C-0cc3b4a6e7"
+   ]
+  },
+  {
+   "id": "S-0499",
+   "path": "packages/node/src/node/core/configuration.py",
+   "candidates": [
+    "C-9c14e5bf51",
+    "C-517c7ea172",
+    "C-b40e870442",
+    "C-c5667a896c",
+    "C-c604fdca0b",
+    "C-e3f8a70796",
+    "C-3ff52781fd",
+    "C-2503bc50e4",
+    "C-172105aeec",
+    "C-944d9acc25",
+    "C-1ad3984823"
+   ]
+  },
+  {
+   "id": "S-0500",
+   "path": "packages/node/src/node/core/hardware.py",
+   "candidates": [
+    "C-2e5a5e2b09",
+    "C-e95916140d",
+    "C-0a2db669a5",
+    "C-32b59c9d02",
+    "C-86bf3d02a3",
+    "C-725c639f77",
+    "C-0c94bad723",
+    "C-7f9704cd3d",
+    "C-466cb3dcb5"
+   ]
+  },
+  {
+   "id": "S-0501",
+   "path": "packages/node/src/node/core/logging.py",
+   "candidates": [
+    "C-5e6052c7e3",
+    "C-e237b703dd",
+    "C-58dc24d708"
+   ]
+  },
+  {
+   "id": "S-0502",
+   "path": "packages/node/src/node/core/mesh_auth.py",
+   "candidates": [
+    "C-8b99aa10ef"
+   ]
+  },
+  {
+   "id": "S-0503",
+   "path": "packages/node/src/node/core/mesh_protocol.py",
+   "candidates": [
+    "C-ce33bb1a11",
+    "C-3321449c0a",
+    "C-3df2bb77ab"
+   ]
+  },
+  {
+   "id": "S-0504",
+   "path": "packages/node/src/node/core/runtime.py",
+   "candidates": [
+    "C-68b8a57bd1",
+    "C-0f61567675",
+    "C-6ccf2b72dd",
+    "C-e3074dbbcd",
+    "C-1959e6d091",
+    "C-98648f51e3"
+   ]
+  },
+  {
+   "id": "S-0505",
+   "path": "packages/node/src/node/core/telemetry.py",
+   "candidates": [
+    "C-7dd15fdb59"
+   ]
+  },
+  {
+   "id": "S-0506",
+   "path": "packages/node/src/node/main.py",
+   "candidates": [
+    "C-03379e716c",
+    "C-485113b78a",
+    "C-475aa9460a",
+    "C-70a007dd1f",
+    "C-3b93af2c07",
+    "C-67e7543965"
+   ]
+  },
+  {
+   "id": "S-0507",
+   "path": "packages/node/src/node/models/gpu_info.py",
+   "candidates": [
+    "C-3c2759a416",
+    "C-72f20b25e3",
+    "C-0813b47e98"
+   ]
+  },
+  {
+   "id": "S-0508",
+   "path": "packages/node/src/node/models/heartbeat.py",
+   "candidates": [
+    "C-363b697e7d"
+   ]
+  },
+  {
+   "id": "S-0509",
+   "path": "packages/node/src/node/models/inference.py",
+   "candidates": [
+    "C-6a7514ef07",
+    "C-5209709de5"
+   ]
+  },
+  {
+   "id": "S-0510",
+   "path": "packages/node/src/node/models/model_info.py",
+   "candidates": [
+    "C-89f315df0b",
+    "C-04e164165c",
+    "C-0f3331c033",
+    "C-6bb82f5f86"
+   ]
+  },
+  {
+   "id": "S-0511",
+   "path": "packages/node/src/node/models/node_info.py",
+   "candidates": [
+    "C-8f13fadf76"
+   ]
+  },
+  {
+   "id": "S-0512",
+   "path": "packages/node/src/node/models/sharding.py",
+   "candidates": [
+    "C-5ea008228c",
+    "C-21c8214a90",
+    "C-ce53427697"
+   ]
+  },
+  {
+   "id": "S-0513",
+   "path": "packages/node/src/node/runtime.py",
+   "candidates": [
+    "C-9be8b184ac",
+    "C-a2b6075001",
+    "C-6919a292dd",
+    "C-00b4b41e5e",
+    "C-0be94e7310",
+    "C-255a0d1b67",
+    "C-9757273b8c"
+   ]
+  },
+  {
+   "id": "S-0514",
+   "path": "packages/node/src/node/telemetry/collector.py",
+   "candidates": [
+    "C-a475b3556c",
+    "C-d27616b5a2"
+   ]
+  },
+  {
+   "id": "S-0515",
+   "path": "packages/node/tests/conftest.py",
+   "candidates": [
+    "C-20bdd35e51",
+    "C-b6e811f818"
+   ]
+  },
+  {
+   "id": "S-0516",
+   "path": "packages/node/tests/test_completion_cache.py",
+   "candidates": [
+    "C-a2c7699683",
+    "C-85c565dcea",
+    "C-52966157ba",
+    "C-43e335ca31",
+    "C-e296d79ed4",
+    "C-2098b7c452",
+    "C-61a16c2ff1",
+    "C-affd43f4bd",
+    "C-5c35f3f06c",
+    "C-37152e51a5",
+    "C-99c16fc237",
+    "C-2ff49cd8c8",
+    "C-e85ed4d5b7"
+   ]
+  },
+  {
+   "id": "S-0517",
+   "path": "packages/node/tests/test_configuration.py",
+   "candidates": [
+    "C-a23e59df16",
+    "C-709fc4b118",
+    "C-b46443ed30",
+    "C-15148a31f2"
+   ]
+  },
+  {
+   "id": "S-0518",
+   "path": "packages/node/tests/test_control_api.py",
+   "candidates": [
+    "C-2f5febb2f5",
+    "C-b9e7f39fb9",
+    "C-17ccabcf1c",
+    "C-689f8eea9f",
+    "C-049328753d",
+    "C-64cad1a305",
+    "C-8f20cf9257",
+    "C-bf4fd6d569",
+    "C-886cfe5270",
+    "C-db6d4be620",
+    "C-457ec9901d",
+    "C-2e7bb097db",
+    "C-e43f48b88d"
+   ]
+  },
+  {
+   "id": "S-0519",
+   "path": "packages/node/tests/test_control_api_auth.py",
+   "candidates": [
+    "C-73a5fcfc18",
+    "C-5d66b0dcd7",
+    "C-7341eabd1e",
+    "C-9ad5ab12a1",
+    "C-da5af488ab",
+    "C-8496bcba2f",
+    "C-1abbe0cece"
+   ]
+  },
+  {
+   "id": "S-0520",
+   "path": "packages/node/tests/test_cors_policy.py",
+   "candidates": [
+    "C-2159c74989",
+    "C-d7a020dcd4",
+    "C-ab4f5fc793",
+    "C-4cb2459e39",
+    "C-932efe334d"
+   ]
+  },
+  {
+   "id": "S-0521",
+   "path": "packages/node/tests/test_hardware_profile.py",
+   "candidates": [
+    "C-0331a49bd4",
+    "C-58b106c491",
+    "C-c50569956d",
+    "C-3f2c234255",
+    "C-ed3959694d",
+    "C-64fc1927ea",
+    "C-7197c791cf",
+    "C-11bf5ce9e3",
+    "C-2425c217c8",
+    "C-c03d92e072",
+    "C-32351c4dc3",
+    "C-aaa22eafc3",
+    "C-557c753059"
+   ]
+  },
+  {
+   "id": "S-0522",
+   "path": "packages/node/tests/test_heartbeat_metrics.py",
+   "candidates": [
+    "C-18cb00be57",
+    "C-a718b50edf",
+    "C-c45c043a41",
+    "C-a8e484b927",
+    "C-4ef6c168d3",
+    "C-800972dc2e",
+    "C-e7b08d0b74",
+    "C-ccd2a093fe",
+    "C-061843c6c5",
+    "C-e0aeb50e23",
+    "C-88b67c417b"
+   ]
+  },
+  {
+   "id": "S-0523",
+   "path": "packages/node/tests/test_installer_launcher.py",
+   "candidates": [
+    "C-f9eaf762f4"
+   ]
+  },
+  {
+   "id": "S-0524",
+   "path": "packages/node/tests/test_logging.py",
+   "candidates": [
+    "C-723ced4927",
+    "C-4ad1271ad5",
+    "C-b71f8df88b"
+   ]
+  },
+  {
+   "id": "S-0525",
+   "path": "packages/node/tests/test_m2_adversarial.py",
+   "candidates": [
+    "C-0518d1b6e0",
+    "C-0c0e82fd66",
+    "C-abfbc710aa",
+    "C-a242f669c6",
+    "C-83c84b413a",
+    "C-be09fba08a",
+    "C-fd23059114",
+    "C-69e7ff0885",
+    "C-42a7e16d45",
+    "C-5b4b0b4ae7",
+    "C-a94a29cdb3"
+   ]
+  },
+  {
+   "id": "S-0526",
+   "path": "packages/node/tests/test_main.py",
+   "candidates": [
+    "C-2f39bf003a",
+    "C-2914dbf28e",
+    "C-40be49a026",
+    "C-fe94ae219e",
+    "C-3ace380584",
+    "C-a88147a5ef",
+    "C-9e825f12db",
+    "C-05e385bdf6",
+    "C-7dce0adc20",
+    "C-756da99d83"
+   ]
+  },
+  {
+   "id": "S-0527",
+   "path": "packages/node/tests/test_mesh_inference_server.py",
+   "candidates": [
+    "C-55b7b6ffa7",
+    "C-4a8b2b8341",
+    "C-3e30ccfcf7",
+    "C-95d906f295",
+    "C-30c2673743",
+    "C-1da0ec6854",
+    "C-af04804756",
+    "C-e08f2d896f",
+    "C-c96dec9563",
+    "C-84b795f483",
+    "C-c5231a6310",
+    "C-39b704994a",
+    "C-38375cb471"
+   ]
+  },
+  {
+   "id": "S-0528",
+   "path": "packages/node/tests/test_mesh_protocol.py",
+   "candidates": [
+    "C-4830abf243",
+    "C-0d67441e8e",
+    "C-a087d08d6e"
+   ]
+  },
+  {
+   "id": "S-0529",
+   "path": "packages/node/tests/test_mid_stream_failure_is_framed.py",
+   "candidates": [
+    "C-dd85a29835",
+    "C-34fb0a749c",
+    "C-2ac23f90bc",
+    "C-488f94fef6",
+    "C-6a8f925dcc",
+    "C-c39e14a372",
+    "C-4bcfe1d401",
+    "C-37d077aa45",
+    "C-edac41228d",
+    "C-948d08cdad",
+    "C-d92eeefa7c"
+   ]
+  },
+  {
+   "id": "S-0530",
+   "path": "packages/node/tests/test_model_catalogue_refresh.py",
+   "candidates": [
+    "C-c089063211",
+    "C-bd98185633",
+    "C-9afd22a4ce",
+    "C-c111466f98",
+    "C-64ffdeb6e7",
+    "C-52284dba69",
+    "C-fe02190ca9",
+    "C-1a166201b4",
+    "C-4c986b9a6d",
+    "C-85d3710c36",
+    "C-87f8bc74b8",
+    "C-e04058ec90",
+    "C-f5621c208c",
+    "C-308752b98c",
+    "C-904e88d5a1"
+   ]
+  },
+  {
+   "id": "S-0531",
+   "path": "packages/node/tests/test_model_digest_invalidation.py",
+   "candidates": [
+    "C-607478723a",
+    "C-032efef857",
+    "C-bbf62e7eb5",
+    "C-ff57d22529",
+    "C-4a930bf944",
+    "C-029938b550",
+    "C-e47d19ea17",
+    "C-d296ddff6d"
+   ]
+  },
+  {
+   "id": "S-0532",
+   "path": "packages/node/tests/test_models.py",
+   "candidates": [
+    "C-2267a92695",
+    "C-a2e8ae464b",
+    "C-48f506226b",
+    "C-fff928bca4",
+    "C-dd24f79353"
+   ]
+  },
+  {
+   "id": "S-0533",
+   "path": "packages/node/tests/test_no_unauthenticated_split_stage_listener.py",
+   "candidates": [
+    "C-410fdaa083",
+    "C-6b98e7c737",
+    "C-4b6e1f6d83",
+    "C-acfe8fa6da",
+    "C-ca8bcaa5ed"
+   ]
+  },
+  {
+   "id": "S-0534",
+   "path": "packages/node/tests/test_ollama_client.py",
+   "candidates": [
+    "C-2e765977fe",
+    "C-d02880224c",
+    "C-6fcb7dbb9b",
+    "C-2b163c6112",
+    "C-431e6bbf72",
+    "C-765abec61f",
+    "C-e02ef5df51"
+   ]
+  },
+  {
+   "id": "S-0535",
+   "path": "packages/node/tests/test_phase4_9_apple_silicon.py",
+   "candidates": [
+    "C-1754f28895"
+   ]
+  },
+  {
+   "id": "S-0536",
+   "path": "packages/node/tests/test_registration_hardware.py",
+   "candidates": [
+    "C-4aaed65e00",
+    "C-7228eff769",
+    "C-3dced24e27",
+    "C-51d573f282",
+    "C-e53d9005ad",
+    "C-62a8f3ed70",
+    "C-f2309c81e7",
+    "C-6110836a8c",
+    "C-10fb9a69b6"
+   ]
+  },
+  {
+   "id": "S-0537",
+   "path": "packages/node/tests/test_runtime.py",
+   "candidates": [
+    "C-d6df513ec2",
+    "C-0d58fa17b3",
+    "C-f2c3ecf22d",
+    "C-db8b1dfc19",
+    "C-02f61e680a",
+    "C-6221a95870",
+    "C-002a7d0d0f",
+    "C-f0b987dafc",
+    "C-af2ce66568",
+    "C-9b5f9a1b0b"
+   ]
+  },
+  {
+   "id": "S-0538",
+   "path": "packages/node/tests/test_runtime_mesh_wiring.py",
+   "candidates": [
+    "C-4a25ed3f59",
+    "C-2cb00d891f",
+    "C-87e653c17c",
+    "C-2b713896aa",
+    "C-3058684f0b",
+    "C-5f40dc473d",
+    "C-fa8f2d5c61",
+    "C-8ffa904e19",
+    "C-c5b5864d2a"
+   ]
+  },
+  {
+   "id": "S-0539",
+   "path": "packages/node/tests/test_scheduler_client.py",
+   "candidates": [
+    "C-62d2f3ad52",
+    "C-e8436a6d5a",
+    "C-2c988c0363",
+    "C-65f9119c25",
+    "C-ee2119f04a",
+    "C-23897a2410",
+    "C-baa73d5238"
+   ]
+  },
+  {
+   "id": "S-0540",
+   "path": "packages/node/tests/test_scheduler_outage.py",
+   "candidates": [
+    "C-d7c80e43d8",
+    "C-7fb2bc4a9b",
+    "C-1676af7ea8",
+    "C-8531ce4159",
+    "C-5cae6f2a9b",
+    "C-11e45006cb",
+    "C-fd4ea8495a",
+    "C-657be8b951",
+    "C-1d290cfbcd",
+    "C-b499301383",
+    "C-b8d3ef6433",
+    "C-91e8dcff7c",
+    "C-da82a38b34",
+    "C-e413b2d3bb",
+    "C-1974db652b",
+    "C-f29dd7aaee"
+   ]
+  },
+  {
+   "id": "S-0541",
+   "path": "packages/node/tests/test_sharding.py",
+   "candidates": [
+    "C-5f773cf137",
+    "C-664cd98ac9",
+    "C-8ec577de46",
+    "C-6bad2a0df9",
+    "C-6fca5b1a09"
+   ]
+  },
+  {
+   "id": "S-0542",
+   "path": "packages/node/tests/test_streaming_does_not_publish_to_the_mesh.py",
+   "candidates": [
+    "C-69aef03758",
+    "C-f760c4703a",
+    "C-7b1cd71c3d",
+    "C-50fa547e97",
+    "C-e8a4b73433",
+    "C-3c3ba5421d"
+   ]
+  },
+  {
+   "id": "S-0543",
+   "path": "packages/node/tests/test_telemetry_collection.py",
+   "candidates": [
+    "C-dc775c666f",
+    "C-3c7c49dd14",
+    "C-07928035c9",
+    "C-c994a83e65",
+    "C-0c2bc9e55c",
+    "C-598d807a0c"
+   ]
+  },
+  {
+   "id": "S-0544",
+   "path": "packages/node/tests/test_unsigned_telemetry_heartbeat_is_gone.py",
+   "candidates": [
+    "C-c3db3b5786",
+    "C-e3e95a426b"
+   ]
+  },
+  {
+   "id": "S-0545",
+   "path": "packages/node/tests/test_worker_loop_is_gone.py",
+   "candidates": [
+    "C-2958370890",
+    "C-4e95725ab6",
+    "C-28d5492153",
+    "C-a5702a40c1",
+    "C-459b5fbac9",
+    "C-718c22c1b3"
+   ]
+  },
+  {
+   "id": "S-0546",
+   "path": "packages/node/tests/test_worktree_manager.py",
+   "candidates": [
+    "C-d72aef1355",
+    "C-8fbfe3d968",
+    "C-91bc966e10",
+    "C-7cf14ab736",
+    "C-b67d21e83f",
+    "C-5d57d9a40e",
+    "C-97195403ab"
+   ]
+  },
+  {
+   "id": "S-0547",
+   "path": "packages/node/tests/test_zenoh_client.py",
+   "candidates": [
+    "C-100f6e56ed",
+    "C-786e46ad06",
+    "C-00b114f3a9",
+    "C-a283b9a8e3",
+    "C-7d5955d6da",
+    "C-8811381149",
+    "C-7ac6b50f1b"
+   ]
+  },
+  {
+   "id": "S-0548",
+   "path": "packages/scheduler/.env.example",
+   "candidates": [
+    "C-44d282d1ff",
+    "C-23b31f6414",
+    "C-7b4153fcb0",
+    "C-89f1ec1cdf"
+   ]
+  },
+  {
+   "id": "S-0549",
+   "path": "packages/scheduler/.github/workflows/ci.yml",
+   "candidates": [
+    "C-cb50e4cbd0",
+    "C-8a5d864dc2",
+    "C-0d648ed97e",
+    "C-aceeaa7fbd"
+   ]
+  },
+  {
+   "id": "S-0550",
+   "path": "packages/scheduler/.gitignore",
+   "candidates": [
+    "C-7a7bf1f46d"
+   ]
+  },
+  {
+   "id": "S-0551",
+   "path": "packages/scheduler/AGENTS.md",
+   "candidates": [
+    "C-017f7c9147",
+    "C-cdbde52f5e",
+    "C-0abdd1676f",
+    "C-5fcce8ed46",
+    "C-6e59e55ada"
+   ]
+  },
+  {
+   "id": "S-0552",
+   "path": "packages/scheduler/Dockerfile",
+   "candidates": [
+    "C-2cd2cbf39f",
+    "C-ca3e0a8db4",
+    "C-93116241fd",
+    "C-bca06c09a0",
+    "C-f788236d48",
+    "C-0cd5159f4c",
+    "C-222bd5ee46",
+    "C-563e24490c",
+    "C-eb0ad4e8d9"
+   ]
+  },
+  {
+   "id": "S-0553",
+   "path": "packages/scheduler/README.md",
+   "candidates": [
+    "C-51d44b3e12",
+    "C-d08f31bb77",
+    "C-4c9907e28a",
+    "C-ccc0539635",
+    "C-afe3a282a8"
+   ]
+  },
+  {
+   "id": "S-0554",
+   "path": "packages/scheduler/docs/API.md",
+   "candidates": [
+    "C-ecab0da0a9",
+    "C-1ede9d1e25"
+   ]
+  },
+  {
+   "id": "S-0555",
+   "path": "packages/scheduler/docs/ARCHITECTURE.md",
+   "candidates": [
+    "C-7cc5e1477d",
+    "C-35e66b645e",
+    "C-1151e48d2e"
+   ]
+  },
+  {
+   "id": "S-0556",
+   "path": "packages/scheduler/docs/DECISIONS.md",
+   "candidates": [
+    "C-0c7fc2867b"
+   ]
+  },
+  {
+   "id": "S-0557",
+   "path": "packages/scheduler/docs/ROADMAP.md",
+   "candidates": [
+    "C-d6ec86d57d",
+    "C-95d5c4ee69",
+    "C-d6caf5c10c",
+    "C-69ab2c48ff",
+    "C-ce03946853"
+   ]
+  },
+  {
+   "id": "S-0558",
+   "path": "packages/scheduler/docs/STATUS.md",
+   "candidates": [
+    "C-02fc1f214b",
+    "C-f184f1831d"
+   ]
+  },
+  {
+   "id": "S-0559",
+   "path": "packages/scheduler/examples/demo.py",
+   "candidates": [
+    "C-66c2001981",
+    "C-268c38a618",
+    "C-53b1c836e6",
+    "C-36935c4096",
+    "C-39c1081749",
+    "C-3c4aa207a3",
+    "C-1b304a13cd",
+    "C-540bfe1d81",
+    "C-7cf2e742e6"
+   ]
+  },
+  {
+   "id": "S-0560",
+   "path": "packages/scheduler/src/scheduler/api/auth.py",
+   "candidates": [
+    "C-31938354ab",
+    "C-2972075c9e"
+   ]
+  },
+  {
+   "id": "S-0561",
+   "path": "packages/scheduler/src/scheduler/api/batch.py",
+   "candidates": [
+    "C-a9e017603e",
+    "C-fbc79c4c31",
+    "C-f844b6a8ef",
+    "C-0870384ebb",
+    "C-ba2693d667",
+    "C-fd656ef1bb",
+    "C-afeda09f68",
+    "C-abf72e9236"
+   ]
+  },
+  {
+   "id": "S-0562",
+   "path": "packages/scheduler/src/scheduler/api/credentials.py",
+   "candidates": [
+    "C-a75c345b20",
+    "C-ad4ce7f328",
+    "C-17c4517bb4",
+    "C-0493a72cb1"
+   ]
+  },
+  {
+   "id": "S-0563",
+   "path": "packages/scheduler/src/scheduler/api/health.py",
+   "candidates": [
+    "C-d6b0029bec",
+    "C-4befa75f29",
+    "C-b94a35133a",
+    "C-53cb4987c8",
+    "C-4035898874",
+    "C-8e5a37410b",
+    "C-ff56ded073"
+   ]
+  },
+  {
+   "id": "S-0564",
+   "path": "packages/scheduler/src/scheduler/api/heartbeat.py",
+   "candidates": [
+    "C-cc53e81b76",
+    "C-c498276853",
+    "C-a324e07403"
+   ]
+  },
+  {
+   "id": "S-0565",
+   "path": "packages/scheduler/src/scheduler/api/ingress.py",
+   "candidates": [
+    "C-47bff4032d",
+    "C-e0c465003a",
+    "C-e80915433d",
+    "C-7095f72a47",
+    "C-07702d3bf4",
+    "C-55b5f7fe5e",
+    "C-371ed10b9e",
+    "C-8868116ad5",
+    "C-f8804686a3"
+   ]
+  },
+  {
+   "id": "S-0566",
+   "path": "packages/scheduler/src/scheduler/api/nodes.py",
+   "candidates": [
+    "C-dfb3f5e3e7",
+    "C-7363baf6a2",
+    "C-6c4300996d",
+    "C-1210a8b8c0",
+    "C-a2206459c4",
+    "C-d6a772cac8",
+    "C-0cfee44cc6",
+    "C-01a8550972",
+    "C-3616635824",
+    "C-e8b11b2bc7",
+    "C-ab7d66435c",
+    "C-57116bf488",
+    "C-f4a60b9f9f",
+    "C-7233405bca"
+   ]
+  },
+  {
+   "id": "S-0567",
+   "path": "packages/scheduler/src/scheduler/api/openai.py",
+   "candidates": [
+    "C-b2540e7ca0",
+    "C-deca495830",
+    "C-17ed7a61e9",
+    "C-0930e367d1",
+    "C-10e540c467",
+    "C-b789f7c03f",
+    "C-7c13d4cb48",
+    "C-9f98817b64",
+    "C-7d0169ff8d",
+    "C-adbcb106c0",
+    "C-2824b6f8a7",
+    "C-7925e74da5",
+    "C-9ec2d66434",
+    "C-dcb4a9e873",
+    "C-71b0796069",
+    "C-868dd30197",
+    "C-b534640cdd",
+    "C-972be48663",
+    "C-570b22f050",
+    "C-e89f5417b2"
+   ]
+  },
+  {
+   "id": "S-0568",
+   "path": "packages/scheduler/src/scheduler/api/openai.py",
+   "candidates": [
+    "C-552935e92f",
+    "C-efb5606031"
+   ]
+  },
+  {
+   "id": "S-0569",
+   "path": "packages/scheduler/src/scheduler/api/schedule.py",
+   "candidates": [
+    "C-3dcf2c777a",
+    "C-1eaa95d37f",
+    "C-769e7b10e3",
+    "C-51561d9bfa",
+    "C-a3ba09be07",
+    "C-4fec792aa9",
+    "C-6fea38650d",
+    "C-083d19a07b",
+    "C-7d8222784f",
+    "C-41f64282aa",
+    "C-738410934c"
+   ]
+  },
+  {
+   "id": "S-0570",
+   "path": "packages/scheduler/src/scheduler/api/telemetry.py",
+   "candidates": [
+    "C-58e675d333",
+    "C-68b64bdc99",
+    "C-155188da9d",
+    "C-1a027231f6",
+    "C-d6ab632981",
+    "C-e4d0b96bbb",
+    "C-7d2711ccb5",
+    "C-93a102c623"
+   ]
+  },
+  {
+   "id": "S-0571",
+   "path": "packages/scheduler/src/scheduler/api/usage.py",
+   "candidates": [
+    "C-1bfc4a4102",
+    "C-463946dea6",
+    "C-00f0c32472",
+    "C-64ebf5c63d",
+    "C-3574aa51f0",
+    "C-c80a2e57e6",
+    "C-0bfa4a3227",
+    "C-8026dc9770",
+    "C-b8809c2f8a",
+    "C-aec3dc48ab",
+    "C-c34b7da45d",
+    "C-f5474a18a8",
+    "C-da27ba40b5",
+    "C-e12e0b45ed",
+    "C-9110d5a82d",
+    "C-b6c2d46a79"
+   ]
+  },
+  {
+   "id": "S-0572",
+   "path": "packages/scheduler/src/scheduler/core/canary.py",
+   "candidates": [
+    "C-984386136c",
+    "C-49674e8e11",
+    "C-1f944e57de",
+    "C-7364549f1e",
+    "C-4cd9baf3fc",
+    "C-8125e908b7",
+    "C-c490662835",
+    "C-786905ce72",
+    "C-3a8bc1dd73",
+    "C-64c64cd378"
+   ]
+  },
+  {
+   "id": "S-0573",
+   "path": "packages/scheduler/src/scheduler/core/config.py",
+   "candidates": [
+    "C-cbac754862",
+    "C-e40da4bf0c",
+    "C-096a9a2651",
+    "C-892e52bf86",
+    "C-fe0c1b93d1"
+   ]
+  },
+  {
+   "id": "S-0574",
+   "path": "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "candidates": [
+    "C-ef2d9f6f48",
+    "C-9f277e0432",
+    "C-beaa807179",
+    "C-c834e85b53"
+   ]
+  },
+  {
+   "id": "S-0575",
+   "path": "packages/scheduler/src/scheduler/core/engine.py",
+   "candidates": [
+    "C-767533045e",
+    "C-d25a5acdec",
+    "C-451b301dfd",
+    "C-45b3e63708",
+    "C-79b334c0f9",
+    "C-c65113a4c3",
+    "C-70c4b8af58",
+    "C-ee14e1a297",
+    "C-fd9b70febc"
+   ]
+  },
+  {
+   "id": "S-0576",
+   "path": "packages/scheduler/src/scheduler/core/invites.py",
+   "candidates": [
+    "C-146671bfe6",
+    "C-c074254a68",
+    "C-637f345b30",
+    "C-afc4b3c42a",
+    "C-98f886f3e5",
+    "C-9ac3bd9369",
+    "C-ddff1bf1bd",
+    "C-d59887bfd9",
+    "C-bab8be2f71",
+    "C-d1b5b2a3a3",
+    "C-0caf22db7b",
+    "C-e45229b059",
+    "C-7f78a18367",
+    "C-a5ca4ab94e"
+   ]
+  },
+  {
+   "id": "S-0577",
+   "path": "packages/scheduler/src/scheduler/core/logging.py",
+   "candidates": [
+    "C-023d9c66b0",
+    "C-098fd80838",
+    "C-867b4cacb5",
+    "C-d0c771f784",
+    "C-ec1fb61ced"
+   ]
+  },
+  {
+   "id": "S-0578",
+   "path": "packages/scheduler/src/scheduler/core/matchmaker.py",
+   "candidates": [
+    "C-539a266687",
+    "C-bddeedd269",
+    "C-2c268b8350",
+    "C-8f99c155ec",
+    "C-bddcf39a41",
+    "C-f1f7fb995a",
+    "C-ec983e1727",
+    "C-6d5f16dc9a",
+    "C-92c728a636",
+    "C-bd25b92849",
+    "C-32fbe99310"
+   ]
+  },
+  {
+   "id": "S-0579",
+   "path": "packages/scheduler/src/scheduler/core/mesh_auth.py",
+   "candidates": [
+    "C-8e47409fc7"
+   ]
+  },
+  {
+   "id": "S-0580",
+   "path": "packages/scheduler/src/scheduler/core/mesh_inference_client.py",
+   "candidates": [
+    "C-1d7c9ff5b8",
+    "C-4aa327293a",
+    "C-ce538b288e",
+    "C-99fc460de0",
+    "C-3042524df2",
+    "C-26e12a794c",
+    "C-125b451f01",
+    "C-2deb830df8",
+    "C-af724e213b",
+    "C-dcccbdc743"
+   ]
+  },
+  {
+   "id": "S-0581",
+   "path": "packages/scheduler/src/scheduler/core/mesh_protocol.py",
+   "candidates": [
+    "C-0f71694f28",
+    "C-6b433b4fb5",
+    "C-edb2ff4c32",
+    "C-f79d6830e6"
+   ]
+  },
+  {
+   "id": "S-0582",
+   "path": "packages/scheduler/src/scheduler/core/metering.py",
+   "candidates": [
+    "C-f6f7c59441",
+    "C-ab36046684",
+    "C-be50416921",
+    "C-32d82a1842",
+    "C-bc85dffb3a",
+    "C-13acfd731d",
+    "C-9b3ce6681d",
+    "C-7b1940c755",
+    "C-74a8b27b04",
+    "C-f79d682e5e",
+    "C-5c1c8efeb2",
+    "C-f7095489e7"
+   ]
+  },
+  {
+   "id": "S-0583",
+   "path": "packages/scheduler/src/scheduler/core/node_dispatch.py",
+   "candidates": [
+    "C-abac5d5815",
+    "C-f0eee94353",
+    "C-9556ce395d"
+   ]
+  },
+  {
+   "id": "S-0584",
+   "path": "packages/scheduler/src/scheduler/core/rate_limiter.py",
+   "candidates": [
+    "C-401601f597",
+    "C-46b756c1df",
+    "C-42b6f211c6",
+    "C-9ca06c7429",
+    "C-e5f34bc354",
+    "C-bc43e1105d",
+    "C-0dbae3a274"
+   ]
+  },
+  {
+   "id": "S-0585",
+   "path": "packages/scheduler/src/scheduler/core/strategy.py",
+   "candidates": [
+    "C-7e74407eae"
+   ]
+  },
+  {
+   "id": "S-0586",
+   "path": "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "candidates": [
+    "C-da5d9a72eb",
+    "C-86bbeefb12",
+    "C-74033b40fe",
+    "C-c806f6dd89",
+    "C-a30940b992",
+    "C-49b158d56b",
+    "C-dd24707935",
+    "C-ca925ed557",
+    "C-f30c4a524f",
+    "C-671ee1036b",
+    "C-e896633da5"
+   ]
+  },
+  {
+   "id": "S-0587",
+   "path": "packages/scheduler/src/scheduler/main.py",
+   "candidates": [
+    "C-b063b788a9",
+    "C-8822741f52",
+    "C-0b58725c05",
+    "C-04ec5efe4a",
+    "C-1bd6f4b676",
+    "C-a41ad7b14c",
+    "C-61f63f5933",
+    "C-48ac202c65",
+    "C-e5d9333fb4",
+    "C-32a087af69",
+    "C-37be9c714f",
+    "C-b2639358a6",
+    "C-cf13396c36",
+    "C-eff4bd25aa"
+   ]
+  },
+  {
+   "id": "S-0588",
+   "path": "packages/scheduler/src/scheduler/models/health.py",
+   "candidates": [
+    "C-49f20ece1c",
+    "C-e38c68f773"
+   ]
+  },
+  {
+   "id": "S-0589",
+   "path": "packages/scheduler/src/scheduler/models/heartbeat.py",
+   "candidates": [
+    "C-5b3b9390c7",
+    "C-0d1a1444c8",
+    "C-dad85a3597"
+   ]
+  },
+  {
+   "id": "S-0590",
+   "path": "packages/scheduler/src/scheduler/models/inference.py",
+   "candidates": [
+    "C-ef8dff4418"
+   ]
+  },
+  {
+   "id": "S-0591",
+   "path": "packages/scheduler/src/scheduler/models/node.py",
+   "candidates": [
+    "C-eff43badfc",
+    "C-6243b87523",
+    "C-1ca1a6092c",
+    "C-b9aadc295f"
+   ]
+  },
+  {
+   "id": "S-0592",
+   "path": "packages/scheduler/src/scheduler/models/openai.py",
+   "candidates": [
+    "C-6cceb6f30a",
+    "C-0453abd4f5",
+    "C-3787ad6e64",
+    "C-1fc91fb5a2",
+    "C-6410a0b726",
+    "C-6e915f5eab",
+    "C-b9bb70c79d"
+   ]
+  },
+  {
+   "id": "S-0593",
+   "path": "packages/scheduler/src/scheduler/models/pipeline.py",
+   "candidates": [
+    "C-5d863f7245",
+    "C-81238da54c",
+    "C-3b2147d7d0",
+    "C-94cb5f96cf",
+    "C-e86264923e",
+    "C-8b10904796"
+   ]
+  },
+  {
+   "id": "S-0594",
+   "path": "packages/scheduler/src/scheduler/models/status.py",
+   "candidates": [
+    "C-2ef20cfe96",
+    "C-a947ab2417",
+    "C-19340b6866"
+   ]
+  },
+  {
+   "id": "S-0595",
+   "path": "packages/scheduler/src/scheduler/persistence/sqlite_store.py",
+   "candidates": [
+    "C-2546fa5014",
+    "C-25a66672a5",
+    "C-78ba35009f",
+    "C-261456f985",
+    "C-98282a2f4c",
+    "C-0cb0829807",
+    "C-d09da4771f",
+    "C-5580350533"
+   ]
+  },
+  {
+   "id": "S-0596",
+   "path": "packages/scheduler/src/scheduler/persistence/store.py",
+   "candidates": [
+    "C-88fc84dfad",
+    "C-46733c6662",
+    "C-f4df7cc9e5",
+    "C-f2d1213705",
+    "C-587c0c24b9",
+    "C-79ae4a973c",
+    "C-8f7abbc578",
+    "C-af9bc36358"
+   ]
+  },
+  {
+   "id": "S-0597",
+   "path": "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "candidates": [
+    "C-392e7c46de",
+    "C-fab964e0ce",
+    "C-74d22adf2b",
+    "C-4d7b5bc8a1"
+   ]
+  },
+  {
+   "id": "S-0598",
+   "path": "packages/scheduler/src/scheduler/scheduler/algorithm.py",
+   "candidates": [
+    "C-115fc2e6b3",
+    "C-719511e1c2",
+    "C-2cc215ec34",
+    "C-a45de669b5",
+    "C-7ce5cb0422",
+    "C-bdaeab8823",
+    "C-6cd20a571b",
+    "C-3d18bea1c1",
+    "C-d81a26e858",
+    "C-2f55b596ad",
+    "C-32959ab74f",
+    "C-663d12d5af"
+   ]
+  },
+  {
+   "id": "S-0599",
+   "path": "packages/scheduler/tests/api/test_auth.py",
+   "candidates": [
+    "C-5d1ee0e935",
+    "C-850cc1a52c",
+    "C-c8f7c3ee49",
+    "C-64ea0982f5",
+    "C-73aaa82e56",
+    "C-0b68d4f17f",
+    "C-e69cbc686c",
+    "C-d6c0dd67e0",
+    "C-7889ea658d",
+    "C-788380c54b",
+    "C-ac64edb375",
+    "C-a9de614e22",
+    "C-8784ac1513"
+   ]
+  },
+  {
+   "id": "S-0600",
+   "path": "packages/scheduler/tests/api/test_heartbeat.py",
+   "candidates": [
+    "C-f0521228bd",
+    "C-677aaa68b3",
+    "C-a69db71b29",
+    "C-a1b4372939",
+    "C-1faf7bce56"
+   ]
+  },
+  {
+   "id": "S-0601",
+   "path": "packages/scheduler/tests/api/test_model_catalogue_update.py",
+   "candidates": [
+    "C-459753c2c9",
+    "C-57446e64bb",
+    "C-5cda058bb7",
+    "C-d22b1bf4d8",
+    "C-eb904b50e2"
+   ]
+  },
+  {
+   "id": "S-0602",
+   "path": "packages/scheduler/tests/api/test_nodes.py",
+   "candidates": [
+    "C-b12b0d2787",
+    "C-26b7758e7c",
+    "C-a9429071cd",
+    "C-09979b6719"
+   ]
+  },
+  {
+   "id": "S-0603",
+   "path": "packages/scheduler/tests/api/test_schedule.py",
+   "candidates": [
+    "C-49c0c9a94d",
+    "C-4fb7af1576",
+    "C-813fc7bfa6",
+    "C-b9bcd60e20"
+   ]
+  },
+  {
+   "id": "S-0604",
+   "path": "packages/scheduler/tests/conftest.py",
+   "candidates": [
+    "C-10bc9117de",
+    "C-7f72cab39e",
+    "C-bc53856d26",
+    "C-ea2f9aadcb",
+    "C-de643a0438"
+   ]
+  },
+  {
+   "id": "S-0605",
+   "path": "packages/scheduler/tests/factories.py",
+   "candidates": [
+    "C-796b044ef5",
+    "C-fdf4f9ea16",
+    "C-a4b3e7bbc8",
+    "C-7b3e187173",
+    "C-7ea7e529dc"
+   ]
+  },
+  {
+   "id": "S-0606",
+   "path": "packages/scheduler/tests/test_auth_bypass_regression.py",
+   "candidates": [
+    "C-fde79d8395",
+    "C-2f77432eff",
+    "C-1314b9ef6a",
+    "C-5c7c51564f",
+    "C-c6c1633304"
+   ]
+  },
+  {
+   "id": "S-0607",
+   "path": "packages/scheduler/tests/test_batch_auth.py",
+   "candidates": [
+    "C-7c5edd5b69",
+    "C-2556a805c2",
+    "C-8d337cf171",
+    "C-bb385c7122",
+    "C-25018f8b78",
+    "C-a18ea5e682",
+    "C-8c13705eab",
+    "C-cd167ca9b9",
+    "C-22184aa98d",
+    "C-bb7559405c",
+    "C-53c58e84f1",
+    "C-8d77f82a85",
+    "C-9dd7fef439",
+    "C-989914bb0e"
+   ]
+  },
+  {
+   "id": "S-0608",
+   "path": "packages/scheduler/tests/test_batch_is_refused_not_faked.py",
+   "candidates": [
+    "C-06af72bbdf",
+    "C-86e0cdd794",
+    "C-f1975bc205",
+    "C-deb16b4f82",
+    "C-6157ac03a1",
+    "C-cf9f06bd24",
+    "C-30439b2405",
+    "C-a7295874c5"
+   ]
+  },
+  {
+   "id": "S-0609",
+   "path": "packages/scheduler/tests/test_canary_prober.py",
+   "candidates": [
+    "C-28caefaf1e",
+    "C-cb693aa259",
+    "C-d68f69e85e",
+    "C-ea92c567df",
+    "C-44aeed3723",
+    "C-787c33128f",
+    "C-3a224350db",
+    "C-315a265651",
+    "C-49b5f33ac2",
+    "C-de36e3d98b",
+    "C-64f6066415",
+    "C-1f27ed01ba",
+    "C-fe51e511d7",
+    "C-a7f408a438",
+    "C-e1dceea822"
+   ]
+  },
+  {
+   "id": "S-0610",
+   "path": "packages/scheduler/tests/test_canary_verification.py",
+   "candidates": [
+    "C-93c9bc2ef4",
+    "C-206d524301",
+    "C-e844149061",
+    "C-bb56128dd9",
+    "C-7b187bd076",
+    "C-9f161e66c2",
+    "C-20211a657f",
+    "C-7d607b30e8",
+    "C-534a98d26f",
+    "C-b027317173",
+    "C-ec713f5aef",
+    "C-1f16dfc85b"
+   ]
+  },
+  {
+   "id": "S-0611",
+   "path": "packages/scheduler/tests/test_consensus_plane_is_not_open.py",
+   "candidates": [
+    "C-089a065b8a",
+    "C-7fb474e852"
+   ]
+  },
+  {
+   "id": "S-0612",
+   "path": "packages/scheduler/tests/test_cors_policy.py",
+   "candidates": [
+    "C-1d474920b1",
+    "C-6030d423a5",
+    "C-14d3dfd45e",
+    "C-a1da347656",
+    "C-3cc93b7010",
+    "C-705369c116",
+    "C-9192785fc6"
+   ]
+  },
+  {
+   "id": "S-0613",
+   "path": "packages/scheduler/tests/test_cpu_host_contribution.py",
+   "candidates": [
+    "C-d273c362de",
+    "C-10424977ab",
+    "C-5264fc32e1",
+    "C-5cdb191e6c",
+    "C-a0bc91c74b",
+    "C-49c521ea78",
+    "C-798103b8d9"
+   ]
+  },
+  {
+   "id": "S-0614",
+   "path": "packages/scheduler/tests/test_cpu_only_node_advertisement.py",
+   "candidates": [
+    "C-83385ed3b6",
+    "C-5a65eff6d2",
+    "C-59aa85e08d",
+    "C-ac40ede716",
+    "C-bb8addc69d",
+    "C-0d3760664e",
+    "C-2882ca96ad",
+    "C-6eaca65939",
+    "C-bb49b2d2a0",
+    "C-095f0b85f2",
+    "C-ceb22754fe",
+    "C-69b71166d6",
+    "C-8513839ce2"
+   ]
+  },
+  {
+   "id": "S-0615",
+   "path": "packages/scheduler/tests/test_credential_issuance.py",
+   "candidates": [
+    "C-a978b9943c",
+    "C-24e909dde8",
+    "C-e345de94bf",
+    "C-30bb702761",
+    "C-4a800ea5b6",
+    "C-fe6dca530c",
+    "C-3b22f53d54",
+    "C-f3497ed8a2",
+    "C-deb6581aaa",
+    "C-89da6c369b",
+    "C-34108b35a5",
+    "C-faf4b47fdc",
+    "C-fde9180f53",
+    "C-814492b188",
+    "C-c12db08848"
+   ]
+  },
+  {
+   "id": "S-0616",
+   "path": "packages/scheduler/tests/test_eviction_reporting.py",
+   "candidates": [
+    "C-41bf348333",
+    "C-8005a3e161",
+    "C-df1c71604c",
+    "C-1e88ff58bc",
+    "C-6e4204a5c0",
+    "C-7698cafe9e",
+    "C-5e81462421",
+    "C-390c80d730",
+    "C-85f7c968aa",
+    "C-67cf4169c5",
+    "C-7b00d88092",
+    "C-242d154d23",
+    "C-ccd0b80516",
+    "C-523803bb03",
+    "C-e7c1251b51",
+    "C-d43a1ba9bf"
+   ]
+  },
+  {
+   "id": "S-0617",
+   "path": "packages/scheduler/tests/test_graceful_degradation.py",
+   "candidates": [
+    "C-8781f5949f",
+    "C-46d0af371a",
+    "C-c6ee8b6c19",
+    "C-58cea491a4",
+    "C-afcc0a658d",
+    "C-8b783247c5",
+    "C-5819046c8e",
+    "C-1a2d662cae",
+    "C-fc0b644a85"
+   ]
+  },
+  {
+   "id": "S-0618",
+   "path": "packages/scheduler/tests/test_heartbeat_driven_scheduling.py",
+   "candidates": [
+    "C-ef6bd5cdf2",
+    "C-1d192cfac2",
+    "C-4ba9bcb61a",
+    "C-89d0294089",
+    "C-5219b65c27",
+    "C-e643a83964",
+    "C-86b8f6f616",
+    "C-af621a36e6"
+   ]
+  },
+  {
+   "id": "S-0619",
+   "path": "packages/scheduler/tests/test_ingress_gateway.py",
+   "candidates": [
+    "C-fcbcf04ac6",
+    "C-5ed0b34c34",
+    "C-6d8102b027",
+    "C-841ef95ec3",
+    "C-a6fa0c2b17"
+   ]
+  },
+  {
+   "id": "S-0620",
+   "path": "packages/scheduler/tests/test_invite_admission.py",
+   "candidates": [
+    "C-de81395a2d",
+    "C-4ef87bb87f",
+    "C-39c671b872",
+    "C-c4e19d7605",
+    "C-81b04e9ef7",
+    "C-e664232ac4",
+    "C-4b1ea5d6ce",
+    "C-7c7b3629a5"
+   ]
+  },
+  {
+   "id": "S-0621",
+   "path": "packages/scheduler/tests/test_jwt_key_rotation.py",
+   "candidates": [
+    "C-cc56b5eb8b",
+    "C-cab3cc1c92",
+    "C-6aea01e218",
+    "C-13595fa664",
+    "C-8bb4188d95",
+    "C-60fc344984",
+    "C-f610c33911",
+    "C-a568356f47"
+   ]
+  },
+  {
+   "id": "S-0622",
+   "path": "packages/scheduler/tests/test_mesh_dispatch_routing.py",
+   "candidates": [
+    "C-5c5ae71c26",
+    "C-adadf13211",
+    "C-46930f1a95",
+    "C-0ccf0017db",
+    "C-82d41351a5",
+    "C-14064bba9f",
+    "C-38c8df3ad3",
+    "C-0a4cbbebcf",
+    "C-0744b1295f",
+    "C-0ca5dcec53",
+    "C-f9ac62a3e5"
+   ]
+  },
+  {
+   "id": "S-0623",
+   "path": "packages/scheduler/tests/test_mesh_inference_client.py",
+   "candidates": [
+    "C-0ed909bf35",
+    "C-677340d08e",
+    "C-713a38a243",
+    "C-e7500ef6e8",
+    "C-1dff383f6a",
+    "C-a11b7c7753",
+    "C-e52d01ab03",
+    "C-8413187197",
+    "C-51252319be"
+   ]
+  },
+  {
+   "id": "S-0624",
+   "path": "packages/scheduler/tests/test_mesh_ingress_auth.py",
+   "candidates": [
+    "C-94ae94b298",
+    "C-499e95af04",
+    "C-df5efaf773",
+    "C-7ed069e34c",
+    "C-e1c634b005",
+    "C-29f9ef0aed",
+    "C-68813937e6",
+    "C-1db01867b2",
+    "C-931df9c575",
+    "C-62a5fd2962",
+    "C-02f8b07ce3",
+    "C-006ec671bd",
+    "C-c9e654fc89",
+    "C-3e80555ac1",
+    "C-874032939e",
+    "C-a9e9d414a9",
+    "C-5d81522023",
+    "C-ff8f1199d1"
+   ]
+  },
+  {
+   "id": "S-0625",
+   "path": "packages/scheduler/tests/test_metering_and_accrual.py",
+   "candidates": [
+    "C-1b3ba27ab0",
+    "C-7d5380eb38",
+    "C-053c6cce27",
+    "C-763d368e28",
+    "C-6890856885",
+    "C-4c4f1b7a66",
+    "C-64f8fce764",
+    "C-130e43a180",
+    "C-0769e11271",
+    "C-99a205e090"
+   ]
+  },
+  {
+   "id": "S-0626",
+   "path": "packages/scheduler/tests/test_models/test_node.py",
+   "candidates": [
+    "C-6b7c246d12",
+    "C-5eb7cdfb5e",
+    "C-12980e1a84",
+    "C-c048897c06",
+    "C-32d9347e6b",
+    "C-b0a9bee7e3",
+    "C-6ad64154c8",
+    "C-8f43dff9b1"
+   ]
+  },
+  {
+   "id": "S-0627",
+   "path": "packages/scheduler/tests/test_node_reachability_view.py",
+   "candidates": [
+    "C-e8695ff8d9",
+    "C-ff862d3fd1",
+    "C-16bb2c2a71",
+    "C-ef849faace",
+    "C-46dded7f63",
+    "C-a0c097eb93",
+    "C-eba866e108",
+    "C-bbc2a94840",
+    "C-c81936839e"
+   ]
+  },
+  {
+   "id": "S-0628",
+   "path": "packages/scheduler/tests/test_openai_gateway.py",
+   "candidates": [
+    "C-9c438b7a69",
+    "C-d4bd8a00f0",
+    "C-2ab0670765",
+    "C-08311f2bbe"
+   ]
+  },
+  {
+   "id": "S-0629",
+   "path": "packages/scheduler/tests/test_openai_split_inference_challenger.py",
+   "candidates": [
+    "C-de2bf8132c",
+    "C-a9d2953bea",
+    "C-bc95a88253",
+    "C-3fde995aa0",
+    "C-1ac5ce11cf"
+   ]
+  },
+  {
+   "id": "S-0630",
+   "path": "packages/scheduler/tests/test_persistence.py",
+   "candidates": [
+    "C-898f3d9111",
+    "C-5765e256a4",
+    "C-7f3b11915c",
+    "C-9e001b98e2",
+    "C-0c1dfea126",
+    "C-40d5eaf398",
+    "C-333d38ca0e",
+    "C-7ee2439596",
+    "C-1fa373558f",
+    "C-9b0bf32c9f",
+    "C-f02964c8a9",
+    "C-0ebbbc3eb8",
+    "C-668c4f2a74",
+    "C-2e8a1f11b9",
+    "C-2589b0717a",
+    "C-1915ed0223",
+    "C-e39f8ce88c",
+    "C-3362779f8b"
+   ]
+  },
+  {
+   "id": "S-0631",
+   "path": "packages/scheduler/tests/test_persistence_and_limits_are_honest.py",
+   "candidates": [
+    "C-32231e93f1",
+    "C-4b9364c727",
+    "C-0ca3ba905a",
+    "C-54aeba378f",
+    "C-0648e13065",
+    "C-2c79f767a3",
+    "C-1409bca56a",
+    "C-4cf8382016",
+    "C-1a81cd87dd",
+    "C-e7f194e6c0",
+    "C-127d90e177"
+   ]
+  },
+  {
+   "id": "S-0632",
+   "path": "packages/scheduler/tests/test_phase4_9_batch_credit.py",
+   "candidates": [
+    "C-e6fdf37c14",
+    "C-1e806cc767",
+    "C-f73e7bbb77",
+    "C-e00865e791",
+    "C-347d14c653",
+    "C-e69e2bb262",
+    "C-92797b1221",
+    "C-849fcd1e9a"
+   ]
+  },
+  {
+   "id": "S-0633",
+   "path": "packages/scheduler/tests/test_pipeline_scheduler.py",
+   "candidates": [
+    "C-484a22798a",
+    "C-9f7a1975a8",
+    "C-a8cf841fa4",
+    "C-360c70a221",
+    "C-818aa2fea4",
+    "C-cb97ee18ad",
+    "C-7ee507528d",
+    "C-1521d98c37",
+    "C-274f250d0b"
+   ]
+  },
+  {
+   "id": "S-0634",
+   "path": "packages/scheduler/tests/test_rate_limiter_clock.py",
+   "candidates": [
+    "C-78496d4a11",
+    "C-fe35fcf464",
+    "C-32cd88ec54",
+    "C-7a551eab54",
+    "C-b7edf6e471",
+    "C-a73f8e0fbc",
+    "C-7da0e07fab",
+    "C-8191d89f1c",
+    "C-e38aa285e2",
+    "C-9855718a88",
+    "C-f79655e784"
+   ]
+  },
+  {
+   "id": "S-0635",
+   "path": "packages/scheduler/tests/test_read_surface_auth.py",
+   "candidates": [
+    "C-20772b5920",
+    "C-afc1b6ecaa",
+    "C-26c5bb1ee5",
+    "C-2c986e3473",
+    "C-5801820461",
+    "C-2b79630545",
+    "C-fa00ece7e8",
+    "C-f9678f4edd",
+    "C-a0e2bbc006",
+    "C-0464839289"
+   ]
+  },
+  {
+   "id": "S-0636",
+   "path": "packages/scheduler/tests/test_registry/test_mesh_reachability.py",
+   "candidates": [
+    "C-c97d243adc",
+    "C-e8800100b2",
+    "C-afff5d755e",
+    "C-4a6a8917f2",
+    "C-b33bdee80c"
+   ]
+  },
+  {
+   "id": "S-0637",
+   "path": "packages/scheduler/tests/test_registry/test_node_registry.py",
+   "candidates": [
+    "C-b9b3b6e375",
+    "C-5d4d6e9580",
+    "C-18ebc155be",
+    "C-9d1989e770",
+    "C-35bb11e0c1",
+    "C-2040b77502",
+    "C-3ef8bd7096",
+    "C-7300bc71b2",
+    "C-2d48d3b22b",
+    "C-26f7efd0df",
+    "C-a471c59428"
+   ]
+  },
+  {
+   "id": "S-0638",
+   "path": "packages/scheduler/tests/test_scheduler/test_algorithm.py",
+   "candidates": [
+    "C-718b7554f6",
+    "C-6ac94917f7",
+    "C-fc8ae301d0",
+    "C-7ad6ec543b",
+    "C-43c2d10b23",
+    "C-aa95bf37e7",
+    "C-cd19bebf1e",
+    "C-0b62b1f5d9",
+    "C-3c1eda4549",
+    "C-05bca5a9f9",
+    "C-5a9726a1fe"
+   ]
+  },
+  {
+   "id": "S-0639",
+   "path": "packages/scheduler/tests/test_scheduler_engine.py",
+   "candidates": [
+    "C-739ff5c3a8",
+    "C-759b7766a9",
+    "C-6b6bc759e1",
+    "C-ffd88b1c7e",
+    "C-c283b605d0",
+    "C-12ca745db1",
+    "C-9a07635831",
+    "C-a3c4c51df7",
+    "C-5a3f998fb6",
+    "C-e07b93ee75",
+    "C-9ad65f4da2",
+    "C-27d865f4e7",
+    "C-acc026c78d",
+    "C-056d4e01d7",
+    "C-8d007c6bfc",
+    "C-f5345a9def",
+    "C-91d571a11e"
+   ]
+  },
+  {
+   "id": "S-0640",
+   "path": "packages/scheduler/tests/test_scheduler_node_auth.py",
+   "candidates": [
+    "C-68c4639793",
+    "C-5040213cca",
+    "C-221db9e923",
+    "C-93d82a2b9b",
+    "C-47ced7138d",
+    "C-c3beb6c668"
+   ]
+  },
+  {
+   "id": "S-0641",
+   "path": "packages/scheduler/tests/test_split_inference_refused.py",
+   "candidates": [
+    "C-297d41026a",
+    "C-aff9f822b2",
+    "C-f93b80128b"
+   ]
+  },
+  {
+   "id": "S-0642",
+   "path": "packages/scheduler/tests/test_split_pipeline_scheduling.py",
+   "candidates": [
+    "C-390942bb8f",
+    "C-6f42b88fac",
+    "C-81adbd4d5b",
+    "C-fee6850b63",
+    "C-95b81780fc",
+    "C-bbacce8dde",
+    "C-d8c0d72586",
+    "C-4311b7de67",
+    "C-557f5cd22e",
+    "C-46c70433af"
+   ]
+  },
+  {
+   "id": "S-0643",
+   "path": "packages/scheduler/tests/test_zenoh_integration.py",
+   "candidates": [
+    "C-1b2f29b03e",
+    "C-8b06a1f7c2",
+    "C-cdf6469cce",
+    "C-6ff9759b4f",
+    "C-389fdba666",
+    "C-1efad128d8",
+    "C-a4e962752a",
+    "C-e0e49867ec",
+    "C-8568381d9c",
+    "C-d9f760bf74",
+    "C-9be68d848c"
+   ]
+  },
+  {
+   "id": "S-0644",
+   "path": "packages/scheduler/tests/test_zenoh_mesh_reachability.py",
+   "candidates": [
+    "C-9e767ae363",
+    "C-f8a4f4b4d5",
+    "C-105d3a0065",
+    "C-63c06ba0e9",
+    "C-52428a1b0d",
+    "C-0d78b789c2",
+    "C-16b7ac849b",
+    "C-c086080d96"
+   ]
+  },
+  {
+   "id": "S-0645",
+   "path": "packages/shared/pyproject.toml",
+   "candidates": [
+    "C-2664ff2356",
+    "C-117a21b1dc",
+    "C-93c283d9f0",
+    "C-8fb3bc0167"
+   ]
+  },
+  {
+   "id": "S-0646",
+   "path": "packages/shared/src/pi_shared/mesh_auth.py",
+   "candidates": [
+    "C-280a363d41",
+    "C-2dfa9b05f6",
+    "C-fb9f9bb937",
+    "C-78e248bdc4"
+   ]
+  },
+  {
+   "id": "S-0647",
+   "path": "packages/shared/src/pi_shared/mesh_protocol.py",
+   "candidates": [
+    "C-1e2291274b"
+   ]
+  },
+  {
+   "id": "S-0648",
+   "path": "ruff.toml",
+   "candidates": [
+    "C-3d403f4f39",
+    "C-c907a80bf7"
+   ]
+  },
+  {
+   "id": "S-0649",
+   "path": "scripts/bootstrap.sh",
+   "candidates": [
+    "C-85c96eed06",
+    "C-4a71de7af7",
+    "C-f95f0059d8",
+    "C-b60b88c975",
+    "C-11e1a4b8e9",
+    "C-58f3302992"
+   ]
+  },
+  {
+   "id": "S-0650",
+   "path": "scripts/economics.py",
+   "candidates": [
+    "C-4aa7a733a3",
+    "C-12019a0066"
+   ]
+  },
+  {
+   "id": "S-0651",
+   "path": "scripts/generate_status.py",
+   "candidates": [
+    "C-7db22d3918",
+    "C-e6a38c9669",
+    "C-d5fda9c6a2",
+    "C-d0aca504d7",
+    "C-d8d6d233ba",
+    "C-8e36f38f2a",
+    "C-7002af5989",
+    "C-d146e8dc71",
+    "C-19083bb812",
+    "C-470aba3bef",
+    "C-ad67b1d685",
+    "C-b31036859e",
+    "C-7d5e42611d",
+    "C-cc53ef676b",
+    "C-6d0bfb76d8",
+    "C-568ed64621",
+    "C-2089634290",
+    "C-ebf3a4d89e",
+    "C-9aa9005ec5"
+   ]
+  },
+  {
+   "id": "S-0652",
+   "path": "scripts/launch_host_node.sh",
+   "candidates": [
+    "C-3521cff18e",
+    "C-589528142f",
+    "C-95a3c9408c"
+   ]
+  },
+  {
+   "id": "S-0653",
+   "path": "scripts/mint_invite.py",
+   "candidates": [
+    "C-51b66f08df",
+    "C-c859f4a786",
+    "C-5b9037117d",
+    "C-a80c37277d",
+    "C-133a05d25d",
+    "C-9c1b633bd3",
+    "C-b66f24e5e8",
+    "C-f3c0423345"
+   ]
+  },
+  {
+   "id": "S-0654",
+   "path": "scripts/mint_token.py",
+   "candidates": [
+    "C-3153843c7d",
+    "C-7091bef286",
+    "C-47aa7b8d59",
+    "C-d8133a7d5d",
+    "C-95616d0d5f",
+    "C-9a06818563",
+    "C-1db4f596ba"
+   ]
+  },
+  {
+   "id": "S-0655",
+   "path": "scripts/spoof_ollama.py",
+   "candidates": [
+    "C-1bfcc67716",
+    "C-31b0288d35",
+    "C-38c4b8f340",
+    "C-51e659637e",
+    "C-7a107ffc25",
+    "C-b5bde3229b",
+    "C-3cccdfc5c2",
+    "C-96437cc4cd"
+   ]
+  },
+  {
+   "id": "S-0656",
+   "path": "scripts/state_fingerprint.py",
+   "candidates": [
+    "C-dfc4a7ca16"
+   ]
+  },
+  {
+   "id": "S-0657",
+   "path": "scripts/verify.sh",
+   "candidates": [
+    "C-a2ab77c58d",
+    "C-bb7f29db32",
+    "C-0777056f6a",
+    "C-69304bbf91",
+    "C-009e2e4f6d",
+    "C-afbee4289a",
+    "C-55b7ae81d2",
+    "C-31ce029433"
+   ]
+  },
+  {
+   "id": "S-0658",
+   "path": "scripts/verify_install.sh",
+   "candidates": [
+    "C-5ef82ebc53",
+    "C-765b3c559a",
+    "C-2ae4a19efc",
+    "C-c4b18285e2",
+    "C-0153ca511a",
+    "C-0e07cdabc2",
+    "C-cce19c92ea",
+    "C-2ec700eb13"
+   ]
+  },
+  {
+   "id": "S-0659",
+   "path": "scripts/watch_scheduler.py",
+   "candidates": [
+    "C-0286c64fe0",
+    "C-c389746874"
+   ]
+  },
+  {
+   "id": "S-0660",
+   "path": "specs/TEMPLATE.md",
+   "candidates": [
+    "C-3c080a1ef2",
+    "C-844442b41c"
+   ]
+  },
+  {
+   "id": "S-0661",
+   "path": "specs/authenticate-the-read-surface.md",
+   "candidates": [
+    "C-88629d7d8b",
+    "C-bd84777880",
+    "C-f7e71c695f",
+    "C-176ea9ea15",
+    "C-841a070e4c"
+   ]
+  },
+  {
+   "id": "S-0662",
+   "path": "specs/authenticated-mesh-ingress.md",
+   "candidates": [
+    "C-a190b9023e",
+    "C-8df3d4ddfb",
+    "C-a43bbb3cc4"
+   ]
+  },
+  {
+   "id": "S-0663",
+   "path": "specs/ci-green-on-windows.md",
+   "candidates": [
+    "C-a42d75a82a",
+    "C-28aad01440",
+    "C-20575a1d77",
+    "C-8103b964a5",
+    "C-faa653eecc"
+   ]
+  },
+  {
+   "id": "S-0664",
+   "path": "specs/close-the-open-http-surface.md",
+   "candidates": [
+    "C-348b16786a",
+    "C-21cc11d5cb",
+    "C-5d9a311465",
+    "C-210f011cc8",
+    "C-1b9afa8e8f",
+    "C-48b991a65a",
+    "C-a4716e7394",
+    "C-5a49ad06d2"
+   ]
+  },
+  {
+   "id": "S-0665",
+   "path": "specs/desk-review-of-the-premises.md",
+   "candidates": [
+    "C-7bfb2e0636",
+    "C-2e1a7a5617",
+    "C-cb18f93acb",
+    "C-4164ca5dc6",
+    "C-7ae2747c9c",
+    "C-8979a811b2",
+    "C-e52ce74bfd",
+    "C-9b424bad09"
+   ]
+  },
+  {
+   "id": "S-0666",
+   "path": "specs/eviction-reports-what-it-did.md",
+   "candidates": [
+    "C-c2df7326ca",
+    "C-2f09e5d98b",
+    "C-66fa797eab"
+   ]
+  },
+  {
+   "id": "S-0667",
+   "path": "specs/fix-ci-failures.md",
+   "candidates": [
+    "C-cfe8a1d5fb",
+    "C-fc74384934",
+    "C-84c95e2a3d",
+    "C-233c0ea4db"
+   ]
+  },
+  {
+   "id": "S-0668",
+   "path": "specs/fix-consensus-apply-and-bandit.md",
+   "candidates": [
+    "C-119ebe99e7"
+   ]
+  },
+  {
+   "id": "S-0669",
+   "path": "specs/installer-actually-installs.md",
+   "candidates": [
+    "C-c04fc5ed78",
+    "C-2f7ce35605",
+    "C-9b6ef08f61",
+    "C-3f9d5a66e0",
+    "C-7c8433cb9d",
+    "C-5c8690489a"
+   ]
+  },
+  {
+   "id": "S-0670",
+   "path": "specs/lint-the-tests-and-the-encodings.md",
+   "candidates": [
+    "C-9252a51684",
+    "C-d4e44e7c46",
+    "C-e6bf83bc88",
+    "C-ee9fdc1c1b",
+    "C-31a5c1f8e5",
+    "C-086affaedc",
+    "C-bd310ffa3b"
+   ]
+  },
+  {
+   "id": "S-0671",
+   "path": "specs/monorepo-migration.md",
+   "candidates": [
+    "C-beb60adf01",
+    "C-7f54ff240f",
+    "C-4317c65621"
+   ]
+  },
+  {
+   "id": "S-0672",
+   "path": "specs/node-control-api-auth.md",
+   "candidates": [
+    "C-ba5150e229",
+    "C-4bd55a20be",
+    "C-21bc92b88d",
+    "C-12f93bf607",
+    "C-f05049bbb7",
+    "C-1b59280d1f"
+   ]
+  },
+  {
+   "id": "S-0673",
+   "path": "specs/node-reachability.md",
+   "candidates": [
+    "C-79122169bd",
+    "C-bef06146d4",
+    "C-987bbb1f86",
+    "C-39dc171d6c"
+   ]
+  },
+  {
+   "id": "S-0674",
+   "path": "specs/real-hardware-advertisement.md",
+   "candidates": [
+    "C-bde404d663",
+    "C-636f2ad08f",
+    "C-a6cb9f3974"
+   ]
+  },
+  {
+   "id": "S-0675",
+   "path": "specs/real-heartbeat-metrics.md",
+   "candidates": [
+    "C-4b187a5ebf",
+    "C-01d2e28728",
+    "C-6d5336a9b0",
+    "C-7b324407d5",
+    "C-4f49c147b2",
+    "C-ed9a1bf1d5",
+    "C-b784e7af53",
+    "C-da3f6080a0",
+    "C-f6e8c6a17d"
+   ]
+  },
+  {
+   "id": "S-0676",
+   "path": "specs/remove-dev-token-bypass.md",
+   "candidates": [
+    "C-0b8f82c37f",
+    "C-b017cda562",
+    "C-37e650cf26",
+    "C-931cba32ea"
+   ]
+  },
+  {
+   "id": "S-0677",
+   "path": "specs/scheduler-node-auth.md",
+   "candidates": [
+    "C-6479ba1b98",
+    "C-e46fb27125",
+    "C-9b7903afc0",
+    "C-5bd10fd62a",
+    "C-10f41e0826",
+    "C-dfc0c08afb",
+    "C-f29ebf9aa7"
+   ]
+  },
+  {
+   "id": "S-0678",
+   "path": "specs/scheduler-outage-resilience.md",
+   "candidates": [
+    "C-064391b8b4",
+    "C-9cbb227d5e",
+    "C-95bd1f0e4e",
+    "C-c83214fe73",
+    "C-458f9417aa",
+    "C-5e588d1632",
+    "C-05886f5b31",
+    "C-85b7f101fe"
+   ]
+  },
+  {
+   "id": "S-0679",
+   "path": "specs/scheduler-persistence.md",
+   "candidates": [
+    "C-0e0d472d12",
+    "C-7cff979e46",
+    "C-2d0627a1b7",
+    "C-ab47c58b8c",
+    "C-ae735d88d3",
+    "C-209b2eb0e3",
+    "C-c79f514145",
+    "C-53d43b241b",
+    "C-4e142aad24",
+    "C-23d7328ff4",
+    "C-63b2571629"
+   ]
+  },
+  {
+   "id": "S-0680",
+   "path": "specs/single-command-node-hosting.md",
+   "candidates": [
+    "C-3957854da6",
+    "C-641a85a6f9"
+   ]
+  },
+  {
+   "id": "S-0681",
+   "path": "specs/something-outside-the-process-notices.md",
+   "candidates": [
+    "C-664031f91a",
+    "C-5241914540",
+    "C-465f4901f0"
+   ]
+  },
+  {
+   "id": "S-0682",
+   "path": "specs/stage-d-decisions-and-licence.md",
+   "candidates": [
+    "C-a1f1a3f252",
+    "C-6681cf6ba3",
+    "C-7d75d4ebf4",
+    "C-f285e7d3e8"
+   ]
+  },
+  {
+   "id": "S-0683",
+   "path": "specs/stop-returning-fabricated-completions.md",
+   "candidates": [
+    "C-9bca7d5fee",
+    "C-08ffb6d24f",
+    "C-8a914f81cd",
+    "C-b0a1bff20f",
+    "C-0b4cf54edd",
+    "C-237b2c1a7f",
+    "C-603a86f5b3"
+   ]
+  },
+  {
+   "id": "S-0684",
+   "path": "specs/the-agent-cannot-certify-itself.md",
+   "candidates": [
+    "C-27e1e2e7d8",
+    "C-56151285d3",
+    "C-e191138acf",
+    "C-ef8d4a0b83"
+   ]
+  },
+  {
+   "id": "S-0685",
+   "path": "specs/the-gate-cannot-check-its-own-premises.md",
+   "candidates": [
+    "C-53c33c9ab0",
+    "C-133d16e58d",
+    "C-55eddc4e96",
+    "C-35c151cbc4",
+    "C-6e764b71d1",
+    "C-8d9a7f0d55",
+    "C-ad12774204"
+   ]
+  },
+  {
+   "id": "S-0686",
+   "path": "specs/the-gate-sees-the-website.md",
+   "candidates": [
+    "C-47292e111d",
+    "C-9a83c9b4f1",
+    "C-56ab6744bb"
+   ]
+  },
+  {
+   "id": "S-0687",
+   "path": "specs/truthful-model-catalogue.md",
+   "candidates": [
+    "C-38b84fa6a5",
+    "C-beaaf2fd69",
+    "C-2b3d4a5d88",
+    "C-fd659ac4a2",
+    "C-6b9b415451",
+    "C-0d6719dd31"
+   ]
+  },
+  {
+   "id": "S-0688",
+   "path": "specs/what-two-machines-found.md",
+   "candidates": [
+    "C-220234c091",
+    "C-beb21635bb",
+    "C-e2d0382eb7",
+    "C-da164f9525",
+    "C-a02bca476f"
+   ]
+  },
+  {
+   "id": "S-0689",
+   "path": "tests/env_binding.py",
+   "candidates": [
+    "C-bb705eb841"
+   ]
+  },
+  {
+   "id": "S-0690",
+   "path": "tests/test_admission_is_not_identity.py",
+   "candidates": [
+    "C-f6598b4b72",
+    "C-812e0a31a8",
+    "C-96dfed1cc0",
+    "C-053843f72a",
+    "C-7d558b1758",
+    "C-ccaa7f0a25",
+    "C-22f2d9af8f",
+    "C-01b5807443",
+    "C-6bda16315a",
+    "C-32da5cda7a",
+    "C-ff241c1dff"
+   ]
+  },
+  {
+   "id": "S-0691",
+   "path": "tests/test_agent_governance.py",
+   "candidates": [
+    "C-3462e6ead6",
+    "C-3ef103c87a",
+    "C-6cffe2b411",
+    "C-029e8994ce",
+    "C-222b7f9dc7",
+    "C-481e980a92",
+    "C-c6b98db56d"
+   ]
+  },
+  {
+   "id": "S-0692",
+   "path": "tests/test_alerting.py",
+   "candidates": [
+    "C-6227a80083",
+    "C-7cd322a1c8",
+    "C-ecbed0e446",
+    "C-fc847d3501"
+   ]
+  },
+  {
+   "id": "S-0693",
+   "path": "tests/test_ci_rest_fallback.py",
+   "candidates": [
+    "C-04c0844813",
+    "C-93d546c2f2",
+    "C-ab0490759b",
+    "C-f29718e436",
+    "C-2c48f77dd0",
+    "C-42ec1583c9",
+    "C-bef86c1f2a",
+    "C-c0ffe6b09b",
+    "C-6010158146"
+   ]
+  },
+  {
+   "id": "S-0694",
+   "path": "tests/test_compose_env_matches_settings.py",
+   "candidates": [
+    "C-02fa28ae6a"
+   ]
+  },
+  {
+   "id": "S-0695",
+   "path": "tests/test_declared_dependencies.py",
+   "candidates": [
+    "C-d8876d52b7"
+   ]
+  },
+  {
+   "id": "S-0696",
+   "path": "tests/test_economics.py",
+   "candidates": [
+    "C-6daf9aa3b9",
+    "C-89400906f2",
+    "C-51829df71b",
+    "C-1698e52b36",
+    "C-a2b9d6edcb"
+   ]
+  },
+  {
+   "id": "S-0697",
+   "path": "tests/test_experimental_is_quarantined.py",
+   "candidates": [
+    "C-2c32136d41",
+    "C-a40197da94"
+   ]
+  },
+  {
+   "id": "S-0698",
+   "path": "tests/test_installer_defaults.py",
+   "candidates": [
+    "C-32a75146f3",
+    "C-b0f6bde798",
+    "C-af7a7e245e",
+    "C-86ee91dcfb",
+    "C-13128fb371"
+   ]
+  },
+  {
+   "id": "S-0699",
+   "path": "tests/test_installer_env_binds.py",
+   "candidates": [
+    "C-29774fbd70",
+    "C-cdd6b660c1"
+   ]
+  },
+  {
+   "id": "S-0700",
+   "path": "tests/test_installer_parity.py",
+   "candidates": [
+    "C-09b660074f",
+    "C-f8cf91cad2"
+   ]
+  },
+  {
+   "id": "S-0701",
+   "path": "tests/test_installer_paths.py",
+   "candidates": [
+    "C-b97992c15b",
+    "C-572b4be65b",
+    "C-ae27122475",
+    "C-0b43302a99"
+   ]
+  },
+  {
+   "id": "S-0702",
+   "path": "tests/test_line_endings.py",
+   "candidates": [
+    "C-52f85f17cb"
+   ]
+  },
+  {
+   "id": "S-0703",
+   "path": "tests/test_mesh_inference_e2e.py",
+   "candidates": [
+    "C-e17e99d0d1",
+    "C-272c7b3095",
+    "C-3f3f7bafc3",
+    "C-c6b58410f6",
+    "C-44a066fa4f",
+    "C-9d1c050530",
+    "C-41792a2b24",
+    "C-282adcb502",
+    "C-2ac56de04b",
+    "C-916d1a4849",
+    "C-104655151e",
+    "C-23ad9c6198",
+    "C-e044357447",
+    "C-8cc952f54a",
+    "C-1714283368"
+   ]
+  },
+  {
+   "id": "S-0704",
+   "path": "tests/test_mesh_protocol_parity.py",
+   "candidates": [
+    "C-9efbd46108",
+    "C-8360f0f0c5"
+   ]
+  },
+  {
+   "id": "S-0705",
+   "path": "tests/test_metering_privacy.py",
+   "candidates": [
+    "C-13b68582af",
+    "C-18928e9620",
+    "C-3ffd770d89",
+    "C-a32fc1989b",
+    "C-bca93228d8",
+    "C-634725c5f7",
+    "C-c1a6066cac",
+    "C-6afbd3d9fd"
+   ]
+  },
+  {
+   "id": "S-0706",
+   "path": "tests/test_phase4_5_e2e.py",
+   "candidates": [
+    "C-434ebddb46",
+    "C-3eaf93b38b",
+    "C-a41cbb1873",
+    "C-71a56fa2fe",
+    "C-0dee831427",
+    "C-d189ce787e",
+    "C-62af177b84",
+    "C-6e214902ab",
+    "C-421df06dc9",
+    "C-a9db45130c",
+    "C-babeea0ce1",
+    "C-47fda70135",
+    "C-786cfcefc5",
+    "C-16d9396ce5",
+    "C-2dbf09017c",
+    "C-5004ff4ba9",
+    "C-e23e357cf5",
+    "C-b8a283f548",
+    "C-5c27387e74",
+    "C-9737c6f104"
+   ]
+  },
+  {
+   "id": "S-0707",
+   "path": "tests/test_phase4_5_e2e.py",
+   "candidates": [
+    "C-cf147b55b3",
+    "C-d777cfde77",
+    "C-cbe18f33e5",
+    "C-7ab72d6d8d",
+    "C-09ef52ac5a",
+    "C-b63fd091bc",
+    "C-62019a4abc",
+    "C-7bf07d0022",
+    "C-edb1d38ecb",
+    "C-800a692cd6",
+    "C-20e0b9e139",
+    "C-5e9f251ab0",
+    "C-20a4eed644"
+   ]
+  },
+  {
+   "id": "S-0708",
+   "path": "tests/test_runtime_annotations_resolve.py",
+   "candidates": [
+    "C-8c53ae6a7d",
+    "C-ee4086fda2",
+    "C-4314fa2beb",
+    "C-35a5a5a9b8"
+   ]
+  },
+  {
+   "id": "S-0709",
+   "path": "tests/test_single_command_host.py",
+   "candidates": [
+    "C-304f1858fa",
+    "C-2dfc1bcb9d",
+    "C-f1cb9f20ce"
+   ]
+  },
+  {
+   "id": "S-0710",
+   "path": "tests/test_source_parity.py",
+   "candidates": [
+    "C-102a68fcd5",
+    "C-0912996201"
+   ]
+  },
+  {
+   "id": "S-0711",
+   "path": "tests/test_status_reports_ci_honestly.py",
+   "candidates": [
+    "C-1a5a4d33d1",
+    "C-f044a4273d",
+    "C-1fb4df740a"
+   ]
+  },
+  {
+   "id": "S-0712",
+   "path": "tests/test_wire_contract.py",
+   "candidates": [
+    "C-b3397d4b9b",
+    "C-15d4224b27",
+    "C-217a927806",
+    "C-02341575b8",
+    "C-7d4cbd04d4",
+    "C-5ddeb7e0fe",
+    "C-9271b9e2da",
+    "C-d777116ae2",
+    "C-11a4d426b8",
+    "C-948615c4eb",
+    "C-c8f53f6815",
+    "C-460467bd51"
+   ]
+  },
+  {
+   "id": "S-0713",
+   "path": "zones/README.md",
+   "candidates": [
+    "C-faa066e2d5",
+    "C-5e09f3053c",
+    "C-13cd042ba9",
+    "C-2742072a63",
+    "C-6cdb4ca9fd",
+    "C-bbfe58e17f",
+    "C-e9e308efe9",
+    "C-8fd94f4093"
+   ]
+  },
+  {
+   "id": "S-0714",
+   "path": ".agents/m3_reviewer_2/DISPATCH.md",
+   "candidates": [
+    "C-27a3d833fa"
+   ],
+   "with": ".agents/orchestrator_phase4_6/PROJECT.md"
+  },
+  {
+   "id": "S-0715",
+   "path": ".agents/reviewer_1/progress.md",
+   "candidates": [
+    "C-cf272fd30f"
+   ],
+   "with": ".agents/reviewer_1/handoff.md"
+  },
+  {
+   "id": "S-0716",
+   "path": ".claude/hooks/require-proof-stop.py",
+   "candidates": [
+    "C-e8d57e2599"
+   ],
+   "with": ".gitignore"
+  },
+  {
+   "id": "S-0717",
+   "path": ".claude/hooks/sessionstart-context.py",
+   "candidates": [
+    "C-9809523227"
+   ],
+   "with": ".gitignore"
+  },
+  {
+   "id": "S-0718",
+   "path": ".claude/rules/security.md",
+   "candidates": [
+    "C-936c09ae3d"
+   ],
+   "with": "VERIFY.md"
+  },
+  {
+   "id": "S-0719",
+   "path": ".github/workflows/ci.yml",
+   "candidates": [
+    "C-59ad274c06"
+   ],
+   "with": "docker-compose.test.yml"
+  },
+  {
+   "id": "S-0720",
+   "path": "docs/decisions/D7-second-pair-of-eyes.md",
+   "candidates": [
+    "C-42e9334184"
+   ],
+   "with": "docs/decisions/D2-economics.md"
+  },
+  {
+   "id": "S-0721",
+   "path": "experimental/node/tests/test_local_boundary_challenger.py",
+   "candidates": [
+    "C-2289d7a9d2"
+   ],
+   "with": "experimental/node/local_boundary.py"
+  },
+  {
+   "id": "S-0722",
+   "path": "experimental/node/tests/test_transport.py",
+   "candidates": [
+    "C-53188dce3b",
+    "C-9a554fa85a"
+   ],
+   "with": "experimental/node/transport.py"
+  },
+  {
+   "id": "S-0723",
+   "path": "experimental/scheduler/tests/test_transport.py",
+   "candidates": [
+    "C-30175f818d"
+   ],
+   "with": "experimental/scheduler/transport.py"
+  },
+  {
+   "id": "S-0724",
+   "path": "packages/scheduler/src/scheduler/models/pipeline.py",
+   "candidates": [
+    "C-cb555c870a"
+   ],
+   "with": "experimental/scheduler/transport.py"
+  },
+  {
+   "id": "S-0725",
+   "path": "packages/scheduler/.env.example",
+   "candidates": [
+    "C-8ea56d8c06"
+   ],
+   "with": "packages/node/.env.example"
+  },
+  {
+   "id": "S-0726",
+   "path": "packages/node/AGENTS.md",
+   "candidates": [
+    "C-6056caa0fc"
+   ],
+   "with": "packages/node/docs/AUTOMATION_WORKFLOW.md"
+  },
+  {
+   "id": "S-0727",
+   "path": "packages/node/tests/test_model_digest_invalidation.py",
+   "candidates": [
+    "C-8b9bf559be"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "S-0728",
+   "path": "packages/node/src/node/core/configuration.py",
+   "candidates": [
+    "C-b7abab00db"
+   ],
+   "with": "packages/node/src/node/clients/zenoh_heartbeat.py"
+  },
+  {
+   "id": "S-0729",
+   "path": "packages/node/tests/test_model_digest_invalidation.py",
+   "candidates": [
+    "C-9abe6144cc"
+   ],
+   "with": "packages/node/src/node/core/completion_cache.py"
+  },
+  {
+   "id": "S-0730",
+   "path": ".agents/explorer_survey_3/survey_report.md",
+   "candidates": [
+    "C-af62ed72d6"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "S-0731",
+   "path": "packages/node/examples/demo.py",
+   "candidates": [
+    "C-64bbcf62da"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "S-0732",
+   "path": "packages/node/src/node/api/auth.py",
+   "candidates": [
+    "C-c03b2e5109"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "S-0733",
+   "path": "packages/node/tests/test_configuration.py",
+   "candidates": [
+    "C-174bb82637",
+    "C-56341f1a3a"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "S-0734",
+   "path": "packages/node/tests/test_mesh_inference_server.py",
+   "candidates": [
+    "C-9ac2eec5bc",
+    "C-cf1205ed9b"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "S-0735",
+   "path": "packages/node/tests/test_registration_hardware.py",
+   "candidates": [
+    "C-5e1b350a9a"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "S-0736",
+   "path": "packages/node/tests/test_scheduler_outage.py",
+   "candidates": [
+    "C-71f6b4550b"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "S-0737",
+   "path": "packages/node/src/node/runtime.py",
+   "candidates": [
+    "C-d8ceeac50f"
+   ],
+   "with": "packages/node/src/node/core/hardware.py"
+  },
+  {
+   "id": "S-0738",
+   "path": "packages/node/tests/test_heartbeat_metrics.py",
+   "candidates": [
+    "C-bf09c4f979",
+    "C-b7bbc3bae9"
+   ],
+   "with": "packages/node/src/node/core/hardware.py"
+  },
+  {
+   "id": "S-0739",
+   "path": "packages/node/AGENTS.md",
+   "candidates": [
+    "C-387cf3657c"
+   ],
+   "with": "packages/node/src/node/core/runtime.py"
+  },
+  {
+   "id": "S-0740",
+   "path": "packages/node/tests/test_control_api.py",
+   "candidates": [
+    "C-b4926d5ead",
+    "C-fb80ce8c08"
+   ],
+   "with": "packages/node/src/node/core/runtime.py"
+  },
+  {
+   "id": "S-0741",
+   "path": "packages/node/tests/test_m2_adversarial.py",
+   "candidates": [
+    "C-a8d44a5566"
+   ],
+   "with": "packages/node/src/node/core/runtime.py"
+  },
+  {
+   "id": "S-0742",
+   "path": "packages/node/tests/test_worktree_manager.py",
+   "candidates": [
+    "C-153f330397"
+   ],
+   "with": "packages/node/src/node/core/runtime.py"
+  },
+  {
+   "id": "S-0743",
+   "path": ".agents/explorer_survey_1/survey_report.md",
+   "candidates": [
+    "C-54c06cc54e"
+   ],
+   "with": "packages/node/src/node/core/telemetry.py"
+  },
+  {
+   "id": "S-0744",
+   "path": "packages/node/Dockerfile",
+   "candidates": [
+    "C-c9c226fb7c"
+   ],
+   "with": "packages/node/src/node/main.py"
+  },
+  {
+   "id": "S-0745",
+   "path": "packages/node/tests/test_control_api.py",
+   "candidates": [
+    "C-c5ccd7d0b3"
+   ],
+   "with": "packages/node/src/node/main.py"
+  },
+  {
+   "id": "S-0746",
+   "path": "packages/node/tests/test_cors_policy.py",
+   "candidates": [
+    "C-6688f969e2"
+   ],
+   "with": "packages/node/src/node/main.py"
+  },
+  {
+   "id": "S-0747",
+   "path": "packages/node/tests/test_m2_adversarial.py",
+   "candidates": [
+    "C-d3f7ae127b"
+   ],
+   "with": "packages/node/src/node/main.py"
+  },
+  {
+   "id": "S-0748",
+   "path": "experimental/node/transport.py",
+   "candidates": [
+    "C-3ae30a735e"
+   ],
+   "with": "packages/node/src/node/models/sharding.py"
+  },
+  {
+   "id": "S-0749",
+   "path": "packages/node/src/node/core/telemetry.py",
+   "candidates": [
+    "C-ee314ad73c"
+   ],
+   "with": "packages/node/src/node/runtime.py"
+  },
+  {
+   "id": "S-0750",
+   "path": "packages/node/src/node/main.py",
+   "candidates": [
+    "C-922d3e8303"
+   ],
+   "with": "packages/node/src/node/runtime.py"
+  },
+  {
+   "id": "S-0751",
+   "path": "packages/node/tests/test_model_digest_invalidation.py",
+   "candidates": [
+    "C-b1d2a59abd"
+   ],
+   "with": "packages/node/src/node/runtime.py"
+  },
+  {
+   "id": "S-0752",
+   "path": "packages/node/tests/test_runtime_mesh_wiring.py",
+   "candidates": [
+    "C-434ba3e615",
+    "C-8347f354bc"
+   ],
+   "with": "packages/node/src/node/runtime.py"
+  },
+  {
+   "id": "S-0753",
+   "path": "packages/node/src/node/api/control.py",
+   "candidates": [
+    "C-ec9387962e"
+   ],
+   "with": "packages/node/src/node/telemetry/collector.py"
+  },
+  {
+   "id": "S-0754",
+   "path": "packages/node/src/node/core/hardware.py",
+   "candidates": [
+    "C-eccb817ac8"
+   ],
+   "with": "packages/node/src/node/telemetry/collector.py"
+  },
+  {
+   "id": "S-0755",
+   "path": ".agents/worker_m4/changes.md",
+   "candidates": [
+    "C-5b66469950"
+   ],
+   "with": "packages/node/tests/test_installer_launcher.py"
+  },
+  {
+   "id": "S-0756",
+   "path": ".agents/m2_explorer_remediation_1/fix_strategy.md",
+   "candidates": [
+    "C-bfb7a23a0b"
+   ],
+   "with": "packages/node/tests/test_m2_adversarial.py"
+  },
+  {
+   "id": "S-0757",
+   "path": "packages/scheduler/docker-compose.yml",
+   "candidates": [
+    "C-5cafcc38cb"
+   ],
+   "with": "packages/scheduler/Dockerfile"
+  },
+  {
+   "id": "S-0758",
+   "path": ".agents/m1_challenger_2/verify_m1.py",
+   "candidates": [
+    "C-d2ec9b96d7"
+   ],
+   "with": "packages/scheduler/pyproject.toml"
+  },
+  {
+   "id": "S-0759",
+   "path": ".agents/m2_reviewer_2/handoff.md",
+   "candidates": [
+    "C-52a010cd0c"
+   ],
+   "with": "packages/scheduler/pyproject.toml"
+  },
+  {
+   "id": "S-0760",
+   "path": ".agents/m4_challenger_1/handoff.md",
+   "candidates": [
+    "C-1ac0af1b16"
+   ],
+   "with": "packages/scheduler/pyproject.toml"
+  },
+  {
+   "id": "S-0761",
+   "path": "packages/scheduler/Dockerfile",
+   "candidates": [
+    "C-44dc6ca3c2"
+   ],
+   "with": "packages/scheduler/pyproject.toml"
+  },
+  {
+   "id": "S-0762",
+   "path": "packages/scheduler/src/scheduler/api/telemetry.py",
+   "candidates": [
+    "C-437a11ddc6"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/auth.py"
+  },
+  {
+   "id": "S-0763",
+   "path": "packages/scheduler/src/scheduler/core/config.py",
+   "candidates": [
+    "C-bf09c6ffd0"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/auth.py"
+  },
+  {
+   "id": "S-0764",
+   "path": "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "candidates": [
+    "C-18a0654c71"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/nodes.py"
+  },
+  {
+   "id": "S-0765",
+   "path": ".agents/m1_challenger_1/handoff.md",
+   "candidates": [
+    "C-9d413dcfa7"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/openai.py"
+  },
+  {
+   "id": "S-0766",
+   "path": ".agents/m1_worker/handoff.md",
+   "candidates": [
+    "C-c31da591fe",
+    "C-79dba53e69"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/openai.py"
+  },
+  {
+   "id": "S-0767",
+   "path": ".agents/worker_m3/handoff.md",
+   "candidates": [
+    "C-948d55242e"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/openai.py"
+  },
+  {
+   "id": "S-0768",
+   "path": "packages/scheduler/src/scheduler/models/openai.py",
+   "candidates": [
+    "C-c295f936eb"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/openai.py"
+  },
+  {
+   "id": "S-0769",
+   "path": ".agents/m1_auditor_re-eval/handoff.md",
+   "candidates": [
+    "C-e500fec580"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/telemetry.py"
+  },
+  {
+   "id": "S-0770",
+   "path": "packages/scheduler/src/scheduler/scheduler/algorithm.py",
+   "candidates": [
+    "C-450fd93f23"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/canary.py"
+  },
+  {
+   "id": "S-0771",
+   "path": "packages/scheduler/src/scheduler/api/credentials.py",
+   "candidates": [
+    "C-e0d7276364"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/config.py"
+  },
+  {
+   "id": "S-0772",
+   "path": "packages/scheduler/src/scheduler/api/openai.py",
+   "candidates": [
+    "C-447d3c58d9"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/config.py"
+  },
+  {
+   "id": "S-0773",
+   "path": "packages/scheduler/tests/conftest.py",
+   "candidates": [
+    "C-f13b6504df"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/config.py"
+  },
+  {
+   "id": "S-0774",
+   "path": "experimental/scheduler/tests/test_kv_cache_checkpointing.py",
+   "candidates": [
+    "C-d411c8cc5c",
+    "C-af3398799d"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/engine.py"
+  },
+  {
+   "id": "S-0775",
+   "path": "packages/scheduler/src/scheduler/api/openai.py",
+   "candidates": [
+    "C-b0f841e8ec"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/node_dispatch.py"
+  },
+  {
+   "id": "S-0776",
+   "path": "packages/scheduler/src/scheduler/api/schedule.py",
+   "candidates": [
+    "C-8c3250420a",
+    "C-f6b85960b5"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/node_dispatch.py"
+  },
+  {
+   "id": "S-0777",
+   "path": ".agents/challenger_1/stress_harness.py",
+   "candidates": [
+    "C-9bbdd604ad"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/rate_limiter.py"
+  },
+  {
+   "id": "S-0778",
+   "path": "packages/scheduler/src/scheduler/main.py",
+   "candidates": [
+    "C-6a4ee0ea84"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/zenoh_router.py"
+  },
+  {
+   "id": "S-0779",
+   "path": ".agents/challenger_1/extended_stress_harness.py",
+   "candidates": [
+    "C-e065b4d46c"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "S-0780",
+   "path": "packages/scheduler/src/scheduler/api/usage.py",
+   "candidates": [
+    "C-37b24c3b0f"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "S-0781",
+   "path": "packages/scheduler/src/scheduler/core/canary.py",
+   "candidates": [
+    "C-aec727856e"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "S-0782",
+   "path": "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "candidates": [
+    "C-6f75cdbaa7"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "S-0783",
+   "path": "packages/scheduler/tests/conftest.py",
+   "candidates": [
+    "C-5327e5e392"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "S-0784",
+   "path": "packages/scheduler/examples/demo.py",
+   "candidates": [
+    "C-3068924e2e"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/heartbeat.py"
+  },
+  {
+   "id": "S-0785",
+   "path": "packages/scheduler/src/scheduler/core/matchmaker.py",
+   "candidates": [
+    "C-43428c861a"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/node.py"
+  },
+  {
+   "id": "S-0786",
+   "path": "packages/scheduler/src/scheduler/api/openai.py",
+   "candidates": [
+    "C-cd6ed39764"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/openai.py"
+  },
+  {
+   "id": "S-0787",
+   "path": ".agents/m3_challenger_1/test_m3_split_pipeline_challenge.py",
+   "candidates": [
+    "C-209c06b802"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/pipeline.py"
+  },
+  {
+   "id": "S-0788",
+   "path": "experimental/scheduler/local_boundary.py",
+   "candidates": [
+    "C-2cb84a9e90"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/pipeline.py"
+  },
+  {
+   "id": "S-0789",
+   "path": "experimental/scheduler/tests/test_local_boundary_boundary_engine.py",
+   "candidates": [
+    "C-141a2e580f"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/pipeline.py"
+  },
+  {
+   "id": "S-0790",
+   "path": "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "candidates": [
+    "C-7170a40c47",
+    "C-f64cbc47d3"
+   ],
+   "with": "packages/scheduler/src/scheduler/persistence/sqlite_store.py"
+  },
+  {
+   "id": "S-0791",
+   "path": "packages/scheduler/src/scheduler/api/heartbeat.py",
+   "candidates": [
+    "C-588ed46ae6"
+   ],
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+  },
+  {
+   "id": "S-0792",
+   "path": "packages/scheduler/src/scheduler/api/nodes.py",
+   "candidates": [
+    "C-c59649872b",
+    "C-4dbe77aedf"
+   ],
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+  },
+  {
+   "id": "S-0793",
+   "path": "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "candidates": [
+    "C-7e38d3a544"
+   ],
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+  },
+  {
+   "id": "S-0794",
+   "path": "packages/scheduler/src/scheduler/models/heartbeat.py",
+   "candidates": [
+    "C-f7c4389a13"
+   ],
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+  },
+  {
+   "id": "S-0795",
+   "path": "packages/scheduler/examples/demo.py",
+   "candidates": [
+    "C-c799b05ba1"
+   ],
+   "with": "packages/scheduler/src/scheduler/scheduler/algorithm.py"
+  },
+  {
+   "id": "S-0796",
+   "path": "packages/scheduler/tests/api/test_heartbeat.py",
+   "candidates": [
+    "C-06d0daa85d"
+   ],
+   "with": "packages/scheduler/tests/conftest.py"
+  },
+  {
+   "id": "S-0797",
+   "path": "packages/scheduler/tests/api/test_nodes.py",
+   "candidates": [
+    "C-249db03575",
+    "C-8f7aa0cc6e"
+   ],
+   "with": "packages/scheduler/tests/conftest.py"
+  },
+  {
+   "id": "S-0798",
+   "path": ".claude/rules/website.md",
+   "candidates": [
+    "C-189c23e6f7"
+   ],
+   "with": "packages/website/package.json"
+  },
+  {
+   "id": "S-0799",
+   "path": ".agents/orchestrator_phase4_5/handoff.md",
+   "candidates": [
+    "C-79c6063120"
+   ],
+   "with": "packages/website/src/app/api/node/control/route.ts"
+  },
+  {
+   "id": "S-0800",
+   "path": ".agents/reviewer_1/handoff.md",
+   "candidates": [
+    "C-64a38d02d9"
+   ],
+   "with": "packages/website/src/app/api/node/control/route.ts"
+  },
+  {
+   "id": "S-0801",
+   "path": ".agents/worker_m3/changes.md",
+   "candidates": [
+    "C-7e9697af0e"
+   ],
+   "with": "packages/website/src/app/api/node/control/route.ts"
+  },
+  {
+   "id": "S-0802",
+   "path": ".agents/orchestrator_phase4_5/handoff.md",
+   "candidates": [
+    "C-5212918cdb"
+   ],
+   "with": "packages/website/src/app/api/sandbox/logs/stream/route.ts"
+  },
+  {
+   "id": "S-0803",
+   "path": ".agents/worker_m3/changes.md",
+   "candidates": [
+    "C-5f1ad51ffe",
+    "C-6116c7fd7b"
+   ],
+   "with": "packages/website/src/app/api/sandbox/logs/stream/route.ts"
+  },
+  {
+   "id": "S-0804",
+   "path": ".agents/reviewer_1/handoff.md",
+   "candidates": [
+    "C-30c9860cce"
+   ],
+   "with": "packages/website/src/app/api/telemetry/all/route.ts"
+  },
+  {
+   "id": "S-0805",
+   "path": ".agents/worker_m3/changes.md",
+   "candidates": [
+    "C-b5294f1291"
+   ],
+   "with": "packages/website/src/app/api/telemetry/all/route.ts"
+  },
+  {
+   "id": "S-0806",
+   "path": "README.md",
+   "candidates": [
+    "C-8350bab495"
+   ],
+   "with": "scripts/generate_status.py"
+  },
+  {
+   "id": "S-0807",
+   "path": "STATUS.md",
+   "candidates": [
+    "C-67dbea8e43"
+   ],
+   "with": "scripts/generate_status.py"
+  },
+  {
+   "id": "S-0808",
+   "path": ".agents/worker_m4/handoff.md",
+   "candidates": [
+    "C-b4ab4494ce"
+   ],
+   "with": "scripts/launch_host_node.sh"
+  },
+  {
+   "id": "S-0809",
+   "path": "docs/OPERATING.md",
+   "candidates": [
+    "C-48ffa9278d"
+   ],
+   "with": "scripts/mint_invite.py"
+  },
+  {
+   "id": "S-0810",
+   "path": ".claude/hooks/require-proof-stop.py",
+   "candidates": [
+    "C-3a8b02aa55"
+   ],
+   "with": "scripts/state_fingerprint.py"
+  },
+  {
+   "id": "S-0811",
+   "path": ".claude/hooks/sessionstart-context.py",
+   "candidates": [
+    "C-c4b63378a6"
+   ],
+   "with": "scripts/state_fingerprint.py"
+  },
+  {
+   "id": "S-0812",
+   "path": "docs/decisions/D6-is-there-a-network.md",
+   "candidates": [
+    "C-6e855b78aa"
+   ],
+   "with": "tests/test_installer_defaults.py"
   }
  ]
 }

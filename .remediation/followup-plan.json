@@ -403,317 +403,380 @@
   {
    "unit": "U-0199",
    "lens": "state",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0207",
    "lens": "concurrency",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 1"
   },
   {
    "unit": "U-0207",
    "lens": "state",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0207",
    "lens": "test_integrity",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0210",
    "lens": "concurrency",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0210",
    "lens": "dead",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 1"
   },
   {
    "unit": "U-0210",
    "lens": "failure",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0210",
    "lens": "security",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0210",
    "lens": "state",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0210",
    "lens": "test_integrity",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0212",
    "lens": "concurrency",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0212",
    "lens": "failure",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 1"
   },
   {
    "unit": "U-0212",
    "lens": "test_integrity",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0216",
    "lens": "config",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0216",
    "lens": "contract",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0216",
    "lens": "correctness",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0216",
    "lens": "dead",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0216",
    "lens": "security",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0216",
    "lens": "test_integrity",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0217",
    "lens": "config",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0217",
    "lens": "contract",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0217",
    "lens": "correctness",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0217",
    "lens": "dead",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0217",
    "lens": "security",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0217",
    "lens": "test_integrity",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0254",
    "lens": "concurrency",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0254",
    "lens": "config",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0254",
    "lens": "contract",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0254",
    "lens": "correctness",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0254",
    "lens": "dead",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0254",
    "lens": "failure",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0254",
    "lens": "security",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0254",
    "lens": "state",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0254",
    "lens": "test_integrity",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0255",
    "lens": "concurrency",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0255",
    "lens": "config",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0255",
    "lens": "contract",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0255",
    "lens": "correctness",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0255",
    "lens": "dead",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0255",
    "lens": "failure",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0255",
    "lens": "security",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0255",
    "lens": "state",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0255",
    "lens": "test_integrity",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0256",
    "lens": "concurrency",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0256",
    "lens": "contract",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 1"
   },
   {
    "unit": "U-0256",
    "lens": "security",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0256",
    "lens": "state",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0256",
    "lens": "test_integrity",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0257",
    "lens": "test_integrity",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0259",
    "lens": "concurrency",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0259",
    "lens": "state",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0260",
    "lens": "concurrency",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0260",
    "lens": "config",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0260",
    "lens": "contract",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0260",
    "lens": "correctness",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0260",
    "lens": "dead",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0260",
    "lens": "failure",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0260",
    "lens": "security",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0260",
    "lens": "state",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0260",
    "lens": "test_integrity",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0261",
    "lens": "concurrency",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 3"
   },
   {
    "unit": "U-0261",
    "lens": "security",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 1"
   },
   {
    "unit": "U-0261",
    "lens": "state",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 2"
   },
   {
    "unit": "U-0262",
