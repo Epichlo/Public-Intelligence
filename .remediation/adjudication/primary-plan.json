@@ -24584,6 +24584,260 @@
    "candidates": [
     "C-f0ba2f36d8"
    ]
+  },
+  {
+   "id": "P-1704",
+   "path": "tests/test_line_endings.py",
+   "candidates": [
+    "C-75a8ecec3c"
+   ]
+  },
+  {
+   "id": "P-1705",
+   "path": "tests/test_runtime_annotations_resolve.py",
+   "candidates": [
+    "C-4c413b5ecd"
+   ]
+  },
+  {
+   "id": "P-1706",
+   "path": "tests/test_wire_contract.py",
+   "candidates": [
+    "C-35cfc03a57"
+   ]
+  },
+  {
+   "id": "P-1707",
+   "path": ".claude/settings.json",
+   "candidates": [
+    "C-ff1331a0fb"
+   ],
+   "with": ".claude/hooks/block-protected-paths.py"
+  },
+  {
+   "id": "P-1708",
+   "path": "experimental/node/tests/test_kv_cache_checkpointing.py",
+   "candidates": [
+    "C-5f1ea5faaf",
+    "C-6eeacd6575",
+    "C-aca29e3df4"
+   ],
+   "with": "experimental/node/kv_cache.py"
+  },
+  {
+   "id": "P-1709",
+   "path": "experimental/node/boundary_engine.py",
+   "candidates": [
+    "C-f79998212b"
+   ],
+   "with": "experimental/node/local_boundary.py"
+  },
+  {
+   "id": "P-1710",
+   "path": "packages/node/src/node/models/inference.py",
+   "candidates": [
+    "C-71498c92c8"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "P-1711",
+   "path": "packages/node/src/node/clients/__init__.py",
+   "candidates": [
+    "C-d0311dffe0"
+   ],
+   "with": "packages/node/src/node/clients/zenoh_heartbeat.py"
+  },
+  {
+   "id": "P-1712",
+   "path": "packages/node/tests/test_phase4_9_apple_silicon.py",
+   "candidates": [
+    "C-0fa2143b75",
+    "C-287f6f1b30"
+   ],
+   "with": "packages/node/src/node/core/apple_silicon.py"
+  },
+  {
+   "id": "P-1713",
+   "path": "packages/node/src/node/api/auth.py",
+   "candidates": [
+    "C-5033cdd1d8"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "P-1714",
+   "path": "packages/node/tests/test_registration_hardware.py",
+   "candidates": [
+    "C-595f54cd6b"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "P-1715",
+   "path": "packages/node/src/node/models/gpu_info.py",
+   "candidates": [
+    "C-3e294c5e4b"
+   ],
+   "with": "packages/node/src/node/core/hardware.py"
+  },
+  {
+   "id": "P-1716",
+   "path": "packages/node/tests/test_models.py",
+   "candidates": [
+    "C-2b21026b67",
+    "C-7f046cdcf6"
+   ],
+   "with": "packages/node/src/node/models/__init__.py"
+  },
+  {
+   "id": "P-1717",
+   "path": "packages/node/src/node/api/auth.py",
+   "candidates": [
+    "C-a804bc071d"
+   ],
+   "with": "packages/node/tests/conftest.py"
+  },
+  {
+   "id": "P-1718",
+   "path": "packages/node/src/node/core/mesh_protocol.py",
+   "candidates": [
+    "C-b05b89e997"
+   ],
+   "with": "packages/node/tests/test_mesh_protocol.py"
+  },
+  {
+   "id": "P-1719",
+   "path": "packages/node/src/node/core/mesh_auth.py",
+   "candidates": [
+    "C-9da7433d87"
+   ],
+   "with": "packages/node/tests/test_runtime.py"
+  },
+  {
+   "id": "P-1720",
+   "path": "packages/scheduler/tests/api/test_nodes.py",
+   "candidates": [
+    "C-4e682439bb"
+   ],
+   "with": "packages/scheduler/pyproject.toml"
+  },
+  {
+   "id": "P-1721",
+   "path": "ruff.toml",
+   "candidates": [
+    "C-bf7acc4034"
+   ],
+   "with": "packages/scheduler/pyproject.toml"
+  },
+  {
+   "id": "P-1722",
+   "path": "packages/scheduler/src/scheduler/models/health.py",
+   "candidates": [
+    "C-1552ff38cb",
+    "C-82a7f8a0ba",
+    "C-a767a84813",
+    "C-a139a4c6b1"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/health.py"
+  },
+  {
+   "id": "P-1723",
+   "path": "packages/scheduler/tests/test_cpu_host_contribution.py",
+   "candidates": [
+    "C-5245514336"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/credit_ledger.py"
+  },
+  {
+   "id": "P-1724",
+   "path": "packages/scheduler/tests/test_phase4_9_batch_credit.py",
+   "candidates": [
+    "C-5cda3df552"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "P-1725",
+   "path": "packages/scheduler/tests/factories.py",
+   "candidates": [
+    "C-699d555cbc"
+   ],
+   "with": "packages/scheduler/src/scheduler/models/node.py"
+  },
+  {
+   "id": "P-1726",
+   "path": "packages/scheduler/tests/test_scheduler_engine.py",
+   "candidates": [
+    "C-77653d24ec",
+    "C-7df95b0d92"
+   ],
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+  },
+  {
+   "id": "P-1727",
+   "path": "packages/scheduler/src/scheduler/scheduler/__init__.py",
+   "candidates": [
+    "C-e23427a591"
+   ],
+   "with": "packages/scheduler/src/scheduler/scheduler/algorithm.py"
+  },
+  {
+   "id": "P-1728",
+   "path": "packages/scheduler/src/scheduler/api/auth.py",
+   "candidates": [
+    "C-2bc9c9ce19"
+   ],
+   "with": "packages/scheduler/tests/api/test_auth.py"
+  },
+  {
+   "id": "P-1729",
+   "path": "packages/scheduler/tests/api/test_heartbeat.py",
+   "candidates": [
+    "C-c2e65edb6c"
+   ],
+   "with": "packages/scheduler/tests/conftest.py"
+  },
+  {
+   "id": "P-1730",
+   "path": "packages/scheduler/tests/api/test_nodes.py",
+   "candidates": [
+    "C-a57a8499fe"
+   ],
+   "with": "packages/scheduler/tests/conftest.py"
+  },
+  {
+   "id": "P-1731",
+   "path": "packages/scheduler/src/scheduler/core/rate_limiter.py",
+   "candidates": [
+    "C-333f47319f",
+    "C-957ea17314"
+   ],
+   "with": "packages/scheduler/tests/test_persistence_and_limits_are_honest.py"
+  },
+  {
+   "id": "P-1732",
+   "path": "packages/scheduler/src/scheduler/core/rate_limiter.py",
+   "candidates": [
+    "C-a54b00d414"
+   ],
+   "with": "packages/scheduler/tests/test_rate_limiter_clock.py"
+  },
+  {
+   "id": "P-1733",
+   "path": "packages/node/src/node/core/mesh_auth.py",
+   "candidates": [
+    "C-9dc01394d5"
+   ],
+   "with": "packages/shared/src/pi_shared/mesh_auth.py"
+  },
+  {
+   "id": "P-1734",
+   "path": "packages/node/src/node/core/mesh_auth.py",
+   "candidates": [
+    "C-ce56b6b534"
+   ],
+   "with": "tests/test_mesh_protocol_parity.py"
   }
  ]
 }

@@ -3763,57 +3763,68 @@
   {
    "unit": "U-0549",
    "lens": "security",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 1"
   },
   {
    "unit": "U-0549",
    "lens": "state",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0551",
    "lens": "concurrency",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0551",
    "lens": "state",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0555",
    "lens": "concurrency",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 1"
   },
   {
    "unit": "U-0556",
    "lens": "state",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0557",
    "lens": "state",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0558",
    "lens": "security",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0559",
    "lens": "concurrency",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   },
   {
    "unit": "U-0559",
    "lens": "security",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 1"
   },
   {
    "unit": "U-0559",
    "lens": "state",
-   "kind": "reread"
+   "kind": "reread",
+   "state": "recorded 0"
   }
  ],
  "groups": 12
