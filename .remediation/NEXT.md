@@ -18,8 +18,8 @@ has not started.**
 
 Work from `ledger.jsonl`, never from candidates. Suggested order:
 
-1. `state: open`, `severity: high`, shipped code (not `experimental/`, not docs or
-   `.agents/`): 69 rows, plus the high rows in tests.
+1. `state: open`, `severity: high`, in shipped non-document files (not
+   `experimental/`, not `.md`, not `.agents/`): 69 rows, code and tests together.
 2. Open medium in shipped code (744).
 3. `disputed` (424): two judges disagreed; a human or a repro decides.
 4. `unresolved` (494): the judge could not decide from what it was shown; settle by
