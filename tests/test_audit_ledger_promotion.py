@@ -92,3 +92,47 @@ def test_record_reply_tags_rows_with_their_origin(
     assert record.record_reply("U-1", "dead", reply, plan, {"followup": "reread"}) == 1
     row = json.loads(out.read_text().strip())
     assert row["followup"] == "reread" and row["lens"] == "dead" and row["line"] == 3
+
+
+def test_resolve_reads_the_real_files_end_to_end(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # resolve() is the wrapper build_ledger calls. Replacing its body with an empty
+    # result once dropped every model row while all decision-logic tests stayed green.
+    sys.path.insert(0, str(SCRIPTS))
+    try:
+        adj = _load("adjudicate")
+    finally:
+        sys.path.remove(str(SCRIPTS))
+    cand = {
+        "unit_id": "U-1",
+        "lens": "dead",
+        "path": "a.py",
+        "line": 2,
+        "class": "dead",
+        "claim": "c",
+        "consequence": "x",
+        "snippet": "s",
+        "confidence": "high",
+    }
+    cands = tmp_path / "candidates.jsonl"
+    cands.write_text(json.dumps(cand) + "\n")
+    cid = adj.candidate_id(cand)
+    verdicts = tmp_path / "adjudicated.jsonl"
+    verdicts.write_text(
+        json.dumps(
+            {
+                "id": cid,
+                "verdict": "confirmed",
+                "severity": "low",
+                "reason": "line 2",
+                "batch": "P-1",
+                "pass": "primary",
+            }
+        )
+        + "\n"
+    )
+    monkeypatch.setattr(adj, "CANDIDATES", cands)
+    monkeypatch.setattr(adj, "VERDICTS", verdicts)
+    rows, _ = adj.resolve()
+    assert [r["candidate_id"] for r in rows] == [cid]

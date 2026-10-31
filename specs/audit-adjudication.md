@@ -160,6 +160,14 @@ have been amended when the decision was made rather than after:
 2. **Rejection overturn > 10% → every rejection re-judged, not prefix revision.**
    Rewording the prefix would have been a guess and voided calibration; a second
    verdict on all 2,475 rejections measures each one.
+4. **One verdict row was removed by hand from the append-only `adjudicated.jsonl`.**
+   `C-8d0741b1c0` carried a bookkeeping `unresolved` and then the judge's `confirmed`
+   from a retry; the bug was fixed and the placeholder row deleted, asserted to be
+   exactly that row. Earlier, calibration and primary rows written under since-fixed
+   rules were removed the same way (`adjudication.md` lists each).
+5. **Confirmations were second-judged above the stated 5%**: 225/1,360 medium and
+   601/3,323 low, because re-planning after the primary set grew redrew the sample.
+   More checking than specified, never less.
 3. **Calibration has weak discriminating power** (random confirmer expected 17.8–18.5
    of 20). The 18/20 bar is kept as recorded but is not evidence of precision.
 
