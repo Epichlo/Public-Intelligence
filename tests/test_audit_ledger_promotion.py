@@ -1,0 +1,94 @@
+"""What enters `ledger.jsonl` from adjudication, end to end through the loaders.
+
+`build_ledger.load_adjudicated` is the only path by which a judged defect reaches the
+list Phase 2 fixes. Making it a no-op once left every other audit test green.
+"""
+
+import importlib.util
+import json
+import sys
+import types
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parent.parent / ".remediation" / "scripts"
+
+
+def _load(name: str) -> ModuleType:
+    spec = importlib.util.spec_from_file_location(f"audit_{name}", SCRIPTS / f"{name}.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_load_adjudicated_promotes_every_resolved_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    rows = [
+        {
+            "id": "M-1",
+            "file": "a.py",
+            "line": 1,
+            "class": "contract",
+            "severity": "high",
+            "state": "open",
+            "source": "model:contract",
+        },
+        {
+            "id": "M-2",
+            "file": "a.py",
+            "line": 1,
+            "class": "contract",
+            "severity": "low",
+            "state": "disputed",
+            "source": "model:contract",
+        },
+    ]
+    fake = types.ModuleType("adjudicate")
+    fake.resolve = lambda: (rows, {})  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "adjudicate", fake)
+    bl = _load("build_ledger")
+    led = bl.Ledger({})
+    assert bl.load_adjudicated(led) == 2
+    # Same file, line and class, different claims: two findings, ids kept, not merged.
+    assert [r["id"] for r in led.rows] == ["M-1", "M-2"]
+    assert [r["state"] for r in led.rows] == ["open", "disputed"]
+
+
+def test_requested_file_is_attached_and_first_pass_packet_is_unchanged(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    sys.path.insert(0, str(SCRIPTS))
+    try:
+        dispatch = _load("dispatch")
+        plan = dispatch.load_plan()
+        unit = next(u for u in plan["units"] if u["whole_file"] and u["language"] == "python")
+        dispatch.cmd_packet(unit["id"], "contract")
+        plain = capsys.readouterr().out
+        dispatch.cmd_packet(unit["id"], "contract", "ruff.toml")
+        with_file = capsys.readouterr().out
+    finally:
+        sys.path.remove(str(SCRIPTS))
+    assert "REQUESTED FILE" not in plain
+    assert with_file.startswith(plain.rstrip("\n"))
+    assert "--- REQUESTED FILE: ruff.toml" in with_file
+
+
+def test_record_reply_tags_rows_with_their_origin(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    record = _load("record")
+    out = tmp_path / "candidates.jsonl"
+    monkeypatch.setattr(record, "CANDIDATES", out)
+    plan = {"units": [{"id": "U-1", "path": "a.py"}]}
+    reply = json.dumps(
+        {
+            "candidates": [
+                {"line": 3, "claim": "c", "consequence": "x", "snippet": "s", "confidence": "high"}
+            ]
+        }
+    )
+    assert record.record_reply("U-1", "dead", reply, plan, {"followup": "reread"}) == 1
+    row = json.loads(out.read_text().strip())
+    assert row["followup"] == "reread" and row["lens"] == "dead" and row["line"] == 3

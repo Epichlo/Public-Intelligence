@@ -460,6 +460,8 @@ def select_followups(
 
     for cid, b in last.items():
         v = verdicts.get(cid)
+        if v is not None and v.get("batch") is None and v["verdict"] in TERMINAL:
+            continue  # settled by the bookkeeping itself (stale, unresolved): final
         answered = v is not None and v.get("batch") == b["id"]
         if b["id"] in escalated_batches and not answered:
             if escalations[cid] >= 2:
@@ -735,8 +737,18 @@ def calib_score() -> dict[str, Any]:
 
 def resolve() -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Final ledger rows from primary + second verdicts, and the agreement figures."""
-    cands = {c["id"]: c for c in candidates_for("primary")}
-    rows = read_jsonl(VERDICTS)
+    return resolve_rows({c["id"]: c for c in candidates_for("primary")}, read_jsonl(VERDICTS))
+
+
+def resolve_rows(
+    cands: dict[str, dict[str, Any]], rows: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """The rule for what enters the ledger, as a pure function so it can be tested.
+
+    Upheld or unchallenged confirmation -> open. Any disagreement, or a second judge
+    that could not decide on a rejection -> disputed. Unresolved -> unresolved.
+    An upheld rejection is the only verdict that keeps a candidate out.
+    """
     first = outcome([r for r in rows if r.get("pass") == "primary"])
     second = outcome([r for r in rows if r.get("pass") == "second"])
 

@@ -14,7 +14,7 @@ A defect counts as kept when a candidate within ±3 lines of it is **confirmed**
 | v1 | original | **19/20** | 18 | 1,139 | 11% left as `need` (no second look existed) |
 | v2 | + reachability rule, + `need` second look | **20/20** | 18 | 1,139 | all 1,139 terminal |
 
-**Gate: PASS on v2**, the prefix the main run uses. v1 is archived under
+**Gate: PASS on v2**, the prefix the main run uses — *but see "Corrections after independent verification" below: a random confirmer would also clear this bar.* v1 is archived under
 `adjudication/calib-v1-*` rather than overwritten: a gate is the score of the prefix
 that runs, and v1 passed with a failure mode worth recording.
 
@@ -68,8 +68,8 @@ three or more files). These go into the ledger as `unresolved`: visible, not rej
 
 ## Clean-unit resampling — THE NET HAS A HOLE
 
-36 empty (unit, lens) pairs, 3 per 50 units, seeded, went to a fresh reader. **7 of
-12 groups failed**, including groups 0–2 and 9–10 consecutively, so the NEXT.md rule
+36 empty (unit, lens) pairs, 3 per 50 units, seeded, went to a fresh reader. **6 of
+12 groups failed** (0, 1, 2, 4, 9, 10), including groups 0–2 and 9–10 consecutively, so the NEXT.md rule
 fires: phase 1's "nothing found" cannot be taken at face value.
 
 | file kind | pairs resampled | pairs with a confirmed miss |
@@ -94,6 +94,29 @@ notes (`.agents/`, `docs/historical/`) are NOT re-read. Measured miss rate there
 about 3 in 13. They are records of past work, not shipped behaviour, so a defect in
 one is a wrong sentence about history. Recorded here so the ledger is never read as
 covering them fully.
+
+Per group (primary verdicts on the resample candidates; `followup.py report`):
+
+| group | result | verdicts |
+|---:|---|---|
+| 0 | fail | 3 confirmed, 1 rejected, 2 duplicate |
+| 1 | fail | 1 confirmed, 2 rejected |
+| 2 | fail | 4 confirmed, 1 duplicate |
+| 3 | pass | none raised |
+| 4 | fail | 1 confirmed, 1 rejected |
+| 5 | pass | none raised |
+| 6 | pass | none raised |
+| 7 | pass | 2 rejected |
+| 8 | pass | none raised |
+| 9 | fail | 2 confirmed |
+| 10 | fail | 2 confirmed |
+| 11 | pass | none raised |
+
+*Corrected 2026-10-31: this section first said "7 of 12"; the independent verifier
+counted 6, and the table confirms 6.*
+
+**Re-read yield:** the 571 re-read code/test pairs raised 83 candidates: 33
+confirmed (29 low, 4 medium, 0 high), 36 rejected, 10 unresolved, 4 duplicate.
 
 ## Second opinions — the rejection limit tripped
 
@@ -136,3 +159,60 @@ adjudicated. The 5,717 reconcile exactly with `stats`:
 
 Open high by file kind: code 76 (35 of them in `experimental/`, cut from v1),
 tests 28, docs 28, notes 34. **In shipped, non-document files: 69 high, 744 medium.**
+
+## Corrections after independent verification (2026-10-31)
+
+The `independent-verifier` agent returned FAIL. Its findings, and what was done:
+
+- **Calibration proves little.** Per defect, against each file's confirm rate:
+
+  | defect | class | candidates ±3 | on exact line | confirmed on exact line | file confirm rate |
+  |---|---|---:|---:|---:|---:|
+  | CAL-01 | test_integrity | 6 | 6 | 1 | 26% |
+  | CAL-02 | test_integrity | 5 | 5 | 2 | 23% |
+  | CAL-03 | state | 7 | 7 | 1 | 57% |
+  | CAL-04 | dead | 6 | 5 | 1 | 41% |
+  | CAL-05 | correctness | 3 | 3 | 1 | 39% |
+  | CAL-06 | dead | 6 | 5 | 1 | 46% |
+  | CAL-07 | concurrency | 7 | 6 | 1 | 33% |
+  | CAL-08 | correctness | 8 | 4 | 1 | 27% |
+  | CAL-09 | contract | 5 | 5 | 2 | 33% |
+  | CAL-10 | contract | 6 | 6 | 2 | 46% |
+  | CAL-11 | failure | 11 | 10 | 1 | 32% |
+  | CAL-12 | failure | 15 | 8 | 2 | 26% |
+  | CAL-13 | state | 18 | 9 | 1 | 26% |
+  | CAL-14 | concurrency | 8 | 8 | 1 | 27% |
+  | CAL-15 | concurrency | 10 | 4 | 1 | 56% |
+  | CAL-16 | security | 9 | 6 | 1 | 38% |
+  | CAL-17 | config | 3 | 3 | 1 | 31% |
+  | CAL-18 | config | 6 | 4 | 1 | 39% |
+  | CAL-19 | security | 6 | 5 | 1 | 54% |
+  | CAL-20 | security | 10 | 7 | 1 | 48% |
+
+  All 20 have a confirmed candidate on the exact mutated line. But **a judge confirming
+  at random, at each file's own rate, would be expected to keep 18.5/20 under the ±3
+  criterion and 17.8/20 even on the exact line**. The threshold of 18 is therefore
+  not a meaningful bar: the calibration shows the judge does not miss injected
+  defects, but cannot distinguish it from an indiscriminate confirmer. The stronger
+  evidence of judge quality is the second-opinion census below: an independent judge
+  overturned 0 of 152 high confirmations and 4 of 221 medium. **Ledger precision is
+  not independently measured**; that is why every model finding is `repro:
+  static-only` and Phase 2 must confirm before fixing.
+- **One candidate had two primary terminal verdicts.** `C-8d0741b1c0` was settled
+  `unresolved` by the bookkeeping, then retried from an escalated batch and
+  confirmed. `select_followups` now treats a bookkeeping-settled verdict as final
+  (test added, seen red). The placeholder `unresolved` row was removed and the judge's
+  verdict kept; ledger counts are unchanged because `confirmed` was already latest.
+- **`resolve()` and `load_adjudicated` had no tests**, so making them drop disputed,
+  overturned or unresolved rows left every test green. `resolve_rows` is now a pure,
+  tested function; `load_adjudicated`, the requested-file packet block and the
+  recorder's origin tag have tests. Each was shown to fail under the breakage the
+  verifier used, then restored.
+- **Second-opinion coverage of confirmations was larger than the stated 5%**: 225 of
+  1,360 medium and 601 of 3,323 low were re-judged. Re-planning after the primary set
+  grew changed which rows were drawn, contrary to a code comment. More checking than
+  planned, so harmless, but stated.
+- **The ledger rebuilds identically only from this checkout path.** 522 `tool:ruff`
+  rows get different ids elsewhere, because `raw/ruff-extended.json` stores absolute
+  paths. This predates adjudication and does not affect model rows. It is recorded,
+  not fixed.

@@ -148,36 +148,53 @@ adjudicator, `repro: static-only`, `blast_radius` from the graph, the adjudicato
 reason attached. Duplicates collapse onto their `duplicate_of` row's `also_flagged_by`.
 The ledger stays regenerated from scratch; nothing is appended by hand.
 
+## Amendments (recorded after the fact, 2026-10-31)
+
+The work departed from this spec in three places. Each was a response to a
+measurement, each is written up in `.remediation/adjudication.md`, and the spec should
+have been amended when the decision was made rather than after:
+
+1. **Clean-unit hole → full re-read, not lens revision.** The misses looked like
+   reading noise, not a lens-definition gap, so all 571 remaining empty code/test pairs
+   got a second independent read. 802 notes/historical pairs were not re-read: a known gap.
+2. **Rejection overturn > 10% → every rejection re-judged, not prefix revision.**
+   Rewording the prefix would have been a guess and voided calibration; a second
+   verdict on all 2,475 rejections measures each one.
+3. **Calibration has weak discriminating power** (random confirmer expected 17.8–18.5
+   of 20). The 18/20 bar is kept as recorded but is not evidence of precision.
+
 ## Done looks like
 
-- [ ] `adjudication.md` reports adjudicator calibration ≥ 18/20 against the injected
+- [x] `adjudication.md` reports adjudicator calibration ≥ 18/20 against the injected
       defects, with the per-defect table, from a run in this tree.
-- [ ] Every id in `candidates.jsonl` has exactly one primary terminal verdict in
+- [x] Every id in `candidates.jsonl` has exactly one primary terminal verdict in
       `adjudicated.jsonl`, or is listed in the adjudication escalation queue — a
       reconciliation script prints `unaccounted: 0`.
-- [ ] `escalated.jsonl`'s 21 `need` entries are each either answered (candidates
+- [x] `escalated.jsonl`'s 21 `need` entries are each either answered (candidates
       ingested) or recorded as a repeated `need`.
-- [ ] Clean-unit sampling ran on ≥ 3 pairs per 50 units, its group results are in
+- [x] Clean-unit sampling ran on ≥ 3 pairs per 50 units, its group results are in
       `adjudication.md`, and no two consecutive groups failed (or, if they did, the
       report says so and the ledger is marked incomplete).
-- [ ] Second-opinion agreement rates are in `adjudication.md`; the rejection-overturn
+- [x] Second-opinion agreement rates are in `adjudication.md`; the rejection-overturn
       rate is ≤ 10%, or the re-adjudication it triggers has been done.
-- [ ] `build_ledger.py` regenerates `ledger.jsonl` including model findings; its
+- [x] `build_ledger.py` regenerates `ledger.jsonl` including model findings; its
       printed summary shows the adjudicated count, and that count equals confirmed +
       disputed in `adjudicated.jsonl`.
-- [ ] Tests (`tests/test_audit_adjudication.py`): ingest escalates a reply missing an
+- [x] Tests (`tests/test_audit_adjudication.py`): ingest escalates a reply missing an
       id; escalates a rejection with no reason; is idempotent on re-run; the stale
       check marks a moved snippet stale and a present one not; `load_adjudicated`
       maps a verdict row to the ledger schema. Each test is shown red before green.
-- [ ] `./scripts/verify.sh` passes on the final commit.
-- [ ] `NEXT.md` updated: what adjudication found, and that Phase 2 (fixing) is next.
+- [ ] `./scripts/verify.sh` passes on the final commit. *(checked at commit time, not here)*
+- [x] `NEXT.md` updated: what adjudication found, and that Phase 2 (fixing) is next.
 
 ## Out of scope
 
 - **Fixing anything.** That is Phase 2, and it consumes this ledger. No source file
   outside `.remediation/`, `specs/` and the test above is changed.
 - `packages/website/**` — descoped by instruction, unchanged.
-- Re-reading units beyond the escalations and the clean-unit sample.
+- ~~Re-reading units beyond the escalations and the clean-unit sample.~~ **Changed
+  2026-10-16:** the resample found a hole, so all 571 remaining empty code/test pairs
+  were re-read (see Amendments). Agent notes and historical docs remain out of scope.
 - Executing repros. Every model finding is `repro: static-only`; Phase 2 confirms
   dynamically when it fixes.
 

@@ -4,7 +4,8 @@
 wrongly marked rejected is never looked at again. So every path by which a verdict
 could be *inferred* rather than *given* is closed here:
 
-- a reply that skips a candidate is escalated whole, not partially recorded;
+- a reply that skips a candidate records only what it answered; the skipped ones
+  are retried, never given an inferred verdict;
 - a rejection must argue from the code, or it is not accepted as a verdict;
 - re-running ingestion records nothing twice;
 - a claim about a line that no longer exists is settled as `stale` without a model,
@@ -344,3 +345,81 @@ def test_every_rejection_gets_a_second_opinion(adj: ModuleType) -> None:
 def test_second_opinion_skips_what_is_already_planned(adj: ModuleType) -> None:
     primary = [{"id": "C-a", "verdict": "rejected"}, {"id": "C-b", "verdict": "rejected"}]
     assert adj.second_opinion_ids(primary, already={"C-a"}) == ["C-b"]
+
+
+def test_a_settled_candidate_is_never_retried(adj: ModuleType) -> None:
+    # C-8d0741b1c0 was settled `unresolved` (batch null), then retried from an
+    # escalated batch and confirmed: two primary terminal verdicts. A verdict the
+    # bookkeeping itself settled is final.
+    plan = _plan_of({"id": "P-0001", "path": "a.py", "candidates": ["C-a"]})
+    verdicts = {"C-a": {"id": "C-a", "verdict": "unresolved", "reason": "x", "batch": None}}
+    retry, needs, unresolved = adj.select_followups(plan, verdicts, {"P-0001"}, lambda p: True)
+    assert not retry and not needs and not unresolved
+
+
+def _v(cid: str, verdict: str, pass_: str = "primary", **kw: object) -> dict:
+    return {"id": cid, "verdict": verdict, "pass": pass_, "batch": "B", **kw}
+
+
+def _cands(*ids: str) -> dict:
+    return {cid: dict(_cand(i + 1), id=cid) for i, cid in enumerate(ids)}
+
+
+def _states(rows: list) -> dict:
+    return {r["candidate_id"]: r["state"] for r in rows}
+
+
+def test_resolve_confirmed_and_upheld_is_open(adj: ModuleType) -> None:
+    rows = [
+        _v("C-a", "confirmed", severity="high", reason="line 1"),
+        _v("C-a", "confirmed", "second", severity="high", reason="line 1"),
+    ]
+    ledger, _ = adj.resolve_rows(_cands("C-a"), rows)
+    assert _states(ledger) == {"C-a": "open"}
+
+
+def test_resolve_confirmation_overturned_is_disputed(adj: ModuleType) -> None:
+    rows = [
+        _v("C-a", "confirmed", severity="high", reason="line 1"),
+        _v("C-a", "rejected", "second", reason="line 2"),
+    ]
+    ledger, agree = adj.resolve_rows(_cands("C-a"), rows)
+    assert _states(ledger) == {"C-a": "disputed"}
+    assert agree["confirmed-high:overturned"] == 1
+
+
+def test_resolve_rejection_overturned_enters_the_ledger_disputed(adj: ModuleType) -> None:
+    rows = [
+        _v("C-a", "rejected", reason="line 2"),
+        _v("C-a", "confirmed", "second", severity="low", reason="line 1"),
+    ]
+    ledger, agree = adj.resolve_rows(_cands("C-a"), rows)
+    assert _states(ledger) == {"C-a": "disputed"}
+    assert agree["rejected:overturned"] == 1
+
+
+def test_resolve_rejection_the_second_judge_cannot_decide_is_disputed(adj: ModuleType) -> None:
+    rows = [_v("C-a", "rejected", reason="line 2"), _v("C-a", "unresolved", "second", reason="x")]
+    ledger, _ = adj.resolve_rows(_cands("C-a"), rows)
+    assert _states(ledger) == {"C-a": "disputed"}
+
+
+def test_resolve_upheld_rejection_stays_out(adj: ModuleType) -> None:
+    rows = [_v("C-a", "rejected", reason="line 2"), _v("C-a", "rejected", "second", reason="l 3")]
+    ledger, _ = adj.resolve_rows(_cands("C-a"), rows)
+    assert ledger == []
+
+
+def test_resolve_unresolved_is_kept_visible(adj: ModuleType) -> None:
+    ledger, _ = adj.resolve_rows(_cands("C-a"), [_v("C-a", "unresolved", reason="x")])
+    assert _states(ledger) == {"C-a": "unresolved"}
+
+
+def test_resolve_duplicate_attaches_to_its_target(adj: ModuleType) -> None:
+    rows = [
+        _v("C-a", "confirmed", severity="low", reason="line 1"),
+        _v("C-b", "duplicate", duplicate_of="C-a", reason="same"),
+    ]
+    ledger, _ = adj.resolve_rows(_cands("C-a", "C-b"), rows)
+    assert _states(ledger) == {"C-a": "open"}
+    assert ledger[0]["also_flagged_by"] == ["C-b"]
