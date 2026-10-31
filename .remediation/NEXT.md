@@ -2,18 +2,32 @@
 
 ## State
 
-Phase 0 complete. **Phase 1 dispatch complete 2026-10-03**: all 4,167 dispatches
-answered and ingested, all 560 units and 69,933 contract lines read. 11,665
-candidates in `candidates.jsonl`, none adjudicated. 21 escalations queued, every one
-the `need` form (a reader asking for a neighbouring file), none malformed.
-Next is "Still to do" below, starting with adjudication.
+**Audit phases 0, 1 and adjudication are complete (2026-10-31). Phase 2 — fixing —
+has not started.**
 
-- Inventory: 653 files. Tier-0 (tool-derived) findings in `ledger.jsonl`: 920 rows.
-- Read contract: 69,933 lines across **560 units**, 552 of them whole files.
-- **Calibration: PASS — 20/20 against a threshold of 18**, scored 2026-09-20.
-  See `calibration.md`, including the chance baseline that makes the number mean
-  something. Phase 1 was gated on this and is now unblocked.
-- Phase 1 dispatches: 4,167 planned, 4,167 done. `dispatch.py stats` confirms.
+- Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
+  found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
+  over agent notes / historical docs were NOT re-read: a recorded known gap.
+- Adjudication: judge calibrated 20/20; every candidate has a terminal verdict;
+  every rejection was re-judged by a second judge. Full record: `adjudication.md`,
+  design: `specs/audit-adjudication.md`.
+- `ledger.jsonl`: 6,643 rows (920 tool, 6 observed, 5,717 adjudicated). Model rows:
+  open 4,799 · disputed 424 · unresolved 494.
+
+## Next: Phase 2 — fix
+
+Work from `ledger.jsonl`, never from candidates. Suggested order:
+
+1. `state: open`, `severity: high`, shipped code (not `experimental/`, not docs or
+   `.agents/`): 69 rows, plus the high rows in tests.
+2. Open medium in shipped code (744).
+3. `disputed` (424): two judges disagreed; a human or a repro decides.
+4. `unresolved` (494): the judge could not decide from what it was shown; settle by
+   running the code.
+5. `experimental/` and docs/notes last; experimental is cut from v1 (CLAUDE.md).
+
+Every model finding is `repro: static-only`: confirm it dynamically when fixing, and
+a finding that does not reproduce is closed with that evidence, not silently.
 
 ## How phase 1 runs
 

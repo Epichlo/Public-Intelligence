@@ -112,3 +112,27 @@ the 20/20 calibration; a second judgement on each rejection is a measurement. A
 rejection the second judge overturns, or cannot decide, enters the ledger as
 `disputed`, not as a silent rejection. Second-opinion `need` verdicts get the same
 second look with the requested file as primary ones.
+
+## Final — adjudication complete 2026-10-31
+
+`adjudicate.py stats`: 11,836 candidates, **unaccounted 0, need 0**, both job queues
+empty. Primary verdicts: confirmed 4,849 · rejected 2,475 · duplicate 4,015 ·
+unresolved 494 · stale 3.
+
+**Second opinions (census, not sample, for rejections):** every one of the 2,475
+rejections has an independent second verdict — 1,987 upheld, 306 overturned, 68
+undecided, 114 duplicate. Overturned or undecided rejections are in the ledger as
+`disputed`. Confirmations held: high 0 of 152 overturned, medium 4 of 221, low 46
+of 593.
+
+**Ledger** (`build_ledger.py`): 6,643 rows = 920 tool + 6 observed + 5,717
+adjudicated. The 5,717 reconcile exactly with `stats`:
+
+| state | high | medium | low |
+|---|---:|---:|---:|
+| open | 166 | 1,356 | 3,277 |
+| disputed | 2 | 105 | 317 |
+| unresolved | — | 494 | — |
+
+Open high by file kind: code 76 (35 of them in `experimental/`, cut from v1),
+tests 28, docs 28, notes 34. **In shipped, non-document files: 69 high, 744 medium.**
