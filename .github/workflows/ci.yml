@@ -123,6 +123,10 @@ jobs:
         run: |
           git clone "https://github.com/${GITHUB_REPOSITORY}.git" fresh
           cd fresh
+          # The clone lands on the default branch; check out the commit under test,
+          # or this job checks main on every branch and PR and never the change.
+          git fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach "${GITHUB_SHA}"
           test ! -f .gitmodules || { echo "::error::.gitmodules came back"; exit 1; }
           for d in packages/node packages/scheduler packages/website packages/shared; do
             test -n "$(ls -A "$d" 2>/dev/null)" || {
