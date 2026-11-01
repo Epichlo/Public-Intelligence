@@ -69,7 +69,9 @@ scripts/mint_invite.py --revoke <code>
 The code is shown once; only its SHA-256 is stored. Codes are single-use unless you
 pass `--max-uses`, and **revoking one does not evict nodes already admitted under it**
 — that is `DELETE /nodes/{id}`, deliberately kept separate so revocation is safe
-enough to actually reach for.
+enough to actually reach for. Eviction needs `SCHEDULER_OPERATOR_TOKEN` set on the
+Scheduler and sent as `X-Operator-Token`; keep it off every node, or any node can
+evict any other ([D10](decisions/D10-eviction-needs-identity.md)).
 
 **Until you issue your first code, registration is open to anyone holding the fleet
 token**, and the Scheduler logs `invite_admission_disabled` at startup saying so. That

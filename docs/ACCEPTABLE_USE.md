@@ -55,8 +55,9 @@ Requesters must not use the deployment to:
 Enforcement is manual and is the operator's job. The software provides two levers, and
 both are blunter than they should be:
 
-- **Evict a node** (`DELETE /nodes/{id}`) — the removal is logged and reports whether
-  the node is actually gone (ROADMAP 2.5). This is the precise one.
+- **Evict a node** (`DELETE /nodes/{id}` with `X-Operator-Token`) — the removal is
+  logged and reports whether the node is actually gone (ROADMAP 2.5). This is the
+  precise one. It needs `SCHEDULER_OPERATOR_TOKEN` configured (decision D10).
 - **Revoke an invite code** (`scripts/mint_invite.py --revoke`) — stops further
   registrations under it, and leaves nodes already admitted alone.
 - **Rotate the fleet token** (`SCHEDULER_NETWORK_AUTH_TOKEN`) — the blunt instrument:

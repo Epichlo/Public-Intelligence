@@ -19,6 +19,7 @@ decision with no consequence in the tree is a decision that was not really made.
 | D6 | Is there a network, and who runs it? | **No network.** Ship a self-hosted product; installer defaults to localhost | [D6](D6-is-there-a-network.md) |
 | D7 | A second pair of eyes | **Unresolved and unresolvable from inside.** Substitute recorded | [D7](D7-second-pair-of-eyes.md) |
 | D8 | The wedge | Self-hosted OpenAI-compatible control plane for hardware you already own | [D8](D8-the-wedge.md) |
+| D10 | Who may remove a node? | The node itself, or the operator with a separate operator token | [D10](D10-eviction-needs-identity.md) |
 
 ## How to read these
 

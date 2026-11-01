@@ -66,6 +66,16 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("SCHEDULER_NETWORK_AUTH_TOKEN", "NETWORK_AUTH_TOKEN"),
         description="Secure network authentication token.",
     )
+    operator_token: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("SCHEDULER_OPERATOR_TOKEN", "OPERATOR_TOKEN"),
+        description=(
+            "The operator's own secret, presented as X-Operator-Token to evict a node "
+            "it does not hold the credential for. Distinct from the fleet token, which "
+            "every admitted node also holds (decision D10). Unset: operator eviction "
+            "is off and only a node can unregister itself."
+        ),
+    )
     node_api_port: int = Field(
         default=8080,
         validation_alias=AliasChoices("SCHEDULER_NODE_API_PORT", "NODE_API_PORT"),
@@ -279,7 +289,7 @@ class Settings(BaseSettings):
         description="Timeout in seconds for remote split-stage activation responses.",
     )
 
-    @field_validator("network_auth_token")
+    @field_validator("network_auth_token", "operator_token")
     @classmethod
     def blank_token_is_unset(cls, v: str | None) -> str | None:
         """A blank fleet token is no token, so it fails closed like None does.

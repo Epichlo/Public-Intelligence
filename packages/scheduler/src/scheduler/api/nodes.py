@@ -7,7 +7,7 @@ import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 
 from scheduler.api.auth import verify_auth_token
-from scheduler.core.config import get_settings
+from scheduler.core.config import Settings, get_settings
 from scheduler.core.mesh_inference_client import MeshInferenceClient
 from scheduler.models.node import ModelCatalogueUpdate, Node, NodeView
 from scheduler.registry.node_registry import NodeRegistry
@@ -251,6 +251,13 @@ async def update_node_models(
     return NodeView.from_node(node, mesh_reachable=registry.is_mesh_reachable(node_id))
 
 
+def _matches(presented: str | None, expected: str | None) -> bool:
+    """Constant-time equality where an absent or empty secret never matches."""
+    if not presented or not expected:
+        return False
+    return hmac.compare_digest(presented.encode("utf-8"), expected.encode("utf-8"))
+
+
 @router.delete(
     "/nodes/{node_id}",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -259,8 +266,30 @@ async def update_node_models(
 async def unregister_node(
     node_id: str,
     registry: RegistryDep,
+    settings: Annotated[Settings, Depends(get_settings)],
+    x_node_credential: Annotated[str | None, Header(alias="X-Node-Credential")] = None,
+    x_operator_token: Annotated[str | None, Header(alias="X-Operator-Token")] = None,
 ) -> None:
-    """Unregister a compute node during graceful shutdown."""
+    """Unregister a node: the node itself, or the operator. Nobody else.
+
+    The fleet token (checked by the route dependency) proves only admission, and every
+    admitted node holds it (decision D9), so on its own it let any node evict any
+    other. Removal now also needs either the node's own credential -- what a node
+    presents on graceful shutdown -- or the operator's token (decision D10). An unset
+    operator token disables operator eviction rather than waving it through.
+    """
+    if not (
+        _matches(x_node_credential, registry.get_node_token(node_id))
+        or _matches(x_operator_token, settings.operator_token)
+    ):
+        logger.warning("unregister_refused_no_identity", node_id=node_id)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Removing a node needs that node's X-Node-Credential, or the operator's "
+                "X-Operator-Token. The fleet token alone is held by every node."
+            ),
+        )
     try:
         await registry.unregister(node_id)
     except ValueError:
