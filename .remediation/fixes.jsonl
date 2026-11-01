@@ -1,0 +1,4 @@
+{"id": "M-46b3bc680d", "outcome": "fixed", "evidence": "packages/scheduler/tests/api/test_auth.py::TestBlankTokenIsNotAToken -- a headerless GET /nodes with token '' returned non-401 before (5 tests red); Settings.blank_token_is_unset normalises blank to None, now 401"}
+{"id": "M-136a553664", "outcome": "fixed", "evidence": "test_settings_treat_a_blank_token_as_unset -- Settings(network_auth_token='').network_auth_token was '' (red), now None"}
+{"id": "M-7d5b48d179", "outcome": "fixed", "evidence": "telemetry router uses verify_auth_token; same root cause and fix as M-46b3bc680d, covered by TestBlankTokenIsNotAToken"}
+{"id": "M-3a8b8d51f6", "outcome": "not_reproduced", "evidence": "None already fails closed: test_auth.py::TestUnconfiguredTokenFailsClosed::test_a_read_is_refused_when_no_token_is_configured passes (401). The 'fail-open' comment at config.py:37 describes past test behaviour, not the auth path"}

@@ -279,6 +279,20 @@ class Settings(BaseSettings):
         description="Timeout in seconds for remote split-stage activation responses.",
     )
 
+    @field_validator("network_auth_token")
+    @classmethod
+    def blank_token_is_unset(cls, v: str | None) -> str | None:
+        """A blank fleet token is no token, so it fails closed like None does.
+
+        `SCHEDULER_NETWORK_AUTH_TOKEN=` with nothing after it yields "", and a request
+        carrying no header presents "" as well: `compare_digest("", "")` then admitted
+        every caller. Normalising here, at the one source every consumer reads, closes
+        it for `verify_auth_token`, node dispatch and registration alike.
+        """
+        if v is None or not v.strip():
+            return None
+        return v
+
     @field_validator("cors_allow_origins")
     @classmethod
     def reject_wildcard_origin(cls, v: list[str]) -> list[str]:

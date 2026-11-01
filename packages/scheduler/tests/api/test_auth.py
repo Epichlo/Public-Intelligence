@@ -165,3 +165,25 @@ class TestUnconfiguredTokenWarnsAtStartup:
             warn_if_auth_disabled(Settings(network_auth_token="set"))
 
         assert "network_auth_disabled" not in caplog.text
+
+
+class TestBlankTokenIsNotAToken:
+    """An empty fleet token must fail closed, not match an absent header.
+
+    `SCHEDULER_NETWORK_AUTH_TOKEN=` (an env file line with nothing after it) made the
+    expected token "", and a request with NO header presents "" too -- so
+    `compare_digest("", "")` admitted everyone. Audit finding M-46b3bc680d.
+    """
+
+    @pytest.mark.parametrize("blank", ["", "   ", "\t"])
+    async def test_a_headerless_read_is_refused_when_the_token_is_blank(self, blank: str):
+        app = create_app()
+        app.dependency_overrides[get_settings] = lambda: Settings(network_auth_token=blank)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+            response = await c.get("/nodes")
+        assert response.status_code == 401
+        assert "not configured" in response.json()["detail"]
+
+    @pytest.mark.parametrize("blank", ["", "  "])
+    def test_settings_treat_a_blank_token_as_unset(self, blank: str):
+        assert Settings(network_auth_token=blank).network_auth_token is None

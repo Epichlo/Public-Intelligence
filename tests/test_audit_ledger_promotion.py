@@ -136,3 +136,37 @@ def test_resolve_reads_the_real_files_end_to_end(
     monkeypatch.setattr(adj, "VERDICTS", verdicts)
     rows, _ = adj.resolve()
     assert [r["candidate_id"] for r in rows] == [cid]
+
+
+def test_fix_outcomes_override_ledger_state(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Phase 2 records what happened to each finding in fixes.jsonl, because the
+    # ledger is regenerated from scratch and an edit to it would vanish.
+    bl = _load("build_ledger")
+    fixes = tmp_path / "fixes.jsonl"
+    fixes.write_text(
+        json.dumps({"id": "M-1", "outcome": "fixed", "evidence": "test x red then green"})
+        + "\n"
+        + json.dumps({"id": "M-2", "outcome": "not_reproduced", "evidence": "test y passes"})
+        + "\n"
+    )
+    monkeypatch.setattr(bl, "FIXES", fixes)
+    led = bl.Ledger({})
+    led.add(id="M-1", file="a.py", line=1, state="open", severity="high")
+    led.add(id="M-2", file="a.py", line=2, state="open", severity="high")
+    led.add(id="M-3", file="a.py", line=3, state="open", severity="high")
+    assert bl.apply_fixes(led) == 2
+    assert [r["state"] for r in led.rows] == ["fixed", "not_reproduced", "open"]
+    assert led.rows[0]["fix_evidence"] == "test x red then green"
+
+
+def test_a_fix_for_an_unknown_id_is_an_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    bl = _load("build_ledger")
+    fixes = tmp_path / "fixes.jsonl"
+    fixes.write_text(json.dumps({"id": "M-nope", "outcome": "fixed", "evidence": "e"}) + "\n")
+    monkeypatch.setattr(bl, "FIXES", fixes)
+    with pytest.raises(KeyError, match="M-nope"):
+        bl.apply_fixes(bl.Ledger({}))

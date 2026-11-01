@@ -26,6 +26,8 @@ from typing import Any
 REPO = Path(__file__).resolve().parents[2]
 RAW = REPO / ".remediation" / "raw"
 OUT = REPO / ".remediation" / "ledger.jsonl"
+FIXES = REPO / ".remediation" / "fixes.jsonl"
+FIX_OUTCOMES = ("fixed", "not_reproduced", "wont_fix")
 
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]|\x1b\([AB]")
 
@@ -442,6 +444,32 @@ def load_adjudicated(led: Ledger) -> int:
     return len(rows)
 
 
+def apply_fixes(led: Ledger) -> int:
+    """Phase 2 outcomes from `fixes.jsonl`, applied over the regenerated ledger.
+
+    The ledger is rebuilt from scratch, so a finding marked fixed in it directly would
+    reopen on the next build. Each outcome carries its evidence. An outcome naming an
+    id the ledger does not have is an error: a typo must not mark nothing as fixed.
+    """
+    if not FIXES.exists():
+        return 0
+    by_id = {r["id"]: r for r in led.rows}
+    n = 0
+    for line in FIXES.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        fix = json.loads(line)
+        if fix["id"] not in by_id:
+            raise KeyError(f"fixes.jsonl names {fix['id']}, which is not in the ledger")
+        if fix["outcome"] not in FIX_OUTCOMES:
+            raise ValueError(f"{fix['id']}: outcome {fix['outcome']!r} not in {FIX_OUTCOMES}")
+        row = by_id[fix["id"]]
+        row["state"] = fix["outcome"]
+        row["fix_evidence"] = fix["evidence"]
+        n += 1
+    return n
+
+
 def main() -> None:
     graph = json.loads((REPO / ".remediation" / "graph.json").read_text(encoding="utf-8"))
     led = Ledger(graph.get("reverse_edges", {}))
@@ -454,6 +482,7 @@ def main() -> None:
     npm_n = load_npm_audit(led)
     observed_n = load_observed(led)
     adjudicated_n = load_adjudicated(led)
+    fixed_n = apply_fixes(led)
 
     led.write()
 
@@ -467,6 +496,7 @@ def main() -> None:
     print(f"npm audit       promoted={npm_n:5d}  (state=deferred, website descoped)")
     print(f"observed        promoted={observed_n:5d}  (found by hand, not by a tool)")
     print(f"adjudicated     promoted={adjudicated_n:5d}  (phase-1 candidates, confirmed)")
+    print(f"phase-2 outcomes applied={fixed_n:5d}  (fixes.jsonl)")
     print(f"\nledger rows: {len(led.rows)} -> {OUT.relative_to(REPO)}")
 
     by_sev: dict[str, int] = {}
