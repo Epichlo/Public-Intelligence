@@ -153,6 +153,19 @@ def run_suite(name: str, python: Path, tests: Path) -> SuiteResult:
 # --------------------------------------------------------------------------
 
 
+_URL_USERINFO = re.compile(r"(\w+://)[^/@\s]+@")
+
+
+def redact_url_credentials(text: str) -> str:
+    """Drop the `user:token@` part of any URL in `text`.
+
+    STATUS.md is committed and pushed, and a remote cloned with an embedded token
+    (`https://user:ghp_...@github.com/...`) would otherwise put that token in the
+    repository. SSH remotes (`git@host:path`) carry no secret and are left alone.
+    """
+    return _URL_USERINFO.sub(r"\1", text)
+
+
 def git_signals() -> dict[str, str]:
     """Collect commit, branch, remote, and working-tree state."""
     signals: dict[str, str] = {}
@@ -173,7 +186,9 @@ def git_signals() -> dict[str, str]:
     signals["branch"] = out if code == 0 else "UNKNOWN"
 
     code, out = run(["git", "remote", "-v"])
-    signals["remote"] = out.splitlines()[0] if (code == 0 and out) else "NONE CONFIGURED"
+    signals["remote"] = (
+        redact_url_credentials(out.splitlines()[0]) if (code == 0 and out) else "NONE CONFIGURED"
+    )
 
     code, out = run(["git", "status", "--porcelain"])
     if code == 0:

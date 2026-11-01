@@ -1,5 +1,6 @@
 """Ollama client implementation."""
 
+import asyncio
 import json
 from collections.abc import AsyncGenerator
 
@@ -26,7 +27,12 @@ class OllamaClient:
             client: Optional pre-configured Ollama AsyncClient.
         """
         self.host = settings.ollama_host
-        self.client = client or ollama.AsyncClient(host=self.host)
+        # ollama.AsyncClient passes extra kwargs to httpx, whose default here is no
+        # timeout at all: a wedged Ollama hung every call through this client.
+        self.client = client or ollama.AsyncClient(
+            host=self.host, timeout=settings.ollama_request_timeout_seconds
+        )
+        self._health_timeout = settings.ollama_health_timeout_seconds
         # Resolved context lengths, keyed by model digest. `list()` is now called on
         # an interval rather than once at startup (see specs/truthful-model-catalogue.md),
         # and each entry it returns used to cost a follow-up `show()` -- an N+1 against
@@ -189,7 +195,7 @@ class OllamaClient:
             bool: True if healthy and accessible, False otherwise.
         """
         try:
-            await self.client.list()
+            await asyncio.wait_for(self.client.list(), timeout=self._health_timeout)
             return True
         except Exception:
             return False

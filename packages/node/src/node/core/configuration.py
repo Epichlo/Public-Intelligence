@@ -213,6 +213,26 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("NODE_ZENOH_GOSSIP_SCOUTING", "ZENOH_GOSSIP_SCOUTING"),
         description="Enable/disable Zenoh gossip scouting for dynamic WAN peer join.",
     )
+    ollama_request_timeout_seconds: float = Field(
+        default=600.0,
+        gt=0,
+        validation_alias=AliasChoices(
+            "NODE_OLLAMA_REQUEST_TIMEOUT_SECONDS", "OLLAMA_REQUEST_TIMEOUT_SECONDS"
+        ),
+        description=(
+            "Upper bound on one Ollama HTTP call. Generous because a large model on "
+            "modest hardware is slow, but finite: ollama's default is no timeout, so "
+            "a wedged Ollama blocked the node forever."
+        ),
+    )
+    ollama_health_timeout_seconds: float = Field(
+        default=5.0,
+        gt=0,
+        validation_alias=AliasChoices(
+            "NODE_OLLAMA_HEALTH_TIMEOUT_SECONDS", "OLLAMA_HEALTH_TIMEOUT_SECONDS"
+        ),
+        description="How long the Ollama health probe waits before reporting unhealthy.",
+    )
     zenoh_connect_timeout_seconds: float = Field(
         default=5.0,
         description="Timeout in seconds for Zenoh peer connection attempts.",

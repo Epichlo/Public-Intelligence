@@ -7,6 +7,11 @@ from typing import Any
 
 import psutil
 
+# nvidia-smi normally answers in well under a second. A wedged driver, or a GPU that
+# has fallen off the bus, makes it hang indefinitely -- and both telemetry and
+# startup hardware detection await it.
+NVIDIA_SMI_TIMEOUT_SECONDS = 10.0
+
 
 class TelemetryCollector:
     """Asynchronous telemetry collector for system hardware statistics."""
@@ -77,7 +82,16 @@ class TelemetryCollector:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
             )
-            stdout, _ = await process.communicate()
+            try:
+                stdout, _ = await asyncio.wait_for(
+                    process.communicate(), timeout=NVIDIA_SMI_TIMEOUT_SECONDS
+                )
+            except TimeoutError:
+                # Kill AND reap: a timed-out wait otherwise leaves the hung child
+                # running, and one leaks on every telemetry tick.
+                process.kill()
+                await process.wait()
+                return default_gpu
             if process.returncode != 0 or not stdout:
                 return default_gpu
 

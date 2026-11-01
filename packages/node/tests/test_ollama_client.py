@@ -231,3 +231,26 @@ async def test_a_failed_show_is_not_cached(settings: Settings) -> None:
     mock_client.show.return_value = mock_show
 
     assert (await client.list_models())[0].context_length == 8192
+
+
+def test_the_real_client_has_a_finite_timeout() -> None:
+    """ollama.AsyncClient defaults to timeout=None, so a wedged Ollama blocked every
+    call forever. Audit findings M-9845e1e736, M-8356cbdd16."""
+    s = Settings(ollama_host="http://mock-ollama:11434", ollama_request_timeout_seconds=42.0)
+    timeout = OllamaClient(s).client._client.timeout
+    assert timeout.read == 42.0 and timeout.connect is not None
+
+
+@pytest.mark.anyio
+async def test_health_returns_false_when_ollama_hangs() -> None:
+    """A health probe that hangs is not healthy. Audit finding M-1955457ce4."""
+    import asyncio
+
+    async def never() -> None:
+        await asyncio.Event().wait()
+
+    mock_client = AsyncMock()
+    mock_client.list.side_effect = never
+    s = Settings(ollama_host="http://mock-ollama:11434", ollama_health_timeout_seconds=0.05)
+    client = OllamaClient(s, client=mock_client)
+    assert await asyncio.wait_for(client.health(), timeout=2.0) is False
