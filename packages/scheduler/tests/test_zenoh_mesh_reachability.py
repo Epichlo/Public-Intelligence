@@ -178,11 +178,18 @@ async def test_liveliness_delete_still_evicts_the_node() -> None:
 
 @pytest.mark.asyncio
 async def test_heartbeat_from_an_unregistered_node_does_not_mark_it() -> None:
-    """Marking a node the registry does not know would leave an entry nothing purges."""
+    """Marking a node the registry does not know would leave an entry nothing purges.
+
+    The heartbeat is SEALED, with a credential on file for "stranger" but no
+    registration. The old version sent plain JSON, which the router drops at
+    decryption -- before the registration check this test is named for -- so it
+    passed without ever reaching it (audit finding M-46a5e4c24a).
+    """
     registry = NodeRegistry()
+    await registry.set_node_token("stranger", TOKEN)
     router = _router(registry)
 
-    payload = json.dumps(
+    payload = seal(
         {
             "node_id": "stranger",
             "timestamp": datetime.now(UTC).isoformat(),
@@ -192,7 +199,10 @@ async def test_heartbeat_from_an_unregistered_node_does_not_mark_it() -> None:
             "ram_available_gb": 8.0,
             "gpu_utilization": 0.0,
             "vram_available_gb": 4.0,
-        }
+        },
+        node_id="stranger",
+        token=TOKEN,
+        purpose=PURPOSE_HEARTBEAT,
     )
     await router._process_heartbeat(payload, "public-intelligence/net/stranger/heartbeat")
 

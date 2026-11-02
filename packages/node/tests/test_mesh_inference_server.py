@@ -104,6 +104,14 @@ class FakeOllama:
             yield chunk
 
 
+class PerPromptOllama(FakeOllama):
+    """Answers each prompt with its own text, so crossed replies are visible."""
+
+    async def generate(self, request: InferenceRequest) -> InferenceResponse:
+        self.seen.append(request)
+        return InferenceResponse(model=request.model, response=f"answer to {request.prompt}")
+
+
 @pytest.fixture
 def settings() -> Settings:
     return Settings(node_id=NODE_ID, network_auth_token=TOKEN)
@@ -299,9 +307,15 @@ async def test_garbage_payload_does_not_kill_the_queryable(settings: Settings) -
 
 @pytest.mark.asyncio
 async def test_concurrent_queries_are_answered_independently(settings: Settings) -> None:
-    """Two in-flight queries must not cross-contaminate their replies."""
+    """Two in-flight queries must not cross-contaminate their replies.
+
+    Both used to get the text "shared", so swapping the replies -- the exact
+    cross-contamination named above -- was undetectable; only reply counts were
+    checked (audit finding M-9655c79ca0). The model now answers each prompt
+    distinctly, and each query must get its own answer.
+    """
     session = FakeSession()
-    ollama = FakeOllama(text="shared")
+    ollama = PerPromptOllama()
     server = ZenohInferenceServer(settings, session, ollama)
     server.start()
 
@@ -314,6 +328,8 @@ async def test_concurrent_queries_are_answered_independently(settings: Settings)
     assert len(first.replies) == 1
     assert len(second.replies) == 1
     assert {r.prompt for r in ollama.seen} == {"one", "two"}
+    assert first.replies[0]["response"] == "answer to one"
+    assert second.replies[0]["response"] == "answer to two"
 
 
 @pytest.mark.asyncio

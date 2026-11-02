@@ -78,9 +78,16 @@ def test_post_node_control_start_and_stop(mock_runtime: AsyncMock) -> None:
         patch("node.main.Runtime", return_value=mock_runtime),
         TestClient(app) as client,
     ):
+        # The app's lifespan already called start() on entry, so is_running was True
+        # before the POST and the assertion below held whether or not the endpoint
+        # did anything (M-62594a5d86). Reset to "stopped" and count calls from here.
+        mock_runtime.is_running = False
+        mock_runtime.start.reset_mock()
+
         # 1. Test action: start
         response_start = client.post("/api/v1/node/control", json={"action": "start"})
         assert response_start.status_code == 200
+        mock_runtime.start.assert_awaited_once()
         data_start = response_start.json()
         assert data_start["status"] == "ok"
         assert data_start["action"] == "start"

@@ -70,22 +70,42 @@ def test_runtime_has_no_split_stage_listener_at_all() -> None:
     )
 
 
-def test_a_node_declares_no_wildcard_tensor_subscription(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Nothing the node declares may match the tensor activation topic.
+@pytest.mark.anyio
+async def test_a_node_declares_no_wildcard_tensor_subscription(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Nothing the node declares on start() may match the tensor activation topic.
 
-    Asserted against the topic string rather than the method name, so that
-    re-introducing the subscription under a different function still fails.
+    This drives the REAL start() with a recording mesh session. The previous version
+    only touched the session if the removed method still existed, so it recorded
+    nothing and passed vacuously -- a listener re-added under another name would have
+    gone unseen (audit finding M-a92878e252). It also requires that something WAS
+    declared, so it cannot pass by observing nothing again.
     """
+    from unittest.mock import AsyncMock
+
+    from node.clients.scheduler import SchedulerError
+
     session = _RecordingSession()
-    runtime = Runtime(Settings(node_id="n1", network_auth_token="t" * 64))
-
-    # Drive only the declaration path; the rest of start() needs a Scheduler.
-    if hasattr(runtime, "_setup_split_stage_listener"):  # pragma: no cover - fails above
-        runtime.zenoh_client.session = session  # type: ignore[union-attr]
-        runtime._setup_split_stage_listener()  # type: ignore[attr-defined]
-
-    forbidden = [key for key in session.subscriptions if "tensors" in key]
-    assert not forbidden, f"node subscribed to unauthenticated tensor topics: {forbidden}"
+    scheduler = AsyncMock()
+    scheduler.register.side_effect = SchedulerError("scheduler down for this test")
+    ollama = AsyncMock()
+    ollama.list_models.return_value = []
+    runtime = Runtime(
+        Settings(node_id="n1", network_auth_token="t" * 64),
+        scheduler_client=scheduler,
+        ollama_client=ollama,
+    )
+    monkeypatch.setattr(
+        runtime.zenoh_client, "start", lambda: setattr(runtime.zenoh_client, "session", session)
+    )
+    await runtime.start()
+    try:
+        assert session.subscriptions, "start() declared nothing; this test is observing nothing"
+        forbidden = [key for key in session.subscriptions if "tensors" in key]
+        assert not forbidden, f"node subscribed to unauthenticated tensor topics: {forbidden}"
+    finally:
+        await runtime.stop()
 
 
 def test_the_runtime_no_longer_imports_the_split_transport() -> None:

@@ -531,6 +531,12 @@ class ErrorFirstSession(ClosableBlockingSession):
         def generator() -> Any:
             try:
                 yield first
+                # Stay open until the CLIENT closes the receiver, like a real query.
+                # Ending on its own after one item set `closed` whether or not the
+                # client ever abandoned the drain, so this test could not fail
+                # (audit finding M-398343dbde).
+                while not self._close_requested.wait(0.01):
+                    yield None
             finally:
                 self.closed.set()
 

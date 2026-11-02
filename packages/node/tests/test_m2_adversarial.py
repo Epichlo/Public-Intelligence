@@ -68,40 +68,45 @@ def test_sandbox_log_buffer_concurrent_threads() -> None:
 
 @pytest.mark.anyio
 async def test_sandbox_log_buffer_concurrent_subscribers_and_publishers() -> None:
-    """Stress test: High-frequency log additions while subscribers read concurrently."""
+    """Stress test: a publisher THREAD feeding asyncio subscribers.
+
+    Every subscriber must receive every entry, in order. The old version tallied
+    `received_counts` and never asserted it, and its only check was the ring
+    buffer's length -- 1000 whatever the subscribers got (audit findings
+    M-e169840959, M-f722086ade). Asserting delivery exposed the real defect:
+    add_log called asyncio.Queue.put_nowait from a non-loop thread, which asyncio
+    does not support, so waiting consumers were not reliably woken (M-1edf8fd593).
+    """
     buffer = SandboxLogBuffer(maxlen=1000)
     num_subscribers = 5
     num_logs = 1000
-    received_counts = [0] * num_subscribers
+    received: list[list[str]] = [[] for _ in range(num_subscribers)]
 
     queues = [buffer.subscribe() for _ in range(num_subscribers)]
 
     async def consumer(idx: int, q: asyncio.Queue[dict[str, Any]]) -> None:
-        while True:
-            try:
-                await asyncio.wait_for(q.get(), timeout=0.05)
-                received_counts[idx] += 1
-            except TimeoutError:
-                break
+        while len(received[idx]) < num_logs:
+            entry = await q.get()
+            received[idx].append(entry["message"])
 
-    # Spawn consumers
     consumer_tasks = [asyncio.create_task(consumer(i, q)) for i, q in enumerate(queues)]
 
-    # Publish logs concurrently from a separate thread
     def publisher() -> None:
         for i in range(num_logs):
             buffer.add_log(f"Stress log message {i}", stream="stdout")
 
     await asyncio.to_thread(publisher)
-    await asyncio.gather(*consumer_tasks)
+    # Bounded: a subscriber that is never woken fails here instead of hanging.
+    await asyncio.wait_for(asyncio.gather(*consumer_tasks), timeout=10.0)
 
-    # Clean up subscriptions
     for q in queues:
         buffer.unsubscribe(q)
-
     assert len(buffer._subscribers) == 0
-    # Ring buffer is capped at maxlen=1000
-    assert len(buffer.get_logs()) == 1000
+
+    expected = [f"Stress log message {i}" for i in range(num_logs)]
+    for idx in range(num_subscribers):
+        assert received[idx] == expected, f"subscriber {idx} got {len(received[idx])}"
+    assert [e["message"] for e in buffer.get_logs()] == expected
 
 
 def test_sandbox_log_buffer_memory_leak_and_cleanup() -> None:
