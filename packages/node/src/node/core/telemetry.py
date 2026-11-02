@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import re
 import subprocess
 import sys
 from contextlib import suppress
@@ -59,7 +60,11 @@ def get_ram_usage_bytes() -> int:
             page_size = 4096
             for line in vm_output.splitlines():
                 if "page size of" in line:
-                    page_size = int(line.split()[4])
+                    # The header reads "...: (page size of 16384 bytes)"; the old
+                    # `split()[4]` was "(page", so every Mac fell to the 8 GiB fallback.
+                    match = re.search(r"page size of (\d+)", line)
+                    if match:
+                        page_size = int(match.group(1))
                 elif "Pages free:" in line:
                     pages_free = int(line.split()[2].rstrip("."))
                 elif "Pages speculative:" in line:

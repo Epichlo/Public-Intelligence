@@ -321,3 +321,35 @@ async def test_lifespan_starts_and_stops_the_prober(
 
     assert prober._task is None
     assert task.cancelled()
+
+
+class TestShotgunAnswersFail:
+    """One fixed string holding every accepted answer must not pass every canary.
+
+    `score` accepted any reply containing an accepted word, so "paris 4 cold blue"
+    passed all four canaries without running a model. Audit finding M-c8d4ffdb04.
+    """
+
+    SHOTGUN = "paris 4 cold blue"
+
+    @pytest.mark.parametrize("canary", CANARIES)
+    def test_a_reply_holding_every_answer_fails_each_canary(self, canary) -> None:
+        from scheduler.core.canary import score
+
+        assert score(canary, self.SHOTGUN) is False
+
+    @pytest.mark.parametrize(
+        ("index", "reply"),
+        [
+            (0, "Paris."),
+            (0, "The capital of France is Paris, a city on the Seine."),
+            (1, "4"),
+            (1, "Two plus two equals four."),
+            (2, "cold"),
+            (3, "Blue."),
+        ],
+    )
+    def test_genuine_answers_still_pass(self, index: int, reply: str) -> None:
+        from scheduler.core.canary import score
+
+        assert score(CANARIES[index], reply) is True

@@ -58,7 +58,12 @@ def compute(root: Path) -> str:
     module land after the gate ran and still match.
     """
     digest = hashlib.sha256()
-    digest.update(_git(root, "diff", "HEAD"))
+    # --no-ext-diff/--no-textconv: an external diff driver (GIT_EXTERNAL_DIFF,
+    # diff.external) or a textconv filter decides what `git diff` prints, and `true`
+    # prints nothing -- two different edits then fingerprinted identically, so
+    # evidence for one passed as evidence for the other. --binary makes binary
+    # changes carry their content, not just "Binary files differ".
+    digest.update(_git(root, "diff", "HEAD", "--binary", "--no-ext-diff", "--no-textconv"))
 
     listing = _git(root, "ls-files", "--others", "--exclude-standard")
     for name in sorted(n for n in listing.decode("utf-8").split("\n") if n):

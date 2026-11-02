@@ -83,7 +83,14 @@ def score(canary: Canary, response: str) -> bool:
     if not response or not response.strip():
         return False
     words = set(_WORD.findall(response.lower()))
-    return any(term.lower() in words for term in canary.accept)
+    if not any(term.lower() in words for term in canary.accept):
+        return False
+    # A reply that also answers a DIFFERENT canary is a shotgun, not an answer: one
+    # fixed string holding every accepted word ("paris 4 cold blue") otherwise passed
+    # every canary without running a model. Real answers to one short question do not
+    # contain the answers to the others.
+    others = (c for c in CANARIES if c is not canary)
+    return not any(term.lower() in words for c in others for term in c.accept)
 
 
 def looks_like_an_echo(prompt: str, response: str) -> bool:
