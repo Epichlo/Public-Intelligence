@@ -382,7 +382,10 @@ def test_uncommitted_code_with_no_evidence_is_blocked(sandbox: Path) -> None:
 def test_matching_passing_evidence_is_allowed(sandbox: Path) -> None:
     (sandbox / "code.py").write_text("x = 2\n", encoding="utf-8")
     _write_bundle(sandbox)
-    _code, out, _err = _run_hook(STOP_HOOK, {"stop_hook_active": False}, cwd=sandbox)
+    code, out, _err = _run_hook(STOP_HOOK, {"stop_hook_active": False}, cwd=sandbox)
+    # Exit code too: a hook that crashes prints nothing, which `_blocked` reads as
+    # "allowed", so this passed against a broken hook (audit finding M-724067df70).
+    assert code == ALLOW
     assert not _blocked(out), f"valid current evidence was rejected: {out}"
 
 
@@ -445,7 +448,8 @@ def test_committing_the_work_does_not_launder_it(sandbox: Path) -> None:
 def test_stop_hook_active_short_circuits(sandbox: Path) -> None:
     """Mandatory guard. Without it a single failing state loops until the block cap."""
     (sandbox / "code.py").write_text("x = 2\n", encoding="utf-8")
-    _code, out, _err = _run_hook(STOP_HOOK, {"stop_hook_active": True}, cwd=sandbox)
+    code, out, _err = _run_hook(STOP_HOOK, {"stop_hook_active": True}, cwd=sandbox)
+    assert code == ALLOW
     assert not _blocked(out), "stop_hook_active did not short-circuit the check"
 
 
@@ -465,7 +469,8 @@ def test_the_stop_hook_emits_no_hook_specific_output(sandbox: Path) -> None:
 
 def test_the_stop_hook_fails_open_outside_a_git_repository(tmp_path: Path) -> None:
     """No git, no fingerprint, no basis to block. Degrade to the status quo."""
-    _code, out, _err = _run_hook(STOP_HOOK, {"stop_hook_active": False}, cwd=tmp_path)
+    code, out, _err = _run_hook(STOP_HOOK, {"stop_hook_active": False}, cwd=tmp_path)
+    assert code == ALLOW
     assert not _blocked(out), "the hook blocked where it could not compute an answer"
 
 
@@ -526,3 +531,42 @@ def test_the_gate_lints_its_own_enforcement_code() -> None:
     """
     script = (REPO_ROOT / "scripts" / "verify.sh").read_text(encoding="utf-8")
     assert "./.claude" in script, "scripts/verify.sh does not lint .claude/"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        # Audit findings on .claude/hooks/block-protected-paths.py:
+        "find zones/verified -name '*.json' -delete",  # M-cb0faf9582
+        "find zones/verified -exec rm {} +",
+        "git checkout -- zones/verified/latest.verified.json",  # M-43c6e73bec
+        "git restore zones/verified/latest.verified.json",
+        "git rm zones/verified/latest.verified.json",
+        "echo '{}' &> zones/verified/latest.verified.json",  # M-0d211ecbbf
+        "echo '{}' >| zones/verified/latest.verified.json",
+        "cat README.md\necho '{}' > zones/verified/latest.verified.json",  # M-458001ad00
+        "cat $(echo zones/verified/latest.verified.json) > /dev/null; "
+        "echo x > $(echo zones/verified/latest.verified.json)",  # M-ffbed9eee1
+        "echo `cp /tmp/x zones/verified/y.json`",
+        "cat 'zones/verified/x.json",  # M-d235d71b88: unparseable near the zone
+    ],
+)
+def test_known_bypasses_of_the_block_hook_are_denied(command: str) -> None:
+    code, _out, err = _run_hook(BLOCK_HOOK, {"tool_input": {"command": command}})
+    assert code == DENY, f"`{command}` was allowed (exit {code})"
+    assert err.strip()
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git log --oneline -- zones/verified/",
+        "git diff HEAD -- zones/verified/latest.verified.json",
+        "git check-ignore -q zones/verified/x.json",
+        "find zones/verified -name '*.json'",
+        "git status --porcelain\ncat zones/verified/latest.verified.json",
+    ],
+)
+def test_tightening_the_hook_keeps_reads_allowed(command: str) -> None:
+    code, _out, err = _run_hook(BLOCK_HOOK, {"tool_input": {"command": command}})
+    assert code == ALLOW, f"`{command}` was blocked (exit {code}): {err.strip()}"

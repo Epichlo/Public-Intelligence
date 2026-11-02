@@ -9,15 +9,21 @@
     }
   },
   "permission": {
-    "read": "allow",
+    "read": {
+      "**": "allow",
+      ".env": "deny",
+      ".env.*": "deny",
+      "*.pem": "deny",
+      ".secrets/**": "deny"
+    },
     "edit": {
+      "**": "allow",
       ".env": "deny",
       ".env.*": "deny",
       "*.pem": "deny",
       ".secrets/**": "deny",
       "zones/verified/**": "deny",
-      ".claude/hooks/**": "deny",
-      "**": "allow"
+      ".claude/hooks/**": "deny"
     },
     "bash": "allow",
     "external_directory": "ask"

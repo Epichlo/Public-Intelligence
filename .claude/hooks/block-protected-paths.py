@@ -57,6 +57,26 @@ READ_ONLY = frozenset(
     ]
 )
 
+# Read-only only with these: `find -delete`/`-exec` and `git checkout`/`restore`/`rm`
+# modify files, so the verb alone was a hole in the whitelist.
+FIND_WRITES = frozenset(
+    ["-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls"]
+)
+GIT_READS = frozenset(
+    [
+        "status",
+        "log",
+        "diff",
+        "show",
+        "check-ignore",
+        "ls-files",
+        "rev-parse",
+        "cat-file",
+        "grep",
+        "blame",
+    ]
+)
+
 DENY = 2
 ALLOW = 0
 
@@ -82,12 +102,17 @@ def _writes_to_verified_zone(command: str) -> bool:
     if "zones/verified" not in normalised:
         return False
 
+    # Command substitution runs a second command this lexer cannot see into. Near the
+    # verified zone, that is not worth judging: deny.
+    if "$(" in normalised or "`" in normalised:
+        return True
+
     try:
         segments = _segments(normalised)
     except ValueError:
-        # Unbalanced quotes: no reliable parse, so no reliable judgement. The
-        # settings.json `deny` rule still covers Edit/Write unconditionally.
-        return False
+        # Unbalanced quotes: no reliable parse. Near the verified zone a guard that
+        # cannot read the command must not wave it through -- it used to.
+        return True
 
     for tokens in segments:
         if not any("zones/verified" in token for token in tokens):
@@ -95,10 +120,16 @@ def _writes_to_verified_zone(command: str) -> bool:
         # Where a redirect POINTS, not merely that one exists. `cat zones/verified/x
         # 2>/dev/null` sends stderr to /dev/null and writes nothing.
         for index, token in enumerate(tokens):
-            redirects = token in (">", ">>") and index + 1 < len(tokens)
-            if redirects and "zones/verified" in tokens[index + 1]:
+            # Every output-redirect spelling shlex emits: >, >>, &>, &>>, >|, >&, 2>...
+            redirects = ">" in token and set(token) <= set("0123456789&>|")
+            if redirects and index + 1 < len(tokens) and "zones/verified" in tokens[index + 1]:
                 return True
-        if tokens[0] not in READ_ONLY:
+        verb = tokens[0]
+        if verb not in READ_ONLY:
+            return True
+        if verb == "find" and any(t in FIND_WRITES for t in tokens):
+            return True
+        if verb == "git" and (len(tokens) < 2 or tokens[1] not in GIT_READS):
             return True
     return False
 
@@ -116,10 +147,13 @@ def _segments(command: str) -> list[list[str]]:
     """
     lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
+    # A newline separates commands exactly as `;` does. Treated as whitespace, it
+    # merged `cat README.md` and the write after it into one segment judged by `cat`.
+    lexer.whitespace = " \t\r"
 
     segments: list[list[str]] = [[]]
     for token in lexer:
-        if token in (";", "|", "||", "&&", "&"):
+        if token in (";", "|", "||", "&&", "&", "\n"):
             segments.append([])
         else:
             segments[-1].append(token)
