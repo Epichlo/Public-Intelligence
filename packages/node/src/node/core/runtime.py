@@ -1,6 +1,7 @@
 """Runtime isolation and workspace management module."""
 
 import asyncio
+import hashlib
 import logging
 import os
 import shutil
@@ -8,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import uuid
 from collections import deque
 from contextlib import suppress
 from datetime import UTC, datetime
@@ -90,6 +92,23 @@ class WorktreeManager:
         self._worktrees: dict[str, str] = {}
         self.log_buffer = sandbox_log_buffer
 
+    # Bound on one sandboxed command. A class attribute so it can be shortened in tests.
+    SANDBOX_TIMEOUT_SECONDS = 60.0
+
+    @staticmethod
+    def worktree_path_for(branch_name: str) -> str:
+        """The worktree directory for a branch: readable, and unique per branch name.
+
+        Sanitising alone mapped `feat/x` and `featx` -- and every all-symbol name --
+        to one path, so creating one branch's worktree deleted another's. The digest
+        of the FULL name keeps distinct branches apart.
+        """
+        safe_name = "".join(c for c in branch_name if c.isalnum() or c in "-_")
+        digest = hashlib.sha256(branch_name.encode("utf-8")).hexdigest()[:12]
+        return os.path.abspath(
+            os.path.join(tempfile.gettempdir(), f"node_worktree_{safe_name}_{digest}")
+        )
+
     async def create_worktree(self, branch_name: str) -> str:
         """Create a new git worktree checked out to the specified branch.
 
@@ -105,9 +124,7 @@ class WorktreeManager:
         Raises:
             RuntimeError: If any of the git shell execution commands fail.
         """
-        safe_name = "".join(c for c in branch_name if c.isalnum() or c in "-_")
-        temp_dir = tempfile.gettempdir()
-        worktree_path = os.path.abspath(os.path.join(temp_dir, f"node_worktree_{safe_name}"))
+        worktree_path = self.worktree_path_for(branch_name)
 
         # Cleanup existing directory path to prevent conflicts
         if os.path.exists(worktree_path):
@@ -187,9 +204,7 @@ class WorktreeManager:
         """
         worktree_path = self._worktrees.get(branch_name)
         if not worktree_path:
-            safe_name = "".join(c for c in branch_name if c.isalnum() or c in "-_")
-            temp_dir = tempfile.gettempdir()
-            worktree_path = os.path.abspath(os.path.join(temp_dir, f"node_worktree_{safe_name}"))
+            worktree_path = self.worktree_path_for(branch_name)
 
         logger.info("Cleaning worktree for branch %s at %s", branch_name, worktree_path)
 
@@ -259,10 +274,15 @@ class WorktreeManager:
         if not worktree_path:
             raise ValueError(f"No active worktree found for branch: {branch_name}")
 
+        # Named, so a timeout can stop THIS container: killing the local `docker run`
+        # CLI leaves the container itself running, and unnamed nothing can find it.
+        container = f"pi-sandbox-{uuid.uuid4().hex[:12]}"
         docker_cmd = [
             "docker",
             "run",
             "--rm",
+            "--name",
+            container,
             "-v",
             f"{worktree_path}:/workspace",
             "-w",
@@ -299,7 +319,9 @@ class WorktreeManager:
         )
 
         try:
-            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=60.0)
+            stdout, stderr = await asyncio.wait_for(
+                proc.communicate(), timeout=self.SANDBOX_TIMEOUT_SECONDS
+            )
             returncode = proc.returncode if proc.returncode is not None else 0
         except TimeoutError:
             logger.warning(
@@ -311,6 +333,16 @@ class WorktreeManager:
             except Exception as e:
                 logger.error("Failed to kill sandboxed process: %s", str(e))
             stdout, stderr = await proc.communicate()
+            # Stop and remove the container itself; --rm only fires when it exits.
+            remover = await asyncio.create_subprocess_exec(
+                "docker",
+                "rm",
+                "-f",
+                container,
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            await remover.wait()
             if stdout:
                 for line in stdout.decode("utf-8", errors="replace").splitlines():
                     if line.strip():

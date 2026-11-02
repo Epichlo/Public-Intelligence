@@ -3,6 +3,7 @@
 import asyncio
 import os
 import sys
+import uuid
 
 import pytest
 
@@ -138,15 +139,28 @@ async def test_execute_in_sandbox_integration() -> None:
         res_net = await manager.execute_in_sandbox(branch_name, cmd_net)
         assert res_net.returncode != 0
 
-        # 3. Verify that attempts to escape worktree path are blocked
-        cmd_escape = [
-            "python",
-            "-c",
-            "import os; print(os.path.abspath('/workspace/../..'))",
-        ]
-        res_escape = await manager.execute_in_sandbox(branch_name, cmd_escape)
-        assert res_escape.returncode == 0
-        assert res_escape.stdout.decode().strip() == "/"
+        # 3. The host directory beside the worktree must be invisible from inside.
+        # The previous check printed os.path.abspath('/workspace/../..') and expected
+        # "/" -- string arithmetic that holds in any process, sandboxed or not (audit
+        # findings M-c1046a8475, M-65ce9d2de5). This plants a real file next to the
+        # worktree, proves the host sees it at that relative path, and requires the
+        # container not to.
+        marker = f"escape_marker_{uuid.uuid4().hex}"
+        marker_path = os.path.join(os.path.dirname(path), marker)
+        with open(marker_path, "w", encoding="utf-8") as f:
+            f.write("outside the sandbox")
+        try:
+            assert os.path.exists(os.path.join(path, "..", marker)), "control: host sees it"
+            cmd_escape = [
+                "python",
+                "-c",
+                f"import os; print(os.path.exists('/workspace/../{marker}'))",
+            ]
+            res_escape = await manager.execute_in_sandbox(branch_name, cmd_escape)
+            assert res_escape.returncode == 0
+            assert res_escape.stdout.decode().strip() == "False"
+        finally:
+            os.remove(marker_path)
 
     finally:
         # Clean up worktree and branch
