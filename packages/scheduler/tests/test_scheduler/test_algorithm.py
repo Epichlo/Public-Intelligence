@@ -195,8 +195,25 @@ class TestSchedulerAlgorithm:
             vram_available_gb=40.0,
         )
         await registry.update_heartbeat(hb)
+
+        # One node always wins, so on its own this checked nothing about the weights
+        # (audit finding M-5c5c2b77a1). Node 2 scores 0.6 under the documented weights
+        # -- queue 0, gpu 100%, cpu 100%, no free VRAM: 0 + 0.3 + 0.1 + 0.2 -- and so
+        # must beat node 1's 0.68. Any other weighting of queue length flips it.
+        node2 = _make_node("node-2", gpu, ["llama-3"])
+        await registry.register(node2)
+        await registry.update_heartbeat(
+            _make_heartbeat(
+                "node-2",
+                now,
+                queue_length=0,
+                gpu_utilization=100.0,
+                cpu_utilization=100.0,
+                vram_available_gb=0.0,
+            )
+        )
         selected = await scheduler.select_node("llama-3")
-        assert selected.node_id == "node-1"
+        assert selected.node_id == "node-2"
 
     async def test_scheduling_dampener_increment_and_decay(
         self, registry: NodeRegistry, scheduler: Scheduler, gpu: GPUInfo, now: datetime

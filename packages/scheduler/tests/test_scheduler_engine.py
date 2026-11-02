@@ -238,6 +238,9 @@ async def test_pipeline_assignments_use_pressure_not_telemetry(
         }
     )
 
+    # Without this, an empty `stages` ran the loop zero times and the test passed
+    # having checked nothing (audit finding M-dab3f9428f).
+    assert stages, "schedule_pipeline returned no stages"
     staged_ids = {s.node_id for s in stages}
     for node_id in staged_ids:
         assert "queue_depth" not in registry._telemetry.get(node_id, {})

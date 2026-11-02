@@ -258,7 +258,9 @@ def test_openai_streaming_node_error_propagation(
     body_text = response.text
     assert "Stream Error" in body_text or "Connection refused" in body_text
     assert '"finish_reason":"error"' in body_text
-    assert "data: [DONE]" in body_text
+    # A failed stream must not end with [DONE], or it reads as a complete answer
+    # (roadmap N1; test_graceful_degradation). This used to assert the opposite.
+    assert "data: [DONE]" not in body_text
 
 
 # -----------------------------------------------------------------------------

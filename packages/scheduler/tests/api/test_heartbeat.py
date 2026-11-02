@@ -56,6 +56,16 @@ class TestHeartbeatAPI:
         assert node_response.status_code == 200
         assert node_response.json()["node_id"] == "node-1"
 
+        # And that the heartbeat was APPLIED, not merely acknowledged: a handler that
+        # returned {"status": "ok"} and stored nothing passed every check above
+        # (audit finding M-92faa2b0f3).
+        registry = client._transport.app.state.registry  # type: ignore[attr-defined]
+        stored = await registry.get_heartbeat("node-1")
+        assert stored is not None
+        assert stored.queue_length == 3
+        assert stored.gpu_utilization == 45.0
+        assert stored.vram_available_gb == 48.0
+
     async def test_heartbeat_unknown_node_returns_404(self, client: AsyncClient):
         hb_payload = _heartbeat_payload("unknown-node")
         response = await client.post("/heartbeat", json=hb_payload)

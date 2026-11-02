@@ -397,7 +397,8 @@ async def create_chat_completion(
                 ],
             )
             yield f"data: {err_chunk.model_dump_json()}\n\n"
-            yield "data: [DONE]\n\n"
+            # No [DONE]: a stream that ends the way a complete one does is
+            # indistinguishable from a complete answer (roadmap N1).
             return
         except Exception as e:
             logger.error("openai_stream_error", error=str(e))
@@ -416,7 +417,8 @@ async def create_chat_completion(
                 ],
             )
             yield f"data: {err_chunk.model_dump_json()}\n\n"
-            yield "data: [DONE]\n\n"
+            # No [DONE]: a stream that ends the way a complete one does is
+            # indistinguishable from a complete answer (roadmap N1).
             return
         finally:
             # However this generator ends -- clean finish, node error, or the requester

@@ -181,6 +181,9 @@ def test_a_node_dying_mid_stream_is_reported_inside_the_stream(
     assert response.status_code == 200, "headers were already sent; the status cannot change"
     assert "Paris" in body, "tokens produced before the failure are still the caller's"
     assert "error" in body.lower(), f"the failure is not visible in the stream: {body!r}"
+    # The docstring's promise, which nothing checked: a failed stream must not end
+    # the way a complete one does (audit finding M-2f80413bae).
+    assert "[DONE]" not in body, f"a failed stream ended like a complete one: {body!r}"
 
 
 def test_a_partial_stream_is_still_metered(
