@@ -70,6 +70,11 @@ class SandboxLogBuffer:
 sandbox_log_buffer = SandboxLogBuffer()
 
 
+# The scratch mount point INSIDE the sandbox container, a fresh tmpfs per run. It is
+# not a host temp path, which is what bandit's hardcoded-tmp check is about.
+_CONTAINER_TMP = "/tmp"  # nosec B108
+
+
 class WorktreeManager:
     """Manages isolated git worktrees for secure runtime workspace isolation."""
 
@@ -328,7 +333,7 @@ class WorktreeManager:
             "256",
             "--read-only",
             "--tmpfs",
-            "/tmp",
+            _CONTAINER_TMP,
         ]
 
         # Use non-root user matching host user's UID and GID where possible.
