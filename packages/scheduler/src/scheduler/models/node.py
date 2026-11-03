@@ -4,6 +4,7 @@ import ipaddress
 import re
 from enum import StrEnum
 
+from pi_shared.mesh_protocol import NODE_ID_PATTERN
 from pydantic import BaseModel, Field, field_validator
 
 # Upper bounds on self-reported hardware: far above any real host, far below what
@@ -53,7 +54,10 @@ class Node(BaseModel):
     or networking.
     """
 
-    node_id: str = Field(description="Unique identifier for the node")
+    node_id: str = Field(
+        pattern=NODE_ID_PATTERN,
+        description="Unique identifier for the node; a plain name, since it is spliced into Zenoh key expressions",
+    )
     hostname: str = Field(description="Node hostname")
     ip_address: str = Field(description="Node IP address")
     region: str = Field(description="Geographic region of the node")

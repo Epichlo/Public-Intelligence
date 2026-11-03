@@ -50,6 +50,7 @@ from __future__ import annotations
 __all__ = [
     "INFER_KEY_TEMPLATE",
     "MAX_CLOCK_SKEW_SECONDS",
+    "NODE_ID_PATTERN",
     "NONCE_CACHE_SIZE",
     "PROTOCOL_VERSION",
     "MeshInferenceRequest",
@@ -69,6 +70,7 @@ __all__ = [
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import threading
 import time
@@ -114,8 +116,18 @@ class MeshInferenceRequest:
     stream: bool
 
 
+# A node id is spliced into Zenoh key expressions, where '*', '**' and '/' are
+# wildcards and separators: an id of "*" put a wildcard into another node's topic
+# (audit finding M-5ac473d974). One definition, used by the Scheduler's models too.
+NODE_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+_NODE_ID = re.compile(NODE_ID_PATTERN)
+
+
 def infer_key_expr(node_id: str) -> str:
     """Return the Zenoh key expression a given node serves inference on."""
+    if not _NODE_ID.match(node_id):
+        msg = f"node id {node_id!r} is not a plain name; refusing to build a key expression"
+        raise ValueError(msg)
     return INFER_KEY_TEMPLATE.format(node_id=node_id)
 
 

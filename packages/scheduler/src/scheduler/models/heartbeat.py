@@ -2,6 +2,7 @@
 
 from datetime import datetime
 
+from pi_shared.mesh_protocol import NODE_ID_PATTERN
 from pydantic import BaseModel, Field
 
 from scheduler.models.node import MAX_RAM_GB, MAX_VRAM_GB, NodeStatus
@@ -14,7 +15,9 @@ class Heartbeat(BaseModel):
     resource utilization metrics.
     """
 
-    node_id: str = Field(description="Unique identifier of the sending node")
+    node_id: str = Field(
+        pattern=NODE_ID_PATTERN, description="Unique identifier of the sending node"
+    )
     timestamp: datetime = Field(description="Timestamp of the heartbeat")
     status: NodeStatus = Field(description="Current status of the node")
     queue_length: int = Field(ge=0, description="Current length of the request queue")
