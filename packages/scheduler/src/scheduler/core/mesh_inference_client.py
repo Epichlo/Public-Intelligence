@@ -22,6 +22,7 @@ detectable immediately instead of only via the timeout: the iterator simply ends
 from __future__ import annotations
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
 import structlog
@@ -42,6 +43,14 @@ _END = object()
 # Drain tasks are held here for their lifetime. Without a strong reference the loop may
 # garbage-collect a pending task mid-query, which would silently truncate replies.
 _drain_tasks: set[asyncio.Task[None]] = set()
+
+
+# Mesh drains block a thread for as long as a stream is open, so they get their own
+# pool. Sized for concurrent streams rather than CPU count: these threads wait on the
+# network, they do not compute. Beyond this many, a new query waits for a free
+# worker, misses its first-reply deadline, and falls back to HTTP -- which still has
+# the default pool to itself.
+_DRAIN_EXECUTOR = ThreadPoolExecutor(max_workers=64, thread_name_prefix="mesh-drain")
 
 
 class MeshUnavailableError(Exception):
@@ -387,7 +396,14 @@ class MeshInferenceClient:
 
         # The caller waits on the queue, never on this task, so it needs an owner for its
         # whole life -- see `_drain_tasks`.
-        task = asyncio.ensure_future(asyncio.to_thread(drain))
+        # A dedicated pool, NOT asyncio's default executor. A drain parks its worker
+        # for the whole life of a stream, and the default pool also runs getaddrinfo:
+        # enough open streams stalled DNS for every HTTP dispatch, including the HTTP
+        # fallback a failing mesh depends on (audit finding M-ac2102ed05).
+        async def _drain_in_pool() -> None:
+            await loop.run_in_executor(_DRAIN_EXECUTOR, drain)
+
+        task = asyncio.ensure_future(_drain_in_pool())
         _drain_tasks.add(task)
         task.add_done_callback(_drain_tasks.discard)
         return _QueryBridge(queue, task, replies)

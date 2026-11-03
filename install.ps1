@@ -317,6 +317,23 @@ Write-Host "Launching Host Node Daemon in persistent background..." -ForegroundC
 $NodePort = 8080
 $DaemonLog = Join-Path $NodeDir "node.log"
 $DaemonErrLog = Join-Path $NodeDir "node.err.log"
+
+# Refuse to launch onto a port something already holds. The health probe below cannot
+# tell a new daemon from a STALE one on the same port: the new process fails to bind
+# and exits, but a probe landing first gets the old daemon's 200 and reports success
+# while traffic keeps hitting the old node. Matching PIDs afterwards is unreliable --
+# a venv's python.exe is a launcher that spawns the real interpreter -- so check first.
+$PortHolder = Get-NetTCPConnection -LocalPort $NodePort -State Listen -ErrorAction SilentlyContinue |
+    Select-Object -First 1
+if ($PortHolder) {
+    $HolderPid = $PortHolder.OwningProcess
+    $HolderName = (Get-Process -Id $HolderPid -ErrorAction SilentlyContinue).ProcessName
+    Write-Host "[ERROR] Port $NodePort is already in use by PID $HolderPid ($HolderName)." -ForegroundColor Red
+    Write-Host "        Likely a node from an earlier install. Stop it, then re-run:" -ForegroundColor Red
+    Write-Host "          Stop-Process -Id $HolderPid" -ForegroundColor Red
+    exit 1
+}
+
 $Daemon = Start-Process -FilePath $VenvPython `
     -ArgumentList "-m node.main --host 0.0.0.0 --port $NodePort" `
     -WorkingDirectory $NodeDir -WindowStyle Hidden -PassThru `

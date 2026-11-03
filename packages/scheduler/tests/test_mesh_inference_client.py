@@ -555,3 +555,40 @@ async def test_node_error_after_the_first_reply_releases_the_worker_too() -> Non
 
     assert session.closed.wait(timeout=1.0), "error path did not close the underlying query"
     await _await_drain_tasks_settled(known_before)
+
+
+@pytest.mark.asyncio
+async def test_open_mesh_streams_do_not_starve_the_default_executor() -> None:
+    """Long-lived mesh drains must not occupy the loop's shared thread pool.
+
+    Each query parked a worker in asyncio's DEFAULT executor for its whole life, and
+    that pool also runs getaddrinfo -- so enough open streams stalled DNS for every
+    HTTP dispatch, including the HTTP fallback a failing mesh relies on (audit
+    finding M-ac2102ed05). With a two-worker default pool and two open streams, a DNS
+    lookup must still complete.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    loop = asyncio.get_running_loop()
+    small = ThreadPoolExecutor(max_workers=2)
+    loop.set_default_executor(small)
+    sessions = [ClosableBlockingSession(), ClosableBlockingSession()]
+    known_before = set(_drain_tasks)
+    tasks = [
+        asyncio.create_task(
+            _client(s, first_reply_timeout=5.0).open_stream(
+                node_id=NODE_ID, token=TOKEN, model="llama3", prompt="p"
+            )
+        )
+        for s in sessions
+    ]
+    await asyncio.sleep(0.2)  # both drains are now parked
+    try:
+        await asyncio.wait_for(loop.getaddrinfo("localhost", 80), timeout=2.0)
+    finally:
+        for t in tasks:
+            t.cancel()
+        for s in sessions:
+            s._close_requested.set()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        await _await_drain_tasks_settled(known_before)

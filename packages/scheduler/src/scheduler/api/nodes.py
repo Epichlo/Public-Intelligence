@@ -121,6 +121,10 @@ async def register_node(
     # refunds the use, so a 409 retry loop still does not spend the invite.
     invites = getattr(request.app.state, "invites", None)
     reserved = None
+    if invites is not None:
+        # Invites can be minted or revoked by scripts/mint_invite.py while this
+        # process runs; `enforcing` must reflect the database, not startup state.
+        await invites.refresh()
     if invites is not None and invites.enforcing:
         reserved = await invites.reserve(x_invite_code, node.node_id)
         if reserved is None:

@@ -112,6 +112,23 @@ class InviteRegistry:
             self._invites[invite.code_hash] = invite
         logger.info("invite_registry_loaded: invites=%d", len(self._invites))
 
+    async def refresh(self) -> None:
+        """Re-read every invite from the store.
+
+        scripts/mint_invite.py issues and revokes through its OWN registry over the
+        same database. Without re-reading, a running Scheduler kept admitting a revoked
+        code, wrote that stale unrevoked record back on the next admission -- undoing
+        the revocation -- and never saw a first code turn enforcement on (audit
+        finding M-3e509db54e).
+        """
+        async with self._lock:
+            await self._reload_locked()
+
+    async def _reload_locked(self) -> None:
+        if self._store is None:
+            return
+        self._invites = {i.code_hash: i for i in await self._store.load_invites()}
+
     @property
     def enforcing(self) -> bool:
         """True once the operator has issued ANY code, spent and revoked included.
@@ -190,6 +207,9 @@ class InviteRegistry:
         refunds against -- pass it through, do not re-verify.
         """
         async with self._lock:
+            # Fresh state inside the critical section: checking or saving back a stale
+            # copy is how a revocation made by the script was both ignored and undone.
+            await self._reload_locked()
             invite = self.verify(code)
             if invite is None:
                 return None
