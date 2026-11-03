@@ -3,7 +3,15 @@
 ## State
 
 **Audit phases 0, 1 and adjudication are complete (2026-10-31). Phase 2 — fixing —
-has not started.**
+is under way (spec: `specs/audit-phase2-fixes.md`).**
+
+Phase 2 progress, 2026-11-03: of the 69 open HIGH findings in shipped non-document
+files, 68 have an outcome in `fixes.jsonl` -- 58 fixed (each with a test seen
+failing first), 5 not reproduced, 5 won't fix (with reasons; mostly the unbuilt
+split-inference path). One is open and needs a human: M-c6791e8e03 is in
+`packages/scheduler/.env.example`, which agent sessions are not permitted to read.
+Two further HIGH rows in shipped code are `disputed`. Next: those two, then the 744
+open MEDIUM findings in shipped code.
 
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs

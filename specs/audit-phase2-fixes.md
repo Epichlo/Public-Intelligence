@@ -34,9 +34,11 @@ finding is fixed on its word alone.
 ## Done looks like (for the high-severity tranche)
 
 - [ ] Every one of the 69 open high findings in shipped non-document files has a
-      `fixes.jsonl` outcome; `build_ledger.py` reports them applied.
-- [ ] Every `fixed` outcome names a test that was seen failing before the change.
-- [ ] Every `not_reproduced` names the command or test that shows correct behaviour.
+      `fixes.jsonl` outcome; `build_ledger.py` reports them applied. *(68 of 69;
+      M-c6791e8e03 is in `.env.example`, which agents may not read -- needs a human.)*
+- [x] Every `fixed` outcome names a test that was seen failing before the change
+      (for strengthened tests: failing under a deliberate breakage of the behaviour).
+- [x] Every `not_reproduced` names the command or test that shows correct behaviour.
 - [ ] `./scripts/verify.sh` passes on the final commit.
 
 ## Out of scope
