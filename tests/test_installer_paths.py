@@ -119,7 +119,12 @@ def test_the_windows_installer_does_not_fetch_the_archived_repo() -> None:
     of why the code looks the way it does. Fetching it is the defect.
     """
     text = (REPO_ROOT / "install.ps1").read_text(encoding="utf-8")
-    fetches = re.findall(r"github\.com/Epichlo/([A-Za-z0-9._-]+)", text)
+    # Normalised: the capture includes ".git", so `.../Node-PublicIntelligence.git`
+    # was captured as "Node-PublicIntelligence.git" and slipped past the exact-name
+    # check below (audit finding M-5b7ec7af58).
+    fetches = [
+        m.removesuffix(".git") for m in re.findall(r"github\.com/Epichlo/([A-Za-z0-9._-]+)", text)
+    ]
 
     assert "Node-PublicIntelligence" not in fetches, (
         f"install.ps1 still fetches the archived pre-monorepo repo: {fetches}"

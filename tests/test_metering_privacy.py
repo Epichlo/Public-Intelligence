@@ -18,6 +18,7 @@ reintroduces the exposure and no test here can see it.
 from __future__ import annotations
 
 import inspect
+import typing
 
 import pytest
 from pydantic import ValidationError
@@ -52,6 +53,12 @@ def test_the_record_has_no_field_that_could_carry_request_content() -> None:
     )
 
 
+def _mentions_str(annotation: object) -> bool:
+    if annotation is str:
+        return True
+    return any(_mentions_str(arg) for arg in typing.get_args(annotation))
+
+
 def test_no_field_is_an_unconstrained_string_beyond_the_known_identifiers() -> None:
     """A field named `note` would pass the list above and defeat the guarantee.
 
@@ -60,10 +67,11 @@ def test_no_field_is_an_unconstrained_string_beyond_the_known_identifiers() -> N
     deliberate edit to this list, with a reviewer looking at it.
     """
     allowed_string_fields = {"request_id", "tenant_id", "node_id", "model"}
+    # `is str` missed `str | None`, `Optional[str]`, `Annotated[str, ...]` and
+    # `list[str]` -- each as much free text as a bare `str` (audit finding
+    # M-edf08c5cc7). Any `str` anywhere in the annotation counts.
     string_fields = {
-        name
-        for name, field in UsageRecord.model_fields.items()
-        if field.annotation is str  # bool/int/float are not free text
+        name for name, field in UsageRecord.model_fields.items() if _mentions_str(field.annotation)
     }
     unexpected = sorted(string_fields - allowed_string_fields)
     assert not unexpected, (

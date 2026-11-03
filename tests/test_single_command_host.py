@@ -91,13 +91,29 @@ def test_start_flag_launches_the_daemon() -> None:
 def test_start_is_opt_in_so_a_plain_install_does_not_spawn_a_daemon() -> None:
     """Backwards compatibility and the D-3 lesson: no surprise daemon, no daemon on a
     failed install. The launch must be guarded by the flag being set."""
-    text = _read(INSTALL)
-    # There must be a conditional on the start variable around the launch, not an
-    # unconditional call.
-    assert re.search(r"START_NODE.*==.*true|\$START_NODE|START_NODE\b", text), (
-        "install.sh launches unconditionally rather than behind a --start guard; a "
-        "plain `./install.sh` would spawn a daemon it never used to"
-    )
+    # The old check was a regex ending in `START_NODE\b`, which any mention of the
+    # variable satisfies -- an unconditional launch next to `START_NODE=false` passed
+    # (audit finding M-96dd30ee6b). This finds every line that RUNS the launcher (not
+    # one that echoes it) and requires its enclosing if/elif to test START_NODE.
+    lines = _read(INSTALL).splitlines()
+    launches = [i for i, ln in enumerate(lines) if re.match(r'\s*"\$LAUNCHER"\s+start\b', ln)]
+    assert launches, "install.sh never runs the launcher; --start would do nothing"
+    for i in launches:
+        indent = len(lines[i]) - len(lines[i].lstrip())
+        opener = next(
+            (
+                lines[j]
+                for j in range(i - 1, -1, -1)
+                if lines[j].strip()
+                and len(lines[j]) - len(lines[j].lstrip()) < indent
+                and re.match(r"\s*(if|elif)\b", lines[j])
+            ),
+            "",
+        )
+        assert "START_NODE" in opener, (
+            f"install.sh line {i + 1} launches the daemon outside a --start guard; a "
+            "plain `./install.sh` would spawn a daemon it never used to"
+        )
 
 
 def test_the_launcher_start_command_still_exists() -> None:

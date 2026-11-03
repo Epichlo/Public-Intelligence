@@ -152,13 +152,19 @@ def test_windows_installs_shared_before_node() -> None:
         "cannot resolve public-intelligence-shared (ROADMAP C8)"
     )
 
-    shared_at = max(text.find("$SharedDir"), text.find("packages/shared"), text.find("shared"))
-    node_install = text.find("$NodeDir[dev]")
-    if node_install != -1:
-        assert shared_at < node_install, (
-            "install.ps1 installs packages/node before packages/shared; pip cannot "
-            "resolve the local dependency in that order"
-        )
+    # Compare the INSTALL COMMANDS, not first mentions. The old version compared the
+    # node install against the max of the FIRST appearance of "$SharedDir",
+    # "packages/shared" or even a bare "shared" in a comment -- i.e. where $SharedDir
+    # is assigned, not where it is installed. Swapping the two pip lines left that
+    # comparison unchanged and the test green (M-e2eb36083f).
+    installs = [ln for ln in text.splitlines() if re.match(r"\s*&\s*\$VenvPip\s+install\b", ln)]
+    shared = [i for i, ln in enumerate(installs) if "$SharedDir" in ln]
+    node = [i for i, ln in enumerate(installs) if "$NodeDir" in ln]
+    assert shared and node, f"could not find both pip install commands: {installs}"
+    assert shared[0] < node[0], (
+        "install.ps1 installs packages/node before packages/shared; pip cannot "
+        "resolve the local dependency in that order"
+    )
 
 
 # ---------------------------------------------------------------------------

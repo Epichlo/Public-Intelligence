@@ -87,7 +87,10 @@ def test_every_annotation_resolves_on_any_interpreter(package_name: str) -> None
         module = importlib.import_module(module_name)
 
         for attr_name, obj in vars(module).items():
-            if attr_name.startswith("_"):
+            # Private names are NOT skipped: the regression this file exists for was
+            # in the private helper `openai._meter`, which the old `startswith("_")`
+            # skip excluded (audit finding M-a2378a2308). Dunders are module plumbing.
+            if attr_name.startswith("__"):
                 continue
             # Only things defined HERE. A re-exported symbol is checked in the
             # module that owns it, and checking it twice would report one defect

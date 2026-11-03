@@ -42,18 +42,18 @@ def accepted_env_names(settings_cls: type[BaseSettings]) -> set[str]:
     names: set[str] = set()
 
     for field_name, field in settings_cls.model_fields.items():
-        # The prefixed form is what pydantic-settings resolves for a plain field.
-        names.add(f"{prefix}{field_name}".upper())
-
-        # The BARE field name is readable only when there is no prefix. With one,
-        # adding it here is what made this helper bless `NODE_ID`.
-        if not prefix:
-            names.add(field_name.upper())
-
         # An explicit validation_alias REPLACES the prefixed form rather than adding
-        # to it, so every choice is live and must be accepted.
+        # to it -- measured in tests/test_env_binding_helper.py -- so the prefixed and
+        # bare names are only accepted for a field WITHOUT one. Adding the prefixed
+        # name first, as this did, blessed a name nothing reads (M-c8b3c62349).
         alias = field.validation_alias
         if alias is None:
+            # The prefixed form is what pydantic-settings resolves for a plain field.
+            names.add(f"{prefix}{field_name}".upper())
+            # The BARE field name is readable only when there is no prefix. With one,
+            # adding it here is what made this helper bless `NODE_ID`.
+            if not prefix:
+                names.add(field_name.upper())
             continue
         if isinstance(alias, str):
             names.add(alias.upper())
