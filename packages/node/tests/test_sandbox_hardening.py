@@ -64,6 +64,19 @@ async def test_the_container_is_locked_down(calls: list[tuple[str, ...]]) -> Non
 
 
 @pytest.mark.anyio
+async def test_the_read_only_root_has_a_scratch_tmp(calls: list[tuple[str, ...]]) -> None:
+    """--read-only alone leaves tools that write /tmp failing inside the sandbox."""
+    manager = WorktreeManager(repo_path=".")
+    manager._worktrees["b"] = "/tmp/wt-b"
+    await manager.execute_in_sandbox("b", ["true"], image="alpine")
+
+    run = next(c for c in calls if c[:2] == ("docker", "run"))
+    flag = run.index("--tmpfs")
+    assert run[flag + 1] == "/tmp"
+    assert run.index("alpine") > flag
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize("image", ["--privileged", "-v/:/host", ""])
 async def test_an_image_that_is_an_option_is_refused(
     calls: list[tuple[str, ...]], image: str

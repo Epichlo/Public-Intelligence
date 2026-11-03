@@ -317,6 +317,8 @@ configure_environment() {
     if [[ -z "$HOSTNAME_RAW" ]]; then
         HOSTNAME_RAW="host"
     fi
+    # The Scheduler refuses an id over 128 characters; "node-host-" is 10 of them.
+    HOSTNAME_RAW="${HOSTNAME_RAW:0:118}"
 
     local NODE_ID_VAL="node-host-${HOSTNAME_RAW}"
 

@@ -43,6 +43,24 @@ configuration to turn it off**. That is a known gap, not a feature — if you se
 other people's prompts, their outputs accumulate on your machine until you delete
 them.
 
+**Your node id must be a plain name.** It is spliced into Zenoh key expressions,
+where `*`, `**` and `/` are wildcards and separators, so the Scheduler accepts only
+`NODE_ID_PATTERN` in `pi_shared.mesh_protocol`: 1 to 128 characters, starting
+with a letter or digit, then letters, digits, `.`, `_` or `-`. No spaces, no
+slashes, no trailing newline.
+
+- **Registration refuses a bad id.** The Scheduler returns a validation error and
+  the node never joins the registry. Fix `NODE_ID` in `packages/node/.env`.
+- **A stored record with a bad id is dropped on reload.** Nodes registered before
+  this rule existed may have one in the Scheduler's SQLite store. On restart
+  `SQLiteStore.load_nodes` skips that row and logs
+  `persistence_skipped_unreadable_node` at ERROR. The node is not in the registry
+  until it re-registers, and it can only do that under a valid id.
+- **`install.sh` generates `node-host-<hostname>`.** It keeps only the hostname's
+  letters and digits, lowercases them, and cuts them to 118 characters so the id
+  fits in 128. Two hosts whose cleaned hostnames share the same first 118
+  characters get the same id. Set `NODE_ID` by hand if that applies to you.
+
 ## If you run the **coordinator** (Scheduler)
 
 **You are a trusted party, and a single point of failure.** All matchmaking, the

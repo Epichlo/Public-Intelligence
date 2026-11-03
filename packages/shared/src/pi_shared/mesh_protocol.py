@@ -119,13 +119,15 @@ class MeshInferenceRequest:
 # A node id is spliced into Zenoh key expressions, where '*', '**' and '/' are
 # wildcards and separators: an id of "*" put a wildcard into another node's topic
 # (audit finding M-5ac473d974). One definition, used by the Scheduler's models too.
+# Always apply it with `fullmatch`: under `re.match`, `$` also matches before a final
+# newline, so "node\n" passed. Pydantic's Rust regex has no such quirk.
 NODE_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
 _NODE_ID = re.compile(NODE_ID_PATTERN)
 
 
 def infer_key_expr(node_id: str) -> str:
     """Return the Zenoh key expression a given node serves inference on."""
-    if not _NODE_ID.match(node_id):
+    if not _NODE_ID.fullmatch(node_id):
         msg = f"node id {node_id!r} is not a plain name; refusing to build a key expression"
         raise ValueError(msg)
     return INFER_KEY_TEMPLATE.format(node_id=node_id)

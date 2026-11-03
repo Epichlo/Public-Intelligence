@@ -15,7 +15,7 @@ from pydantic import ValidationError
 from scheduler.models.heartbeat import Heartbeat
 from tests.factories import make_node
 
-BAD = ["*", "**", "a/b", "node-1/*", "$*", "a b", "", "x" * 129, "-leading"]
+BAD = ["*", "**", "a/b", "node-1/*", "$*", "a b", "", "x" * 129, "-leading", "node\n"]
 GOOD = ["node-1", "Node-A", "client_local", "gpu.host.lan", "n1"]
 
 

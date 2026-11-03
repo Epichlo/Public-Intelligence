@@ -56,6 +56,18 @@ def test_oversized_or_nonsense_chat_requests_are_refused(overrides: dict[str, ob
         ChatCompletionRequest.model_validate(chat(**overrides))
 
 
+def test_the_combined_message_content_is_bounded() -> None:
+    """Each message under the per-message limit, the total over it.
+
+    The messages are joined into one prompt, so a per-message bound alone lets a
+    request through at MAX_MESSAGES times the prompt limit.
+    """
+    half = "x" * (MAX_PROMPT_CHARS // 2 + 1)
+    messages = [{"role": "user", "content": half}, {"role": "user", "content": half}]
+    with pytest.raises(ValidationError, match="combined message content"):
+        ChatCompletionRequest.model_validate(chat(messages=messages))
+
+
 def test_the_proxy_infer_prompt_and_model_are_bounded() -> None:
     with pytest.raises(ValidationError):
         InferenceRequest(model="llama3", prompt=HUGE)

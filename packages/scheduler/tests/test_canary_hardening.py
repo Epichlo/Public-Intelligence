@@ -86,3 +86,40 @@ def test_the_deployed_app_always_wires_a_canary_verifier() -> None:
     app = create_app()
     assert isinstance(app.state.canary, CanaryVerifier)
     assert app.state.scheduling_engine.strategy.canary is app.state.canary
+
+
+async def test_a_departed_node_s_model_cursor_is_pruned(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The per-node model cursor must not grow with every node that ever registered."""
+    registry = NodeRegistry()
+    for node_id in ("stays", "leaves"):
+        await registry.local_register(
+            Node(
+                node_id=node_id,
+                hostname=f"{node_id}.local",
+                ip_address="10.0.0.1",
+                region="us-east",
+                gpu=GPUInfo(name="RTX 4090", vram_total_gb=24.0, vram_available_gb=20.0),
+                cpu_cores=8,
+                ram_total_gb=32.0,
+                available_models=["llama3"],
+            )
+        )
+
+    async def fake_infer(**kwargs: Any) -> dict[str, str]:
+        return {"model": kwargs["model"], "response": "Paris"}
+
+    monkeypatch.setattr("scheduler.core.canary.infer_once", fake_infer)
+    prober = CanaryProber(
+        registry,
+        CanaryVerifier(),
+        settings=Settings(network_auth_token="t"),
+        mesh_client=None,
+        interval=3600.0,
+    )
+    await prober.check_one_node()
+    await prober.check_one_node()
+    assert set(prober._model_cursor) == {"stays", "leaves"}
+
+    await registry.unregister("leaves")
+    await prober.check_one_node()
+    assert set(prober._model_cursor) == {"stays"}

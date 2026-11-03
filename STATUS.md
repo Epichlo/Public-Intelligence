@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-03 15:08 UTC
+**Generated:** 2026-11-03 15:30 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 554 | 0 | 0 | 15.42s |
-| Node | PASS | 306 | 0 | 0 | 4.90s |
-| Root E2E | PASS | 376 | 0 | 0 | 46.24s |
-| **Total** | **PASSING** | **1236** | **0** | **0** | |
+| Scheduler | PASS | 557 | 0 | 0 | 16.01s |
+| Node | PASS | 307 | 0 | 0 | 4.93s |
+| Root E2E | PASS | 380 | 0 | 0 | 46.74s |
+| **Total** | **PASSING** | **1244** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,21 +26,30 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `6c35d6a` fix(node): name the sandbox's in-container /tmp so bandit B108 is scoped to it
-- **Author / date:** Atharv Deshpande — 2026-11-03 20:34:56 +0530
+- **Last commit:** `1237de5` docs(remediation): record medium-tranche progress and regenerate STATUS
+- **Author / date:** Atharv Deshpande — 2026-11-03 20:40:57 +0530
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 388
+- **Total commits:** 389
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** 1 uncommitted change(s)
+- **Working tree:** 10 uncommitted change(s)
 
 ```
-  M .remediation/NEXT.md
+  M  .remediation/NEXT.md
+  M  docs/OPERATING.md
+  M  install.sh
+  M  packages/node/tests/test_sandbox_hardening.py
+  M  packages/scheduler/src/scheduler/core/canary.py
+  M  packages/scheduler/tests/test_canary_hardening.py
+  M  packages/scheduler/tests/test_node_id_is_a_safe_name.py
+  M  packages/scheduler/tests/test_request_bounds.py
+  M  packages/shared/src/pi_shared/mesh_protocol.py
+  A  tests/test_installer_node_id.py
 ```
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (6c35d6ab). The most recent run covers a40d99f2, which is 91 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (1237de59). The most recent run covers a40d99f2, which is 92 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts

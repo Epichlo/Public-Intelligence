@@ -317,6 +317,12 @@ class CanaryProber:
         touches the verifier.
         """
         nodes = await self._registry.list()
+        # Drop cursors for nodes that have left, so the dict is bounded by the fleet.
+        # Only the cursor: the verifier's quarantine state must survive a node
+        # leaving, or leaving and re-registering would be a way out of quarantine.
+        live = {n.node_id for n in nodes}
+        for gone in self._model_cursor.keys() - live:
+            del self._model_cursor[gone]
         if not nodes:
             return False
 

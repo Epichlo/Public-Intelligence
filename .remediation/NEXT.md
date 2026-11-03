@@ -12,7 +12,9 @@ split-inference path). One is open and needs a human: M-c6791e8e03 is in
 `packages/scheduler/.env.example`, which agent sessions are not permitted to read.
 
 Medium tranche, security first (2026-11-03, later session): `fixes.jsonl` now holds
-119 outcomes. Batches done, one commit each, gated: node-id key-expression injection;
+119 outcomes, 29 of them new in 22fbaeb..1237de5 (16 fixed, 11 wont_fix, 2
+not_reproduced; counted with `git diff 22fbaeb..1237de5 -- .remediation/fixes.jsonl`,
+correcting a session report that said 36 / 21 / 13). Batches done, one commit each, gated: node-id key-expression injection;
 request size bounds; SQLite file mode (node tokens stay recoverable -- the Scheduler
 presents them -- `wont_fix`); JWT `iss`/`aud` (tokens minted before this must be
 re-issued, see docs/OPERATING.md); canary release-on-one-pass and first-model-only
