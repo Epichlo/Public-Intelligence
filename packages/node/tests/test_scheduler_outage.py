@@ -454,3 +454,37 @@ def test_local_api_still_serves_while_unregistered() -> None:
     assert health.json()["status"] == "healthy"
     assert models.status_code == 200
     assert [m["name"] for m in models.json()] == ["llama3-8b"]
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (
+            "Scheduler request POST /heartbeat failed with status 401: "
+            '{"detail":"secret-internal-body"} host=10.0.0.9',
+            "Scheduler HTTP 401",
+        ),
+        (
+            "Failed to reach Scheduler at http://10.0.0.9:8000/heartbeat: refused",
+            "Scheduler unreachable",
+        ),
+    ],
+)
+def test_the_public_readiness_probe_does_not_echo_scheduler_errors(
+    error: str, expected: str
+) -> None:
+    """/health/ready needs no credentials, and it returned the raw heartbeat error --
+    the Scheduler's response body and URL -- to anyone who could reach the port
+    (audit finding M-84cbfb38db). It now reports only the kind of failure."""
+    from fastapi.testclient import TestClient
+
+    from node.main import app
+
+    runtime = _degraded_runtime()
+    runtime.last_heartbeat_error = error
+
+    with patch("node.main.Runtime", return_value=runtime), TestClient(app) as client:
+        body = client.get("/health/ready").json()
+
+    assert body["last_heartbeat_error"] == expected
+    assert "secret" not in str(body) and "10.0.0.9" not in str(body)

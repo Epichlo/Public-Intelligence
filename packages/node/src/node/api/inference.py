@@ -1,6 +1,7 @@
 """Inference API routes."""
 
 import json
+import re
 from collections.abc import AsyncGenerator
 from typing import Annotated, Any, cast
 
@@ -183,6 +184,22 @@ async def health(
     return {"status": "degraded", "ollama": False}
 
 
+_SCHEDULER_STATUS = re.compile(r"failed with status (\d{3})")
+
+
+def _public_heartbeat_error(error: str | None) -> str | None:
+    """The KIND of heartbeat failure, never its text.
+
+    /health/ready is unauthenticated. The raw error carried the Scheduler's response
+    body and, for a failed connection, its URL -- readable by anyone who could reach
+    this port (audit finding M-84cbfb38db). The full text stays in the node's log.
+    """
+    if error is None:
+        return None
+    status_match = _SCHEDULER_STATUS.search(error)
+    return f"Scheduler HTTP {status_match.group(1)}" if status_match else "Scheduler unreachable"
+
+
 @router.get(
     "/health/ready",
     summary="Get Node readiness and network state",
@@ -228,5 +245,7 @@ async def readiness(
         "inference_ready": inference_ready,
         "last_heartbeat_at": (runtime.last_heartbeat_at if runtime is not None else None),
         "last_heartbeat_ok": (runtime.last_heartbeat_ok if runtime is not None else False),
-        "last_heartbeat_error": (runtime.last_heartbeat_error if runtime is not None else None),
+        "last_heartbeat_error": _public_heartbeat_error(
+            runtime.last_heartbeat_error if runtime is not None else None
+        ),
     }
