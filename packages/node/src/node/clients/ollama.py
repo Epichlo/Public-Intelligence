@@ -2,12 +2,15 @@
 
 import asyncio
 import json
+import logging
 from collections.abc import AsyncGenerator
 
 import ollama
 
 from node.core.configuration import Settings
 from node.models import InferenceRequest, InferenceResponse, ModelInfo
+
+logger = logging.getLogger(__name__)
 
 
 class OllamaError(Exception):
@@ -62,9 +65,9 @@ class OllamaClient:
                         if digest:
                             self._context_length_by_digest[digest] = context_length
                         return context_length
-        except Exception:
-            # Fallback to default if show() fails
-            pass
+        except Exception as e:
+            # Fall back to the default, but say so: a silent 2048 looks like a real answer.
+            logger.warning("ollama show(%s) failed, assuming context length 2048: %s", name, e)
 
         return 2048
 

@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import re
+import shutil
 import subprocess
 import sys
 from contextlib import suppress
@@ -14,6 +15,15 @@ import psutil
 from node.core.mesh_auth import PURPOSE_TELEMETRY, seal
 
 logger = logging.getLogger(__name__)
+
+_PROBE_TIMEOUT_SECONDS = 5
+
+
+def _run_probe(argv: list[str]) -> str:
+    proc = subprocess.run(
+        argv, capture_output=True, text=True, check=True, timeout=_PROBE_TIMEOUT_SECONDS
+    )
+    return proc.stdout
 
 
 def get_cpu_utilization() -> float:
@@ -53,8 +63,13 @@ def get_ram_usage_bytes() -> int:
     """
     if sys.platform == "darwin":
         try:
-            total_bytes = int(subprocess.check_output(["sysctl", "-n", "hw.memsize"]).strip())
-            vm_output = subprocess.getoutput("vm_stat")
+            # Resolved paths, list argv, no shell, bounded waits (B607/B605).
+            sysctl = shutil.which("sysctl")
+            vm_stat = shutil.which("vm_stat")
+            if not sysctl or not vm_stat:
+                raise FileNotFoundError("sysctl or vm_stat not found on PATH")
+            total_bytes = int(_run_probe([sysctl, "-n", "hw.memsize"]).strip())
+            vm_output = _run_probe([vm_stat])
             pages_free = 0
             pages_speculative = 0
             page_size = 4096

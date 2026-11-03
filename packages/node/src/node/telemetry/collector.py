@@ -1,11 +1,14 @@
 """Telemetry collector scraping CPU, RAM, and GPU stats from host system."""
 
 import asyncio
+import logging
 import shutil
 import subprocess
 from typing import Any
 
 import psutil
+
+logger = logging.getLogger(__name__)
 
 # nvidia-smi normally answers in well under a second. A wedged driver, or a GPU that
 # has fallen off the bus, makes it hang indefinitely -- and both telemetry and
@@ -112,8 +115,9 @@ class TelemetryCollector:
                     "vram_available_bytes": vram_free,
                     "vram_used_bytes": vram_used,
                 }
-        except Exception:
-            # Fail silently and return fallback default dictionary
-            pass
+        except Exception as e:
+            # Fall back to "no GPU", but leave a trace: a broken nvidia-smi and an
+            # absent GPU must not be indistinguishable. Debug, because this runs per tick.
+            logger.debug("nvidia-smi probe failed, reporting no GPU: %s", e)
 
         return default_gpu

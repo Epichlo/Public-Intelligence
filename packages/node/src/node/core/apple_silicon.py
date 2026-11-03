@@ -1,9 +1,28 @@
 """Apple Silicon Metal Unified Memory hardware profiler."""
 
+import logging
 import os
+import shutil
 import subprocess
 import sys
 from typing import Any
+
+logger = logging.getLogger(__name__)
+
+# sysctl answers instantly; a hang means something is wrong, not slow.
+_PROBE_TIMEOUT_SECONDS = 5
+
+
+def _sysctl(sysctl: str, key: str) -> str:
+    # Resolved path, list argv, no shell, bounded wait -- as hardware.py does for ioreg.
+    proc = subprocess.run(
+        [sysctl, "-n", key],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=_PROBE_TIMEOUT_SECONDS,
+    )
+    return proc.stdout.strip()
 
 
 def detect_apple_silicon_hardware() -> dict[str, Any]:
@@ -22,29 +41,22 @@ def detect_apple_silicon_hardware() -> dict[str, Any]:
     if sys.platform != "darwin":
         return result
 
+    sysctl = shutil.which("sysctl")
+    if not sysctl:
+        logger.debug("sysctl not found on PATH; Apple Silicon probe skipped")
+        return result
+
     try:
-        proc = subprocess.run(
-            ["sysctl", "-n", "machdep.cpu.brand_string"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        brand = proc.stdout.strip()
+        brand = _sysctl(sysctl, "machdep.cpu.brand_string")
         if "Apple" in brand or os.uname().machine == "arm64":
             result["is_apple_silicon"] = True
             result["chip_family"] = brand if brand else "Apple Silicon ARM64"
             result["metal_supported"] = True
 
-            mem_proc = subprocess.run(
-                ["sysctl", "-n", "hw.memsize"],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            if mem_proc.stdout.strip().isdigit():
-                mem_bytes = int(mem_proc.stdout.strip())
-                result["unified_memory_gb"] = round(mem_bytes / (1024**3), 2)
-    except Exception:
-        pass
+            mem = _sysctl(sysctl, "hw.memsize")
+            if mem.isdigit():
+                result["unified_memory_gb"] = round(int(mem) / (1024**3), 2)
+    except (OSError, subprocess.SubprocessError) as e:
+        logger.debug("Apple Silicon probe via sysctl failed: %s", e)
 
     return result
