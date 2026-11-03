@@ -88,3 +88,65 @@ async def test_operator_eviction_is_off_when_unconfigured() -> None:
 async def test_eviction_still_needs_the_fleet_token(client: AsyncClient) -> None:
     r = await client.delete("/nodes/node-a", headers={"X-Node-Credential": "cred-a"})
     assert r.status_code == 401
+
+
+async def test_another_node_cannot_rewrite_a_nodes_model_catalogue(client: AsyncClient) -> None:
+    """PUT /nodes/{id}/models took the fleet token alone, which every node holds, so
+    any node could unadvertise or misadvertise another (audit finding M-b9bdbb4ba7)."""
+    body = {"available_models": ["not-really-served"]}
+    as_b = await client.put(
+        "/nodes/node-a/models", json=body, headers={**FLEET, "X-Node-Credential": "cred-b"}
+    )
+    assert as_b.status_code == 403
+    fleet_only = await client.put("/nodes/node-a/models", json=body, headers=FLEET)
+    assert fleet_only.status_code == 403
+    as_a = await client.put(
+        "/nodes/node-a/models", json=body, headers={**FLEET, "X-Node-Credential": "cred-a"}
+    )
+    assert as_a.status_code == 200
+    assert as_a.json()["available_models"] == ["not-really-served"]
+
+
+async def test_a_catalogue_update_for_an_unknown_node_is_still_404(client: AsyncClient) -> None:
+    r = await client.put(
+        "/nodes/ghost/models",
+        json={"available_models": []},
+        headers={**FLEET, "X-Node-Credential": "x"},
+    )
+    assert r.status_code == 404
+
+
+def _hb(node_id: str) -> dict:
+    from datetime import UTC, datetime
+
+    return {
+        "node_id": node_id,
+        "timestamp": datetime.now(UTC).isoformat(),
+        "status": "online",
+        "queue_length": 0,
+        "cpu_utilization": 1.0,
+        "ram_available_gb": 8.0,
+        "gpu_utilization": 1.0,
+        "vram_available_gb": 60.0,
+    }
+
+
+async def test_another_node_cannot_post_a_heartbeat_for_a_node(client: AsyncClient) -> None:
+    """POST /heartbeat trusted the body's node_id, so any fleet-token holder could forge
+    another node's free VRAM or status and steer dispatch (audit finding M-c7914160fe)."""
+    forged = await client.post(
+        "/heartbeat", json=_hb("node-a"), headers={**FLEET, "X-Node-Credential": "cred-b"}
+    )
+    assert forged.status_code == 403
+    own = await client.post(
+        "/heartbeat", json=_hb("node-a"), headers={**FLEET, "X-Node-Credential": "cred-a"}
+    )
+    assert own.status_code == 200
+
+
+async def test_a_heartbeat_for_an_unknown_node_is_still_404(client: AsyncClient) -> None:
+    # 404 is what tells a node to re-register after a Scheduler restart (ROADMAP 1.6).
+    r = await client.post(
+        "/heartbeat", json=_hb("ghost"), headers={**FLEET, "X-Node-Credential": "x"}
+    )
+    assert r.status_code == 404

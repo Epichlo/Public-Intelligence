@@ -225,6 +225,8 @@ async def update_node_models(
     node_id: str,
     update: ModelCatalogueUpdate,
     registry: RegistryDep,
+    x_network_auth_token: Annotated[str | None, Header(alias="X-Network-Auth-Token")] = None,
+    x_node_credential: Annotated[str | None, Header(alias="X-Node-Credential")] = None,
 ) -> NodeView:
     """Replace what a node advertises it can serve.
 
@@ -238,6 +240,20 @@ async def update_node_models(
     /nodes/register` keeps meaning "create", and so the only thing a node can
     restate at runtime is the one thing that actually varies at runtime.
     """
+    # Only the node itself may restate what it serves. The fleet token alone is held by
+    # every admitted node (D9), so it let any node unadvertise or misadvertise another
+    # (audit finding M-b9bdbb4ba7). Proof is what registration recorded: the node's
+    # X-Node-Credential, or the token it registered with if it sent none.
+    if not await registry.exists(node_id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Node not found: {node_id}"
+        )
+    if not _matches(x_node_credential or x_network_auth_token, registry.get_node_token(node_id)):
+        logger.warning("catalogue_update_refused_no_identity", node_id=node_id)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Updating a node's models needs that node's X-Node-Credential.",
+        )
     try:
         await registry.set_available_models(node_id, update.available_models)
     except ValueError:
