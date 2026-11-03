@@ -283,21 +283,24 @@ async def test_grace_does_not_shield_a_demonstrably_stale_clock() -> None:
 
 
 @pytest.mark.anyio
-async def test_a_deathrattle_does_not_honour_registration_grace() -> None:
-    """The liveliness DELETE path keeps its strict, pinned semantics.
+async def test_a_deathrattle_cannot_evict_a_just_registered_node() -> None:
+    """A liveliness DELETE may accelerate the sweep's decision, never exceed it.
 
-    A never-verified node is evicted on a deathrattle regardless of how recently
-    it registered -- an unauthenticated signal may accelerate a check, and this
-    check answers aggressively on purpose because eviction self-heals. Only the
-    autonomous sweep grants registration grace.
+    Audit finding M-7e5cb7210c. The deathrattle used to skip the registration
+    grace, so a forged DELETE for a node that had registered but not yet sent a
+    verified heartbeat evicted it -- a registry write from a signal with no
+    payload to authenticate. Since unregistering also clears the heartbeat clock,
+    the forger could repeat it after every re-registration and keep the node off
+    the network. Now the DELETE evicts exactly what the sweep would evict.
     """
     registry = NodeRegistry()
     await registry.register(make_node())
     router = ZenohRouter(registry)
     router.node_stale_after_seconds = 60.0
 
-    assert await router._evict_if_stale(NODE_ID, honour_registration_grace=False) is True
-    assert not await registry.exists(NODE_ID)
+    await router._process_deathrattle(NODE_ID, f"public-intelligence/net/liveliness/{NODE_ID}")
+
+    assert await registry.exists(NODE_ID), "a forged liveliness DELETE evicted a new node"
 
 
 @pytest.mark.anyio

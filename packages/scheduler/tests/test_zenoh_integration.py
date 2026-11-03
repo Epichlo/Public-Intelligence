@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import json
+import time
 from datetime import UTC, datetime
 
 import pytest
@@ -141,6 +142,12 @@ async def test_zenoh_liveliness_deathrattle(test_node: Node, node_id: str) -> No
 
     # 2. Start ZenohRouter with the custom configuration
     router = ZenohRouter(registry, config=router_config)
+    # A node that really is gone: its last verified heartbeat is an hour old. A
+    # just-registered node is protected by the registration grace (M-7e5cb7210c),
+    # and the sweep is pushed out of the test's window so only the DELETE can evict.
+    router.node_stale_after_seconds = 60.0
+    router.stale_sweep_interval_seconds = 3600.0
+    router._last_verified_heartbeat[node_id] = time.monotonic() - 3600.0
     router.start()
 
     # Configure Publisher session to connect directly to the Router TCP endpoint

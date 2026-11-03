@@ -355,26 +355,20 @@ class ZenohRouter:
         eviction and this only means the conclusion is reached now rather than at
         the next sweep tick.
 
-        Deliberately STRICTER than the sweep: this path passes
-        `honour_registration_grace=False`, so a just-re-registered node that has
-        not yet verified a heartbeat is still removed. A liveliness DELETE is
-        direct evidence that this id's session dropped; acting on it maximally is
-        cheap because eviction self-heals (a live node re-registers on its first
-        404 heartbeat). The autonomous sweep, by contrast, grants newly
-        (re-)registered ids one threshold-window of grace so a tick landing in
-        the gap between a departure and the next heartbeat cannot kill an alive
-        registration -- see `_evict_if_stale`.
+        It evicts exactly what the sweep would, registration grace included. It used
+        to skip that grace, so a forged DELETE for a node that had registered but not
+        yet verified a heartbeat removed it -- and because unregistering clears the
+        heartbeat clock, the forger could repeat that after every re-registration
+        (audit finding M-7e5cb7210c).
         """
         logger.info("zenoh_liveliness_deathrattle_detected", node_id=node_id, key_expr=key_expr)
-        await self._evict_if_stale(node_id, honour_registration_grace=False)
+        await self._evict_if_stale(node_id)
 
     def _forget_verified_heartbeat(self, node_id: str) -> None:
         """Drop the verified-heartbeat clock for a node that left the registry."""
         self._last_verified_heartbeat.pop(node_id, None)
 
-    async def _evict_if_stale(
-        self, node_id: str, *, honour_registration_grace: bool = True
-    ) -> bool:
+    async def _evict_if_stale(self, node_id: str) -> bool:
         """Remove `node_id` if no verified heartbeat has arrived recently.
 
         Returns True if the node was evicted.
@@ -389,16 +383,15 @@ class ZenohRouter:
             return False
 
         # A node that has never verified a heartbeat gets one threshold-window of
-        # grace counted from its most recent REGISTRATION -- sweep path only (the
-        # deathrattle passes `honour_registration_grace=False`; see its
-        # docstring). This is the other half of the departure-hook fix above:
+        # grace counted from its most recent REGISTRATION, on the sweep and the
+        # deathrattle alike. This is the other half of the departure-hook fix above:
         # the hook guarantees no STALE timestamp survives an unregister, and the
         # grace guarantees the resulting absent-clock state is not read as
         # infinitely stale for a node that just came back and has not had the
         # chance to heartbeat yet. A clock that EXISTS but is past the threshold
         # is real evidence and is not covered by the grace: such a node has
         # demonstrably been silent.
-        if age is None and honour_registration_grace:
+        if age is None:
             registered_at = self.registry.registered_at(node_id)
             if registered_at is not None:
                 registration_age = time.monotonic() - registered_at
