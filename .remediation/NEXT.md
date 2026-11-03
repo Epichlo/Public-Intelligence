@@ -10,8 +10,32 @@ files, 68 have an outcome in `fixes.jsonl` -- 58 fixed (each with a test seen
 failing first), 5 not reproduced, 5 won't fix (with reasons; mostly the unbuilt
 split-inference path). One is open and needs a human: M-c6791e8e03 is in
 `packages/scheduler/.env.example`, which agent sessions are not permitted to read.
-Two further HIGH rows in shipped code are `disputed`. Next: those two, then the 744
-open MEDIUM findings in shipped code.
+
+Medium tranche, security first (2026-11-03, later session): `fixes.jsonl` now holds
+119 outcomes. Batches done, one commit each, gated: node-id key-expression injection;
+request size bounds; SQLite file mode (node tokens stay recoverable -- the Scheduler
+presents them -- `wont_fix`); JWT `iss`/`aud` (tokens minted before this must be
+re-issued, see docs/OPERATING.md); canary release-on-one-pass and first-model-only
+probing; split-inference dead code `wont_fix`; Docker sandbox hardening.
+
+Measured after those batches (model findings, shipped non-document files): open high
+1 (M-c6791e8e03, needs a human), open medium 696, of which 98 are `security`. In
+`packages/*/src` specifically: 19 open medium security model findings plus 11 bandit
+rows (B404/B603/B607/B605/B311, low-signal subprocess notes). Next, the 19:
+
+- Fleet-token-only reads with no caller identity: M-642ca0b9d6 (telemetry),
+  M-e46b9782dd + M-b410ca7d39 (usage per node), M-9522e4072b (canary summary),
+  M-414fefde62 (/status inventory). One batch; needs an identity design call (D10).
+- Mesh replies unauthenticated / unbound to the request: M-3afdc606b9, M-365255e071,
+  M-4d69734489, M-8e03a8befd. One batch; it is a protocol change in `pi_shared`.
+- Node self-reported identity/address: M-05a7f138c8, M-48d5958547, M-5157b94003,
+  M-8493d0b047, M-99c399aa67.
+- Singles: M-70bfa11d56 (node accepts plain-http scheduler_url), M-7e5cb7210c
+  (liveliness DELETE evicts), M-8e5f72a6ee (credit scales with node-controlled
+  duration), M-a1137a5cf7 (open admission with no invite -- D4 says deliberate,
+  likely `wont_fix` with that citation), M-d27c3d531d (.env loading keyed on pytest).
+
+Then the remaining open medium in shipped code, then `disputed`.
 
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs

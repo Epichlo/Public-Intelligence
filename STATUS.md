@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-08-23 09:19 UTC
+**Generated:** 2026-11-03 15:08 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 410 | 0 | 0 | 8.55s |
-| Node | PASS | 260 | 0 | 1 | 4.35s |
-| Root E2E | PASS | 249 | 0 | 0 | 25.23s |
-| **Total** | **PASSING** | **919** | **0** | **1** | |
+| Scheduler | PASS | 554 | 0 | 0 | 15.42s |
+| Node | PASS | 306 | 0 | 0 | 4.90s |
+| Root E2E | PASS | 376 | 0 | 0 | 46.24s |
+| **Total** | **PASSING** | **1236** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,17 +26,21 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `5f817e2` resolve the security-tree merge: perf_counter wins its clock argument
-- **Author / date:** Atharv Deshpande — 2026-08-23 14:49:16 +0530
+- **Last commit:** `6c35d6a` fix(node): name the sandbox's in-container /tmp so bandit B108 is scoped to it
+- **Author / date:** Atharv Deshpande — 2026-11-03 20:34:56 +0530
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 259
+- **Total commits:** 388
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** clean
+- **Working tree:** 1 uncommitted change(s)
+
+```
+  M .remediation/NEXT.md
+```
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (5f817e2f). The most recent run covers 47381d41, which is 8 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (6c35d6ab). The most recent run covers a40d99f2, which is 91 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts
@@ -48,7 +52,7 @@ _Measured, not asserted. Re-run to refresh._
 | root | `https://github.com/Epichlo/Public-Intelligence.git` | claude/autonomous-architecture-decision-sqtiuy | origin/claude/autonomous-architecture-decision-sqtiuy |
 
 - **`.gitmodules`:** absent, which is correct — `packages/` are ordinary directories since the 2026-08-04 monorepo migration, and CI's fresh-clone job asserts this file does not come back.
-- **root venv interpreter:** Python 3.14.6
+- **root venv interpreter:** Python 3.14.7
 - **ruff:** ruff 0.16.1 (pinned in both pyproject `[dev]` extras)
 
 **Duplicated modules** (differing significant lines; imports and comments excluded).
