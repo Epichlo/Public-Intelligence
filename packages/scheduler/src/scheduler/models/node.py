@@ -75,6 +75,16 @@ class Node(BaseModel):
     def _address_not_url(cls, v: str) -> str:
         return validate_node_address(v)
 
+    # `hostname` goes back out in /schedule and /status, so it is a name, not "any
+    # string a node chose" (M-05a7f138c8). Looser than the dialled address: it is
+    # displayed, never dialled, and real hostnames carry underscores.
+    @field_validator("hostname")
+    @classmethod
+    def _hostname_is_a_name(cls, v: str) -> str:
+        if _DISPLAY_HOSTNAME.fullmatch(v):
+            return v
+        return validate_node_address(v)
+
 
 class ModelCatalogueUpdate(BaseModel):
     """Body of `PUT /nodes/{node_id}/models`.
@@ -104,6 +114,9 @@ _HOSTNAME = re.compile(
 )
 
 
+_DISPLAY_HOSTNAME = re.compile(r"^[A-Za-z0-9._-]{1,253}$")
+
+
 def validate_node_address(value: str) -> str:
     """An IP address or a bare hostname -- never a URL, port, path or credential.
 
@@ -111,12 +124,17 @@ def validate_node_address(value: str) -> str:
     it verbatim, so a registering node could aim an authenticated POST at any scheme,
     host, port and path the Scheduler can reach (audit finding M-c44962ddfb).
     """
-    try:
-        ipaddress.ip_address(value)
-        return value
-    except ValueError:
-        pass
-    if _HOSTNAME.match(value):
+    # No IPv6 scope id. It names one of the Scheduler's own interfaces, so a remote
+    # node has no meaningful one to report, and Python accepts nearly any text after
+    # the `%`: `::1%x@evil.example` parsed as an IP and made the dial URL's host
+    # `evil.example]` (M-48d5958547, M-5157b94003).
+    if "%" not in value:
+        try:
+            ipaddress.ip_address(value)
+            return value
+        except ValueError:
+            pass
+    if _HOSTNAME.fullmatch(value):
         return value
     msg = "ip_address must be an IP address or a hostname, not a URL or host:port"
     raise ValueError(msg)
