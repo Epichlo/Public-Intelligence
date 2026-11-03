@@ -411,7 +411,9 @@ async def create_chat_completion(
                 choices=[
                     ChatCompletionChunkChoice(
                         index=0,
-                        delta=ChatCompletionChunkDelta(content=f"\n[Stream Error: {e}]"),
+                        # The exception text goes to the log above, never to the requester:
+                        # it can hold paths, hosts or tokens (M-16f2614909).
+                        delta=ChatCompletionChunkDelta(content="\n[Stream Error: internal error]"),
                         finish_reason="error",
                     )
                 ],

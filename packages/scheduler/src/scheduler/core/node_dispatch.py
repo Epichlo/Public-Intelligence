@@ -44,10 +44,26 @@ class NodeDispatchError(Exception):
 
 
 def node_infer_url(ip_address: str, node_api_port: int) -> str:
-    """Build the HTTP `/infer` URL for a node."""
-    if ip_address.startswith(("http://", "https://")):
-        return f"{ip_address}/infer"
-    return f"http://{ip_address}:{node_api_port}/infer"
+    """Build the HTTP `/infer` URL for a node from its address and the configured port.
+
+    The address is never used as a URL. It used to be, whenever it began with
+    http(s)://, which let a registering node choose the scheme, host, port and path of
+    an authenticated request the Scheduler would send (audit finding M-c44962ddfb).
+    `Node.ip_address` is validated as an IP or hostname at registration.
+    """
+    host = f"[{ip_address}]" if ":" in ip_address else ip_address  # IPv6 literal
+    return f"http://{host}:{node_api_port}/infer"
+
+
+def _node_failed(node_status: int, body: str) -> NodeDispatchError:
+    """The error a requester sees when a node answers with a failure.
+
+    The node is an untrusted party, so its body is logged, never relayed, and its
+    status becomes 502: passing it through made a node answering 401 look like the
+    gateway rejecting the caller's own credentials (audit finding M-83f6e7c911).
+    """
+    logger.warning("node_infer_failed", node_status=node_status, body=body[:2000])
+    return NodeDispatchError(f"The compute node failed (HTTP {node_status}).", status=502)
 
 
 def _resolve_token(registry: Any, node_id: str, settings: Any) -> str | None:
@@ -134,14 +150,11 @@ async def _http_infer_once(
             response = await client.post(url, json=payload, headers=headers)
         except httpx.RequestError as e:
             logger.error("node_infer_request_failed", url=url, error=str(e))
-            raise NodeDispatchError(
-                f"Failed to communicate with compute node: {e}", status=502
-            ) from e
+            # The exception names the node's internal URL; that stays in the log.
+            raise NodeDispatchError("Could not reach the compute node.", status=502) from e
 
         if response.status_code != 200:
-            raise NodeDispatchError(
-                f"Compute node error: {response.text}", status=response.status_code
-            )
+            raise _node_failed(response.status_code, response.text)
 
         data = response.json()
 
@@ -245,10 +258,7 @@ async def _http_stream(
     ):
         if response.status_code != 200:
             error_text = await response.aread()
-            raise NodeDispatchError(
-                error_text.decode("utf-8", errors="ignore"),
-                status=response.status_code,
-            )
+            raise _node_failed(response.status_code, error_text.decode("utf-8", errors="ignore"))
 
         async for line in response.aiter_lines():
             if not line.strip():

@@ -242,3 +242,16 @@ def test_build_request_generates_a_fresh_nonce_each_time() -> None:
 
     assert first["nonce"] != second["nonce"]
     assert first["signature"] != second["signature"]
+
+
+@pytest.mark.parametrize("forged", ["é" * 64, "☃" * 64, "ü"])
+def test_a_non_ascii_signature_is_a_401_not_a_crash(forged: str) -> None:
+    """The signature is attacker-controlled, and `hmac.compare_digest` raises TypeError
+    on a str holding non-ASCII characters. That escaped as an unexpected exception
+    instead of the MeshRequestError every caller handles (audit finding M-32c19b8cb6).
+    """
+    envelope = json.loads(_signed().decode())
+    envelope["signature"] = forged
+    with pytest.raises(MeshRequestError) as info:
+        verify_request(json.dumps(envelope).encode(), node_id=NODE_ID, token=TOKEN)
+    assert info.value.status == 401

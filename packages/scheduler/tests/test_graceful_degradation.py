@@ -268,3 +268,28 @@ def test_a_node_dying_mid_stream_is_recorded_as_a_failure_and_credits_nobody(
     assert client.app.state.ledger.balances().get(NODE_ID, 0.0) == 0.0, (
         "the node was credited for a request that failed"
     )
+
+
+def test_an_unexpected_stream_error_does_not_reach_the_requester(
+    key_pair: tuple[rsa.RSAPrivateKey, str], auth: dict[str, str]
+) -> None:
+    """The text of an unexpected exception is for the log, not the caller.
+
+    It was interpolated into the SSE chunk, so whatever an internal failure said --
+    paths, hostnames, tokens in a URL -- went to the requester (M-16f2614909).
+    """
+    client = _app(key_pair)
+    secret = "TRACEBACK /srv/internal token=s3cr3t"
+
+    async def _broken_stream() -> AsyncGenerator[str, None]:
+        yield "Paris"
+        raise RuntimeError(secret)
+
+    with patch(
+        "scheduler.api.openai.open_inference_stream",
+        new=AsyncMock(return_value=_broken_stream()),
+    ):
+        body = _complete(client, auth, stream=True).text
+
+    assert "s3cr3t" not in body and "TRACEBACK" not in body
+    assert "error" in body.lower(), "the failure must still be visible in-band"

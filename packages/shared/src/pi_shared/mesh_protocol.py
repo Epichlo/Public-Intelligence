@@ -321,7 +321,10 @@ def verify_request(
     expected = _signature(
         token, node_id, nonce, float(timestamp), _body_digest(model, prompt, stream)
     )
-    if not hmac.compare_digest(signature, expected):
+    # Bytes, not str: compare_digest raises TypeError on a str holding non-ASCII
+    # characters, and `signature` is attacker-controlled -- a forged "é..." escaped as
+    # an unexpected exception instead of a 401 (audit finding M-32c19b8cb6).
+    if not hmac.compare_digest(signature.encode("utf-8"), expected.encode("utf-8")):
         raise MeshRequestError("Mesh request signature is not valid.", status=401)
 
     # Claimed only after the signature verifies, so an unauthenticated caller cannot

@@ -8,6 +8,7 @@ from typing import Any
 
 import structlog
 import zenoh
+from pi_shared.mesh_protocol import MAX_CLOCK_SKEW_SECONDS
 
 from scheduler.core.mesh_auth import (
     PURPOSE_HEARTBEAT,
@@ -268,6 +269,18 @@ class ZenohRouter:
                 body_node_id=heartbeat.node_id,
                 topic_node_id=node_id,
             )
+            return
+
+        # Freshness, as telemetry already has and mesh requests use: a validly sealed
+        # heartbeat captured once could otherwise be replayed after the node died and
+        # keep it "reachable" and in dispatch (audit finding M-5bde24b6fc). The same
+        # skew tolerance as signed mesh requests, so one clock assumption, not two.
+        sent = heartbeat.timestamp
+        if sent.tzinfo is None:
+            sent = sent.replace(tzinfo=UTC)
+        age = (datetime.now(tz=UTC) - sent).total_seconds()
+        if abs(age) > MAX_CLOCK_SKEW_SECONDS:
+            logger.warning("zenoh_heartbeat_stale", node_id=node_id, age=age, key_expr=key_expr)
             return
 
         try:

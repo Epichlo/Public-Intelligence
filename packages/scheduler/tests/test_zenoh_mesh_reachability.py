@@ -207,3 +207,40 @@ async def test_heartbeat_from_an_unregistered_node_does_not_mark_it() -> None:
     await router._process_heartbeat(payload, "public-intelligence/net/stranger/heartbeat")
 
     assert registry.is_mesh_reachable("stranger") is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("age_seconds", [120.0, 3600.0, -120.0])
+async def test_a_replayed_heartbeat_does_not_keep_a_node_alive(age_seconds: float) -> None:
+    """A captured, validly sealed heartbeat must not be replayable later.
+
+    Telemetry rejects envelopes outside a freshness window; heartbeats had none, so a
+    recorded heartbeat replayed after the node died kept it "reachable" and in
+    dispatch (audit finding M-5bde24b6fc).
+    """
+    from datetime import timedelta
+
+    registry = NodeRegistry()
+    await registry.set_node_token(NODE_ID, TOKEN)
+    await registry.register(_node())
+    router = _router(registry)
+    stale = datetime.now(UTC) - timedelta(seconds=age_seconds)
+    payload = seal(
+        {
+            "node_id": NODE_ID,
+            "timestamp": stale.isoformat(),
+            "status": "online",
+            "queue_length": 0,
+            "cpu_utilization": 10.0,
+            "ram_available_gb": 8.0,
+            "gpu_utilization": 0.0,
+            "vram_available_gb": 4.0,
+        },
+        node_id=NODE_ID,
+        token=TOKEN,
+        purpose=PURPOSE_HEARTBEAT,
+    )
+    await router._process_heartbeat(payload, f"public-intelligence/net/{NODE_ID}/heartbeat")
+
+    assert registry.is_mesh_reachable(NODE_ID) is False
+    assert await registry.get_heartbeat(NODE_ID) is None

@@ -1,8 +1,16 @@
 """Node representation models for compute nodes in the scheduler."""
 
+import ipaddress
+import re
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+# Upper bounds on self-reported hardware: far above any real host, far below what
+# breaks arithmetic. One GPU board tops out near 200 GB; this allows a large multi-GPU
+# total. Shared by Node, GPUInfo and Heartbeat.
+MAX_VRAM_GB = 4096.0
+MAX_RAM_GB = 65536.0
 
 
 class NodeStatus(StrEnum):
@@ -24,8 +32,17 @@ class GPUInfo(BaseModel):
     # carrying `min_vram_gb`, which is the correct outcome; `algorithm.py` already
     # guards its `vram_available / vram_total` ratio against a zero denominator.
     # Mirrored by `node.models.gpu_info.GPUInfo` -- if this changes, that must too.
-    vram_total_gb: float = Field(ge=0, description="Total VRAM in gigabytes; 0.0 if no GPU")
-    vram_available_gb: float = Field(ge=0, description="Available VRAM in gigabytes")
+    # Finite and bounded: plain float fields accept inf, and a node reporting infinite
+    # VRAM passed every capacity check and accrued infinite credit (M-4b84f20a9d).
+    vram_total_gb: float = Field(
+        ge=0,
+        le=MAX_VRAM_GB,
+        allow_inf_nan=False,
+        description="Total VRAM in gigabytes; 0.0 if no GPU",
+    )
+    vram_available_gb: float = Field(
+        ge=0, le=MAX_VRAM_GB, allow_inf_nan=False, description="Available VRAM in gigabytes"
+    )
 
 
 class Node(BaseModel):
@@ -42,10 +59,17 @@ class Node(BaseModel):
     region: str = Field(description="Geographic region of the node")
     gpu: GPUInfo = Field(description="GPU hardware information")
     cpu_cores: int = Field(gt=0, description="Number of CPU cores")
-    ram_total_gb: float = Field(gt=0, description="Total RAM in gigabytes")
+    ram_total_gb: float = Field(
+        gt=0, le=MAX_RAM_GB, allow_inf_nan=False, description="Total RAM in gigabytes"
+    )
     available_models: list[str] = Field(
         default_factory=list, description="Loaded model identifiers"
     )
+
+    @field_validator("ip_address")
+    @classmethod
+    def _address_not_url(cls, v: str) -> str:
+        return validate_node_address(v)
 
 
 class ModelCatalogueUpdate(BaseModel):
@@ -68,6 +92,30 @@ class Reachability(StrEnum):
 
     MESH = "mesh"
     HTTP = "http"
+
+
+# An RFC 1123 hostname: dot-separated labels of letters, digits and inner hyphens.
+_HOSTNAME = re.compile(
+    r"^(?=.{1,253}$)([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
+)
+
+
+def validate_node_address(value: str) -> str:
+    """An IP address or a bare hostname -- never a URL, port, path or credential.
+
+    The Scheduler dials this address. It used to accept a full URL here and request
+    it verbatim, so a registering node could aim an authenticated POST at any scheme,
+    host, port and path the Scheduler can reach (audit finding M-c44962ddfb).
+    """
+    try:
+        ipaddress.ip_address(value)
+        return value
+    except ValueError:
+        pass
+    if _HOSTNAME.match(value):
+        return value
+    msg = "ip_address must be an IP address or a hostname, not a URL or host:port"
+    raise ValueError(msg)
 
 
 class NodeView(Node):

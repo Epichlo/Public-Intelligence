@@ -1,5 +1,6 @@
 """Capability Matchmaker scheduling strategy implementation."""
 
+import math
 from collections.abc import Callable
 from typing import Any
 
@@ -7,6 +8,13 @@ from scheduler.core.canary import CanaryVerifier
 from scheduler.core.strategy import SchedulingStrategy
 from scheduler.models.node import Node
 from scheduler.registry.node_registry import NodeRegistry
+
+
+def _bounded(value: float, lo: float, hi: float, *, worst: float) -> float:
+    """`value` clamped to [lo, hi]; NaN and infinities become `worst`."""
+    if not math.isfinite(value):
+        return worst
+    return min(max(value, lo), hi)
 
 
 class CapabilityMatchmaker(SchedulingStrategy):
@@ -157,6 +165,17 @@ class CapabilityMatchmaker(SchedulingStrategy):
             # been released or TTL-expired. Same weight per request as a verified
             # queued request, so both kinds of busyness compare.
             in_flight_count = float(self.in_flight(node_id)) if self.in_flight else 0.0
+
+            # These are values the node reports about ITSELF. Unclamped, a node claiming
+            # reliability 1e9 or a negative queue won every match, and NaN scrambled the
+            # sort (M-b90c86c8c8, M-e5f9e2cb42, M-7843271b54). Each is held to its
+            # physical range, and a non-finite value counts as the WORST case, so a
+            # malformed report can never help the node that sent it.
+            reliability_score = _bounded(reliability_score, 0.0, 1.0, worst=0.0)
+            current_queue_depth = _bounded(current_queue_depth, 0.0, 10_000.0, worst=10_000.0)
+            current_cpu_utilization_pct = _bounded(
+                current_cpu_utilization_pct, 0.0, 100.0, worst=100.0
+            )
 
             # Compute dynamic fitness score
             score = (
