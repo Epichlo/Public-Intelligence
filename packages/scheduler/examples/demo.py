@@ -2,6 +2,7 @@
 # ruff: noqa
 """Interactive terminal demonstration of the Public Intelligence Scheduler."""
 
+import asyncio
 import sys
 import time
 from datetime import UTC, datetime
@@ -50,7 +51,7 @@ def format_heartbeat(hb: Heartbeat) -> str:
     )
 
 
-def main() -> None:
+async def main() -> None:
     # Set up registry and scheduler
     registry = NodeRegistry()
     scheduler = Scheduler(registry)
@@ -106,7 +107,7 @@ def main() -> None:
     print("\nRegistering nodes with NodeRegistry...")
     time.sleep(0.8)
     for node in [node_a, node_b, node_c]:
-        registry.register(node)
+        await registry.register(node)
         print(f"✓ Registered {node.node_id}")
         time.sleep(0.5)
 
@@ -154,7 +155,7 @@ def main() -> None:
     for hb in [hb_a, hb_b, hb_c]:
         print(f"Updating dynamic state for {hb.node_id}...")
         print(format_heartbeat(hb))
-        registry.update_heartbeat(hb)
+        await registry.update_heartbeat(hb)
         print(f"✓ Updated heartbeat for {hb.node_id}")
         print("-" * 40)
         time.sleep(0.5)
@@ -188,7 +189,7 @@ def main() -> None:
             print("  ✓ Model available")
 
             # Check heartbeat
-            hb = registry.get_heartbeat(node.node_id)
+            hb = await registry.get_heartbeat(node.node_id)
             if hb is None:
                 print("  ✗ Heartbeat missing")
                 print("-" * 25)
@@ -202,32 +203,34 @@ def main() -> None:
                 continue
             print("  ✓ Node is ONLINE")
 
-            # Compute score
+            # Compute score -- the SAME formula Scheduler.select_node uses. This printed
+            # a different one (queue * 0.5, raw percentages, minus free VRAM), so the
+            # demo explained a scheduler that does not exist.
+            gpu_util = hb.gpu_utilization / 100.0
+            cpu_util = hb.cpu_utilization / 100.0
+            vram_used = 1.0 - (hb.vram_available_gb / node.gpu.vram_total_gb)
             score = (
-                (hb.queue_length * 0.5)
-                + (hb.gpu_utilization * 0.3)
-                + (hb.cpu_utilization * 0.1)
-                - (hb.vram_available_gb * 0.1)
+                (hb.queue_length * 0.4) + (gpu_util * 0.3) + (cpu_util * 0.1) + (vram_used * 0.2)
             )
-            print("  * Score Calculation:")
+            print("  * Score Calculation (lowest wins):")
             print(
-                f"    (queue_length * 0.5)     = {hb.queue_length} * 0.5  = {hb.queue_length * 0.5:.2f}"
+                f"    queue_length * 0.4            = {hb.queue_length} * 0.4 = {hb.queue_length * 0.4:.2f}"
             )
             print(
-                f"    + (gpu_utilization * 0.3) = {hb.gpu_utilization} * 0.3 = {hb.gpu_utilization * 0.3:.2f}"
+                f"    + gpu_utilization/100 * 0.3   = {gpu_util:.2f} * 0.3 = {gpu_util * 0.3:.2f}"
             )
             print(
-                f"    + (cpu_utilization * 0.1) = {hb.cpu_utilization} * 0.1 = {hb.cpu_utilization * 0.1:.2f}"
+                f"    + cpu_utilization/100 * 0.1   = {cpu_util:.2f} * 0.1 = {cpu_util * 0.1:.2f}"
             )
             print(
-                f"    - (vram_available_gb * 0.1) = {hb.vram_available_gb} * 0.1 = {hb.vram_available_gb * 0.1:.2f}"
+                f"    + (1 - vram_free/total) * 0.2 = {vram_used:.2f} * 0.2 = {vram_used * 0.2:.2f}"
             )
             print(f"    Total Score: {score:.2f}")
             print("-" * 25)
 
         time.sleep(0.8)
         try:
-            winner = scheduler.select_node(model)
+            winner = await scheduler.select_node(model)
             print(f"\nWinner: {winner.node_id}")
             print("Reason: Lowest scheduler score.")
         except ValueError as e:
@@ -248,4 +251,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())

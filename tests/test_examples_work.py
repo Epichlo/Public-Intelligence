@@ -1,0 +1,45 @@
+"""The shipped demos must do what they say.
+
+- packages/scheduler/examples/demo.py called the async registry and scheduler
+  synchronously, so it crashed on its first registry call, and it printed a scoring
+  formula the scheduler does not use. Audit finding M-e97c401a33.
+- packages/node/examples/demo.py "verified" heartbeats by sleeping, and sent no
+  credentials, so its Scheduler /nodes checks and the node's /infer could only 401.
+  Audit finding M-e310ab2347.
+"""
+
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+def test_the_scheduler_demo_runs_to_completion() -> None:
+    proc = subprocess.run(
+        [sys.executable, str(REPO / "packages" / "scheduler" / "examples" / "demo.py")],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr[-2000:]
+    assert "Winner:" in proc.stdout
+    assert "RuntimeWarning" not in proc.stderr, "a coroutine was never awaited"
+
+
+def test_the_scheduler_demo_prints_the_formula_the_scheduler_uses() -> None:
+    demo = (REPO / "packages" / "scheduler" / "examples" / "demo.py").read_text(encoding="utf-8")
+    algorithm = (
+        REPO / "packages" / "scheduler" / "src" / "scheduler" / "scheduler" / "algorithm.py"
+    ).read_text(encoding="utf-8")
+    for weight in ("queue_length * 0.4", "gpu_util * 0.3", "cpu_util * 0.1"):
+        assert weight in algorithm and weight in demo, weight
+
+
+def test_the_node_demo_authenticates_and_observes_a_heartbeat() -> None:
+    demo = (REPO / "packages" / "node" / "examples" / "demo.py").read_text(encoding="utf-8")
+    assert 'get(f"{scheduler_url}/nodes", headers=scheduler_headers)' in demo
+    assert '"X-Network-Auth-Token": settings.network_auth_token' in demo
+    assert "last_heartbeat_at" in demo
+    assert "Heartbeat loop verified" not in demo
