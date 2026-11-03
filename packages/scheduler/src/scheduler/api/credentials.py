@@ -34,21 +34,48 @@ exists.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Annotated, Any
 
 import jwt
 import structlog
 from cryptography.hazmat.primitives import serialization
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from scheduler.api.auth import verify_auth_token
 from scheduler.api.ingress import KID_PRIMARY, KID_SECONDARY
-from scheduler.core.config import get_settings
+from scheduler.api.nodes import _matches
+from scheduler.core.config import Settings, get_settings
 
 logger = structlog.stdlib.get_logger()
 
-router = APIRouter(prefix="/v1", tags=["credentials"], dependencies=[Depends(verify_auth_token)])
+
+def verify_operator(
+    settings: Annotated[Settings, Depends(get_settings)],
+    x_operator_token: Annotated[str | None, Header(alias="X-Operator-Token")] = None,
+) -> None:
+    """Only the operator may issue requester credentials (ROADMAP 3.1's intent).
+
+    3.1 guarded issuance with the fleet token when that token meant "the operator".
+    Since decision D9 every admitted node holds it, so it alone let any node mint
+    requester JWTs for any tenant (audit finding M-a24d6f3b97). An unset operator
+    token disables issuance rather than falling back to the fleet token (D10).
+    """
+    if not _matches(x_operator_token, settings.operator_token):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Issuing requester credentials needs the operator's X-Operator-Token "
+                "(SCHEDULER_OPERATOR_TOKEN). The fleet token is held by every node."
+            ),
+        )
+
+
+router = APIRouter(
+    prefix="/v1",
+    tags=["credentials"],
+    dependencies=[Depends(verify_auth_token), Depends(verify_operator)],
+)
 
 
 class CredentialRequest(BaseModel):

@@ -40,3 +40,12 @@ every other unset credential in this codebase.
 - `packages/scheduler/tests/api/test_unregister_needs_identity.py` pins it: another
   node's credential, the fleet token alone, a wrong or unconfigured operator token
   are refused; the node itself and the configured operator are allowed.
+
+## Revised 2026-11-03 — the operator token also guards credential issuance
+
+The same reasoning applied to `POST /v1/credentials`. ROADMAP 3.1 guarded it with the
+fleet token when that token meant "the operator"; since D9 every node holds it, so any
+node could mint requester JWTs for any tenant (audit finding M-a24d6f3b97). Issuance
+now requires `X-Operator-Token` as well; unset, it is off. The same audit also found
+`POST /heartbeat` and `PUT /nodes/{id}/models` trusting the fleet token for *which*
+node was speaking; those now require that node's recorded credential.

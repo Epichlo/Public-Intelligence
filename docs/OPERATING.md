@@ -83,7 +83,10 @@ would be worse than none.
 **You decide who calls.** The gateway requires an RS256 JWT, and with no
 `SCHEDULER_JWT_PUBLIC_KEY` configured it refuses **everyone** rather than falling back
 to a default — deliberately (ROADMAP C4). `POST /v1/credentials` issues requester
-tokens and is guarded by the fleet token, so only you can mint them.
+tokens. It needs `SCHEDULER_OPERATOR_TOKEN` set and sent as `X-Operator-Token`, on top of
+the fleet token: every admitted node holds the fleet token, so on its own it would let
+any node mint credentials for any tenant ([D10](decisions/D10-eviction-needs-identity.md)).
+Unset, issuance is off.
 
 **There is no revocation.** JWTs are stateless: the gateway checks a signature and asks
 nothing else, so an issued token is valid until it expires. Issue short ones —

@@ -26,6 +26,11 @@ from scheduler.core.config import Settings, get_settings
 from scheduler.main import create_app
 
 TOKEN = "operator-fleet-token"
+OPERATOR = "operator-secret"
+# Issuing needs the OPERATOR token as well as the fleet token: since decision D9 every
+# admitted node holds the fleet token, so it alone let any node mint requester JWTs
+# for any tenant (audit finding M-a24d6f3b97).
+OPERATOR_HEADERS = {"X-Network-Auth-Token": TOKEN, "X-Operator-Token": OPERATOR}
 
 
 @pytest.fixture
@@ -58,6 +63,7 @@ def client(keys: tuple[Path, str], monkeypatch: pytest.MonkeyPatch) -> TestClien
 
     settings = Settings(
         network_auth_token=TOKEN,
+        operator_token=OPERATOR,
         jwt_private_key_path=str(key_path),
         credential_max_ttl_hours=720,
     )
@@ -69,7 +75,7 @@ def client(keys: tuple[Path, str], monkeypatch: pytest.MonkeyPatch) -> TestClien
 def _issue(client: TestClient, **body: Any) -> Any:
     payload = {"tenant_id": "acme"}
     payload.update(body)
-    return client.post("/v1/credentials", json=payload, headers={"X-Network-Auth-Token": TOKEN})
+    return client.post("/v1/credentials", json=payload, headers=OPERATOR_HEADERS)
 
 
 # --- who may issue ---------------------------------------------------------
@@ -83,6 +89,23 @@ def test_issuing_without_the_operator_credential_is_refused(client: TestClient) 
     another tenant's batches, and bypass the rate limit by rotating tenant ids.
     """
     assert client.post("/v1/credentials", json={"tenant_id": "acme"}).status_code == 401
+
+
+def test_a_node_holding_only_the_fleet_token_cannot_mint(client: TestClient) -> None:
+    """Every admitted node holds the fleet token (D9). It must not be enough."""
+    response = client.post(
+        "/v1/credentials", json={"tenant_id": "acme"}, headers={"X-Network-Auth-Token": TOKEN}
+    )
+    assert response.status_code == 403
+
+
+def test_a_wrong_operator_token_cannot_mint(client: TestClient) -> None:
+    response = client.post(
+        "/v1/credentials",
+        json={"tenant_id": "acme"},
+        headers={"X-Network-Auth-Token": TOKEN, "X-Operator-Token": "guess"},
+    )
+    assert response.status_code == 403
 
 
 def test_a_requester_jwt_cannot_mint_more_credentials(
@@ -173,7 +196,7 @@ def test_unknown_fields_are_refused_rather_than_ignored(client: TestClient) -> N
     response = client.post(
         "/v1/credentials",
         json={"tenant_id": "acme", "admin": True},
-        headers={"X-Network-Auth-Token": TOKEN},
+        headers=OPERATOR_HEADERS,
     )
     assert response.status_code == 422
 
@@ -190,12 +213,14 @@ def test_no_signing_key_configured_answers_503_and_says_what_to_do(
     place they will look.
     """
     app = create_app()
-    settings = Settings(network_auth_token=TOKEN, jwt_private_key_path=None)
+    settings = Settings(
+        network_auth_token=TOKEN, operator_token=OPERATOR, jwt_private_key_path=None
+    )
     app.dependency_overrides[get_settings] = lambda: settings
     monkeypatch.setattr("scheduler.api.credentials.get_settings", lambda: settings)
 
     response = TestClient(app).post(
-        "/v1/credentials", json={"tenant_id": "acme"}, headers={"X-Network-Auth-Token": TOKEN}
+        "/v1/credentials", json={"tenant_id": "acme"}, headers=OPERATOR_HEADERS
     )
 
     assert response.status_code == 503
@@ -212,12 +237,14 @@ def test_an_unreadable_key_does_not_leak_its_path_contents(
     bad.write_text("-----BEGIN PRIVATE KEY-----\nnonsense\n-----END PRIVATE KEY-----\n")
 
     app = create_app()
-    settings = Settings(network_auth_token=TOKEN, jwt_private_key_path=str(bad))
+    settings = Settings(
+        network_auth_token=TOKEN, operator_token=OPERATOR, jwt_private_key_path=str(bad)
+    )
     app.dependency_overrides[get_settings] = lambda: settings
     monkeypatch.setattr("scheduler.api.credentials.get_settings", lambda: settings)
 
     response = TestClient(app).post(
-        "/v1/credentials", json={"tenant_id": "acme"}, headers={"X-Network-Auth-Token": TOKEN}
+        "/v1/credentials", json={"tenant_id": "acme"}, headers=OPERATOR_HEADERS
     )
 
     assert response.status_code == 503
