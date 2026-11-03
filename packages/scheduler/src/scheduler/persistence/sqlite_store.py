@@ -18,6 +18,7 @@ the assumption to revisit first.
 from __future__ import annotations
 
 import logging
+import os
 import sqlite3
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -135,6 +136,13 @@ class SQLiteStore:
         """Connect on first use, creating the file and schema if needed."""
         if self._connection is None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
+            # Owner-only: the file holds every node's credential in the clear (the
+            # Scheduler presents it to the node, so it cannot be a hash). Created
+            # 0600 rather than chmod-ed after, so it is never briefly readable, and
+            # an existing file is tightened too. SQLite gives the -wal and -shm
+            # sidecars the database file's mode (audit finding M-43865eacc2).
+            os.close(os.open(self.path, os.O_CREAT | os.O_WRONLY, 0o600))
+            os.chmod(self.path, 0o600)
             # check_same_thread=False: the event loop is one thread today, but
             # TestClient and any future to_thread offload are not, and the
             # alternative failure is an opaque ProgrammingError rather than anything
