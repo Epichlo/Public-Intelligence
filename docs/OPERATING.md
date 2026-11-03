@@ -88,6 +88,11 @@ the fleet token: every admitted node holds the fleet token, so on its own it wou
 any node mint credentials for any tenant ([D10](decisions/D10-eviction-needs-identity.md)).
 Unset, issuance is off.
 
+A gateway token must carry `iss: public-intelligence-scheduler` and
+`aud: public-intelligence-gateway`, which `/v1/credentials` and `scripts/mint_token.py`
+set; a token signed with the same key for anything else is refused. Tokens minted
+before 2026-11-03 carry neither and must be re-issued.
+
 **There is no revocation.** JWTs are stateless: the gateway checks a signature and asks
 nothing else, so an issued token is valid until it expires. Issue short ones —
 `SCHEDULER_CREDENTIAL_MAX_TTL_HOURS` caps this server-side, default 30 days — and

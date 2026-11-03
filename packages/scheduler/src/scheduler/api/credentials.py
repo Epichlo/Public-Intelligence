@@ -43,7 +43,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from scheduler.api.auth import verify_auth_token
-from scheduler.api.ingress import KID_PRIMARY, KID_SECONDARY
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER, KID_PRIMARY, KID_SECONDARY
 from scheduler.api.nodes import _matches
 from scheduler.core.config import Settings, get_settings
 
@@ -188,6 +188,8 @@ async def issue_credential(payload: CredentialRequest) -> CredentialResponse:
             # refuses a token without it. Issuing one that the gateway would reject
             # is the failure this endpoint most obviously could have.
             "tenant_id": payload.tenant_id,
+            "iss": JWT_ISSUER,
+            "aud": JWT_AUDIENCE,
             "iat": now,
             "exp": expires_at,
         },

@@ -24,6 +24,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.main import create_app
 
 PAYLOAD: dict[str, Any] = {
@@ -82,7 +83,12 @@ def seed_batch(client: TestClient, batch_id: str, tenant_id: str) -> None:
 def bearer(private_key: rsa.RSAPrivateKey, tenant_id: str) -> dict[str, str]:
     """A valid RS256 bearer token for `tenant_id`."""
     token = jwt.encode(
-        {"tenant_id": tenant_id, "exp": datetime.now(UTC) + timedelta(hours=1)},
+        {
+            "tenant_id": tenant_id,
+            "iss": JWT_ISSUER,
+            "aud": JWT_AUDIENCE,
+            "exp": datetime.now(UTC) + timedelta(hours=1),
+        },
         private_key,
         algorithm="RS256",
     )

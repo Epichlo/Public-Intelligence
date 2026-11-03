@@ -20,6 +20,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.core.config import Settings, get_settings
 from scheduler.core.rate_limiter import TokenBucketLimiter
 from scheduler.main import create_app
@@ -97,6 +98,8 @@ def bearer(private_key: rsa.RSAPrivateKey) -> dict[str, str]:
             "sub": "u",
             "tenant_id": "tenant-a",
             "iat": datetime.now(UTC),
+            "iss": JWT_ISSUER,
+            "aud": JWT_AUDIENCE,
             "exp": datetime.now(UTC) + timedelta(minutes=10),
         },
         private_key,

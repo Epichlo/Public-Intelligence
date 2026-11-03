@@ -27,6 +27,7 @@ from node.core.runtime import sandbox_log_buffer
 from node.main import app as node_app
 
 # Scheduler imports
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.core.config import Settings, get_settings
 from scheduler.core.rate_limiter import TokenBucketLimiter
 from scheduler.main import app as scheduler_app
@@ -67,6 +68,8 @@ def generate_jwt(
     payload = {
         "sub": "e2e-test-user",
         "iat": now,
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
         "exp": now - timedelta(minutes=10) if expired else now + timedelta(minutes=10),
     }
     if tenant_id is not None:

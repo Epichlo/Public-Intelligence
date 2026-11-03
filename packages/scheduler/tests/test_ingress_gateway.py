@@ -14,6 +14,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.core.rate_limiter import TokenBucketLimiter
 from scheduler.main import app
 
@@ -55,6 +56,8 @@ def generate_token(
     payload = {
         "sub": "client-user",
         "iat": datetime.now(UTC),
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
         "exp": datetime.now(UTC) + timedelta(minutes=10)
         if not expired
         else datetime.now(UTC) - timedelta(minutes=10),
@@ -122,7 +125,13 @@ def test_ingress_submit_rejects_a_token_without_exp(
     """
     private_key, _ = key_pair
     no_exp_token = jwt.encode(
-        {"sub": "client-user", "tenant_id": "tenant-A", "iat": datetime.now(UTC)},
+        {
+            "sub": "client-user",
+            "tenant_id": "tenant-A",
+            "iss": JWT_ISSUER,
+            "aud": JWT_AUDIENCE,
+            "iat": datetime.now(UTC),
+        },
         private_key,
         algorithm="RS256",
     )

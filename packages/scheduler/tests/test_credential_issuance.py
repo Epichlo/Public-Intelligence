@@ -22,6 +22,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.core.config import Settings, get_settings
 from scheduler.main import create_app
 
@@ -160,8 +161,12 @@ def test_the_issued_token_carries_the_tenant_claim_the_gateway_requires(
     _, public_pem = keys
     token = _issue(client, tenant_id="acme", subject="dev-1").json()["token"]
 
-    claims = jwt.decode(token, public_pem, algorithms=["RS256"])
+    claims = jwt.decode(
+        token, public_pem, algorithms=["RS256"], audience=JWT_AUDIENCE, issuer=JWT_ISSUER
+    )
     assert claims["tenant_id"] == "acme"
+    assert claims["aud"] == JWT_AUDIENCE
+    assert claims["iss"] == JWT_ISSUER
     assert claims["sub"] == "dev-1"
     assert claims["exp"] > datetime.now(UTC).timestamp()
 

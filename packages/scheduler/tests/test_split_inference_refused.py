@@ -22,6 +22,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.main import create_app
 
 PROMPT: dict[str, Any] = {
@@ -56,7 +57,12 @@ def client(key_pair: tuple[rsa.RSAPrivateKey, str]) -> TestClient:
 def auth(key_pair: tuple[rsa.RSAPrivateKey, str]) -> dict[str, str]:
     private_key, _ = key_pair
     token = jwt.encode(
-        {"tenant_id": "any-tenant", "exp": datetime.now(UTC) + timedelta(hours=1)},
+        {
+            "tenant_id": "any-tenant",
+            "iss": JWT_ISSUER,
+            "aud": JWT_AUDIENCE,
+            "exp": datetime.now(UTC) + timedelta(hours=1),
+        },
         private_key,
         algorithm="RS256",
     )

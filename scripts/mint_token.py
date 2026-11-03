@@ -31,6 +31,10 @@ import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+# The gateway refuses a token without exactly these claims (audit finding
+# M-508fa74716). Imported, not copied: two definitions would drift silently.
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
+
 ROOT = Path(__file__).resolve().parent.parent
 KEY_DIR = ROOT / ".secrets"
 PRIVATE_KEY = KEY_DIR / "jwt_private_key.pem"
@@ -91,6 +95,8 @@ def mint(tenant: str, subject: str, hours: int, kid: str = "primary") -> str:
         {
             "sub": subject,
             "tenant_id": tenant,  # required -- gateway 401s without it
+            "iss": JWT_ISSUER,
+            "aud": JWT_AUDIENCE,
             "iat": now,
             "exp": now + timedelta(hours=hours),
         },

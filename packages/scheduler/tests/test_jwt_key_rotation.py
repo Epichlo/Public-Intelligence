@@ -35,6 +35,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.main import create_app
 
 
@@ -58,6 +59,8 @@ def _token(private: rsa.RSAPrivateKey, kid: str | None = None, tenant: str = "te
             "sub": "u",
             "tenant_id": tenant,
             "iat": datetime.now(UTC),
+            "iss": JWT_ISSUER,
+            "aud": JWT_AUDIENCE,
             "exp": datetime.now(UTC) + timedelta(minutes=10),
         },
         private,
@@ -179,7 +182,13 @@ def test_the_algorithm_is_pinned_to_rs256() -> None:
     client = _client(jwt_public_key=public)
 
     unsigned = jwt.encode(
-        {"sub": "u", "tenant_id": "tenant-a", "exp": datetime.now(UTC) + timedelta(minutes=5)},
+        {
+            "sub": "u",
+            "tenant_id": "tenant-a",
+            "iss": JWT_ISSUER,
+            "aud": JWT_AUDIENCE,
+            "exp": datetime.now(UTC) + timedelta(minutes=5),
+        },
         key="",
         algorithm="none",
     )

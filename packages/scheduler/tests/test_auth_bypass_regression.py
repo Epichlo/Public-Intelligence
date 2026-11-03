@@ -16,6 +16,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.main import app
 
 # Tokens the removed branch accepted. Every one must now be rejected.
@@ -68,6 +69,8 @@ def sign(private_key: rsa.RSAPrivateKey, tenant_id: str = "tenant-a") -> str:
             "sub": "client-user",
             "tenant_id": tenant_id,
             "iat": datetime.now(UTC),
+            "iss": JWT_ISSUER,
+            "aud": JWT_AUDIENCE,
             "exp": datetime.now(UTC) + timedelta(minutes=10),
         },
         private_key,

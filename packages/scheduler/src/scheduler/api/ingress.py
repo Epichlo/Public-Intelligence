@@ -31,6 +31,12 @@ router = APIRouter(prefix="/api/v1/tasks")
 KID_PRIMARY = "primary"
 KID_SECONDARY = "secondary"
 
+# Every gateway token is minted by the Scheduler (POST /v1/credentials) for the
+# gateway. Requiring both claims means a token signed with the same key for some
+# other purpose is not a gateway credential (audit finding M-508fa74716).
+JWT_ISSUER = "public-intelligence-scheduler"
+JWT_AUDIENCE = "public-intelligence-gateway"
+
 
 class TaskSubmission(BaseModel):
     """Pydantic model representing the task structure for client submission."""
@@ -83,7 +89,14 @@ def _decode_with_any(token: str, candidates: dict[str, str]) -> dict[str, Any] |
     last_error: Exception | None = None
     for kid, key in ordered:
         try:
-            payload: dict[str, Any] = jwt.decode(token, key, algorithms=["RS256"])
+            payload: dict[str, Any] = jwt.decode(
+                token,
+                key,
+                algorithms=["RS256"],
+                audience=JWT_AUDIENCE,
+                issuer=JWT_ISSUER,
+                options={"require": ["aud", "iss"]},
+            )
         except jwt.PyJWTError as e:
             last_error = e
             continue

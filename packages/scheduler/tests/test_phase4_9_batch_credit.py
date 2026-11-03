@@ -8,6 +8,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.core.credit_ledger import CreditLedger
 from scheduler.main import create_app
 
@@ -61,7 +62,12 @@ def test_batch_processing_api_endpoints() -> None:
         .decode()
     )
     token = jwt.encode(
-        {"tenant_id": "tenant-batch", "exp": datetime.now(UTC) + timedelta(hours=1)},
+        {
+            "tenant_id": "tenant-batch",
+            "iss": JWT_ISSUER,
+            "aud": JWT_AUDIENCE,
+            "exp": datetime.now(UTC) + timedelta(hours=1),
+        },
         private_key,
         algorithm="RS256",
     )
