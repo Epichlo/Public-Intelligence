@@ -7,10 +7,9 @@ warning for exactly the broken variable. Audit finding M-c8b3c62349.
 """
 
 import pytest
+from env_binding import accepted_env_names
 from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
-from tests.env_binding import accepted_env_names
 
 
 class _Aliased(BaseSettings):
