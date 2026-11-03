@@ -59,7 +59,9 @@ async def test_worktree_manager_create_and_cleanup() -> None:
 async def test_worktree_manager_invalid_branch() -> None:
     """Verify that WorktreeManager raises an exception for invalid branch names."""
     manager = WorktreeManager()
-    with pytest.raises(RuntimeError):
+    # ValueError, not git's RuntimeError: the name is refused before it reaches git
+    # argv (audit finding M-4dc387263e).
+    with pytest.raises(ValueError):
         # Passing an invalid git branch name character like "*"
         await manager.create_worktree("invalid*branch*name")
 

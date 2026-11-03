@@ -1,6 +1,26 @@
 """Inference domain models."""
 
+import re
+
 from pydantic import BaseModel, Field, field_validator
+
+# A git branch name that cannot be read as an option or escape refs/heads: slash-
+# separated components of [A-Za-z0-9._-], none starting with '.' or '-', no '..',
+# no '.lock' component suffix, no trailing '.'. It goes into git argv, where a
+# leading '-' is a flag (audit finding M-4dc387263e).
+_BRANCH = re.compile(
+    r"^(?!.*\.\.)(?!.*\.lock(?:/|$))"
+    r"[A-Za-z0-9_][A-Za-z0-9._-]*(?:/[A-Za-z0-9_][A-Za-z0-9._-]*)*(?<!\.)$"
+)
+MAX_BRANCH_CHARS = 200
+
+
+def check_branch_name(name: str) -> str:
+    """Return `name` if it is a plain branch name, else raise ValueError."""
+    if len(name) > MAX_BRANCH_CHARS or not _BRANCH.match(name):
+        msg = f"{name!r} is not a plain git branch name"
+        raise ValueError(msg)
+    return name
 
 
 class InferenceRequest(BaseModel):
@@ -37,7 +57,7 @@ class InferenceRequest(BaseModel):
         """Validate that the branch name is not empty or whitespace-only if provided."""
         if v is not None and not v.strip():
             raise ValueError("Branch name cannot be empty or whitespace-only.")
-        return v.strip() if v is not None else None
+        return check_branch_name(v.strip()) if v is not None else None
 
 
 class InferenceResponse(BaseModel):

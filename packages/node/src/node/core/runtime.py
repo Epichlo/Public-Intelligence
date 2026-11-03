@@ -5,6 +5,7 @@ import hashlib
 import logging
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,8 @@ from collections import deque
 from contextlib import suppress
 from datetime import UTC, datetime
 from typing import Any
+
+from node.models.inference import check_branch_name
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +127,9 @@ class WorktreeManager:
         Raises:
             RuntimeError: If any of the git shell execution commands fail.
         """
+        check_branch_name(branch_name)
         worktree_path = self.worktree_path_for(branch_name)
+        self._refuse_foreign_path(worktree_path)
 
         # Cleanup existing directory path to prevent conflicts
         if os.path.exists(worktree_path):
@@ -196,6 +201,22 @@ class WorktreeManager:
         self._worktrees[branch_name] = worktree_path
         return worktree_path
 
+    @staticmethod
+    def _refuse_foreign_path(path: str) -> None:
+        """Refuse a pre-existing worktree path that is a symlink or not ours.
+
+        The path is predictable and lives in the shared temp dir, so another local
+        user can create it first; using it would put our checkout -- and the code the
+        sandbox then runs -- in a directory they control (audit finding M-95edac11bc).
+        """
+        if not os.path.lexists(path):
+            return
+        st = os.lstat(path)
+        foreign = sys.platform != "win32" and st.st_uid != os.getuid()
+        if stat.S_ISLNK(st.st_mode) or foreign:
+            msg = f"worktree path {path} already exists and is a symlink or not ours"
+            raise RuntimeError(msg)
+
     async def cleanup_worktree(self, branch_name: str) -> None:
         """Remove the git worktree and clean up the filesystem directory.
 
@@ -232,7 +253,8 @@ class WorktreeManager:
         )
         await proc_prune.communicate()
 
-        # Ensure filesystem directory is fully removed
+        # Ensure filesystem directory is fully removed -- but never one we do not own.
+        self._refuse_foreign_path(worktree_path)
         if os.path.exists(worktree_path):
             try:
                 shutil.rmtree(worktree_path)
@@ -273,6 +295,10 @@ class WorktreeManager:
         worktree_path = self._worktrees.get(branch_name)
         if not worktree_path:
             raise ValueError(f"No active worktree found for branch: {branch_name}")
+        # The image sits among docker's options: "--privileged" there is a flag, not
+        # an image name (audit finding M-a39af66c42).
+        if not image or image.startswith("-"):
+            raise ValueError(f"Refusing sandbox image {image!r}: not an image name")
 
         # Named, so a timeout can stop THIS container: killing the local `docker run`
         # CLI leaves the container itself running, and unnamed nothing can find it.
@@ -291,6 +317,18 @@ class WorktreeManager:
             "512m",
             "--network",
             "none",
+            # Contain what runs: no capabilities, no privilege gain via setuid, a
+            # bounded process count, and a read-only root with a scratch /tmp. Only
+            # /workspace is writable (audit finding M-713b106587).
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges",
+            "--pids-limit",
+            "256",
+            "--read-only",
+            "--tmpfs",
+            "/tmp",
         ]
 
         # Use non-root user matching host user's UID and GID where possible.
