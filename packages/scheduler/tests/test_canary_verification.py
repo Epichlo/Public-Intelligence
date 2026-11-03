@@ -143,6 +143,9 @@ def test_a_quarantined_node_is_released_when_it_passes_again() -> None:
     verifier.record("n1", CAPITAL, "token_556")
     assert verifier.is_quarantined("n1") is True
 
+    # A run of passes as long as the failure run, not one (M-9386c07cc4).
+    verifier.record("n1", CAPITAL, "Paris")
+    assert verifier.is_quarantined("n1") is True
     verifier.record("n1", CAPITAL, "Paris")
     assert verifier.is_quarantined("n1") is False
 

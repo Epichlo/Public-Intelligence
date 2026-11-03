@@ -28,9 +28,10 @@ decoding is deterministic per model, but tokenisation, quantisation and Ollama
 version differences all move wording. Requiring a run of them means an honest node
 has to fail repeatedly, which a transient does not do.
 
-**Recovery is automatic on the next pass.** A node quarantined by a bad deploy that
-someone then fixes must not need an operator to notice and intervene, or quarantine
-becomes a manual outage rather than a safety mechanism.
+**Recovery is automatic after a run of passes** as long as the run of failures that
+quarantined the node. A node quarantined by a bad deploy that someone then fixes must
+not need an operator to notice and intervene, or quarantine becomes a manual outage
+rather than a safety mechanism; but one lucky pass must not be enough either.
 """
 
 from __future__ import annotations
@@ -116,6 +117,7 @@ class NodeCanaryState:
     """What canary checks have found about one node."""
 
     consecutive_failures: int = 0
+    consecutive_passes: int = 0
     passes: int = 0
     failures: int = 0
     quarantined: bool = False
@@ -165,17 +167,21 @@ class CanaryVerifier:
 
         if passed:
             state.passes += 1
+            state.consecutive_passes += 1
             state.consecutive_failures = 0
             state.last_detail = "ok"
-            if state.quarantined:
-                # Automatic recovery. A node quarantined by a bad deploy that
-                # someone then fixed must not wait for an operator to notice.
+            # Automatic recovery, but on a run of passes as long as the run of
+            # failures that quarantined it. One pass released a host that answers
+            # "4" to everything, which is right for one canary in four (audit
+            # finding M-9386c07cc4). A fixed node still needs no operator.
+            if state.quarantined and state.consecutive_passes >= self.failures_before_quarantine:
                 state.quarantined = False
                 logger.info("canary_node_released: node_id=%s", node_id)
             return True
 
         state.failures += 1
         state.consecutive_failures += 1
+        state.consecutive_passes = 0
         state.last_detail = "echoed the prompt" if echoed else "wrong or empty answer"
 
         if state.consecutive_failures >= self.failures_before_quarantine and not state.quarantined:
@@ -267,6 +273,9 @@ class CanaryProber:
         self.interval = interval
         self._node_cursor = 0
         self._canary_cursor = 0
+        # Per node: one shared cursor advancing in step with the node cursor would
+        # ask each node about the same model every time.
+        self._model_cursor: dict[str, int] = {}
         self._task: asyncio.Task[None] | None = None
 
     def start(self) -> None:
@@ -323,6 +332,13 @@ class CanaryProber:
         canary = CANARIES[self._canary_cursor % len(CANARIES)]
         self._canary_cursor = (self._canary_cursor + 1) % len(CANARIES)
 
+        # Every listed model is probed in turn, not just the first: a host could
+        # serve a real model under the first name and fake the rest (audit
+        # finding M-9523f404d9).
+        turn = self._model_cursor.get(node.node_id, 0)
+        model = node.available_models[turn % len(node.available_models)]
+        self._model_cursor[node.node_id] = turn + 1
+
         try:
             result = await infer_once(
                 registry=self._registry,
@@ -330,7 +346,7 @@ class CanaryProber:
                 mesh_client=self._mesh_client,
                 node_id=node.node_id,
                 ip_address=node.ip_address,
-                model=node.available_models[0],
+                model=model,
                 prompt=canary.prompt,
             )
         except NodeDispatchError as e:
