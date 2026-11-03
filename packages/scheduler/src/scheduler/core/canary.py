@@ -75,10 +75,11 @@ def score(canary: Canary, response: str) -> bool:
     """True when `response` plausibly answers `canary`.
 
     Matched on word boundaries rather than substrings: `"4"` must not be satisfied
-    by `"1234"`, and `"paris"` should be by `"Paris."` A host returning a long essay
-    that happens to contain the word still passes, which is the correct trade -- the
-    failure being detected is a node that is not running a model, not one that is
-    verbose.
+    by `"1234"`, and `"paris"` should be by `"Paris."` A verbose answer that contains
+    the word still passes -- the failure being detected is a node that is not running a
+    model, not one that is wordy -- UNLESS it also contains another canary's answer: a
+    reply holding every accepted word is a fixed shotgun string, not an answer
+    (audit finding M-c8d4ffdb04).
     """
     if not response or not response.strip():
         return False

@@ -89,8 +89,10 @@ async def register_node(
 
     The cost, stated: a node whose credential rotated while its record survived
     cannot install the new one by re-registering. It presents no proof the
-    Scheduler can distinguish from an attacker. Recovery is deliberate:
-    `DELETE /nodes/{id}` and register fresh, or prove the current credential.
+    Scheduler can distinguish from an attacker. Recovery is deliberate: the operator
+    removes the record (`DELETE /nodes/{id}` with `X-Operator-Token`, which needs
+    SCHEDULER_OPERATOR_TOKEN -- decision D10) and the node registers fresh, or the node
+    proves its current credential.
 
     **Two headers, because admission and identity are different questions**
     (decision D9). `X-Network-Auth-Token` is the fleet's shared admission secret --

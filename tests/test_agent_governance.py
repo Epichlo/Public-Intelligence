@@ -542,9 +542,13 @@ def test_the_gate_lints_its_own_enforcement_code() -> None:
         "git checkout -- zones/verified/latest.verified.json",  # M-43c6e73bec
         "git restore zones/verified/latest.verified.json",
         "git rm zones/verified/latest.verified.json",
+        "git -C . checkout -- zones/verified/latest.verified.json",
         "echo '{}' &> zones/verified/latest.verified.json",  # M-0d211ecbbf
         "echo '{}' >| zones/verified/latest.verified.json",
         "cat README.md\necho '{}' > zones/verified/latest.verified.json",  # M-458001ad00
+        # The redirect case above was already denied by the old hook; a write with NO
+        # redirect after a newline is what M-458001ad00 actually let through.
+        "cat README.md\ncp /tmp/x zones/verified/latest.verified.json",
         "cat $(echo zones/verified/latest.verified.json) > /dev/null; "
         "echo x > $(echo zones/verified/latest.verified.json)",  # M-ffbed9eee1
         "echo `cp /tmp/x zones/verified/y.json`",
@@ -565,6 +569,12 @@ def test_known_bypasses_of_the_block_hook_are_denied(command: str) -> None:
         "git check-ignore -q zones/verified/x.json",
         "find zones/verified -name '*.json'",
         "git status --porcelain\ncat zones/verified/latest.verified.json",
+        # Git global options before the subcommand are reads too; the tightened hook
+        # denied these (found by independent verification).
+        "git -C . log --oneline -- zones/verified/",
+        "git --no-pager diff HEAD -- zones/verified/latest.verified.json",
+        "git -c core.pager=cat show HEAD:zones/verified/latest.verified.json",
+        "git ls-tree HEAD zones/verified/",
     ],
 )
 def test_tightening_the_hook_keeps_reads_allowed(command: str) -> None:

@@ -226,18 +226,28 @@ class InviteRegistry:
         return invite
 
     async def refund(self, invite: InviteCode, node_id: str) -> None:
-        """Give back the use `reserve` consumed, because admission then failed."""
+        """Give back the use `reserve` consumed, because admission then failed.
+
+        Acts on the FRESH record, found by hash, never on the object passed in. Since
+        refresh() replaces the in-memory objects, that object can be a detached stale
+        copy: saving it lost a use another registration had taken (one extra
+        admission), and wrote back "not revoked" over a revocation made meanwhile.
+        """
         async with self._lock:
-            if invite.uses > 0:
-                invite.uses -= 1
+            await self._reload_locked()
+            current = self._invites.get(invite.code_hash)
+            if current is None:
+                return
+            if current.uses > 0:
+                current.uses -= 1
             if self._store is not None:
-                await self._store.save_invite(invite)
+                await self._store.save_invite(current)
         logger.info(
             "invite_refunded: node_id=%s label=%s uses=%d/%d",
             node_id,
-            invite.label or "(none)",
-            invite.uses,
-            invite.max_uses,
+            current.label or "(none)",
+            current.uses,
+            current.max_uses,
         )
 
     async def revoke(self, code: str) -> bool:
@@ -247,12 +257,16 @@ class InviteRegistry:
         was nothing to revoke" -- the same distinction ROADMAP 2.5 made eviction
         report.
         """
-        invite = self._invites.get(hash_code(code))
-        if invite is None or invite.revoked:
-            return False
-        invite.revoked = True
-        if self._store is not None:
-            await self._store.save_invite(invite)
+        async with self._lock:
+            # Fresh, and under the lock like every other write: revoking a stale copy
+            # could otherwise write back a use count another process has moved on.
+            await self._reload_locked()
+            invite = self._invites.get(hash_code(code))
+            if invite is None or invite.revoked:
+                return False
+            invite.revoked = True
+            if self._store is not None:
+                await self._store.save_invite(invite)
         logger.info("invite_revoked: label=%s", invite.label or "(none)")
         return True
 

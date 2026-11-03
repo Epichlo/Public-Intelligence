@@ -30,6 +30,9 @@ every other unset credential in this codebase.
   rebuilt the original hole.
 - **Eviction is off until configured.** An existing deployment upgrading loses the
   ability to evict by fleet token alone. Rotating the fleet token remains available.
+- **Credential-rotation recovery needs it too.** A node whose credential rotated while
+  its record survived recovers by having the record removed and registering fresh;
+  removing it is now an operator action, so it also needs `SCHEDULER_OPERATOR_TOKEN`.
 - **This still does not defend against a malicious operator** (D9's caveat holds).
 
 ## What changes in the code

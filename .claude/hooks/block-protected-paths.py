@@ -70,12 +70,16 @@ GIT_READS = frozenset(
         "show",
         "check-ignore",
         "ls-files",
+        "ls-tree",
         "rev-parse",
         "cat-file",
         "grep",
         "blame",
     ]
 )
+# Global options that take a separate value, skipped to find the real subcommand:
+# `git -C . log` is a read, and `git -C . checkout` is still a write.
+GIT_OPTS_WITH_VALUE = frozenset(["-C", "-c", "--git-dir", "--work-tree", "--namespace"])
 
 DENY = 2
 ALLOW = 0
@@ -129,9 +133,23 @@ def _writes_to_verified_zone(command: str) -> bool:
             return True
         if verb == "find" and any(t in FIND_WRITES for t in tokens):
             return True
-        if verb == "git" and (len(tokens) < 2 or tokens[1] not in GIT_READS):
+        if verb == "git" and _git_subcommand(tokens) not in GIT_READS:
             return True
     return False
+
+
+def _git_subcommand(tokens: list[str]) -> str | None:
+    """The subcommand after git's global options, or None if there is none."""
+    i = 1
+    while i < len(tokens):
+        token = tokens[i]
+        if token in GIT_OPTS_WITH_VALUE:
+            i += 2
+        elif token.startswith("-"):
+            i += 1  # --no-pager, --git-dir=x, -P and other flag forms
+        else:
+            return token
+    return None
 
 
 def _segments(command: str) -> list[list[str]]:
@@ -145,18 +163,24 @@ def _segments(command: str) -> list[list[str]]:
     `punctuation_chars=True` makes shlex emit `|`, `;`, `&&`, `>` as their own
     tokens while leaving quoted strings intact.
     """
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
-    lexer.whitespace_split = True
-    # A newline separates commands exactly as `;` does. Treated as whitespace, it
-    # merged `cat README.md` and the write after it into one segment judged by `cat`.
-    lexer.whitespace = " \t\r"
-
-    segments: list[list[str]] = [[]]
-    for token in lexer:
-        if token in (";", "|", "||", "&&", "&", "\n"):
-            segments.append([])
-        else:
-            segments[-1].append(token)
+    # A newline separates commands exactly as `;` does, so each line is lexed on its
+    # own. Treated as whitespace it merged `cat README.md` and a write on the next line
+    # into one segment judged by `cat` (M-458001ad00). The first fix made newline
+    # non-whitespace instead, which shlex then glued INTO a word, so the break never
+    # fired -- an independent verifier found that. A quote spanning lines now fails to
+    # parse, and near the verified zone an unparseable command is denied.
+    segments: list[list[str]] = []
+    for line in command.split("\n"):
+        lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        current: list[str] = []
+        for token in lexer:
+            if token in (";", "|", "||", "&&", "&"):
+                segments.append(current)
+                current = []
+            else:
+                current.append(token)
+        segments.append(current)
     return [segment for segment in segments if segment]
 
 
