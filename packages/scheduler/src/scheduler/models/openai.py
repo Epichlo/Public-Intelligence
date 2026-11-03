@@ -2,7 +2,11 @@
 
 from time import time
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from scheduler.models.inference import MAX_MODEL_NAME_CHARS, MAX_PROMPT_CHARS
+
+MAX_MESSAGES = 256
 
 
 class ChatMessage(BaseModel):
@@ -11,27 +15,41 @@ class ChatMessage(BaseModel):
     role: str = Field(
         description="The role of the author of this message (system, user, assistant)."
     )
-    content: str = Field(description="The contents of the message.")
+    content: str = Field(max_length=MAX_PROMPT_CHARS, description="The contents of the message.")
     name: str | None = Field(default=None, description="Optional name for the author.")
 
 
 class ChatCompletionRequest(BaseModel):
     """Request payload for POST /v1/chat/completions."""
 
-    model: str = Field(description="ID of the model to use.")
+    model: str = Field(
+        min_length=1, max_length=MAX_MODEL_NAME_CHARS, description="ID of the model to use."
+    )
     messages: list[ChatMessage] = Field(
-        description="A list of messages comprising the conversation so far."
+        min_length=1,
+        max_length=MAX_MESSAGES,
+        description="A list of messages comprising the conversation so far.",
     )
     stream: bool = Field(
         default=False, description="If set, partial message deltas will be sent as SSE."
     )
     temperature: float | None = Field(default=1.0, description="Sampling temperature.")
     max_tokens: int | None = Field(
-        default=None, description="Maximum number of tokens to generate."
+        default=None, ge=1, le=131_072, description="Maximum number of tokens to generate."
     )
     split_inference: bool = Field(
         default=False, description="Enable split inference local boundary mode."
     )
+
+    @field_validator("messages")
+    @classmethod
+    def _bound_total_content(cls, messages: list[ChatMessage]) -> list[ChatMessage]:
+        # The messages are joined into one prompt for the node, so the bound that
+        # matters is the total, not each message's.
+        if sum(len(m.content) for m in messages) > MAX_PROMPT_CHARS:
+            msg = f"combined message content exceeds {MAX_PROMPT_CHARS} characters"
+            raise ValueError(msg)
+        return messages
 
 
 class CompletionUsage(BaseModel):
