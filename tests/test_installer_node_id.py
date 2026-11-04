@@ -46,3 +46,22 @@ def _generated_id(tmp_path: Path, hostname: str) -> str:
 def test_the_generated_node_id_is_accepted(tmp_path: Path, hostname: str) -> None:
     node_id = _generated_id(tmp_path, hostname)
     assert re.fullmatch(NODE_ID_PATTERN, node_id), node_id
+
+
+INSTALL_PS1 = REPO_ROOT / "install.ps1"
+
+
+def test_install_ps1_sanitises_computername_like_install_sh() -> None:
+    """install.ps1 wrote `node-win-$($env:COMPUTERNAME.ToLower())` verbatim.
+
+    No CI runner here has pwsh, so this is static: the id must come from a variable
+    that keeps only [a-z0-9], falls back to "host" when empty, and is cut to 119
+    characters ("node-win-" is 9 of the 128 NODE_ID_PATTERN allows) -- the same
+    three steps install.sh applies to `hostname`.
+    """
+    text = INSTALL_PS1.read_text(encoding="utf-8")
+    assert "NODE_ID=node-win-$($env:COMPUTERNAME" not in text, "raw COMPUTERNAME in NODE_ID"
+    assert re.search(r"\$HostnameRaw = \(\$env:COMPUTERNAME.*-replace '\[\^a-z0-9\]', ''", text)
+    assert re.search(r'if \(-not \$HostnameRaw\) \{ \$HostnameRaw = "host" \}', text)
+    assert "$HostnameRaw.Substring(0, 119)" in text
+    assert "NODE_ID=node-win-$HostnameRaw" in text

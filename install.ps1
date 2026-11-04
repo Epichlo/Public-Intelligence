@@ -204,10 +204,17 @@ if ($NetworkAuthToken) {
     Write-Host "[INFO] This host keeps its own generated NODE_NETWORK_AUTH_TOKEN. See docs/decisions/D9." -ForegroundColor Blue
 }
 
+# Same three steps install.sh applies to `hostname`: keep [a-z0-9], fall back to
+# "host", cut to 119 so "node-win-" + it fits the Scheduler's 128-char NODE_ID_PATTERN.
+# COMPUTERNAME went in verbatim, so an unusual one produced a node that could never register.
+$HostnameRaw = ($env:COMPUTERNAME + "").ToLower() -replace '[^a-z0-9]', ''
+if (-not $HostnameRaw) { $HostnameRaw = "host" }
+if ($HostnameRaw.Length -gt 119) { $HostnameRaw = $HostnameRaw.Substring(0, 119) }
+
 if (-not (Test-Path $EnvFile)) {
     Write-Host "[INFO] Creating packages/node/.env configuration..." -ForegroundColor Blue
     $EnvContent = @"
-NODE_ID=node-win-$($env:COMPUTERNAME.ToLower())
+NODE_ID=node-win-$HostnameRaw
 NODE_HOST=0.0.0.0
 NODE_PORT=8080
 NODE_SCHEDULER_URL=$SchedulerUrl
