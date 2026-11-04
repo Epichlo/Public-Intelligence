@@ -207,7 +207,9 @@ if ($NetworkAuthToken) {
 # Same three steps install.sh applies to `hostname`: keep [a-z0-9], fall back to
 # "host", cut to 119 so "node-win-" + it fits the Scheduler's 128-char NODE_ID_PATTERN.
 # COMPUTERNAME went in verbatim, so an unusual one produced a node that could never register.
-$HostnameRaw = ($env:COMPUTERNAME + "").ToLower() -replace '[^a-z0-9]', ''
+# Invariant lowercasing and case-sensitive -creplace: a Turkish culture's ToLower() maps
+# "I" to a non-ASCII dotless i, which case-insensitive -replace need not strip.
+$HostnameRaw = ($env:COMPUTERNAME + "").ToLowerInvariant() -creplace '[^a-z0-9]', ''
 if (-not $HostnameRaw) { $HostnameRaw = "host" }
 if ($HostnameRaw.Length -gt 119) { $HostnameRaw = $HostnameRaw.Substring(0, 119) }
 

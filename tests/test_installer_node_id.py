@@ -58,10 +58,19 @@ def test_install_ps1_sanitises_computername_like_install_sh() -> None:
     that keeps only [a-z0-9], falls back to "host" when empty, and is cut to 119
     characters ("node-win-" is 9 of the 128 NODE_ID_PATTERN allows) -- the same
     three steps install.sh applies to `hostname`.
+
+    Lowercasing is `ToLowerInvariant()` and the filter is the case-sensitive
+    `-creplace`: under a Turkish culture `ToLower()` turns "I" into U+0131 (dotless i), and
+    the case-insensitive `-replace` can let a character [a-z] matches only by case
+    folding survive into the node id.
     """
     text = INSTALL_PS1.read_text(encoding="utf-8")
     assert "NODE_ID=node-win-$($env:COMPUTERNAME" not in text, "raw COMPUTERNAME in NODE_ID"
-    assert re.search(r"\$HostnameRaw = \(\$env:COMPUTERNAME.*-replace '\[\^a-z0-9\]', ''", text)
+    assert re.search(
+        r"\$HostnameRaw = \(\$env:COMPUTERNAME \+ \"\"\)\.ToLowerInvariant\(\) "
+        r"-creplace '\[\^a-z0-9\]', ''",
+        text,
+    )
     assert re.search(r'if \(-not \$HostnameRaw\) \{ \$HostnameRaw = "host" \}', text)
     assert "$HostnameRaw.Substring(0, 119)" in text
     assert "NODE_ID=node-win-$HostnameRaw" in text

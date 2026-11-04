@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-04 06:00 UTC
+**Generated:** 2026-11-04 10:05 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 574 | 0 | 0 | 15.75s |
-| Node | PASS | 313 | 0 | 0 | 5.15s |
-| Root E2E | PASS | 381 | 0 | 0 | 47.36s |
-| **Total** | **PASSING** | **1268** | **0** | **0** | |
+| Scheduler | PASS | 574 | 0 | 0 | 16.47s |
+| Node | PASS | 314 | 0 | 0 | 5.17s |
+| Root E2E | PASS | 384 | 0 | 0 | 47.75s |
+| **Total** | **PASSING** | **1272** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,23 +26,28 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `534596f` test: a quarantined node stays quarantined across re-registration; install.ps1 sanitises COMPUTERNAME
-- **Author / date:** Atharv Deshpande — 2026-11-04 11:26:53 +0530
+- **Last commit:** `4ed151d` docs(remediation): record the 2026-11-04 medium batches; apply an outcome to every row of its id
+- **Author / date:** Atharv Deshpande — 2026-11-04 15:20:43 +0530
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 394
+- **Total commits:** 395
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** 3 uncommitted change(s)
+- **Working tree:** 8 uncommitted change(s)
 
 ```
-  M .remediation/NEXT.md
-   M .remediation/ledger.jsonl
-   M .remediation/scripts/build_ledger.py
+  M  .remediation/NEXT.md
+  M  .remediation/fixes.jsonl
+  M  .remediation/ledger.jsonl
+  M  .remediation/scripts/build_ledger.py
+  M  install.ps1
+  M  packages/node/tests/test_probe_subprocess_argv.py
+  M  tests/test_audit_ledger_promotion.py
+  M  tests/test_installer_node_id.py
 ```
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (534596ff). The most recent run covers a40d99f2, which is 97 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (4ed151d7). The most recent run covers a40d99f2, which is 98 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts

@@ -159,3 +159,25 @@ async def test_a_failing_nvidia_smi_is_logged_not_swallowed(
 
     assert gpu["name"] == "N/A"
     assert any("nvidia-smi not executable" in r.getMessage() for r in caplog.records)
+
+
+def test_a_failing_macos_ram_probe_falls_back_rather_than_parsing_its_output(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # vm_stat exiting non-zero with no output must not read as "0 pages free": that
+    # would report every byte of RAM as used. `check=True` is what turns the exit
+    # status into the fallback; this models subprocess.run's own handling of it.
+    def run(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        ok = os.path.basename(argv[0]) == "sysctl"
+        proc = subprocess.CompletedProcess(
+            argv, 0 if ok else 1, stdout=str(64 * 1024**3) if ok else "", stderr=""
+        )
+        if kwargs.get("check"):
+            proc.check_returncode()
+        return proc
+
+    monkeypatch.setattr(telemetry.sys, "platform", "darwin")
+    monkeypatch.setattr(shutil, "which", _which)
+    monkeypatch.setattr(telemetry.subprocess, "run", run)
+
+    assert telemetry.get_ram_usage_bytes() == 8 * 1024**3

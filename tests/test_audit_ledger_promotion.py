@@ -170,3 +170,72 @@ def test_a_fix_for_an_unknown_id_is_an_error(
     monkeypatch.setattr(bl, "FIXES", fixes)
     with pytest.raises(KeyError, match="M-nope"):
         bl.apply_fixes(bl.Ledger({}))
+
+
+def _shared_id_ledger(bl: ModuleType) -> ModuleType:
+    # Tool ids hash source|file|line|class, so bandit's B607 and B603 on one call
+    # share an id. An outcome for one of them must not close the other.
+    led = bl.Ledger({})
+    for code in ("B607", "B603"):
+        led.add(
+            source="tool:bandit",
+            file="a.py",
+            line=7,
+            state="open",
+            severity="high",
+            tool_code=code,
+            **{"class": "security"},
+        )
+    return led
+
+
+def test_a_fix_naming_a_tool_code_closes_only_that_row(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    bl = _load("build_ledger")
+    led = _shared_id_ledger(bl)
+    shared = led.rows[0]["id"]
+    assert led.rows[1]["id"] == shared
+    fixes = tmp_path / "fixes.jsonl"
+    fixes.write_text(
+        json.dumps({"id": shared, "tool_code": "B607", "outcome": "fixed", "evidence": "e1"})
+        + "\n"
+        + json.dumps({"id": shared, "tool_code": "B603", "outcome": "wont_fix", "evidence": "e2"})
+        + "\n"
+    )
+    monkeypatch.setattr(bl, "FIXES", fixes)
+    assert bl.apply_fixes(led) == 2
+    assert [(r["tool_code"], r["state"]) for r in led.rows] == [
+        ("B607", "fixed"),
+        ("B603", "wont_fix"),
+    ]
+    assert [r["fix_evidence"] for r in led.rows] == ["e1", "e2"]
+
+
+def test_a_fix_for_a_multi_code_id_without_a_tool_code_is_an_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    bl = _load("build_ledger")
+    led = _shared_id_ledger(bl)
+    fixes = tmp_path / "fixes.jsonl"
+    fixes.write_text(json.dumps({"id": led.rows[0]["id"], "outcome": "fixed", "evidence": "e"}))
+    monkeypatch.setattr(bl, "FIXES", fixes)
+    with pytest.raises(ValueError, match="tool_code"):
+        bl.apply_fixes(led)
+    assert [r["state"] for r in led.rows] == ["open", "open"]
+
+
+def test_a_fix_naming_a_tool_code_the_id_lacks_is_an_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    bl = _load("build_ledger")
+    led = _shared_id_ledger(bl)
+    fixes = tmp_path / "fixes.jsonl"
+    fixes.write_text(
+        json.dumps(
+            {"id": led.rows[0]["id"], "tool_code": "B605", "outcome": "fixed", "evidence": "e"}
+        )
+    )
+    monkeypatch.setattr(bl, "FIXES", fixes)
+    with pytest.raises(KeyError, match="B605"):
+        bl.apply_fixes(led)

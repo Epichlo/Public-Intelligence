@@ -28,6 +28,11 @@ PASS: 23 new outcomes -- 11 fixed, 2 not_reproduced, 10 wont_fix.
 - Bandit (all 14 ids closed): probes resolve sysctl/vm_stat with `shutil.which`, no
   shell, `timeout=5`; three `except: pass` probes now log. B404 and B311 `wont_fix`
   (import advisory / jitter, not crypto); hardware.py B603 not reproduced.
+  Corrected after verifier FAIL: the B603 rows of T-b078a0a901, T-9b0ccb9495 and
+  T-42b0c3d1a9 are `wont_fix`, not fixed -- bandit still reports B603 at the helpers
+  the calls moved into (apple_silicon.py:18, telemetry.py:23); argv is a resolved
+  absolute path plus constants, no shell. Their B607 rows, and T-2332afa428's B605
+  and B607, are fixed. So of the 23 outcomes above, 3 rows moved fixed -> wont_fix.
 - M-7e5cb7210c fixed: a liveliness DELETE now honours registration grace.
 - M-05a7f138c8, M-48d5958547, M-5157b94003 fixed at the Scheduler: hostname is a
   name; IPv6 scope ids are refused (`::1%x@evil.example` reshaped the dial URL);
@@ -39,6 +44,10 @@ PASS: 23 new outcomes -- 11 fixed, 2 not_reproduced, 10 wont_fix.
   `canary.forget()` mutation); install.ps1 sanitises COMPUTERNAME like install.sh
   (static test, no pwsh available); `build_ledger.apply_fixes` applied an outcome
   to only one row of an id shared by two tool codes -- 4 rows had stayed open.
+  The first repair applied it to every row of the id, which closed B603 rows bandit
+  still reports. Now a fix for an id spanning several `tool_code`s must name one
+  (`"tool_code"` in fixes.jsonl) or the build raises; 16 ids span >1 row, 15 of
+  them more than one code (T-9828ee0d58: 46 ruff aggregates; T-c1731c087d: 13 npm).
 
 Measured after: open high 1, open medium 687 (89 `security`). In `packages/*/src`:
 **10 open medium security model findings, 0 bandit rows.** All 10 need a decision:

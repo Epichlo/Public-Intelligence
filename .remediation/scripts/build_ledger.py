@@ -450,11 +450,16 @@ def apply_fixes(led: Ledger) -> int:
     The ledger is rebuilt from scratch, so a finding marked fixed in it directly would
     reopen on the next build. Each outcome carries its evidence. An outcome naming an
     id the ledger does not have is an error: a typo must not mark nothing as fixed.
+
+    A tool id hashes source|file|line|class, not the rule, so several rules can share
+    one id: bandit's B607 and B603 on one call, every ruff aggregate (file and line
+    are None), every npm advisory. An outcome for such an id must name the rule it
+    resolves in `tool_code`, or it raises -- closing B607 must not close the B603
+    that bandit still reports. Rows with the same id and the same code are the same
+    rule on the same line, and take one outcome together.
     """
     if not FIXES.exists():
         return 0
-    # A list per id, not one row: a tool id is derived from file:line, so two codes on
-    # one line (bandit B607 + B603) share an id, and a dict kept only the last of them.
     by_id: dict[str, list[dict[str, Any]]] = {}
     for r in led.rows:
         by_id.setdefault(r["id"], []).append(r)
@@ -467,7 +472,15 @@ def apply_fixes(led: Ledger) -> int:
             raise KeyError(f"fixes.jsonl names {fix['id']}, which is not in the ledger")
         if fix["outcome"] not in FIX_OUTCOMES:
             raise ValueError(f"{fix['id']}: outcome {fix['outcome']!r} not in {FIX_OUTCOMES}")
-        for row in by_id[fix["id"]]:
+        rows = by_id[fix["id"]]
+        if "tool_code" in fix:
+            rows = [r for r in rows if r.get("tool_code") == fix["tool_code"]]
+            if not rows:
+                raise KeyError(f"{fix['id']} has no row with tool_code {fix['tool_code']!r}")
+        elif len({r.get("tool_code") for r in rows}) > 1:
+            codes = sorted(str(r.get("tool_code")) for r in rows)
+            raise ValueError(f"{fix['id']} spans codes {codes}; the fix must name a tool_code")
+        for row in rows:
             row["state"] = fix["outcome"]
             row["fix_evidence"] = fix["evidence"]
         n += 1
