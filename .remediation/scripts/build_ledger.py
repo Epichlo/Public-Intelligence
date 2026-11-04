@@ -453,7 +453,11 @@ def apply_fixes(led: Ledger) -> int:
     """
     if not FIXES.exists():
         return 0
-    by_id = {r["id"]: r for r in led.rows}
+    # A list per id, not one row: a tool id is derived from file:line, so two codes on
+    # one line (bandit B607 + B603) share an id, and a dict kept only the last of them.
+    by_id: dict[str, list[dict[str, Any]]] = {}
+    for r in led.rows:
+        by_id.setdefault(r["id"], []).append(r)
     n = 0
     for line in FIXES.read_text(encoding="utf-8").splitlines():
         if not line.strip():
@@ -463,9 +467,9 @@ def apply_fixes(led: Ledger) -> int:
             raise KeyError(f"fixes.jsonl names {fix['id']}, which is not in the ledger")
         if fix["outcome"] not in FIX_OUTCOMES:
             raise ValueError(f"{fix['id']}: outcome {fix['outcome']!r} not in {FIX_OUTCOMES}")
-        row = by_id[fix["id"]]
-        row["state"] = fix["outcome"]
-        row["fix_evidence"] = fix["evidence"]
+        for row in by_id[fix["id"]]:
+            row["state"] = fix["outcome"]
+            row["fix_evidence"] = fix["evidence"]
         n += 1
     return n
 

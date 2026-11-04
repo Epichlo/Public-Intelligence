@@ -20,22 +20,40 @@ presents them -- `wont_fix`); JWT `iss`/`aud` (tokens minted before this must be
 re-issued, see docs/OPERATING.md); canary release-on-one-pass and first-model-only
 probing; split-inference dead code `wont_fix`; Docker sandbox hardening.
 
-Measured after those batches (model findings, shipped non-document files): open high
-1 (M-c6791e8e03, needs a human), open medium 696, of which 98 are `security`. In
-`packages/*/src` specifically: 19 open medium security model findings plus 11 bandit
-rows (B404/B603/B607/B605/B311, low-signal subprocess notes). Next, the 19:
+Measured before the 2026-11-04 session: open medium 696 (98 `security`); in
+`packages/*/src`, 19 open medium security model findings plus 14 bandit ids.
 
+2026-11-04 session, 4 commits (29f987a, 7ce5679, 3a71cdf, 534596f), each gated
+PASS: 23 new outcomes -- 11 fixed, 2 not_reproduced, 10 wont_fix.
+- Bandit (all 14 ids closed): probes resolve sysctl/vm_stat with `shutil.which`, no
+  shell, `timeout=5`; three `except: pass` probes now log. B404 and B311 `wont_fix`
+  (import advisory / jitter, not crypto); hardware.py B603 not reproduced.
+- M-7e5cb7210c fixed: a liveliness DELETE now honours registration grace.
+- M-05a7f138c8, M-48d5958547, M-5157b94003 fixed at the Scheduler: hostname is a
+  name; IPv6 scope ids are refused (`::1%x@evil.example` reshaped the dial URL);
+  `_HOSTNAME` used `match`+`$` and accepted a trailing newline.
+- `wont_fix`: M-a1137a5cf7 (D4), M-8e5f72a6ee (D2, no payout), M-d27c3d531d (env
+  access is already a superset; unset token fails closed), M-99c399aa67 (no
+  attestation in v1, figures bounded). M-8493d0b047 not reproduced.
+- Also: `test_quarantine_survives_reregistration.py` (seen red under a
+  `canary.forget()` mutation); install.ps1 sanitises COMPUTERNAME like install.sh
+  (static test, no pwsh available); `build_ledger.apply_fixes` applied an outcome
+  to only one row of an id shared by two tool codes -- 4 rows had stayed open.
+
+Measured after: open high 1, open medium 687 (89 `security`). In `packages/*/src`:
+**10 open medium security model findings, 0 bandit rows.** All 10 need a decision:
 - Fleet-token-only reads with no caller identity: M-642ca0b9d6 (telemetry),
   M-e46b9782dd + M-b410ca7d39 (usage per node), M-9522e4072b (canary summary),
-  M-414fefde62 (/status inventory). One batch; needs an identity design call (D10).
+  M-414fefde62 (/status inventory). The dashboard reads these with the fleet token
+  (packages/website/src/app/api/{telemetry/all,usage,status}), and the live deploy
+  repo is outside this one, so requiring X-Operator-Token breaks it. Needs a human
+  call extending D10 to reads, then a coordinated website change.
 - Mesh replies unauthenticated / unbound to the request: M-3afdc606b9, M-365255e071,
-  M-4d69734489, M-8e03a8befd. One batch; it is a protocol change in `pi_shared`.
-- Node self-reported identity/address: M-05a7f138c8, M-48d5958547, M-5157b94003,
-  M-8493d0b047, M-99c399aa67.
-- Singles: M-70bfa11d56 (node accepts plain-http scheduler_url), M-7e5cb7210c
-  (liveliness DELETE evicts), M-8e5f72a6ee (credit scales with node-controlled
-  duration), M-a1137a5cf7 (open admission with no invite -- D4 says deliberate,
-  likely `wont_fix` with that citation), M-d27c3d531d (.env loading keyed on pytest).
+  M-4d69734489, M-8e03a8befd. A sealed, nonce-bound reply envelope in `pi_shared`,
+  produced by the node's mesh server and checked by the Scheduler's client.
+- M-70bfa11d56 (node accepts plain-http scheduler_url): requiring https breaks the
+  self-hosted LAN default (D6) and docker-compose.test.yml (`http://scheduler:8000`).
+  Needs a decision on what counts as a trusted transport.
 
 Then the remaining open medium in shipped code, then `disputed`.
 
