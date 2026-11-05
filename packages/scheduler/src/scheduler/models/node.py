@@ -5,7 +5,7 @@ import re
 from enum import StrEnum
 
 from pi_shared.mesh_protocol import NODE_ID_PATTERN
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 # Upper bounds on self-reported hardware: far above any real host, far below what
 # breaks arithmetic. One GPU board tops out near 200 GB; this allows a large multi-GPU
@@ -44,6 +44,16 @@ class GPUInfo(BaseModel):
     vram_available_gb: float = Field(
         ge=0, le=MAX_VRAM_GB, allow_inf_nan=False, description="Available VRAM in gigabytes"
     )
+
+    @model_validator(mode="after")
+    def _free_within_total(self) -> "GPUInfo":
+        # A card cannot have more free memory than it has (M-703924d82b). The
+        # node's probes already clamp (node.core.hardware), so only a hand-built
+        # or patched payload trips this.
+        if self.vram_available_gb > self.vram_total_gb:
+            msg = "vram_available_gb cannot exceed vram_total_gb"
+            raise ValueError(msg)
+        return self
 
 
 class Node(BaseModel):

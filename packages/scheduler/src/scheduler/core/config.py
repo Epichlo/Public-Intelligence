@@ -162,6 +162,7 @@ class Settings(BaseSettings):
 
     rate_limit_capacity: int = Field(
         default=5,
+        ge=1,
         validation_alias=AliasChoices("SCHEDULER_RATE_LIMIT_CAPACITY", "RATE_LIMIT_CAPACITY"),
         description=(
             "Burst capacity of the per-tenant token bucket. This limiter is "
@@ -173,6 +174,8 @@ class Settings(BaseSettings):
     )
     rate_limit_refill_per_second: float = Field(
         default=0.5,
+        gt=0,
+        allow_inf_nan=False,
         validation_alias=AliasChoices(
             "SCHEDULER_RATE_LIMIT_REFILL", "RATE_LIMIT_REFILL_PER_SECOND"
         ),
@@ -352,7 +355,11 @@ class Settings(BaseSettings):
             else:
                 raw_items = val.split(",")
         else:
-            return []
+            # A JSON-decoded env value such as `7447`, `null` or an object. Turning it
+            # into [] emptied a bootstrap list or CORS allowlist from a typo, without a
+            # word (M-8923a73103).
+            msg = f"Expected a list or a comma-separated string, got {type(v).__name__}."
+            raise ValueError(msg)
 
         parsed_items: list[str] = []
         for item in raw_items:

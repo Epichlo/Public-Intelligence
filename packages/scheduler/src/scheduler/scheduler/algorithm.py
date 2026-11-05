@@ -75,6 +75,9 @@ class Scheduler:
             cpu_util = heartbeat.cpu_utilization / 100.0
             vram_total = node.gpu.vram_total_gb
             vram_ratio = heartbeat.vram_available_gb / vram_total if vram_total > 0 else 0.0
+            # A heartbeat is bounded by MAX_VRAM_GB, not by this card, so clamp:
+            # a ratio above 1 made (1 - ratio) negative and won the pick (M-27fd365285).
+            vram_ratio = min(vram_ratio, 1.0)
 
             score = (
                 (heartbeat.queue_length * 0.4)

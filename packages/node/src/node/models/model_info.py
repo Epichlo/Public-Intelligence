@@ -12,6 +12,7 @@ class ModelInfo(BaseModel):
     )
     size_gb: float = Field(
         ...,
+        allow_inf_nan=False,
         description="The size of the model in gigabytes.",
     )
     family: str = Field(

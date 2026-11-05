@@ -6,7 +6,7 @@ contracts and there is no shared package to hold this, so it is a deliberate
 duplicate. **If one changes, the other must.**
 """
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 CPU_ONLY_GPU_NAME = "cpu-only"
 
@@ -20,14 +20,24 @@ class GPUInfo(BaseModel):
     )
     vram_total_gb: float = Field(
         ...,
+        allow_inf_nan=False,
         ge=0,
         description="Total VRAM in gigabytes. 0.0 on a host with no GPU.",
     )
     vram_available_gb: float = Field(
         ...,
+        allow_inf_nan=False,
         ge=0,
         description="Currently free VRAM in gigabytes.",
     )
+
+    @model_validator(mode="after")
+    def _free_within_total(self) -> "GPUInfo":
+        # Mirrors the Scheduler's check (M-703924d82b); the probes clamp already.
+        if self.vram_available_gb > self.vram_total_gb:
+            msg = "vram_available_gb cannot exceed vram_total_gb"
+            raise ValueError(msg)
+        return self
 
 
 def cpu_only_gpu() -> GPUInfo:

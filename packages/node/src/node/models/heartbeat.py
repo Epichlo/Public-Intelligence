@@ -22,18 +22,22 @@ class Heartbeat(BaseModel):
     )
     cpu_utilization: float = Field(
         ...,
+        allow_inf_nan=False,
         description="CPU utilization percentage (0.0 to 100.0).",
     )
     ram_available_gb: float = Field(
         ...,
+        allow_inf_nan=False,
         description="Available system RAM in gigabytes.",
     )
     gpu_utilization: float = Field(
         ...,
+        allow_inf_nan=False,
         description="GPU utilization percentage (0.0 to 100.0).",
     )
     vram_available_gb: float = Field(
         ...,
+        allow_inf_nan=False,
         description="Available GPU VRAM in gigabytes.",
     )
 

@@ -39,6 +39,16 @@ class TokenBucketLimiter:
             refill_rate: Refill rate in tokens per second. Defaults to 0.5 (1 token every 2s).
             idle_eviction_seconds: Drop a full, untouched bucket after this long.
         """
+        # Refuse a degenerate limiter (M-45e6fb7a62): capacity < 1 refuses everyone,
+        # a negative refill drains, NaN compares False everywhere and inf never
+        # limits. A zero refill is a fixed allowance and stays legal here; the
+        # operator-facing setting (Settings.rate_limit_refill_per_second) needs > 0.
+        if capacity < 1:
+            msg = f"capacity must be at least 1, got {capacity}"
+            raise ValueError(msg)
+        if not (0.0 <= refill_rate < float("inf")):
+            msg = f"refill_rate must be a finite number >= 0, got {refill_rate}"
+            raise ValueError(msg)
         self.capacity = capacity
         self.refill_rate = refill_rate
         self.idle_eviction_seconds = idle_eviction_seconds

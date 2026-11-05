@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import time
 from typing import TYPE_CHECKING
 
@@ -149,7 +150,9 @@ class CreditLedger:
         # served, and paying the floor for it would credit time never worked,
         # which is the exact failure `test_a_host_that_did_nothing_still_accrues_nothing`
         # exists to catch. The floor died with the clock that needed it.
-        if duration_seconds < 0.0:
+        # `not isfinite` too: `nan < 0.0` is False, so NaN slipped past the clamp and
+        # made the balance NaN for good (M-48db4ad207).
+        if not math.isfinite(duration_seconds) or duration_seconds < 0.0:
             duration_seconds = 0.0
         hours = duration_seconds / 3600.0
         if vram_gb > 0.0:
