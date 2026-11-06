@@ -7,6 +7,8 @@ import subprocess
 import sys
 from typing import Any
 
+import psutil
+
 logger = logging.getLogger(__name__)
 
 # sysctl answers instantly; a hang means something is wrong, not slow.
@@ -56,6 +58,12 @@ def detect_apple_silicon_hardware() -> dict[str, Any]:
             mem = _sysctl(sysctl, "hw.memsize")
             if mem.isdigit():
                 result["unified_memory_gb"] = round(int(mem) / (1024**3), 2)
+            else:
+                # Unified memory IS system RAM, so psutil's total is the same figure.
+                # Leaving 0.0 made a confirmed Apple Silicon host advertise cpu-only,
+                # silently (M-026874c54a).
+                logger.warning("sysctl hw.memsize unreadable (%r); using total RAM", mem)
+                result["unified_memory_gb"] = round(psutil.virtual_memory().total / (1024**3), 2)
     except (OSError, subprocess.SubprocessError) as e:
         logger.debug("Apple Silicon probe via sysctl failed: %s", e)
 

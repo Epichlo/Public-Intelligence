@@ -130,8 +130,13 @@ async def test_heartbeat_loop_execution(
 
         try:
             await runtime.start()
-            # Allow loop to execute a few iterations using real sleep
-            await asyncio.sleep(0.01)
+            # Wait for the loop on a deadline, not a fixed 10ms: each heartbeat
+            # probes the host's GPU, and on a Mac that probe runs sysctl/ioreg in a
+            # worker thread, which takes longer than 10ms.
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + 5.0
+            while mock_scheduler_client.heartbeat.call_count == 0 and loop.time() < deadline:
+                await asyncio.sleep(0.01)
             assert mock_scheduler_client.heartbeat.call_count > 0
         finally:
             await runtime.stop()

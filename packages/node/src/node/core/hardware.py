@@ -29,6 +29,7 @@ Hardware discovery must never be why a node fails to come up or goes silent and 
 evicted.
 """
 
+import asyncio
 import logging
 import re
 import shutil
@@ -220,7 +221,9 @@ async def _probe_gpu(collector: GpuMetricsSource | None = None) -> _GpuProbe:
         logger.warning("NVIDIA GPU discovery failed, continuing: %s", e)
 
     try:
-        apple = _detect_apple_silicon()
+        # In a thread: it runs sysctl and ioreg with blocking subprocess.run, and
+        # this coroutine is on the event loop (M-c25676e1e7, M-6fc38b4587).
+        apple = await asyncio.to_thread(_detect_apple_silicon)
         if apple is not None:
             return apple
     except Exception as e:

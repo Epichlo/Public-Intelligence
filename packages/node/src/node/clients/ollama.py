@@ -56,15 +56,23 @@ class OllamaClient:
         try:
             show_info = await self.client.show(name)
             if show_info.modelinfo:
-                for key, val in show_info.modelinfo.items():
-                    if "context_length" in key:
-                        try:
-                            context_length = int(val)
-                        except (ValueError, TypeError):
-                            continue
-                        if digest:
-                            self._context_length_by_digest[digest] = context_length
-                        return context_length
+                modelinfo = show_info.modelinfo
+                # `<architecture>.context_length` first. A substring match took the
+                # first key containing "context_length", which can be
+                # `*.rope.scaling.original_context_length` (M-f5f68b32d2); after the
+                # architecture's own key, only a key whose last segment is exactly
+                # `context_length` counts.
+                arch = modelinfo.get("general.architecture")
+                keys = [f"{arch}.context_length"] if arch else []
+                keys += [k for k in modelinfo if k.rsplit(".", 1)[-1] == "context_length"]
+                for key in keys:
+                    try:
+                        context_length = int(modelinfo[key])
+                    except (KeyError, ValueError, TypeError):
+                        continue
+                    if digest:
+                        self._context_length_by_digest[digest] = context_length
+                    return context_length
         except Exception as e:
             # Fall back to the default, but say so: a silent 2048 looks like a real answer.
             logger.warning("ollama show(%s) failed, assuming context length 2048: %s", name, e)
@@ -188,6 +196,16 @@ class OllamaClient:
                             }
                             data = json.dumps(resp_dict)
                 yield f"data: {data}\n\n"
+        except ollama.ResponseError as e:
+            # A streamed request is sent lazily, so a missing model's 404 arrives
+            # here on first iteration, not at the await above (M-5a1a314fdf).
+            if e.status_code == 404:
+                raise OllamaError(
+                    f"Model '{request.model}' was not found on the Ollama server."
+                ) from e
+            raise OllamaError(
+                f"Ollama generation failed with status code {e.status_code}: {e.error}"
+            ) from e
         except Exception as e:
             raise OllamaError(f"Ollama streaming generation failed: {e}") from e
 
