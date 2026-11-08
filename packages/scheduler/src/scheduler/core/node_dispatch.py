@@ -18,7 +18,8 @@ See `specs/node-reachability.md`.
 from __future__ import annotations
 
 import json
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import AsyncExitStack
 from typing import Any
 
 import httpx
@@ -41,6 +42,38 @@ class NodeDispatchError(Exception):
         super().__init__(detail)
         self.status = status
         self.detail = detail
+
+
+class TokenStream:
+    """Token strings from a node, whose `aclose()` releases the transport.
+
+    A bare async generator runs its `finally` only once it has started, so an open
+    mesh query or HTTP response handed back as one leaked when the caller closed it
+    before the first token (M-bde89299ce). This closes the transport either way.
+    `aclose()` is idempotent.
+    """
+
+    def __init__(
+        self, tokens: AsyncGenerator[str, None], release: Callable[[], Awaitable[None]]
+    ) -> None:
+        self._tokens = tokens
+        self._release = release
+        self._closed = False
+
+    def __aiter__(self) -> TokenStream:
+        return self
+
+    async def __anext__(self) -> str:
+        return await self._tokens.__anext__()
+
+    async def aclose(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            await self._tokens.aclose()
+        finally:
+            await self._release()
 
 
 def node_infer_url(ip_address: str, node_api_port: int) -> str:
@@ -174,7 +207,7 @@ async def open_inference_stream(
     ip_address: str,
     model: str,
     prompt: str,
-) -> AsyncGenerator[str, None]:
+) -> TokenStream:
     """Start a streaming inference and return an iterator of token text.
 
     The transport decision is made before this returns, so a caller that has not yet sent
@@ -182,10 +215,12 @@ async def open_inference_stream(
     there is no falling back -- bytes may already be on their way out.
 
     Returns:
-        An async iterator of token strings, already stripped of any SSE framing.
+        A `TokenStream` of token strings, already stripped of any SSE framing. The
+        caller must `aclose()` it, iterated or not.
 
     Raises:
-        NodeDispatchError: The node reported a failure before producing any output.
+        NodeDispatchError: The node reported a failure before producing any output,
+            over either transport.
     """
     token = _resolve_token(registry, node_id, settings)
     if not token:
@@ -197,14 +232,14 @@ async def open_inference_stream(
                 node_id=node_id, token=token or "", model=model, prompt=prompt
             )
             logger.info("node_dispatch_mesh_stream", node_id=node_id, model=model)
-            return _iterate_mesh_stream(stream)
+            return TokenStream(_iterate_mesh_stream(stream), stream.aclose)
         except MeshNodeError as e:
             raise NodeDispatchError(str(e), status=e.status) from e
         except MeshUnavailableError as e:
             logger.info("node_dispatch_mesh_unavailable", node_id=node_id, error=str(e))
 
     logger.info("node_dispatch_http_stream", node_id=node_id, model=model)
-    return _http_stream(
+    return await _open_http_stream(
         settings=settings,
         ip_address=ip_address,
         model=model,
@@ -233,49 +268,78 @@ async def _iterate_mesh_stream(stream: Any) -> AsyncGenerator[str, None]:
         await stream.aclose()
 
 
-async def _http_stream(
+async def _open_http_stream(
     *,
     settings: Any,
     ip_address: str,
     model: str,
     prompt: str,
     token: str | None,
-) -> AsyncGenerator[str, None]:
-    """Stream from the node's HTTP `/infer`, unwrapping its line framing.
+) -> TokenStream:
+    """Open the node's streaming HTTP `/infer` and check its status before returning.
+
+    The request used to be sent lazily, on first iteration, so a node's 404 or an
+    unreachable node surfaced as an error chunk inside a 200 rather than as the
+    NodeDispatchError this module promises (M-5cd5093e3e).
+    """
+    url = node_infer_url(ip_address, settings.node_api_port)
+    headers = {"X-Network-Auth-Token": token} if token else {}
+    payload = {"model": model, "prompt": prompt, "stream": True}
+
+    # Entered by hand rather than with `async with`, because the response must
+    # outlive this function: the TokenStream's aclose() exits the stack.
+    stack = AsyncExitStack()
+    try:
+        client = await stack.enter_async_context(httpx.AsyncClient(timeout=60.0))
+        response = await stack.enter_async_context(
+            client.stream("POST", url, json=payload, headers=headers)
+        )
+    except httpx.RequestError as e:
+        await stack.aclose()
+        logger.error("node_infer_request_failed", url=url, error=str(e))
+        # The exception names the node's internal URL; that stays in the log.
+        raise NodeDispatchError("Could not reach the compute node.", status=502) from e
+    except BaseException:
+        await stack.aclose()
+        raise
+
+    if response.status_code != 200:
+        try:
+            error_text = await response.aread()
+        finally:
+            await stack.aclose()
+        raise _node_failed(response.status_code, error_text.decode("utf-8", errors="ignore"))
+
+    return TokenStream(_http_tokens(response), stack.aclose)
+
+
+async def _http_tokens(response: httpx.Response) -> AsyncGenerator[str, None]:
+    """Unwrap the node's HTTP `/infer` line framing into token strings.
 
     The node emits raw lines, optionally SSE-prefixed, optionally JSON, and prefixes the
     stream with a `session_id:` line when its Zenoh transport router is active. That
     unwrapping used to live in the gateway's SSE generator; it belongs with the transport
     that produces it, so the gateway sees the same clean token strings either way.
     """
-    url = node_infer_url(ip_address, settings.node_api_port)
-    headers = {"X-Network-Auth-Token": token} if token else {}
-    payload = {"model": model, "prompt": prompt, "stream": True}
+    async for line in response.aiter_lines():
+        if not line.strip():
+            continue
 
-    async with (
-        httpx.AsyncClient(timeout=60.0) as client,
-        client.stream("POST", url, json=payload, headers=headers) as response,
-    ):
-        if response.status_code != 200:
-            error_text = await response.aread()
-            raise _node_failed(response.status_code, error_text.decode("utf-8", errors="ignore"))
+        clean = line[6:].strip() if line.startswith("data: ") else line
+        if clean.startswith("session_id:"):
+            continue
+        # The SSE terminator is framing, not a token (M-93d0ad57f2).
+        if clean == "[DONE]":
+            continue
 
-        async for line in response.aiter_lines():
-            if not line.strip():
-                continue
+        try:
+            parsed = json.loads(clean)
+        except json.JSONDecodeError:
+            yield clean
+            continue
 
-            clean = line[6:].strip() if line.startswith("data: ") else line
-            if clean.startswith("session_id:"):
-                continue
-
-            try:
-                parsed = json.loads(clean)
-            except json.JSONDecodeError:
-                yield clean
-                continue
-
-            if isinstance(parsed, dict):
-                value = parsed.get("response", parsed.get("text", clean))
-                yield "" if value is None else str(value)
-            else:
-                yield clean
+        if isinstance(parsed, dict):
+            value = parsed.get("response", parsed.get("text", clean))
+            yield "" if value is None else str(value)
+        else:
+            yield clean

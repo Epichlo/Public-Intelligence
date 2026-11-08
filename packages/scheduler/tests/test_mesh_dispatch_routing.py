@@ -65,6 +65,11 @@ class FakeMeshStream:
             raise self._fail_after
         raise StopAsyncIteration
 
+    async def aclose(self) -> None:
+        # The real MeshStream has one (mesh_inference_client.MeshStream.aclose), and
+        # the dispatcher now closes the stream whether or not it was iterated.
+        self._chunks.clear()
+
 
 class FakeMeshClient:
     """Records what it was asked to do and returns a scripted outcome."""

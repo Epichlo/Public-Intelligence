@@ -230,7 +230,13 @@ def test_openai_streaming_sse_chunk_format_and_termination(
 def test_openai_streaming_node_error_propagation(
     key_pair: tuple[rsa.RSAPrivateKey, str],
 ) -> None:
-    """Verify compute node connection error during SSE streaming emits formatted error chunk."""
+    """A node that cannot be reached before any output is a 502, not a 200 stream.
+
+    This asserted a 200 carrying an error chunk, because the HTTP request was sent
+    lazily on first iteration, after the headers had gone. open_inference_stream
+    promises a NodeDispatchError for a failure before any output, and the
+    non-streaming path already answers 502 for the same failure (M-5cd5093e3e).
+    """
     private_key, _ = key_pair
     token = generate_token(private_key, tenant_id="tenant-stream-err")
     client = TestClient(app)
@@ -255,15 +261,11 @@ def test_openai_streaming_node_error_propagation(
             headers={"Authorization": f"Bearer {token}"},
         )
 
-    assert response.status_code == 200
-    assert "text/event-stream" in response.headers.get("content-type", "")
-
-    body_text = response.text
-    assert "Stream Error" in body_text or "Connection refused" in body_text
-    assert '"finish_reason":"error"' in body_text
-    # A failed stream must not end with [DONE], or it reads as a complete answer
-    # (roadmap N1; test_graceful_degradation). This used to assert the opposite.
-    assert "data: [DONE]" not in body_text
+    assert response.status_code == 502
+    assert response.json()["detail"] == "Could not reach the compute node."
+    # The node's internal error text stays in the log.
+    assert "Connection refused" not in response.text
+    assert "data: [DONE]" not in response.text
 
 
 # -----------------------------------------------------------------------------
