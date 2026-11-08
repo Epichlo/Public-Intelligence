@@ -161,11 +161,13 @@ class TelemetryEmitter:
         if not self.is_running:
             return
         self.is_running = False
-        if self.task is not None:
-            self.task.cancel()
+        # Take the task before awaiting it: a start() during the await creates a new
+        # one, which clearing `self.task` afterwards used to orphan (M-157bffb5ec).
+        task, self.task = self.task, None
+        if task is not None:
+            task.cancel()
             with suppress(asyncio.CancelledError):
-                await self.task
-            self.task = None
+                await task
 
     async def _loop(self) -> None:
         """Background loop executing every interval.

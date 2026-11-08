@@ -106,6 +106,9 @@ class Runtime:
                 # kill startup on the exact path meant to survive Ollama being down.
                 logger.warning("Ollama model discovery failed, advertising none: %s", e)
                 models = []
+            # The first refresh compares against this; without it a re-pull before
+            # that refresh went unnoticed (M-66610d4389).
+            self._record_digests(models)
 
             # 2. Discover real hardware. `detect_gpu` already degrades internally;
             # this guard is for the case where it fails in a way it did not expect,
@@ -141,6 +144,9 @@ class Runtime:
             # TypeError in a probe is a bug in this node, and starting degraded would
             # hide it. See specs/scheduler-outage-resilience.md.
             self.node_info = node_info
+            if not self.is_running:
+                # stop() ran while discovery was awaiting (M-387a444736).
+                return
             try:
                 await self._attempt_registration(node_info)
             except SchedulerError as e:
@@ -149,6 +155,14 @@ class Runtime:
                 )
                 self.registration_status = "pending"
                 self._arm_registration_retry()
+
+            if not self.is_running:
+                # stop() ran while registration was in flight. Its unregister may
+                # have landed first, so unregister again rather than leave a node
+                # the Scheduler believes is live, and start nothing.
+                with suppress(Exception):
+                    await self.scheduler_client.unregister(self.settings.node_id)
+                return
 
             # 3.5. Start Zenoh heartbeat client
             self.zenoh_client.start()
@@ -378,6 +392,15 @@ class Runtime:
                 continue
             except asyncio.CancelledError:
                 break
+            except Exception:
+                # Anything else ended this task silently: the exception sat on a task
+                # nobody awaits and the node stayed "pending" for good (M-df6b896314).
+                # Log it with its traceback and keep retrying on the same backoff.
+                interval = min(interval * 2, self.settings.registration_retry_max_seconds)
+                logger.exception(
+                    "Registration retry raised unexpectedly, next attempt in <=%.1fs", interval
+                )
+                continue
 
             logger.info("Registered with Scheduler after retrying: %s", self.settings.node_id)
             return
@@ -440,7 +463,7 @@ class Runtime:
                             digest[:12],
                             dropped,
                         )
-        self._seen_model_digests = observed_digests
+        self._record_digests(models)
 
         # Names, not ModelInfo objects: names are all the Scheduler stores, so a
         # changed `size_gb` is not a change to anything it can act on. Sorted, because
@@ -452,6 +475,17 @@ class Runtime:
             return
 
         await self._publish_model_catalogue(models)
+
+    def _record_digests(self, models: list[ModelInfo]) -> None:
+        """Remember each tag's last KNOWN digest.
+
+        Merged, not replaced: a refresh where Ollama reports no digest, or briefly
+        omits a model, used to erase the previous one, so the re-pull after it
+        compared against nothing and invalidated nothing (M-5ddd2c86b8).
+        """
+        for model in models:
+            if model.digest is not None:
+                self._seen_model_digests[model.name] = model.digest
 
     @staticmethod
     def _model_names(models: list[ModelInfo]) -> list[str]:
