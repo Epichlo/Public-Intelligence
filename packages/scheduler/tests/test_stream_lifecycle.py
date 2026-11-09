@@ -354,3 +354,40 @@ async def test_an_sse_terminator_is_not_a_token(monkeypatch: pytest.MonkeyPatch)
         await stream.aclose()
 
     assert tokens == ["Hi"]
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_a_failed_dispatch_releases_only_its_own_assignment(
+    app: FastAPI, bearer: str, stream: bool
+) -> None:
+    """A NodeDispatchError path reaches `_release()` twice; the second must be a no-op.
+
+    The handler releases before metering the failure, then the outer
+    `except BaseException` releases again. `release_assignment` pops one timestamp
+    per call, so without the once-only guard the second call drops ANOTHER request's
+    in-flight count, and the matchmaker ranks a busy node as idle.
+    """
+    from scheduler.core.engine import SchedulingEngine
+    from scheduler.core.matchmaker import CapabilityMatchmaker
+
+    registry = app.state.registry
+    engine = SchedulingEngine(registry, CapabilityMatchmaker(registry, canary=app.state.canary))
+    app.state.scheduling_engine = engine
+    engine.mark_assigned(NODE_ID)  # another request, still in flight on this node
+
+    failing = AsyncMock(side_effect=NodeDispatchError("node failed", status=502))
+    target = "open_inference_stream" if stream else "infer_once"
+    with patch(f"scheduler.api.openai.{target}", new=failing):
+        response = TestClient(app).post(
+            "/v1/chat/completions",
+            headers={"Authorization": f"Bearer {bearer}"},
+            json={
+                "model": "llama3",
+                "messages": [{"role": "user", "content": "q"}],
+                "stream": stream,
+            },
+        )
+
+    assert response.status_code == 502
+    failing.assert_awaited_once()
+    assert engine.in_flight_pressure(NODE_ID) == 1

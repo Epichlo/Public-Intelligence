@@ -106,6 +106,37 @@ def test_both_installers_write_the_same_env_keys(env_key: str) -> None:
     assert env_key in _windows(), f"install.ps1 no longer writes {env_key}"
 
 
+# What may not appear in an AUTH_TOKEN_VAL assignment in install.sh: the fleet-token
+# shell variable however it is read, or its `.env` key. Word boundaries, not a `$`
+# prefix: `_` is a word character, so NODE_NETWORK_AUTH_TOKEN -- this host's own
+# credential, which the upgrade path legitimately reads back -- does not match.
+_FLEET_TOKEN_SOURCE = re.compile(r"\b(?:NETWORK_AUTH_TOKEN|NODE_FLEET_TOKEN)\b")
+
+
+@pytest.mark.parametrize(
+    ("value", "is_fleet_token"),
+    [
+        ("$NETWORK_AUTH_TOKEN", True),
+        ('"${NETWORK_AUTH_TOKEN:-}"', True),
+        ("$(printenv NETWORK_AUTH_TOKEN)", True),
+        ('$(grep -m1 "^NODE_FLEET_TOKEN=" "$ENV_FILE" | cut -d= -f2-)', True),
+        # The upgrade path reading this host's OWN credential back is the correct fix.
+        ('$(grep -m1 "^NODE_NETWORK_AUTH_TOKEN=" "$ENV_FILE" | cut -d= -f2-)', False),
+        ("$(python3 -c 'import secrets; print(secrets.token_hex(32))')", False),
+    ],
+)
+def test_the_fleet_token_guard_matches_every_way_of_reading_it(
+    value: str, is_fleet_token: bool
+) -> None:
+    """The D9 guard below is only as good as this pattern.
+
+    It once matched only a `$NETWORK_AUTH_TOKEN` expansion, so `$(printenv ...)` of
+    the same variable, or reading NODE_FLEET_TOKEN back out of `.env`, would have put
+    the fleet secret in AUTH_TOKEN_VAL without failing it.
+    """
+    assert bool(_FLEET_TOKEN_SOURCE.search(value)) is is_fleet_token
+
+
 def test_neither_installer_overwrites_the_per_install_credential() -> None:
     """Decision D9: the fleet token is written beside the node's own key, not over it.
 
@@ -119,13 +150,13 @@ def test_neither_installer_overwrites_the_per_install_credential() -> None:
     to a second file as well.
 
     Matched on assignment, not mention -- both files necessarily name both variables
-    in the comments explaining the split. And on an EXPANSION of the shell variable
-    `$NETWORK_AUTH_TOKEN` (the fleet token), not on the substring: the upgrade path
+    in the comments explaining the split. And on the fleet token as a whole word
+    (`_FLEET_TOKEN_SOURCE`), not on the substring: the upgrade path
     reads this host's own existing `NODE_NETWORK_AUTH_TOKEN=` line back out of
     `.env` into AUTH_TOKEN_VAL, which is the credential D9 says it must hold
     (M-2a2eb5d5f5).
     """
-    fleet_token = re.compile(r"\$\{?NETWORK_AUTH_TOKEN\b")
+    fleet_token = _FLEET_TOKEN_SOURCE
     posix_assignments = re.findall(r"^\s*AUTH_TOKEN_VAL=(.*)$", _posix(), flags=re.MULTILINE)
     assert posix_assignments, "install.sh no longer assigns AUTH_TOKEN_VAL at all"
     for value in posix_assignments:
@@ -422,4 +453,31 @@ def test_the_printed_run_command_changes_directory_first() -> None:
     assert "Set-Location" in tail or "cd " in tail, (
         "the run command install.ps1 prints does not change into the node directory, "
         "so the node it starts cannot find the .env the installer just wrote"
+    )
+
+
+@pytest.mark.parametrize("variable", ["NetworkAuthToken", "SchedulerUrl", "InviteCode"])
+def test_windows_rewrites_env_values_verbatim(variable: str) -> None:
+    """install.ps1's twin of M-dd9fd4fdea (M-690927d327, M-5ab195d60c, M-1d6214276f).
+
+    `-replace` hands its replacement string to .NET's Regex.Replace, which reads
+    `$&`, `$0`, `$1` and `$$` in it as substitutions. A rotated fleet token, URL or
+    invite code containing `$` was written to .env altered, and the node then
+    presented a secret nobody issued. install.sh fixed its sed twin with
+    set_env_line; this is the same check for the Windows copy.
+
+    Static only: nothing on the gate's machines executes PowerShell, so this pins
+    the text, not the behaviour.
+    """
+    text = _windows()
+    as_replacement = re.compile(
+        r"-replace\s+(\"[^\"]*\"|'[^']*')\s*,\s*\"[^\"]*\$" + variable + r"\b"
+    )
+    offending = [ln.strip() for ln in text.splitlines() if as_replacement.search(ln)]
+    assert not offending, (
+        f"install.ps1 passes ${variable} as a -replace replacement string, where '$' "
+        f"sequences are regex substitutions: {offending}"
+    )
+    assert re.search(r"^\s*Set-EnvLine\b.*\$" + variable + r"\b", text, flags=re.MULTILINE), (
+        f"install.ps1 no longer rewrites the existing .env line for ${variable} through Set-EnvLine"
     )

@@ -54,6 +54,19 @@ function Assert-LastExitCode {
     }
 }
 
+# Replace KEY's line in .env with KEY=VALUE, taking VALUE literally. `-replace` hands
+# its replacement string to Regex.Replace, which reads `$&`, `$1` and `$$` in a fleet
+# token, URL or invite code as substitutions, so the value was written altered
+# (M-690927d327). The install.sh twin is set_env_line (M-dd9fd4fdea). Anchored on the
+# key at the start of the line, as there; an ordinal compare, not the culture's.
+function Set-EnvLine {
+    param([string]$Path, [string]$Key, [string]$Value)
+    $Lines = @(Get-Content $Path) | ForEach-Object {
+        if ($_.StartsWith("$Key=", [System.StringComparison]::Ordinal)) { "$Key=$Value" } else { $_ }
+    }
+    $Lines | Set-Content $Path
+}
+
 Write-Host "==============================================================================" -ForegroundColor Cyan
 Write-Host "          Public Intelligence Decentralized Compute Node Installer (Windows)   " -ForegroundColor Cyan
 Write-Host "==============================================================================" -ForegroundColor Cyan
@@ -239,7 +252,7 @@ NODE_INVITE_CODE=$InviteCode
     Write-Host "[OK] Environment configured: $EnvFile" -ForegroundColor Green
     Write-Host "[OK] Generated NODE_NETWORK_AUTH_TOKEN for the local control API." -ForegroundColor Green
 } else {
-    (Get-Content $EnvFile) -replace "NODE_SCHEDULER_URL=.*", "NODE_SCHEDULER_URL=$SchedulerUrl" | Set-Content $EnvFile
+    Set-EnvLine -Path $EnvFile -Key "NODE_SCHEDULER_URL" -Value $SchedulerUrl
     Write-Host "[OK] Updated NODE_SCHEDULER_URL in $EnvFile to $SchedulerUrl" -ForegroundColor Green
 
     # Upgrade path: installs predating the control-API credential have no token,
@@ -255,7 +268,7 @@ NODE_INVITE_CODE=$InviteCode
     # resolve by parse order rather than by intent.
     if ($NetworkAuthToken) {
         if (Select-String -Path $EnvFile -Pattern '^NODE_FLEET_TOKEN=' -Quiet) {
-            (Get-Content $EnvFile) -replace "NODE_FLEET_TOKEN=.*", "NODE_FLEET_TOKEN=$NetworkAuthToken" | Set-Content $EnvFile
+            Set-EnvLine -Path $EnvFile -Key "NODE_FLEET_TOKEN" -Value $NetworkAuthToken
         } else {
             Add-Content -Path $EnvFile -Value "NODE_FLEET_TOKEN=$NetworkAuthToken"
         }
@@ -266,7 +279,7 @@ NODE_INVITE_CODE=$InviteCode
     # and re-running with -InviteCode has to be able to set one.
     if ($InviteCode) {
         if (Select-String -Path $EnvFile -Pattern '^NODE_INVITE_CODE=' -Quiet) {
-            (Get-Content $EnvFile) -replace "NODE_INVITE_CODE=.*", "NODE_INVITE_CODE=$InviteCode" | Set-Content $EnvFile
+            Set-EnvLine -Path $EnvFile -Key "NODE_INVITE_CODE" -Value $InviteCode
         } else {
             Add-Content -Path $EnvFile -Value "NODE_INVITE_CODE=$InviteCode"
         }

@@ -90,6 +90,45 @@ async def test_stop_during_start_starts_nothing() -> None:
 
 
 @pytest.mark.anyio
+async def test_stop_during_registration_unregisters_after_it_lands() -> None:
+    """stop() while register() is in flight: its unregister can land FIRST.
+
+    The Scheduler then processes the late registration and believes the node is
+    live. start() must unregister again once register() returns, and start nothing.
+    """
+    gate = asyncio.Event()
+    calls: list[str] = []
+
+    async def _slow_register(_info: Any) -> bool:
+        await gate.wait()
+        calls.append("register")
+        return True
+
+    async def _unregister(_node_id: str) -> None:
+        calls.append("unregister")
+
+    runtime = _runtime()
+    runtime.ollama_client.list_models = AsyncMock(return_value=[])
+    runtime.scheduler_client.register = _slow_register
+    runtime.scheduler_client.unregister = _unregister
+
+    with patch("node.runtime.detect_gpu", new=AsyncMock(return_value=_gpu())):
+        starting = asyncio.create_task(runtime.start())
+        for _ in range(10):
+            await asyncio.sleep(0)
+        assert runtime.node_info is not None, "start() never reached registration"
+        await runtime.stop()
+        gate.set()
+        await starting
+
+    assert calls == ["unregister", "register", "unregister"]
+    assert runtime.is_running is False
+    assert runtime.heartbeat_task is None
+    assert runtime.model_refresh_task is None
+    runtime.zenoh_client.start.assert_not_called()
+
+
+@pytest.mark.anyio
 async def test_an_unexpected_registration_error_is_logged_and_retried(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
