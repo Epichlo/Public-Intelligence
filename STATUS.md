@@ -4,16 +4,16 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-09 12:39 UTC
+**Generated:** 2026-11-09 13:14 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 597 | 0 | 0 | 18.32s |
-| Node | PASS | 341 | 0 | 0 | 5.79s |
-| Root E2E | PASS | 397 | 0 | 0 | 48.23s |
+| Scheduler | PASS | 597 | 0 | 0 | 19.75s |
+| Node | PASS | 341 | 0 | 0 | 7.77s |
+| Root E2E | PASS | 397 | 0 | 0 | 50.04s |
 | **Total** | **PASSING** | **1335** | **0** | **0** | |
 
 Reproduce:
@@ -26,21 +26,17 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `81f619b` fix(installer, scripts): a typo'd flag fails, tokens are written verbatim, the dashboard keeps the node's credential
-- **Author / date:** Atharv Deshpande — 2026-11-09 18:03:29 +0530
+- **Last commit:** `45a999b` docs(remediation): correct the session's outcome counts to 36 fixed, 2 not_reproduced, 2 wont_fix
+- **Author / date:** Atharv Deshpande — 2026-11-09 18:43:33 +0530
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 401
+- **Total commits:** 403
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** 1 uncommitted change(s)
-
-```
-  M .remediation/NEXT.md
-```
+- **Working tree:** clean
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (81f619b6). The most recent run covers a40d99f2, which is 104 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (45a999b2). The most recent run covers a40d99f2, which is 106 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts
