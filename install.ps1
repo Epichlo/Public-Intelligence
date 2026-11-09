@@ -59,11 +59,15 @@ function Assert-LastExitCode {
 # token, URL or invite code as substitutions, so the value was written altered
 # (M-690927d327). The install.sh twin is set_env_line (M-dd9fd4fdea). Anchored on the
 # key at the start of the line, as there; an ordinal compare, not the culture's.
+# A key with no line is appended, as install.sh does: rewriting nothing and then
+# printing "[OK] Updated" left the node on its default (M-90013bf68d).
 function Set-EnvLine {
     param([string]$Path, [string]$Key, [string]$Value)
-    $Lines = @(Get-Content $Path) | ForEach-Object {
-        if ($_.StartsWith("$Key=", [System.StringComparison]::Ordinal)) { "$Key=$Value" } else { $_ }
-    }
+    $Found = $false
+    $Lines = @(@(Get-Content $Path) | ForEach-Object {
+        if ($_.StartsWith("$Key=", [System.StringComparison]::Ordinal)) { $Found = $true; "$Key=$Value" } else { $_ }
+    })
+    if (-not $Found) { $Lines += "$Key=$Value" }
     $Lines | Set-Content $Path
 }
 
@@ -170,7 +174,10 @@ if (-not (Test-Path (Join-Path $NodeDir "pyproject.toml"))) {
             Assert-LastExitCode "Could not download Public Intelligence from GitHub"
         } else {
             $ZipPath = Join-Path $env:TEMP "public_intelligence_main.zip"
-            Invoke-WebRequest -Uri "https://github.com/Epichlo/Public-Intelligence/archive/refs/heads/main.zip" -OutFile $ZipPath
+            # A stalled download otherwise hung the install with no bound (M-d921ca22b0).
+            # A timeout or a truncated archive throws under $ErrorActionPreference =
+            # "Stop", from here or from Expand-Archive, so neither is installed.
+            Invoke-WebRequest -Uri "https://github.com/Epichlo/Public-Intelligence/archive/refs/heads/main.zip" -OutFile $ZipPath -UseBasicParsing -TimeoutSec 300
             Expand-Archive -Path $ZipPath -DestinationPath $env:TEMP -Force
             $Extracted = Join-Path $env:TEMP "Public-Intelligence-main"
             if (Test-Path $Extracted) {
@@ -286,7 +293,12 @@ NODE_INVITE_CODE=$InviteCode
         Write-Host "[OK] Set NODE_INVITE_CODE in $EnvFile (decision D4)." -ForegroundColor Green
     }
 
-    (Get-Content $EnvFile) -replace "NODE_BOOTSTRAP_ROUTERS=.*", "NODE_BOOTSTRAP_ROUTERS=$BootstrapRoutersJson" | Set-Content $EnvFile
+    # Only when routers were passed: install.sh leaves them alone on re-run, and an
+    # unconditional rewrite reset a WAN host's routers to [] (M-3375f93430).
+    if ($BootstrapRouter.Count -gt 0) {
+        Set-EnvLine -Path $EnvFile -Key "NODE_BOOTSTRAP_ROUTERS" -Value $BootstrapRoutersJson
+        Write-Host "[OK] Set NODE_BOOTSTRAP_ROUTERS in $EnvFile." -ForegroundColor Green
+    }
 }
 
 Write-Host "[INFO] Control API credential is in $EnvFile as NODE_NETWORK_AUTH_TOKEN." -ForegroundColor Blue
@@ -424,6 +436,12 @@ if (-not $Serving) {
     Write-Host "[ERROR] If a node was installed here before and still runs, THAT stale pre-update" -ForegroundColor Red
     Write-Host "[ERROR] process holds the port: stop it (Task Manager -> python.exe under" -ForegroundColor Red
     Write-Host "[ERROR] packages\node\.venv), then re-run this installer." -ForegroundColor Red
+    # Ours, still alive but not serving: stop it, or it keeps the port and the next
+    # re-run fails exactly as the message above describes (M-0672b8d525).
+    if (-not $Daemon.HasExited) {
+        Stop-Process -Id $Daemon.Id -Force -ErrorAction SilentlyContinue
+        Write-Host "[ERROR] Stopped the daemon this run started (PID $($Daemon.Id))." -ForegroundColor Red
+    }
     Write-Host "[ERROR] Installation aborted before claiming success." -ForegroundColor Red
     exit 1
 }

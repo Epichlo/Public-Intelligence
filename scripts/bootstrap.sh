@@ -34,6 +34,13 @@ command -v git >/dev/null 2>&1 || die "git is required but was not found on PATH
 if [[ -d "${PI_DIR}/.git" ]]; then
     # Re-running the one-liner updates in place rather than failing on a full directory.
     log "Updating existing checkout at ${PI_DIR}..."
+    # Pulling PI_BRANCH into whatever is checked out merged a changed PI_BRANCH into
+    # the old branch, and the installer then ran a tree that is neither
+    # (M-a9fc4c0613). Refuse rather than guess which one the caller meant.
+    CURRENT_BRANCH="$(git -C "${PI_DIR}" rev-parse --abbrev-ref HEAD)"
+    if [[ "${CURRENT_BRANCH}" != "${PI_BRANCH}" ]]; then
+        die "${PI_DIR} has ${CURRENT_BRANCH} checked out, not ${PI_BRANCH}. Check out ${PI_BRANCH} there, or set PI_DIR to another path."
+    fi
     git -C "${PI_DIR}" pull --ff-only origin "${PI_BRANCH}"
 elif [[ -e "${PI_DIR}" ]]; then
     die "${PI_DIR} exists but is not a git checkout. Move it, or set PI_DIR to another path."
@@ -45,8 +52,10 @@ else
     # and died with "unable to read tree". `file://` forces the real transport
     # -- exactly what git's own warning prescribes -- and is what the gate
     # exercises, so the remote path stays byte-identical in behaviour.
+    # Absolute first: `file://` + a relative path made git read its first segment
+    # as the URL's host (M-87e7ce702e).
     if [[ -d "${PI_REPO}" ]]; then
-        PI_REPO="file://${PI_REPO}"
+        PI_REPO="file://$(cd "${PI_REPO}" && pwd -P)"
     fi
     git clone --depth 1 --branch "${PI_BRANCH}" "${PI_REPO}" "${PI_DIR}"
 fi

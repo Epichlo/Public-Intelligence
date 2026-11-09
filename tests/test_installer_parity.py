@@ -456,7 +456,9 @@ def test_the_printed_run_command_changes_directory_first() -> None:
     )
 
 
-@pytest.mark.parametrize("variable", ["NetworkAuthToken", "SchedulerUrl", "InviteCode"])
+@pytest.mark.parametrize(
+    "variable", ["NetworkAuthToken", "SchedulerUrl", "InviteCode", "BootstrapRoutersJson"]
+)
 def test_windows_rewrites_env_values_verbatim(variable: str) -> None:
     """install.ps1's twin of M-dd9fd4fdea (M-690927d327, M-5ab195d60c, M-1d6214276f).
 
@@ -480,4 +482,75 @@ def test_windows_rewrites_env_values_verbatim(variable: str) -> None:
     )
     assert re.search(r"^\s*Set-EnvLine\b.*\$" + variable + r"\b", text, flags=re.MULTILINE), (
         f"install.ps1 no longer rewrites the existing .env line for ${variable} through Set-EnvLine"
+    )
+
+
+def _set_env_line_body() -> str:
+    text = _windows()
+    start = text.find("function Set-EnvLine")
+    assert start != -1, "install.ps1 no longer defines Set-EnvLine"
+    end = text.find("\n}\n", start)
+    return text[start:end]
+
+
+def test_windows_env_rewrite_appends_a_missing_key() -> None:
+    """M-90013bf68d: re-running on a .env with no NODE_SCHEDULER_URL line.
+
+    Set-EnvLine rewrote a matching line and did nothing otherwise, so the node kept
+    its default localhost scheduler while the installer printed "[OK] Updated
+    NODE_SCHEDULER_URL". install.sh appends in that case; Set-EnvLine must too, and
+    must append KEY=VALUE as a plain string. Static only: no PowerShell here.
+    """
+    body = _set_env_line_body()
+    assert re.search(r"if\s*\(\s*-not\s+\$Found\s*\)", body), (
+        "Set-EnvLine does not append when no line starts with KEY=, so a missing key "
+        "is reported as updated and never written"
+    )
+    assert re.search(r"StartsWith\([^)]*\)\)\s*\{\s*\$Found\s*=\s*\$true\b", body), (
+        "Set-EnvLine does not record a rewritten line, so it would append a duplicate"
+    )
+    assert '"$Key=$Value"' in body.split("-not $Found", 1)[-1], (
+        "Set-EnvLine's missing-key branch does not write KEY=VALUE"
+    )
+
+
+def test_windows_stops_its_daemon_when_the_health_probe_fails() -> None:
+    """M-0672b8d525 / M-362295812c: the failure path exited and left its daemon running.
+
+    A process that started but never served kept the port, so the next re-run met
+    the very "stale process holds the port" failure the message describes. Static
+    only: no PowerShell here.
+    """
+    text = _windows()
+    start = text.find("if (-not $Serving) {")
+    assert start != -1, "install.ps1 no longer has a health-probe failure branch"
+    branch = text[start : text.find("\n}\n", start)]
+    assert re.search(r"Stop-Process\s+-Id\s+\$Daemon\.Id", branch), (
+        "install.ps1's health-probe failure path exits without stopping the daemon it started"
+    )
+    assert branch.find("Stop-Process") < branch.rfind("exit 1")
+
+
+def test_windows_archive_download_has_a_timeout() -> None:
+    """M-d921ca22b0: Invoke-WebRequest without -TimeoutSec can hang the install."""
+    downloads = [
+        ln for ln in _windows().splitlines() if "Invoke-WebRequest" in ln and "-OutFile" in ln
+    ]
+    assert downloads, "install.ps1 no longer downloads the archive"
+    assert all("-TimeoutSec" in ln for ln in downloads), downloads
+
+
+def test_windows_rerun_keeps_configured_bootstrap_routers() -> None:
+    """M-3375f93430: every re-run without -BootstrapRouter reset the routers to [].
+
+    install.sh never rewrites NODE_BOOTSTRAP_ROUTERS on the upgrade path; install.ps1
+    rewrote it unconditionally, so re-running to rotate a token dropped a WAN host
+    back to LAN scouting. It is rewritten only when routers were passed. Static only.
+    """
+    text = _windows()
+    call = text.find('Set-EnvLine -Path $EnvFile -Key "NODE_BOOTSTRAP_ROUTERS"')
+    assert call != -1, "install.ps1 no longer rewrites NODE_BOOTSTRAP_ROUTERS on re-run"
+    guard = text.rfind("if (", 0, call)
+    assert re.match(r"if \(\$BootstrapRouter\.Count -gt 0\) \{\s*$", text[guard:call]), (
+        "install.ps1 rewrites NODE_BOOTSTRAP_ROUTERS on every re-run, resetting it to []"
     )
