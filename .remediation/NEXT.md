@@ -67,8 +67,8 @@ Measured after: open high 1, open medium 687 (89 `security`). In `packages/*/src
 Then the remaining open medium in shipped code, then `disputed`.
 
 2026-11-05..09 session, non-security medium in shipped code: 5 commits, each gated
-PASS (60cc3b2, 3bc3e1c, f4a5e3d, 51a38bc, 81f619b). 40 new outcomes -- 33 fixed
-(each with a test seen red first), 3 not_reproduced, 4 wont_fix:
+PASS (60cc3b2, 3bc3e1c, f4a5e3d, 51a38bc, 81f619b). 40 new outcomes -- 36 fixed
+(each with a test seen red first), 2 not_reproduced, 2 wont_fix:
 - 60cc3b2 figures: NaN/inf refused in node models; GPUInfo free <= total (both
   services); VRAM ratio clamped in scoring; non-finite duration accrues nothing;
   degenerate rate limits refused; non-list list settings raise. M-0129b1402e not
