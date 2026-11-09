@@ -60,7 +60,7 @@ async def _run(args: argparse.Namespace) -> int:
         print(f"    NODE_INVITE_CODE={code}")
         return 0
 
-    if args.revoke:
+    if args.revoke is not None:
         changed = await registry.revoke(args.revoke)
         # Reports whether anything CHANGED, matching how ROADMAP 2.5 made eviction
         # report: "already revoked" and "revoked just now" are different facts.
@@ -82,12 +82,20 @@ async def _run(args: argparse.Namespace) -> int:
 def main() -> int:
     """Parse arguments and dispatch."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--issue", action="store_true", help="create a new invite code")
+    # One action per run: given --issue and --revoke together, the issue ran and the
+    # revoke was silently dropped (M-06030fb85b).
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--issue", action="store_true", help="create a new invite code")
+    action.add_argument("--revoke", metavar="CODE", help="stop future use of a code")
+    action.add_argument("--list", action="store_true", help="show issued invites (default)")
     parser.add_argument("--label", default="", help="operator note: who this is for")
     parser.add_argument("--max-uses", type=int, default=1, help="nodes this code may admit")
-    parser.add_argument("--revoke", metavar="CODE", help="stop future use of a code")
-    parser.add_argument("--list", action="store_true", help="show issued invites (default)")
-    return asyncio.run(_run(parser.parse_args()))
+    args = parser.parse_args()
+    # `--revoke ""` (an empty shell variable) fell through to the listing and
+    # exited 0, as if the revoke had been done (M-e55b6566c0).
+    if args.revoke is not None and not args.revoke.strip():
+        parser.error("--revoke needs a code")
+    return asyncio.run(_run(args))
 
 
 if __name__ == "__main__":

@@ -119,12 +119,17 @@ def test_neither_installer_overwrites_the_per_install_credential() -> None:
     to a second file as well.
 
     Matched on assignment, not mention -- both files necessarily name both variables
-    in the comments explaining the split.
+    in the comments explaining the split. And on an EXPANSION of the shell variable
+    `$NETWORK_AUTH_TOKEN` (the fleet token), not on the substring: the upgrade path
+    reads this host's own existing `NODE_NETWORK_AUTH_TOKEN=` line back out of
+    `.env` into AUTH_TOKEN_VAL, which is the credential D9 says it must hold
+    (M-2a2eb5d5f5).
     """
+    fleet_token = re.compile(r"\$\{?NETWORK_AUTH_TOKEN\b")
     posix_assignments = re.findall(r"^\s*AUTH_TOKEN_VAL=(.*)$", _posix(), flags=re.MULTILINE)
     assert posix_assignments, "install.sh no longer assigns AUTH_TOKEN_VAL at all"
     for value in posix_assignments:
-        assert "NETWORK_AUTH_TOKEN" not in value, (
+        assert not fleet_token.search(value), (
             "install.sh assigns the operator's fleet token to AUTH_TOKEN_VAL, which is "
             "this host's own credential and is also copied to the dashboard env "
             f"(decision D9): AUTH_TOKEN_VAL={value.strip()}"

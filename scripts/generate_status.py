@@ -126,6 +126,10 @@ def run_suite(name: str, python: Path, tests: Path) -> SuiteResult:
 
     if code == 124:
         return SuiteResult(name, "NOT RUN", detail=f"timed out after {TEST_TIMEOUT_SECONDS}s")
+    # pytest's own "no tests were collected" exit. Reported FAIL, it said the suite
+    # ran and broke; the zero-tests check below only ever saw exit 0 (M-c74f2e9a27).
+    if code == 5:
+        return SuiteResult(name, "NOT RUN", detail="pytest collected no tests (exit 5)")
 
     result = SuiteResult(
         name=name,
@@ -170,9 +174,11 @@ def git_signals() -> dict[str, str]:
     """Collect commit, branch, remote, and working-tree state."""
     signals: dict[str, str] = {}
 
-    code, out = run(["git", "log", "-1", "--pretty=%h|%s|%an|%ad", "--date=iso"])
-    if code == 0 and "|" in out:
-        sha, subject, author, date = out.split("|", 3)
+    # Unit separator, not '|': a subject containing '|' shifted author and date
+    # (M-2d04e5a921). A commit subject cannot contain \x1f in practice.
+    code, out = run(["git", "log", "-1", "--pretty=%h%x1f%s%x1f%an%x1f%ad", "--date=iso"])
+    if code == 0 and out.count("\x1f") == 3:
+        sha, subject, author, date = out.split("\x1f")
         signals |= {
             "commit": sha,
             "subject": subject,
@@ -225,9 +231,17 @@ def _runs_verdict(runs: list[dict], head: str) -> tuple[str, str]:
     """
     for entry in runs:
         if entry.get("headSha") == head:
-            if entry.get("conclusion") == "success":
+            conclusion = entry.get("conclusion")
+            if conclusion == "success":
                 return "PASS", f"run for HEAD ({head[:8]}) concluded success"
-            return "FAIL", f"run for HEAD ({head[:8]}) concluded {entry.get('conclusion')!r}"
+            # A run with no conclusion yet, or one that was skipped, neutral or
+            # cancelled, tested nothing: that is not a failure of this code, and not
+            # a pass either (M-2ef7187d69).
+            if not conclusion:
+                return "UNVERIFIED", f"run for HEAD ({head[:8]}) is still in progress"
+            if conclusion in ("skipped", "neutral", "cancelled"):
+                return "UNVERIFIED", f"run for HEAD ({head[:8]}) concluded {conclusion!r}"
+            return "FAIL", f"run for HEAD ({head[:8]}) concluded {conclusion!r}"
 
     latest = runs[0]
     behind = "unknown"

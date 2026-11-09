@@ -103,7 +103,9 @@ usage() {
     echo "  --start         Launch the node daemon after a successful install, so the"
     echo "                  install command leaves a RUNNING node. Off by default."
     echo "  -h, --help      Display this help message"
-    exit 0
+    # 0 for --help; the unknown-option path passes 2, which used to exit 0 here and
+    # report a typo'd flag as success (M-ccb97355cf).
+    exit "${1:-0}"
 }
 
 # Parse command-line flags
@@ -155,7 +157,7 @@ while [[ $# -gt 0 ]]; do
             ;;
         *)
             log_error "Unknown option: $1"
-            usage
+            usage 2
             ;;
     esac
 done
@@ -308,6 +310,21 @@ check_prerequisites() {
 # ------------------------------------------------------------------------------
 # 3. P2P WAN Environment Configuration
 # ------------------------------------------------------------------------------
+# Replace KEY's line in FILE with KEY=VALUE, taking VALUE literally. sed's
+# replacement text interprets '&', '\' and its own delimiter, so a fleet token or URL
+# containing them was corrupted, or broke the expression and left the old value in
+# place while the installer reported success (M-dd9fd4fdea). Written back with `cat`
+# rather than `mv`, so the file keeps its mode (600: it holds credentials).
+set_env_line() {
+    local key="$1" value="$2" file="$3"
+    KEY="$key" VALUE="$value" awk '
+        index($0, ENVIRON["KEY"] "=") == 1 { print ENVIRON["KEY"] "=" ENVIRON["VALUE"]; next }
+        { print }
+    ' "$file" > "${file}.tmp"
+    cat "${file}.tmp" > "$file"
+    rm -f "${file}.tmp"
+}
+
 configure_environment() {
     log_info "Configuring P2P WAN Node Environment..."
 
@@ -416,7 +433,7 @@ EOF
         log_success "Generated NODE_NETWORK_AUTH_TOKEN for the local control API."
     else
         if grep -q "^NODE_SCHEDULER_URL=" "$ENV_FILE"; then
-            sed -i.bak "s|^NODE_SCHEDULER_URL=.*|NODE_SCHEDULER_URL=${SCHEDULER_URL_VAL}|" "$ENV_FILE" && rm -f "${ENV_FILE}.bak"
+            set_env_line NODE_SCHEDULER_URL "$SCHEDULER_URL_VAL" "$ENV_FILE"
         else
             echo "NODE_SCHEDULER_URL=${SCHEDULER_URL_VAL}" >> "$ENV_FILE"
         fi
@@ -429,6 +446,10 @@ EOF
             echo "NODE_NETWORK_AUTH_TOKEN=${AUTH_TOKEN_VAL}" >> "$ENV_FILE"
             chmod 600 "$ENV_FILE" 2>/dev/null || true
             log_success "Added NODE_NETWORK_AUTH_TOKEN to ${ENV_FILE} (control API now requires it)."
+        else
+            # The node keeps its existing credential, so the dashboard must get that
+            # one, not the fresh value generated above (M-2a2eb5d5f5).
+            AUTH_TOKEN_VAL=$(grep -m1 "^NODE_NETWORK_AUTH_TOKEN=" "$ENV_FILE" | cut -d= -f2-)
         fi
 
         # Upgrade path for D9: a host installed before the split has no fleet token
@@ -438,7 +459,7 @@ EOF
         # losing depending on parse order.
         if [[ -n "$NETWORK_AUTH_TOKEN" ]]; then
             if grep -q "^NODE_FLEET_TOKEN=" "$ENV_FILE"; then
-                sed -i.bak "s|^NODE_FLEET_TOKEN=.*|NODE_FLEET_TOKEN=${NETWORK_AUTH_TOKEN}|" "$ENV_FILE" && rm -f "${ENV_FILE}.bak"
+                set_env_line NODE_FLEET_TOKEN "$NETWORK_AUTH_TOKEN" "$ENV_FILE"
             else
                 echo "NODE_FLEET_TOKEN=${NETWORK_AUTH_TOKEN}" >> "$ENV_FILE"
             fi
