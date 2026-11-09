@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-04 10:05 UTC
+**Generated:** 2026-11-09 12:39 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 574 | 0 | 0 | 16.47s |
-| Node | PASS | 314 | 0 | 0 | 5.17s |
-| Root E2E | PASS | 384 | 0 | 0 | 47.75s |
-| **Total** | **PASSING** | **1272** | **0** | **0** | |
+| Scheduler | PASS | 597 | 0 | 0 | 18.32s |
+| Node | PASS | 341 | 0 | 0 | 5.79s |
+| Root E2E | PASS | 397 | 0 | 0 | 48.23s |
+| **Total** | **PASSING** | **1335** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,28 +26,21 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `4ed151d` docs(remediation): record the 2026-11-04 medium batches; apply an outcome to every row of its id
-- **Author / date:** Atharv Deshpande — 2026-11-04 15:20:43 +0530
+- **Last commit:** `81f619b` fix(installer, scripts): a typo'd flag fails, tokens are written verbatim, the dashboard keeps the node's credential
+- **Author / date:** Atharv Deshpande — 2026-11-09 18:03:29 +0530
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 395
+- **Total commits:** 401
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** 8 uncommitted change(s)
+- **Working tree:** 1 uncommitted change(s)
 
 ```
-  M  .remediation/NEXT.md
-  M  .remediation/fixes.jsonl
-  M  .remediation/ledger.jsonl
-  M  .remediation/scripts/build_ledger.py
-  M  install.ps1
-  M  packages/node/tests/test_probe_subprocess_argv.py
-  M  tests/test_audit_ledger_promotion.py
-  M  tests/test_installer_node_id.py
+  M .remediation/NEXT.md
 ```
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (4ed151d7). The most recent run covers a40d99f2, which is 98 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (81f619b6). The most recent run covers a40d99f2, which is 104 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts

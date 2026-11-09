@@ -66,6 +66,41 @@ Measured after: open high 1, open medium 687 (89 `security`). In `packages/*/src
 
 Then the remaining open medium in shipped code, then `disputed`.
 
+2026-11-05..09 session, non-security medium in shipped code: 5 commits, each gated
+PASS (60cc3b2, 3bc3e1c, f4a5e3d, 51a38bc, 81f619b). 40 new outcomes -- 33 fixed
+(each with a test seen red first), 3 not_reproduced, 4 wont_fix:
+- 60cc3b2 figures: NaN/inf refused in node models; GPUInfo free <= total (both
+  services); VRAM ratio clamped in scoring; non-finite duration accrues nothing;
+  degenerate rate limits refused; non-list list settings raise. M-0129b1402e not
+  reproduced (pydantic-settings reads SCHEDULER_<field> too).
+- 3bc3e1c node probes: cancelled nvidia-smi is reaped; all GPUs counted; '[N/A]'
+  keeps the card; memsize fallback; Apple probe off the loop; Ollama context-length
+  key and streamed 404. M-0af2900997 wont_fix (documented cpu_percent trade-off).
+- f4a5e3d gateway streaming: release on every exit; closing response cleans up a
+  body that never started; inner generator closed; metering shielded from a
+  disconnect (it was losing the record); TokenStream closes an unread mesh query;
+  HTTP non-200 is a 502 before headers; [DONE] skipped.
+- 51a38bc node runtime: telemetry stop/start race; stop during start; registration
+  retry survives unexpected errors; digests seeded and merged. M-facd5d768c not
+  reproduced; M-20ced82e55 wont_fix (max_events is test-only).
+- 81f619b installer/scripts: unknown flag exits 2; env rewrites literal (awk, not
+  sed); dashboard gets the kept credential; mint_invite actions exclusive; status
+  generator: exit 5, '|' in subjects, in-progress CI UNVERIFIED.
+
+Known follow-ups found on the way, not done:
+- install.ps1 rewrites NODE_FLEET_TOKEN / NODE_SCHEDULER_URL with `-replace`, whose
+  replacement side interprets `$` -- the PowerShell twin of M-dd9fd4fdea. No pwsh
+  here to show it red.
+- M-d7f923f450 (mesh server in-flight snapshot gap) left open: shutdown-only, and a
+  deterministic test needs a thread-interleaving harness.
+- scripts/verify.sh stamps the fingerprint after the checks (M-7e00c6d3c0) -- do not
+  edit the tree while a gate runs. Left open; it changes the gate itself.
+
+Measured after (same definition as above: model findings, shipped non-document
+files): open high 1, open medium 647 (89 `security`, unchanged). Non-security open
+medium in `packages/*/src`, `scripts/` and installers, all sources: 367 (298 model,
+69 tool; mostly BLE001/TRY400 ruff rows -- style, good wont_fix candidates).
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.
