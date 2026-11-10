@@ -184,9 +184,11 @@ def open_envelope(raw: str, *, node_id: str, token: str, purpose: str) -> dict[s
     except (InvalidTag, ValueError, TypeError) as exc:
         raise MeshAuthError(f"verification failed: {exc}") from exc
 
+    # Authenticated, but decoded with the same breadth as the outer document: a
+    # 4301-digit integer or deep nesting is not a JSONDecodeError either.
     try:
         payload = json.loads(plaintext)
-    except json.JSONDecodeError as exc:
+    except (TypeError, ValueError, RecursionError) as exc:
         raise MeshAuthError(f"decrypted payload is not JSON: {exc}") from exc
 
     if not isinstance(payload, dict):

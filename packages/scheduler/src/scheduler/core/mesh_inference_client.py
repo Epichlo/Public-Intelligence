@@ -31,7 +31,6 @@ from typing import TYPE_CHECKING, Any
 import structlog
 
 from scheduler.core.mesh_protocol import (
-    MeshReplyError,
     build_request,
     infer_key_expr,
     verify_reply,
@@ -422,10 +421,12 @@ class MeshInferenceClient:
 
                     try:
                         decoded = verify_reply(raw, node_id=node_id, nonce=nonce, token=token)
-                    except MeshReplyError as e:
+                    except Exception as e:
                         # A node failure, never data, and not a reason to fall back: a
                         # peer forging replies must not be able to steer traffic either
-                        # (decision D13).
+                        # (decision D13). Any exception, not only MeshReplyError: one
+                        # that escaped here reached the catch-all below as "unavailable"
+                        # and fell back to HTTP. A present reply is never silence.
                         logger.warning("mesh_reply_rejected", node_id=node_id, reason=str(e))
                         loop.call_soon_threadsafe(
                             queue.put_nowait,

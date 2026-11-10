@@ -43,7 +43,7 @@ class FakeQuery:
         self.payload = FakeZBytes(payload)
         try:
             self.nonce = str(json.loads(payload)["nonce"])
-        except (ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError, RecursionError):
             self.nonce = ""  # a garbage query has no nonce to sign over
         self.raw: list[bytes] = []
         self.replies: list[dict[str, Any]] = []
@@ -391,3 +391,34 @@ async def test_the_refusal_of_an_unverified_request_is_not_signed(settings: Sett
 
     assert query.replies[0]["ok"] is False
     assert "sig" not in query.replies[0]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "raw",
+    [
+        pytest.param(b'{"v": 1, "x": ' + b"1" * 4301 + b"}", id="4301-digit-int"),
+        pytest.param(b'{"v": 1, "x": ' + b"[" * 1_000_000 + b"]" * 1_000_000 + b"}", id="deep"),
+    ],
+)
+async def test_an_undecodable_request_is_answered_with_a_400(
+    settings: Settings, raw: bytes
+) -> None:
+    """json.loads raises ValueError/RecursionError here, not JSONDecodeError.
+
+    Either escaped `_serve` and the query got no reply at all, which the Scheduler reads
+    as an unreachable node. It is a malformed request and is refused as one.
+    """
+    session = FakeSession()
+    ollama = FakeOllama()
+    server = ZenohInferenceServer(settings, session, ollama)
+    server.start()
+
+    query = FakeQuery(raw)
+    await _drain(server, query)
+
+    assert len(query.replies) == 1, "an undecodable request went unanswered"
+    assert query.replies[0]["ok"] is False
+    assert query.replies[0]["status"] == 400
+    assert "sig" not in query.replies[0], "the refusal of an unverified request was signed"
+    assert ollama.seen == []

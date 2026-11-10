@@ -39,6 +39,20 @@ absence of any reply** — no queryable, the iterator ending, the first-reply de
 — still means "unavailable" and permits the fallback, because silence is the one
 outcome a peer cannot manufacture without also answering.
 
+**A reply that is present but cannot be decoded is unauthenticated as well**
+(independent verifier, second pass, 2026-11-10). `verify_reply` caught only
+`JSONDecodeError`, but `json.loads` raises a plain `ValueError` for an integer past
+the 4300-digit int/str conversion limit and `RecursionError` for deep nesting. Either
+escaped to the drain's catch-all, read as "unavailable", and fell back to HTTP — the
+same downgrade by another payload. The rule is now held at two layers: the decoders
+catch every exception `json.loads` raises on hostile input (`ValueError`,
+`RecursionError`, `TypeError`) and refuse a payload over `MAX_PAYLOAD_BYTES` (8 MiB)
+before parsing it; and the client's drain treats *any* exception raised while
+verifying a present reply as a node failure (502), so a decoder that misses a type
+still cannot produce a fallback. The node's request decoder had the same narrow
+catch — an escaped error sent no reply at all, which the Scheduler reads as silence —
+and now refuses with an unsigned 400.
+
 ## What it costs
 
 - **The Scheduler no longer sees the node's 401.** A request the node refuses (wrong
@@ -81,3 +95,9 @@ outcome a peer cannot manufacture without also answering.
   `test_mesh_replies_are_signed.py` (infer and stream) and
   `test_mesh_dispatch_routing.py::test_an_injected_reply_err_cannot_force_the_http_fallback`
   (the real client through the gateway: 502, HTTP never dialled).
+  Undecodable replies: `test_mesh_dispatch_routing.py::test_an_undecodable_reply_cannot_force_the_http_fallback`
+  and `..._first_chunk_cannot_force_the_http_stream_fallback` (4301-digit integer,
+  1,000,000-deep nesting, over the size bound), `tests/test_mesh_protocol_malformed.py`
+  (request, reply and envelope decoders), and
+  `test_mesh_inference_client.py::test_any_failure_verifying_a_present_reply_is_a_502_not_unavailable`
+  (the drain's layer alone).

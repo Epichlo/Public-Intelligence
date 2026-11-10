@@ -61,6 +61,7 @@ from __future__ import annotations
 __all__ = [
     "INFER_KEY_TEMPLATE",
     "MAX_CLOCK_SKEW_SECONDS",
+    "MAX_PAYLOAD_BYTES",
     "NODE_ID_PATTERN",
     "NONCE_CACHE_SIZE",
     "PROTOCOL_VERSION",
@@ -104,6 +105,11 @@ MAX_CLOCK_SKEW_SECONDS = 30.0
 NONCE_CACHE_SIZE = 4096
 
 PROTOCOL_VERSION = 1
+
+# Largest request or reply either side will parse. Checked BEFORE json.loads, because
+# parsing is work done for an unauthenticated sender: the signature can only be
+# checked once the document is decoded. Far above any real prompt or completion.
+MAX_PAYLOAD_BYTES = 8 * 1024 * 1024
 
 
 class MeshRequestError(Exception):
@@ -227,6 +233,19 @@ class NonceCache:
             return True
 
 
+# What json.loads raises on hostile input, and not only JSONDecodeError: a non-UTF-8
+# byte string is UnicodeDecodeError, an integer past the int/str conversion limit is a
+# plain ValueError, deep nesting is RecursionError. Both decoders catch all of them.
+_UNDECODABLE = (ValueError, RecursionError, TypeError)
+
+
+def _decode_json(payload: bytes | str) -> Any:
+    """Parse one mesh payload. Raises only the `_UNDECODABLE` types on bad input."""
+    if isinstance(payload, bytes):
+        payload = payload.decode("utf-8")
+    return json.loads(payload)
+
+
 def build_request(
     *,
     node_id: str,
@@ -306,17 +325,11 @@ def verify_request(
             status=401,
         )
 
-    if isinstance(payload, bytes):
-        try:
-            text = payload.decode("utf-8")
-        except UnicodeDecodeError as exc:
-            raise MeshRequestError("Malformed mesh request payload.", status=400) from exc
-    else:
-        text = payload
-
+    if len(payload) > MAX_PAYLOAD_BYTES:
+        raise MeshRequestError("Mesh request payload is too large.", status=400)
     try:
-        envelope = json.loads(text)
-    except json.JSONDecodeError as exc:
+        envelope = _decode_json(payload)
+    except _UNDECODABLE as exc:
         raise MeshRequestError("Malformed mesh request payload.", status=400) from exc
 
     if not isinstance(envelope, dict):
@@ -466,15 +479,15 @@ def verify_reply(
     """
     if not token:
         raise MeshReplyError("No token to verify the mesh reply with.")
-    if isinstance(payload, bytes):
-        try:
-            payload = payload.decode("utf-8")
-        except UnicodeDecodeError as exc:
-            raise MeshReplyError("Mesh reply is not UTF-8.") from exc
+    # Present but undecodable is a forged reply, never silence: whatever the exception,
+    # it must reach the caller as MeshReplyError. Anything else escapes to the drain's
+    # catch-all, reads as "unavailable", and lets the sender force the HTTP fallback.
+    if len(payload) > MAX_PAYLOAD_BYTES:
+        raise MeshReplyError("Mesh reply is too large.")
     try:
-        decoded = json.loads(payload)
-    except json.JSONDecodeError as exc:
-        raise MeshReplyError("Mesh reply is not JSON.") from exc
+        decoded = _decode_json(payload)
+    except _UNDECODABLE as exc:
+        raise MeshReplyError(f"Mesh reply is not decodable JSON: {type(exc).__name__}.") from exc
     if not isinstance(decoded, dict):
         raise MeshReplyError("Mesh reply is not a JSON object.")
 
@@ -486,7 +499,11 @@ def verify_reply(
         claimed_nonce.encode("utf-8"), nonce.encode("utf-8")
     ):
         raise MeshReplyError("Mesh reply answers a different request.")
-    expected = _reply_signature(token, node_id, nonce, decoded)
+    try:
+        # Re-serialises a document of the sender's shape, so it can fail the same ways.
+        expected = _reply_signature(token, node_id, nonce, decoded)
+    except _UNDECODABLE as exc:
+        raise MeshReplyError(f"Mesh reply cannot be verified: {type(exc).__name__}.") from exc
     # Bytes: `signature` is attacker-controlled, and compare_digest raises TypeError on
     # a non-ASCII str (the request-side lesson of M-32c19b8cb6).
     if not hmac.compare_digest(signature.encode("utf-8"), expected.encode("utf-8")):

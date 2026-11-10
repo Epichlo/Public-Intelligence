@@ -326,6 +326,84 @@ def test_an_injected_reply_err_cannot_force_the_http_fallback(
     assert http_post.await_count == 0, "an unauthenticated reply_err steered dispatch to HTTP"
 
 
+# Present replies that json.loads cannot decode, and whose failure is NOT a
+# JSONDecodeError: a 4301-digit integer is a plain ValueError (the int/str conversion
+# limit), and nesting past the stack is a RecursionError. Each once escaped verify_reply,
+# reached the drain's catch-all as MeshUnavailableError, and fell back to HTTP -- so any
+# mesh peer could force the downgrade D13 forbids. The oversized one is the size bound.
+_UNDECODABLE_REPLIES = [
+    pytest.param(b'{"ok": true, "response": ' + b"1" * 4301 + b"}", id="4301-digit-int"),
+    pytest.param(b'{"ok": true, "x": ' + b"[" * 1_000_000 + b"]" * 1_000_000 + b"}", id="deep"),
+    pytest.param(b'{"ok": true, "response": "' + b"a" * (8 * 1024 * 1024) + b'"}', id="oversized"),
+]
+
+
+class _InjectedOkReply:
+    """A zenoh `ok` reply carrying whatever bytes an injecting peer chose."""
+
+    def __init__(self, raw: bytes) -> None:
+        self.err = None
+        self.ok = type("Sample", (), {})()
+        self.ok.payload = type("Payload", (), {"to_bytes": lambda _self: raw})()
+
+
+@pytest.mark.parametrize("raw", _UNDECODABLE_REPLIES)
+def test_an_undecodable_reply_cannot_force_the_http_fallback(
+    client: TestClient, key_pair: tuple[rsa.RSAPrivateKey, str], raw: bytes
+) -> None:
+    """A reply that is present but cannot be decoded is a 502, never silence (D13)."""
+    from scheduler.core.mesh_inference_client import MeshInferenceClient
+
+    class _InjectingSession:
+        def get(self, *args: Any, **kwargs: Any) -> Any:
+            return iter([_InjectedOkReply(raw)])
+
+    private_key, _ = key_pair
+    _register_node(mesh_reachable=True)
+    app.state.mesh_client = MeshInferenceClient(_InjectingSession(), first_reply_timeout=5.0)
+
+    http_post = AsyncMock(side_effect=lambda *a, **k: _http_ok())
+    with patch("httpx.AsyncClient.post", new=http_post):
+        response = client.post(
+            "/v1/chat/completions",
+            json={"model": "llama3", "messages": [{"role": "user", "content": "hi"}]},
+            headers=bearer(private_key),
+        )
+
+    assert response.status_code == 502, response.text
+    assert http_post.await_count == 0, "an undecodable reply steered dispatch to HTTP"
+
+
+@pytest.mark.parametrize("raw", _UNDECODABLE_REPLIES)
+def test_an_undecodable_first_chunk_cannot_force_the_http_stream_fallback(
+    client: TestClient, key_pair: tuple[rsa.RSAPrivateKey, str], raw: bytes
+) -> None:
+    from scheduler.core.mesh_inference_client import MeshInferenceClient
+
+    class _InjectingSession:
+        def get(self, *args: Any, **kwargs: Any) -> Any:
+            return iter([_InjectedOkReply(raw)])
+
+    private_key, _ = key_pair
+    _register_node(mesh_reachable=True)
+    app.state.mesh_client = MeshInferenceClient(_InjectingSession(), first_reply_timeout=5.0)
+
+    http_stream = MagicMock(side_effect=lambda *a, **k: _FakeHTTPStream())
+    with patch("httpx.AsyncClient.stream", new=http_stream):
+        response = client.post(
+            "/v1/chat/completions",
+            json={
+                "model": "llama3",
+                "messages": [{"role": "user", "content": "hi"}],
+                "stream": True,
+            },
+            headers=bearer(private_key),
+        )
+
+    assert response.status_code == 502, response.text
+    assert http_stream.call_count == 0, "an undecodable first chunk steered dispatch to HTTP"
+
+
 def test_streaming_is_served_over_the_mesh(
     client: TestClient, key_pair: tuple[rsa.RSAPrivateKey, str]
 ) -> None:
