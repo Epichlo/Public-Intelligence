@@ -99,3 +99,23 @@ async def test_a_refund_does_not_undo_a_revocation(tmp_path: Path) -> None:
     fresh = InviteRegistry(store=SQLiteStore(str(tmp_path / "state.db")))
     await fresh.load()
     assert fresh.verify(code) is None, "the refund wrote the unrevoked record back"
+
+
+@pytest.mark.anyio
+async def test_revoke_waits_for_the_invite_lock(tmp_path: Path) -> None:
+    """M-033545816d: revoke must persist under the same lock as reserve/refund.
+
+    While another writer holds the lock, revoke must not have reached its save;
+    if it did not take the lock its write could interleave with that writer's.
+    """
+    import asyncio
+
+    running, _ = await _pair(tmp_path)
+    code, _ = await running.issue(label="x", max_uses=5)
+
+    await running._lock.acquire()
+    task = asyncio.create_task(running.revoke(code))
+    await asyncio.sleep(0.05)
+    assert not task.done(), "revoke ran without the invite lock"
+    running._lock.release()
+    assert await task is True

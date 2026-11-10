@@ -89,6 +89,16 @@ class NodeRegistry:
             except Exception:
                 logger.exception("departure_listener_failed: node_id=%s", node_id)
 
+    def _forget_locked(self, node_id: str) -> None:
+        """Drop every in-memory trace of `node_id`. Caller holds `self._lock`."""
+        self._nodes.pop(node_id, None)
+        self._heartbeats.pop(node_id, None)
+        self._dampeners.pop(node_id, None)
+        self._telemetry.pop(node_id, None)
+        self._node_tokens.pop(node_id, None)
+        self._registered_at.pop(node_id, None)
+        self._mesh_nodes.discard(node_id)
+
     def registered_at(self, node_id: str) -> float | None:
         """Monotonic timestamp of the node's most recent registration, or None.
 
@@ -224,22 +234,19 @@ class NodeRegistry:
             if node_id not in self._nodes:
                 msg = f"Node not found: {node_id}"
                 raise ValueError(msg)
-            self._nodes.pop(node_id, None)
-            self._heartbeats.pop(node_id, None)
-            self._dampeners.pop(node_id, None)
-            self._telemetry.pop(node_id, None)
-            self._node_tokens.pop(node_id, None)
-            self._registered_at.pop(node_id, None)
-            self._mesh_nodes.discard(node_id)
-            try:
-                if self._store is not None:
-                    await self._store.delete_node(node_id)
-            finally:
-                # Fired inside the lock: a re-register racing this departure must not
-                # be mistaken for the departed record by a listener. And fired even
-                # when the store write fails, because memory has already let the node
-                # go and listeners keep state keyed on it (M-20baab6605).
-                self._fire_departure(node_id)
+            # Store first, memory only on success -- the mirror of local_register.
+            # Dropping memory first meant a failed delete left the row behind and
+            # the node resurrected on restart while this process had forgotten it.
+            # Fail closed: on error nothing changes and the caller sees the error
+            # (the DELETE route returns 500; eviction retries next sweep). A retry
+            # queue or tombstone would need its own persistence to survive the
+            # very restart it exists for, so it buys nothing over refusing.
+            if self._store is not None:
+                await self._store.delete_node(node_id)
+            self._forget_locked(node_id)
+            # Fired inside the lock: a re-register racing this departure must not
+            # be mistaken for the departed record by a listener (M-20baab6605).
+            self._fire_departure(node_id)
         # The two ways a node can leave used to be asymmetric: eviction announced
         # itself whether or not it happened, and this path said nothing at all.
         # Both now log, so "where did node X go" is one grep rather than an
@@ -338,6 +345,9 @@ class NodeRegistry:
         """Remove all nodes and heartbeats from the registry."""
         async with self._lock:
             departed = list(self._nodes)
+            # Store first, as in `local_unregister` (M-9de377655d).
+            if self._store is not None:
+                await self._store.clear_nodes()
             self._nodes.clear()
             self._heartbeats.clear()
             self._dampeners.clear()
@@ -345,13 +355,8 @@ class NodeRegistry:
             self._node_tokens.clear()
             self._registered_at.clear()
             self._mesh_nodes.clear()
-            try:
-                if self._store is not None:
-                    await self._store.clear_nodes()
-            finally:
-                # As in `local_unregister`: announced even if the store fails (M-9de377655d).
-                for node_id in departed:
-                    self._fire_departure(node_id)
+            for node_id in departed:
+                self._fire_departure(node_id)
 
     async def count(self) -> int:
         """Return the number of registered nodes.
@@ -448,21 +453,14 @@ class NodeRegistry:
         """
         async with self._lock:
             was_present = node_id in self._nodes
-            self._nodes.pop(node_id, None)
-            self._heartbeats.pop(node_id, None)
-            self._dampeners.pop(node_id, None)
-            self._telemetry.pop(node_id, None)
-            self._node_tokens.pop(node_id, None)
-            self._registered_at.pop(node_id, None)
-            self._mesh_nodes.discard(node_id)
-            try:
-                if self._store is not None:
-                    await self._store.delete_node(node_id)
-            finally:
-                if was_present:
-                    # Same lock discipline, and the same store-failure rule, as
-                    # `local_unregister` above (M-11f82f250a).
-                    self._fire_departure(node_id)
+            # Store first, as in `local_unregister`: a failed delete keeps the node in
+            # memory, so the next sweep retries rather than a restart resurrecting it.
+            if self._store is not None:
+                await self._store.delete_node(node_id)
+            self._forget_locked(node_id)
+            if was_present:
+                # Same lock discipline as `local_unregister` above (M-11f82f250a).
+                self._fire_departure(node_id)
         if was_present:
             logger.info("node_departed: node_id=%s reason=evicted", node_id)
         return was_present

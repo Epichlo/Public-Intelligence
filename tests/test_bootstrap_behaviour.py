@@ -89,3 +89,56 @@ def test_rerunning_on_the_same_branch_updates_and_installs(origin: Path, tmp_pat
     again = _bootstrap(tmp_path, PI_REPO=str(origin), PI_DIR=str(checkout))
     assert again.returncode == 0, again.stderr
     assert "INSTALL --start" in again.stdout
+
+
+def test_a_checkout_of_another_repo_is_not_updated(origin: Path, tmp_path: Path) -> None:
+    """M-5aa91ea4da, origin half: re-running with a PI_REPO the checkout does not track.
+
+    The update path pulled from the checkout's own origin whatever PI_REPO said, so
+    the installer ran code from a repository the caller did not ask for.
+    """
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    _git(elsewhere, "init", "-q", "-b", "main")
+    (elsewhere / "install.sh").write_text('echo "INSTALL $*"\n')
+    _git(elsewhere, "add", "install.sh")
+    _git(elsewhere, "commit", "-q", "-m", "elsewhere")
+
+    checkout = tmp_path / "checkout"
+    assert _bootstrap(tmp_path, PI_REPO=str(origin), PI_DIR=str(checkout)).returncode == 0
+    again = _bootstrap(tmp_path, PI_REPO=str(elsewhere), PI_DIR=str(checkout))
+    assert again.returncode != 0, again.stdout
+    assert "INSTALL" not in again.stdout
+    assert "origin" in again.stderr
+
+
+@pytest.mark.parametrize(
+    "ssh_url",
+    [
+        "git@github.com:Epichlo/Public-Intelligence.git",
+        "ssh://git@github.com/Epichlo/Public-Intelligence",
+        "ssh://git@GitHub.com:22/Epichlo/Public-Intelligence.git/",
+    ],
+)
+def test_an_ssh_clone_of_the_default_https_repo_still_updates(
+    origin: Path, tmp_path: Path, ssh_url: str
+) -> None:
+    """The origin check must not refuse the same repository spelled another way.
+
+    An operator who cloned over SSH has an origin URL that differs textually from the
+    default HTTPS PI_REPO; that is the same repo and the documented re-run must work.
+    A repo-local `insteadOf` routes the SSH URL to the local origin so no network is
+    touched, while `remote.origin.url` keeps the SSH spelling the script compares.
+    """
+    checkout = tmp_path / "checkout"
+    assert _bootstrap(tmp_path, PI_REPO=str(origin), PI_DIR=str(checkout)).returncode == 0
+    _git(checkout, "remote", "set-url", "origin", ssh_url)
+    _git(checkout, "config", f"url.file://{origin.resolve()}.insteadOf", ssh_url)
+
+    again = _bootstrap(
+        tmp_path,
+        PI_REPO="https://github.com/Epichlo/Public-Intelligence.git",
+        PI_DIR=str(checkout),
+    )
+    assert again.returncode == 0, again.stderr
+    assert "INSTALL --start" in again.stdout

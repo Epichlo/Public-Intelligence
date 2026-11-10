@@ -4,7 +4,9 @@
   the save raised, so the running process served a node a restart would forget.
 - M-20baab6605 / M-11f82f250a / M-9de377655d: unregister, eviction and clear removed
   nodes from memory, then a failing store write skipped the departure listeners,
-  so the engine and the canary kept state for nodes that were gone.
+  so the engine and the canary kept state for nodes that were gone. The first fix
+  fired the listeners anyway, which left the store row to resurrect the node on
+  restart; the store is now deleted from first and memory follows only on success.
 - M-75719f32c0: load() restored tokens for nodes that are not in the loaded list.
 - M-0b787dc409: mark_mesh_reachable admitted ids that are not registered.
 """
@@ -91,15 +93,34 @@ async def _registry_with_listener() -> tuple[NodeRegistry, _Store, list[str]]:
 
 
 @pytest.mark.parametrize("path", ["unregister", "local_unregister_node", "clear"])
-async def test_a_failed_store_delete_still_announces_the_departure(path: str) -> None:
-    registry, _store, departed = await _registry_with_listener()
+async def test_a_failed_store_delete_keeps_the_node_everywhere(path: str) -> None:
+    """Memory and store agree after a failed delete, and so does a restart.
+
+    These paths dropped the node from memory before the store delete, so a
+    failing delete left a row that resurrected the node on the next restart
+    while the running process had already forgotten it. The store is now
+    written first: on failure memory keeps the node, no departure is announced
+    (nothing departed), and the caller sees the error and can retry.
+    """
+    registry, store, departed = await _registry_with_listener()
     call: Any = getattr(registry, path)
 
     with pytest.raises(OSError):
         await (call() if path == "clear" else call(NODE_ID))
 
+    assert await registry.exists(NODE_ID), "memory dropped a node the store still holds"
+    assert departed == [], "a departure was announced for a node that did not depart"
+
+    restarted = NodeRegistry(store=store)  # type: ignore[arg-type]
+    await restarted.load()
+    assert await restarted.exists(NODE_ID)
+
+    # Once the store recovers the same call removes it from both, and announces it.
+    store.fail = False
+    await (call() if path == "clear" else call(NODE_ID))
     assert not await registry.exists(NODE_ID)
-    assert departed == [NODE_ID], "memory dropped the node but no listener heard about it"
+    assert NODE_ID not in store.nodes
+    assert departed == [NODE_ID]
 
 
 async def test_load_restores_only_the_tokens_of_loaded_nodes() -> None:

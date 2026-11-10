@@ -256,3 +256,33 @@ def test_zenoh_client_gossip_scouting_disabled() -> None:
 
         mock_config.insert_json5.assert_any_call("scouting/gossip/enabled", "false")
         client.stop()
+
+
+def test_a_just_opened_session_reports_no_publish_age(settings: Settings) -> None:
+    """Opening a session is not a publish; readiness must not report an age (M-3a06c4c911).
+
+    start() seeds the liveness clock so is_connected() is true on a fresh
+    session, but that seed used to leak into seconds_since_last_publish, so
+    /health/ready showed a real-looking heartbeat age for a node that had
+    never sent one.
+    """
+    hb = Heartbeat(
+        node_id="test-node-zenoh",
+        timestamp=datetime.now(UTC),
+        queue_length=0,
+        cpu_utilization=10.0,
+        ram_available_gb=8.0,
+        gpu_utilization=0.0,
+        vram_available_gb=0.0,
+    )
+    with patch("zenoh.open") as mock_open:
+        mock_open.return_value = MagicMock()
+        client = ZenohHeartbeatClient(settings)
+        client.start()
+        assert client.is_connected()
+        assert client.seconds_since_last_publish() is None
+
+        client.publish(hb)
+        age = client.seconds_since_last_publish()
+        assert age is not None and age >= 0.0
+        client.stop()

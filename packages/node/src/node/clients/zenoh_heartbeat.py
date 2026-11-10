@@ -35,6 +35,10 @@ class ZenohHeartbeatClient:
         # the last confirmed publish; a successful open seeds it, and silence
         # longer than the window below counts as disconnected.
         self._last_publish_ok_monotonic: float | None = None
+        # Only a confirmed put sets this. The open-time seed above is liveness
+        # evidence for is_connected(), not a publish, and must not surface as a
+        # heartbeat age in readiness payloads (M-3a06c4c911).
+        self._last_put_ok_monotonic: float | None = None
         self.staleness_window_seconds = 2.0 * settings.heartbeat_interval_seconds
 
     def start(self) -> None:
@@ -105,13 +109,13 @@ class ZenohHeartbeatClient:
     def seconds_since_last_publish(self) -> float | None:
         """Age of the newest confirmed publish, for honest readiness payloads.
 
-        None means there is no evidence at all: nothing published and no session
-        opened. Opening a session seeds the clock (see `start`), so a session that
-        only just opened reports the time since it opened (M-3a06c4c911).
+        None until a heartbeat has actually been put. Opening a session seeds the
+        liveness clock `is_connected` reads, but that is not a publish, so a
+        session that only just opened reports None here (M-3a06c4c911).
         """
-        if self._last_publish_ok_monotonic is None:
+        if self._last_put_ok_monotonic is None:
             return None
-        return time.monotonic() - self._last_publish_ok_monotonic
+        return time.monotonic() - self._last_put_ok_monotonic
 
     def stop(self) -> None:
         """Close the Zenoh session and clean up."""
@@ -181,4 +185,6 @@ class ZenohHeartbeatClient:
         self.publisher.put(payload_str)
         # Recorded only after the put returns: a failed publish must leave the
         # evidence stale so silence ages into is_connected() == False.
-        self._last_publish_ok_monotonic = time.monotonic()
+        now = time.monotonic()
+        self._last_publish_ok_monotonic = now
+        self._last_put_ok_monotonic = now

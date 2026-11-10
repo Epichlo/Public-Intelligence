@@ -31,6 +31,36 @@ die() {
 
 command -v git >/dev/null 2>&1 || die "git is required but was not found on PATH."
 
+# Reduce a repository URL to host/path so the https, scp-style SSH and ssh:// spellings
+# of one repository compare equal: scheme, user@, :port, a trailing / and .git go, and
+# the host is lowercased. A local directory becomes file:<physical path>.
+normalise_repo_url() {
+    local url="$1" host path
+    if [[ -d "${url}" ]]; then
+        printf 'file:%s\n' "$(cd "${url}" && pwd -P)"
+        return
+    fi
+    if [[ "${url}" == file://* ]]; then
+        path="${url#file://}"
+        [[ -d "${path}" ]] && path="$(cd "${path}" && pwd -P)"
+        printf 'file:%s\n' "${path%/}"
+        return
+    fi
+    if [[ "${url}" == *://* ]]; then
+        url="${url#*://}"
+    elif [[ "${url}" =~ ^[^/]+: ]]; then
+        # scp-like user@host:owner/repo
+        url="${url%%:*}/${url#*:}"
+    fi
+    url="${url#*@}"
+    host="${url%%/*}"
+    path="${url#*/}"
+    host="${host%%:*}"
+    path="${path%/}"
+    path="${path%.git}"
+    printf '%s/%s\n' "$(printf '%s' "${host}" | tr '[:upper:]' '[:lower:]')" "${path}"
+}
+
 if [[ -d "${PI_DIR}/.git" ]]; then
     # Re-running the one-liner updates in place rather than failing on a full directory.
     log "Updating existing checkout at ${PI_DIR}..."
@@ -40,6 +70,14 @@ if [[ -d "${PI_DIR}/.git" ]]; then
     CURRENT_BRANCH="$(git -C "${PI_DIR}" rev-parse --abbrev-ref HEAD)"
     if [[ "${CURRENT_BRANCH}" != "${PI_BRANCH}" ]]; then
         die "${PI_DIR} has ${CURRENT_BRANCH} checked out, not ${PI_BRANCH}. Check out ${PI_BRANCH} there, or set PI_DIR to another path."
+    fi
+    # The pull goes to this checkout's own origin, so an origin that is not PI_REPO
+    # would install code the caller did not ask for (M-5aa91ea4da). Compared after
+    # normalising, because an SSH clone of the default HTTPS repo is the same repo.
+    # The raw config value is read, not `remote get-url`, which applies insteadOf.
+    CURRENT_ORIGIN="$(git -C "${PI_DIR}" config --get remote.origin.url || true)"
+    if [[ "$(normalise_repo_url "${CURRENT_ORIGIN}")" != "$(normalise_repo_url "${PI_REPO}")" ]]; then
+        die "${PI_DIR} tracks origin ${CURRENT_ORIGIN:-<none>}, not ${PI_REPO}. Set PI_REPO to match, or set PI_DIR to another path."
     fi
     git -C "${PI_DIR}" pull --ff-only origin "${PI_BRANCH}"
 elif [[ -e "${PI_DIR}" ]]; then
