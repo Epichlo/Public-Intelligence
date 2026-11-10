@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-10 18:04 UTC
+**Generated:** 2026-11-10 18:23 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 691 | 0 | 0 | 32.70s |
-| Node | PASS | 412 | 0 | 0 | 6.12s |
-| Root E2E | PASS | 454 | 0 | 0 | 52.53s |
-| **Total** | **PASSING** | **1557** | **0** | **0** | |
+| Scheduler | PASS | 691 | 0 | 0 | 32.60s |
+| Node | PASS | 419 | 0 | 0 | 6.00s |
+| Root E2E | PASS | 477 | 0 | 0 | 54.69s |
+| **Total** | **PASSING** | **1587** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,30 +26,23 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `674be05` docs(remediation): record the second verifier-FAIL closure; regenerate STATUS
-- **Author / date:** Atharv Deshpande — 2026-11-10 23:09:50 +0530
+- **Last commit:** `e58a40b` fix(mesh): every mesh decode boundary is total (D13, third pass)
+- **Author / date:** Atharv Deshpande — 2026-11-10 23:51:44 +0530
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 425
+- **Total commits:** 430
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** 14 uncommitted change(s)
+- **Working tree:** 3 uncommitted change(s)
 
 ```
   M .remediation/NEXT.md
    M .remediation/fixes.jsonl
    M .remediation/ledger.jsonl
-   M docs/decisions/D12-https-off-the-local-network.md
-   M docs/decisions/D13-signed-mesh-replies.md
-   M packages/node/src/node/core/configuration.py
-   M packages/node/tests/test_mesh_inference_server.py
-   M packages/node/tests/test_scheduler_url_needs_https.py
-   M packages/scheduler/src/scheduler/core/mesh_inference_client.py
-   M packages/scheduler/tests/test_mesh_dispatch_routing.py
 ```
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (674be057). The most recent run covers a40d99f2, which is 128 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (e58a40b3). The most recent run covers a40d99f2, which is 133 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts

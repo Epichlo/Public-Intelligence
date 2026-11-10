@@ -232,6 +232,22 @@ Not done, found on the way:
   still catch only JSONDecodeError. Neither decodes a mesh payload, so neither can
   choose the transport; left out of scope.
 
+2026-11-10 session (fourth verifier FAIL, on D13 decode again): 1 fixes.jsonl row
+appended (evidence revision of M-3afdc606b9).
+- 10**400 timestamps (OverflowError) and lone surrogates (UnicodeEncodeError) escaped
+  the request and reply decoders. The decoders are now total: one outer
+  `except Exception` per public decode boundary (verify_request, verify_reply,
+  open_envelope) re-raising the documented error, plus explicit field validation.
+  The node answers any other pre-verification failure with an unsigned 500.
+- tests/test_mesh_decode_is_total.py: seeded fuzz, 3,000 cases per decoder.
+- The routing `oversized` case is validly signed, so it sees the size bound.
+
+Not done, found on the way:
+- open_envelope (telemetry/heartbeat) has no size bound before parsing; none was
+  added, since it was not one of the reported defects and Zenoh bounds samples.
+- A malformed request `signature` is still a 401, not a 400, to keep the existing
+  M-32c19b8cb6 test's assertion; the Scheduler sees 502 either way.
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.
