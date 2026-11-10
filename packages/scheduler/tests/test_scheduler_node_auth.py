@@ -31,6 +31,7 @@ NODE_TOKEN = "node-1-secret-token"
 # The admission secret every request in this file must present once the fleet
 # token fails closed (an unconfigured token refuses everyone).
 FLEET_TOKEN = "fleet-admission-secret"
+OPERATOR_TOKEN = "node-auth-operator-token"
 
 
 @pytest.fixture(scope="module")
@@ -65,7 +66,9 @@ def client(key_pair: tuple[rsa.RSAPrivateKey, str]) -> TestClient:
     app = create_app()
     _, public_pem = key_pair
     app.state.jwt_public_key = public_pem
-    app.dependency_overrides[get_settings] = lambda: Settings(network_auth_token=FLEET_TOKEN)
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        network_auth_token=FLEET_TOKEN, operator_token=OPERATOR_TOKEN
+    )
     app.state.rate_limiter = TokenBucketLimiter(capacity=50, refill_rate=50.0)
 
     consensus = MagicMock()
@@ -162,7 +165,13 @@ def test_registration_does_not_leak_the_token(client: TestClient) -> None:
     assert "leaky-token" not in register.text
     assert FLEET_TOKEN not in register.text
 
-    listed = client.get("/nodes", headers={"X-Network-Auth-Token": FLEET_TOKEN})
+    # GET /nodes is an operator read (D11). Without the status and membership checks
+    # a 403 would satisfy the leak assertion (M-d3d4d8b8d6).
+    listed = client.get(
+        "/nodes", headers={"X-Network-Auth-Token": FLEET_TOKEN, "X-Operator-Token": OPERATOR_TOKEN}
+    )
+    assert listed.status_code == 200, listed.text
+    assert "node-reg-2" in {n["node_id"] for n in listed.json()}
     assert "leaky-token" not in listed.text, "node credential leaked via GET /nodes"
 
 
@@ -360,7 +369,7 @@ def test_a_different_credential_cannot_overwrite_an_existing_nodes_token(
     assert admitted.status_code in (200, 201)
 
     # The attacker knows the fleet admission secret (every member does) and the
-    # victim's node_id (GET /nodes lists them). Nothing else.
+    # victim's node_id (not a secret: it names the mesh key). Nothing else.
     hijack = client.post(
         "/nodes/register",
         json=victim,

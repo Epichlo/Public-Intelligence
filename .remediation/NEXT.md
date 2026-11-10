@@ -185,6 +185,34 @@ Not done, found on the way:
   The store-first delete changes the interleaving but does not close them.
 - Mesh prompt confidentiality (Zenoh TLS) is still not done; see D13.
 
+2026-11-10 session (second verifier FAIL on c4e01e5..9a2515b): commits 18ecc2d,
+6d075ff, 4561dc5, 3487fb7, plus this docs commit. 6 fixes.jsonl rows appended (1
+revised, 5 new; all fixed).
+- D12 bypass: dot-less numeric hosts (http://134744072, http://0x08080808 ->
+  8.8.8.8) passed the single-label rule. Hosts inet_aton parses are judged as that
+  address; other numeric-looking hosts are refused. M-70bfa11d56 evidence revised.
+  The node is the only copy of the check.
+- D11 extended: GET /nodes, GET /nodes/{id} and /metrics need X-Operator-Token. No
+  node, gateway path, installer or website calls them; callers updated:
+  scripts/watch_scheduler.py ($SCHEDULER_OPERATOR_TOKEN or --operator-token),
+  packages/node/examples/demo.py, CI compose-e2e (per-run random token through
+  docker-compose.test.yml), scheduler tests. **Anyone running the watcher must now
+  set SCHEDULER_OPERATOR_TOKEN**, or every poll reports `unauthorised`. Fixed
+  M-4bc3cbde45, M-d3d4d8b8d6, M-3a5ccf7c1e (tests that would have passed on a 403),
+  M-621fe313a9, M-8771f83363 (docs).
+- Route ratchet: test_operator_routes_keep_the_operator_guard pins the exact set of
+  operator-guarded routes (red when /status is downgraded to the fleet token).
+- D13: a wire-contract case now reaches the reply signature check (red with
+  compare_digest removed, while the old wrong-token case stayed green). An
+  unauthenticated zenoh reply_err is a 502, not an HTTP fallback.
+
+Not done, found on the way:
+- DELETE /nodes/{id} accepts node credential OR operator token inline, so it is not
+  in the operator-guard pin; test_unregister_needs_identity.py covers it.
+- M-6990a0c7d5 / M-f55f76a706 (the HTTP fallback itself dials 127.0.0.1 / plain
+  http) are still open; only the attacker-triggered path to it was closed.
+- The CI compose-e2e change is not exercised locally (needs Docker + Actions).
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.

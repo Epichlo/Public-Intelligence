@@ -19,6 +19,8 @@ GET /status
 Returns the Scheduler operational state, Zenoh transport state, registered
 nodes, and each node's latest heartbeat summary.
 
+Requires `X-Network-Auth-Token` and the operator's `X-Operator-Token` (decision D11).
+
 ---
 
 ## Nodes

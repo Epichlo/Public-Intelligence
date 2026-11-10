@@ -83,7 +83,11 @@ async def test_listing_still_never_leaks_the_node_token(client) -> None:  # type
         )
     ).status_code == 201
 
-    raw = (await client.get("/nodes", headers=OPERATOR)).text
+    listed = await client.get("/nodes", headers=OPERATOR)
+    # An error body has no token in it either (M-3a5ccf7c1e).
+    assert listed.status_code == 200, listed.text
+    assert [n["node_id"] for n in listed.json()] == [NODE_BODY["node_id"]]
+    raw = listed.text
 
     assert "test-auth-token" not in raw
     assert "token" not in raw.lower()

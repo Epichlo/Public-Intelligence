@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-10 17:06 UTC
+**Generated:** 2026-11-10 17:39 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 661 | 0 | 0 | 30.49s |
-| Node | PASS | 394 | 0 | 0 | 6.59s |
-| Root E2E | PASS | 438 | 0 | 0 | 52.05s |
-| **Total** | **PASSING** | **1493** | **0** | **0** | |
+| Scheduler | PASS | 680 | 0 | 0 | 30.89s |
+| Node | PASS | 406 | 0 | 0 | 6.65s |
+| Root E2E | PASS | 444 | 0 | 0 | 50.27s |
+| **Total** | **PASSING** | **1530** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,21 +26,27 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `f37d2c0` fix(tests): type the wire-contract mesh bridge's kwargs so mypy (tests) passes
-- **Author / date:** Atharv Deshpande — 2026-11-10 22:34:52 +0530
+- **Last commit:** `3487fb7` fix(mesh): an unauthenticated reply_err is a 502, never an HTTP fallback (D13)
+- **Author / date:** Atharv Deshpande — 2026-11-10 23:06:06 +0530
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 419
+- **Total commits:** 424
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** 1 uncommitted change(s)
+- **Working tree:** 7 uncommitted change(s)
 
 ```
   M .remediation/NEXT.md
+   M .remediation/fixes.jsonl
+   M .remediation/ledger.jsonl
+   M packages/scheduler/docs/API.md
+   M packages/scheduler/docs/ARCHITECTURE.md
+   M packages/scheduler/tests/test_node_reachability_view.py
+   M packages/scheduler/tests/test_scheduler_node_auth.py
 ```
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (f37d2c01). The most recent run covers a40d99f2, which is 122 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (3487fb7e). The most recent run covers a40d99f2, which is 127 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts

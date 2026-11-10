@@ -104,6 +104,10 @@ Thin API layer translating HTTP requests to NodeRegistry operations.
 
 Endpoints: POST /nodes/register, GET /nodes, GET /nodes/{node_id}.
 
+Every route takes `X-Network-Auth-Token`. `GET /nodes` and `GET /nodes/{node_id}`
+expose hostnames, addresses and hardware, so they also need the operator's
+`X-Operator-Token` (decision D11): every node holds the fleet token.
+
 NodeRegistry is created in create_app() and stored on app.state. Retrieved via FastAPI dependency injection using Annotated[NodeRegistry, Depends(get_registry)].
 
 Handlers contain no business logic. The registry is solely responsible for node management.
