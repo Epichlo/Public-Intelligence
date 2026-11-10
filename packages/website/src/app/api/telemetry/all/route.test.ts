@@ -27,6 +27,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.resetModules();
   delete process.env.SCHEDULER_NETWORK_AUTH_TOKEN;
+  delete process.env.SCHEDULER_OPERATOR_TOKEN;
   delete process.env.SCHEDULER_URL;
 });
 
@@ -67,6 +68,30 @@ describe("GET /api/telemetry/all", () => {
     const [, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
     // An empty string would be sent as a header and read as a wrong credential.
     expect(init.headers).not.toHaveProperty("X-Network-Auth-Token");
+  });
+
+  it("forwards the operator token, which decision D11 requires, and never leaks it", async () => {
+    process.env.SCHEDULER_NETWORK_AUTH_TOKEN = "s3cret-token";
+    process.env.SCHEDULER_OPERATOR_TOKEN = "op-s3cret";
+    const spy = mockFetch();
+
+    const { GET } = await import("./route");
+    const response = await GET();
+
+    const [, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
+    expect((init.headers as Record<string, string>)["X-Operator-Token"]).toBe("op-s3cret");
+    expect(await response.text()).not.toContain("op-s3cret");
+    expect(JSON.stringify([...response.headers])).not.toContain("op-s3cret");
+  });
+
+  it("sends no operator header when none is configured", async () => {
+    const spy = mockFetch();
+
+    const { GET } = await import("./route");
+    await GET();
+
+    const [, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.headers).not.toHaveProperty("X-Operator-Token");
   });
 
   it("passes an upstream failure through instead of masking it as success", async () => {

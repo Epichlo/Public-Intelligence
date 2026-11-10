@@ -37,6 +37,8 @@ from scheduler.models.node import Node as SchedulerNode
 # The fleet admission secret. An unconfigured fleet token refuses everyone, so the
 # shared Scheduler app gets one configured for the duration of each test here.
 FLEET_TOKEN = "e2e-fleet-token"
+# The scheduler client plays the dashboard, whose reads are operator-only (D11).
+OPERATOR_TOKEN = "e2e-operator-token"
 
 # -----------------------------------------------------------------------------
 # Fixtures & Helpers
@@ -88,7 +90,7 @@ def scheduler_client(rsa_key_pair: tuple[rsa.RSAPrivateKey, str]) -> Iterator[Te
     # Removed in the teardown: the module-level app is shared across the root
     # suite, and an override left behind would silently reconfigure other files.
     scheduler_app.dependency_overrides[get_settings] = lambda: Settings(
-        network_auth_token=FLEET_TOKEN
+        network_auth_token=FLEET_TOKEN, operator_token=OPERATOR_TOKEN
     )
 
     # Mock consensus engine
@@ -116,7 +118,10 @@ def scheduler_client(rsa_key_pair: tuple[rsa.RSAPrivateKey, str]) -> Iterator[Te
     scheduler_app.state.registry._nodes["node-e2e-1"] = test_node
 
     try:
-        yield TestClient(scheduler_app, headers={"X-Network-Auth-Token": FLEET_TOKEN})
+        yield TestClient(
+            scheduler_app,
+            headers={"X-Network-Auth-Token": FLEET_TOKEN, "X-Operator-Token": OPERATOR_TOKEN},
+        )
     finally:
         scheduler_app.dependency_overrides.pop(get_settings, None)
 

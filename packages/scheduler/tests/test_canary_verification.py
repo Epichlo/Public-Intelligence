@@ -400,11 +400,16 @@ def test_get_nodes_canary_answers_with_the_real_payload() -> None:
 
     token = "network-token-for-tests"
     app = create_app()
-    app.dependency_overrides[get_settings] = lambda: Settings(network_auth_token=token)
+    operator = "operator-token-for-tests"
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        network_auth_token=token, operator_token=operator
+    )
     client = TestClient(app)
+    # Operator-only since decision D11.
+    reader = {"X-Network-Auth-Token": token, "X-Operator-Token": operator}
 
     refused = client.get("/nodes/canary")
-    allowed = client.get("/nodes/canary", headers={"X-Network-Auth-Token": token})
+    allowed = client.get("/nodes/canary", headers=reader)
 
     assert refused.status_code == 401
     assert allowed.status_code == 200
@@ -419,7 +424,7 @@ def test_get_nodes_canary_answers_with_the_real_payload() -> None:
     verifier.record("liar", CAPITAL, "token_556")
     verifier.record("liar", CAPITAL, "token_556")
 
-    quarantined = client.get("/nodes/canary", headers={"X-Network-Auth-Token": token})
+    quarantined = client.get("/nodes/canary", headers=reader)
     body = quarantined.json()
     assert body["quarantined"] == ["liar"]
     assert body["nodes"]["liar"]["quarantined"] is True

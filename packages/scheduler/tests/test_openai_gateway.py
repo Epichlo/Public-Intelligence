@@ -284,7 +284,17 @@ def test_openai_models_endpoints() -> None:
 
 def test_telemetry_endpoints() -> None:
     """Verify GET /nodes/{node_id}/telemetry and GET /nodes/telemetry."""
-    client = TestClient(app, headers={"X-Network-Auth-Token": FLEET_TOKEN})
+    # Operator-only since decision D11.
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        network_auth_token=FLEET_TOKEN, operator_token="gateway-operator-token"
+    )
+    client = TestClient(
+        app,
+        headers={
+            "X-Network-Auth-Token": FLEET_TOKEN,
+            "X-Operator-Token": "gateway-operator-token",
+        },
+    )
 
     # Set mock telemetry data in registry
     app.state.registry._telemetry["test-node"] = {

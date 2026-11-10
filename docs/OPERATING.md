@@ -106,6 +106,16 @@ the fleet token: every admitted node holds the fleet token, so on its own it wou
 any node mint credentials for any tenant ([D10](decisions/D10-eviction-needs-identity.md)).
 Unset, issuance is off.
 
+**You decide who reads the dashboard.** `/status`, `/nodes/telemetry`,
+`/nodes/{id}/telemetry`, `/usage`, `/nodes/{id}/usage` and `/nodes/canary` need
+`X-Operator-Token` on top of the fleet token, for the same reason
+([D11](decisions/D11-dashboard-reads-need-the-operator.md)). Unset, nobody reads them.
+The website's server-side proxy sends it from **`SCHEDULER_OPERATOR_TOKEN`** in the
+website's own environment, next to `SCHEDULER_URL` and `SCHEDULER_NETWORK_AUTH_TOKEN`.
+Set it there as a plain server env var — never as `NEXT_PUBLIC_*`, which Next.js inlines
+into the browser bundle. `/metrics` stays on the fleet token for
+`scripts/watch_scheduler.py`.
+
 A gateway token must carry `iss: public-intelligence-scheduler` and
 `aud: public-intelligence-gateway`, which `/v1/credentials` and `scripts/mint_token.py`
 set; a token signed with the same key for anything else is refused. Tokens minted

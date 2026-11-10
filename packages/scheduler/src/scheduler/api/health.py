@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 from fastapi import APIRouter, Depends, Request
 
 from scheduler import __version__
-from scheduler.api.auth import verify_auth_token
+from scheduler.api.auth import verify_auth_token, verify_operator_read
 from scheduler.core.config import Settings, get_settings
 from scheduler.models.health import HealthResponse, ReadinessResponse
 from scheduler.models.node import NodeStatus
@@ -53,7 +53,8 @@ async def readiness(
     # Per-node snapshots: hostname, region, queue depth, CPU, GPU, VRAM. `/health`
     # and `/health/ready` above stay public on purpose -- they are probes, and a
     # health check that needs a secret reports unhealthy when the secret is wrong.
-    dependencies=[Depends(verify_auth_token)],
+    # Operator-only since D11: every node holds the fleet token (M-414fefde62).
+    dependencies=[Depends(verify_auth_token), Depends(verify_operator_read)],
 )
 async def operational_status(
     request: Request,

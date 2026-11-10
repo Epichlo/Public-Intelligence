@@ -21,6 +21,10 @@ from scheduler.main import create_app
 from scheduler.models.node import GPUInfo, Node
 
 TOKEN = "network-token-for-tests"
+OPERATOR = "operator-token-for-tests"
+# Decision D11 made these operator reads: the fleet token still has to be presented,
+# and the operator token too. test_dashboard_reads_need_operator.py covers the 403s.
+OPERATOR_READS = {"/nodes/canary", "/nodes/telemetry", "/nodes/node-1/telemetry", "/status"}
 
 # Routes that answer without a credential, ON PURPOSE. Anything unguarded and not
 # on this list fails `test_no_route_is_unauthenticated_by_accident`.
@@ -49,7 +53,7 @@ GUARDED_READS = [
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(network_auth_token=TOKEN)
+    return Settings(network_auth_token=TOKEN, operator_token=OPERATOR)
 
 
 @pytest.fixture
@@ -99,7 +103,10 @@ def test_a_fleet_read_without_a_credential_is_refused(
 @pytest.mark.parametrize("path", GUARDED_READS)
 def test_the_same_read_works_with_a_credential(client_with_node: TestClient, path: str) -> None:
     """Closing a route is only correct if the legitimate caller still gets through."""
-    response = client_with_node.get(path, headers={"X-Network-Auth-Token": TOKEN})
+    headers = {"X-Network-Auth-Token": TOKEN}
+    if path in OPERATOR_READS:
+        headers["X-Operator-Token"] = OPERATOR
+    response = client_with_node.get(path, headers=headers)
 
     assert response.status_code == 200
 
@@ -112,7 +119,9 @@ def test_fleet_telemetry_is_the_one_that_mattered_most(client_with_node: TestCli
     over HTTP, would have been half a fix.
     """
     refused = client_with_node.get("/nodes/telemetry")
-    allowed = client_with_node.get("/nodes/telemetry", headers={"X-Network-Auth-Token": TOKEN})
+    allowed = client_with_node.get(
+        "/nodes/telemetry", headers={"X-Network-Auth-Token": TOKEN, "X-Operator-Token": OPERATOR}
+    )
 
     assert refused.status_code == 401
     assert allowed.json()["node-1"]["cpu_utilization"] == 12.0

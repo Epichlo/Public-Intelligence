@@ -33,6 +33,9 @@ from scheduler.models.node import GPUInfo, Node
 
 NODE_ID = "node-meter-1"
 FLEET_TOKEN = "test-token"
+# Dashboard reads (/usage, /nodes/{id}/usage) are operator-only since decision D11.
+OPERATOR_TOKEN = "test-operator-token"
+OPERATOR_READ = {"X-Network-Auth-Token": FLEET_TOKEN, "X-Operator-Token": OPERATOR_TOKEN}
 
 
 class _FrozenWallClock:
@@ -85,7 +88,9 @@ def client(key_pair: tuple[rsa.RSAPrivateKey, str]) -> TestClient:
     # The read surface is guarded by the fleet credential, and `verify_auth_token`
     # is a no-op when none is configured -- so without this the 401 tests would pass
     # for the wrong reason on an unconfigured app.
-    app.dependency_overrides[get_settings] = lambda: Settings(network_auth_token=FLEET_TOKEN)
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        network_auth_token=FLEET_TOKEN, operator_token=OPERATOR_TOKEN
+    )
     app.state.registry._nodes[NODE_ID] = Node(
         node_id=NODE_ID,
         hostname="host-1",
@@ -360,9 +365,7 @@ def test_a_host_sees_contributed_never_earned(client: TestClient, auth: dict[str
     ):
         _complete(client, auth)
 
-    body = client.get(
-        f"/nodes/{NODE_ID}/usage", headers={"X-Network-Auth-Token": FLEET_TOKEN}
-    ).json()
+    body = client.get(f"/nodes/{NODE_ID}/usage", headers=OPERATOR_READ).json()
 
     assert "credits_contributed" in body
     assert "credits_earned" not in body
@@ -377,7 +380,7 @@ def test_usage_responses_state_that_their_totals_are_windowed(
     than no counter, so every windowed figure is labelled at the point of use."""
     headers = {"X-Network-Auth-Token": FLEET_TOKEN}
 
-    fleet = client.get("/usage", headers=headers).json()
+    fleet = client.get("/usage", headers=OPERATOR_READ).json()
     assert fleet["window"] == "recent"
     assert fleet["window_size"] == client.app.state.usage_meter.MAX_RECENT
 

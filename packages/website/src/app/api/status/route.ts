@@ -21,6 +21,10 @@ export async function GET() {
   const token = process.env.SCHEDULER_NETWORK_AUTH_TOKEN;
   const headers: Record<string, string> = {};
   if (token) headers["X-Network-Auth-Token"] = token;
+  // Decision D11: `/status` needs the operator's token as well. Server-only env
+  // (never NEXT_PUBLIC_*). Not sent on the POST below, which is not a dashboard read.
+  const operatorToken = process.env.SCHEDULER_OPERATOR_TOKEN;
+  if (operatorToken) headers["X-Operator-Token"] = operatorToken;
 
   const [scheduler, node] = await Promise.all([
     fetchJson(`${schedulerUrl()}/status`, headers).catch((error: unknown) => ({

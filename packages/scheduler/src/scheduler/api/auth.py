@@ -64,3 +64,32 @@ async def verify_auth_token(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Unauthorized",
         )
+
+
+def _matches(presented: str | None, expected: str | None) -> bool:
+    """Constant-time equality where an absent or empty secret never matches."""
+    if not presented or not expected:
+        return False
+    return hmac.compare_digest(presented.encode("utf-8"), expected.encode("utf-8"))
+
+
+def verify_operator_read(
+    settings: Annotated[Settings, Depends(get_settings)],
+    x_operator_token: Annotated[str | None, Header(alias="X-Operator-Token")] = None,
+) -> None:
+    """Dashboard reads are the operator's, not the fleet's (decision D11).
+
+    Since D9 every admitted node holds the fleet token, so a fleet-token guard let
+    any node read every other node's telemetry, usage and canary evidence. These
+    routes keep `verify_auth_token` as well; this adds the operator's own secret.
+    An unset SCHEDULER_OPERATOR_TOKEN refuses every caller -- there is no fallback
+    to the fleet token, as with eviction and issuance (D10).
+    """
+    if not _matches(x_operator_token, settings.operator_token):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Dashboard reads need the operator's X-Operator-Token "
+                "(SCHEDULER_OPERATOR_TOKEN). The fleet token is held by every node."
+            ),
+        )

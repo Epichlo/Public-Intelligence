@@ -20,7 +20,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 
-from scheduler.api.auth import verify_auth_token
+from scheduler.api.auth import verify_auth_token, verify_operator_read
 
 # Runtime imports, not TYPE_CHECKING. FastAPI and pydantic resolve annotations at
 # runtime, and on Python 3.11/3.12 they are evaluated at definition time regardless.
@@ -31,6 +31,12 @@ from scheduler.core.credit_ledger import CreditLedger
 from scheduler.core.metering import UsageMeter
 
 router = APIRouter(tags=["usage"], dependencies=[Depends(verify_auth_token)])
+
+# The dashboard reads below name tenants, nodes, balances and canary evidence, and
+# since D9 every node holds the fleet token -- so they also need the operator's
+# (decision D11; M-e46b9782dd, M-b410ca7d39, M-9522e4072b). `/metrics` stays on the
+# fleet token: aggregate counters for scripts/watch_scheduler.py, not per-node data.
+_OPERATOR = [Depends(verify_operator_read)]
 
 
 def get_meter(request: Request) -> UsageMeter:
@@ -49,7 +55,7 @@ MeterDep = Annotated[UsageMeter, Depends(get_meter)]
 LedgerDep = Annotated[CreditLedger, Depends(get_ledger)]
 
 
-@router.get("/usage")
+@router.get("/usage", dependencies=_OPERATOR)
 async def list_recent_usage(meter: MeterDep, limit: int = 50) -> dict[str, Any]:
     """Recent served requests across the fleet, newest first.
 
@@ -68,7 +74,7 @@ async def list_recent_usage(meter: MeterDep, limit: int = 50) -> dict[str, Any]:
     }
 
 
-@router.get("/nodes/{node_id}/usage")
+@router.get("/nodes/{node_id}/usage", dependencies=_OPERATOR)
 async def node_usage(node_id: str, meter: MeterDep, ledger: LedgerDep) -> dict[str, Any]:
     """One host's own numbers: what their machine served, and what it contributed.
 
@@ -92,7 +98,7 @@ async def node_usage(node_id: str, meter: MeterDep, ledger: LedgerDep) -> dict[s
     }
 
 
-@router.get("/nodes/canary")
+@router.get("/nodes/canary", dependencies=_OPERATOR)
 async def canary_status(request: Request) -> dict[str, Any]:
     """Which nodes have failed canary checks, and on what evidence (decision D1).
 

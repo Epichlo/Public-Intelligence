@@ -6,7 +6,7 @@ from typing import Annotated
 import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 
-from scheduler.api.auth import verify_auth_token
+from scheduler.api.auth import _matches, verify_auth_token
 from scheduler.core.config import Settings, get_settings
 from scheduler.core.mesh_inference_client import MeshInferenceClient
 from scheduler.models.node import ModelCatalogueUpdate, Node, NodeView
@@ -271,13 +271,6 @@ async def update_node_models(
             detail=f"Node not found: {node_id}",
         )
     return NodeView.from_node(node, mesh_reachable=registry.is_mesh_reachable(node_id))
-
-
-def _matches(presented: str | None, expected: str | None) -> bool:
-    """Constant-time equality where an absent or empty secret never matches."""
-    if not presented or not expected:
-        return False
-    return hmac.compare_digest(presented.encode("utf-8"), expected.encode("utf-8"))
 
 
 @router.delete(
