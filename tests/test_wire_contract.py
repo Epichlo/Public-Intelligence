@@ -22,6 +22,7 @@ This is the root suite because it is the only interpreter where both `node` and
 import asyncio
 import queue
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 from node.clients.scheduler import (
@@ -333,7 +334,7 @@ class _Bridge:
         self.callback = callback
         return type("Queryable", (), {"undeclare": lambda self: None})()
 
-    def get(self, selector: str, *args: object, **kwargs: object) -> object:
+    def get(self, selector: str, *args: object, **kwargs: Any) -> object:
         out: queue.Queue[object] = queue.Queue()
         self.callback(_NodeQuery(kwargs["payload"], out))  # type: ignore[operator]
         done = asyncio.run_coroutine_threadsafe(
