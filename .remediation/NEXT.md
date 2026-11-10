@@ -213,6 +213,25 @@ Not done, found on the way:
   http) are still open; only the attacker-triggered path to it was closed.
 - The CI compose-e2e change is not exercised locally (needs Docker + Actions).
 
+2026-11-10 session (third verifier FAIL on 9a2515b..674be05): 3 fixes.jsonl rows
+appended (all evidence revisions of fixed rows).
+- D13 bypass: an unsigned ok-reply with a 4301-digit integer (ValueError) or deep
+  nesting (RecursionError) fell back to HTTP. Decoders in pi_shared now catch
+  ValueError/RecursionError/TypeError and bound payloads at 8 MiB before parsing;
+  the client drain maps any verification exception on a present reply to 502. The
+  node's request decoder and mesh_auth's decrypted-payload decode were fixed the same
+  way. M-3afdc606b9 evidence revised; D13 amended.
+- M-2588951942: the abandon-on-drain-failure branch has a test again.
+- D12: non-ASCII hosts are refused for plain http:// (fullwidth digits resolve to
+  8.8.8.8). M-70bfa11d56 evidence revised.
+
+Not done, found on the way:
+- The Scheduler does not bound a prompt before sending it over the mesh; one over
+  8 MiB is refused by the node (unsigned 400) and surfaces as a 502, not a 413.
+- node_dispatch's HTTP stream line parser and the pipeline/sharding tensor decoders
+  still catch only JSONDecodeError. Neither decodes a mesh payload, so neither can
+  choose the transport; left out of scope.
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.

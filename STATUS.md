@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-10 17:39 UTC
+**Generated:** 2026-11-10 18:04 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 680 | 0 | 0 | 30.89s |
-| Node | PASS | 406 | 0 | 0 | 6.65s |
-| Root E2E | PASS | 444 | 0 | 0 | 50.27s |
-| **Total** | **PASSING** | **1530** | **0** | **0** | |
+| Scheduler | PASS | 691 | 0 | 0 | 32.70s |
+| Node | PASS | 412 | 0 | 0 | 6.12s |
+| Root E2E | PASS | 454 | 0 | 0 | 52.53s |
+| **Total** | **PASSING** | **1557** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,27 +26,30 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `3487fb7` fix(mesh): an unauthenticated reply_err is a 502, never an HTTP fallback (D13)
-- **Author / date:** Atharv Deshpande — 2026-11-10 23:06:06 +0530
+- **Last commit:** `674be05` docs(remediation): record the second verifier-FAIL closure; regenerate STATUS
+- **Author / date:** Atharv Deshpande — 2026-11-10 23:09:50 +0530
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 424
+- **Total commits:** 425
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** 7 uncommitted change(s)
+- **Working tree:** 14 uncommitted change(s)
 
 ```
   M .remediation/NEXT.md
    M .remediation/fixes.jsonl
    M .remediation/ledger.jsonl
-   M packages/scheduler/docs/API.md
-   M packages/scheduler/docs/ARCHITECTURE.md
-   M packages/scheduler/tests/test_node_reachability_view.py
-   M packages/scheduler/tests/test_scheduler_node_auth.py
+   M docs/decisions/D12-https-off-the-local-network.md
+   M docs/decisions/D13-signed-mesh-replies.md
+   M packages/node/src/node/core/configuration.py
+   M packages/node/tests/test_mesh_inference_server.py
+   M packages/node/tests/test_scheduler_url_needs_https.py
+   M packages/scheduler/src/scheduler/core/mesh_inference_client.py
+   M packages/scheduler/tests/test_mesh_dispatch_routing.py
 ```
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (3487fb7e). The most recent run covers a40d99f2, which is 127 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (674be057). The most recent run covers a40d99f2, which is 128 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts
