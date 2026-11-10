@@ -687,6 +687,70 @@ async def test_a_reply_err_as_the_first_reply_closes_the_query() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("error", [RecursionError, ValueError, TypeError, RuntimeError])
+async def test_any_failure_verifying_a_present_reply_is_a_502_not_unavailable(
+    monkeypatch: pytest.MonkeyPatch, error: type[Exception]
+) -> None:
+    """The drain's own layer of D13, independent of what verify_reply catches.
+
+    A reply arrived, so whatever verifying it raises is a node failure. Only
+    MeshReplyError used to be; anything else reached the catch-all as
+    MeshUnavailableError, the one outcome that permits the HTTP fallback.
+    """
+
+    def explode(*args: Any, **kwargs: Any) -> Any:
+        raise error("verification blew up")
+
+    monkeypatch.setattr("scheduler.core.mesh_inference_client.verify_reply", explode)
+    session = FakeSession([FakeReply(signed(encode_result, "llama3", "Paris"))])
+
+    with pytest.raises(MeshNodeError) as excinfo:
+        await _client(session).infer(node_id=NODE_ID, token=TOKEN, model="llama3", prompt="q")
+    assert excinfo.value.status == 502
+
+
+class _FailingReceiver:
+    """A reply iterator whose transport fails on the first read, and records close().
+
+    Its `__next__` raising ends the drain, so nothing but the client's own
+    `abandon()` ever calls `close()` -- which is what this double observes.
+    """
+
+    def __init__(self) -> None:
+        self.closed = threading.Event()
+
+    def __iter__(self) -> Any:
+        return self
+
+    def __next__(self) -> Any:
+        raise RuntimeError("zenoh transport dropped mid-query")
+
+    def close(self) -> None:
+        self.closed.set()
+
+
+@pytest.mark.asyncio
+async def test_a_failing_drain_as_the_first_reply_closes_the_query() -> None:
+    """The M-2588951942 branch: a drain failure abandons like a timeout does.
+
+    Restores the coverage the D13 rename removed: that test now feeds a reply_err,
+    which takes the MeshNodeError branch, so nothing reached this one.
+    """
+    receiver = _FailingReceiver()
+    session = MagicMock()
+    session.get.return_value = receiver
+    known_before = set(_drain_tasks)
+
+    with pytest.raises(MeshUnavailableError, match="transport dropped"):
+        await _client(session, first_reply_timeout=2.0).infer(
+            node_id=NODE_ID, token=TOKEN, model="llama3", prompt="q"
+        )
+
+    assert receiver.closed.wait(timeout=1.0), "a failed drain left its query open"
+    await _await_drain_tasks_settled(known_before)
+
+
+@pytest.mark.asyncio
 async def test_cancelling_the_first_reply_wait_closes_the_query() -> None:
     session = ItemsThenBlockSession([])
     known_before = set(_drain_tasks)
