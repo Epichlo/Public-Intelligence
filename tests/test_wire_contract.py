@@ -19,6 +19,8 @@ This is the root suite because it is the only interpreter where both `node` and
 `scheduler` import.
 """
 
+import asyncio
+import queue
 from datetime import UTC, datetime
 
 import pytest
@@ -290,3 +292,119 @@ def test_every_scheduler_required_heartbeat_field_is_supplied() -> None:
     assert required <= supplied, (
         f"Scheduler.Heartbeat requires {sorted(required - supplied)}, which the Node never sends."
     )
+
+
+# --- mesh replies (decision D13) ---------------------------------------------
+
+
+class _Payload:
+    def __init__(self, raw: bytes) -> None:
+        self._raw = raw
+
+    def to_bytes(self) -> bytes:
+        return self._raw
+
+
+class _NodeQuery:
+    """What the node's queryable receives; its replies go straight to the Scheduler."""
+
+    def __init__(self, payload: bytes, out: "queue.Queue[object]") -> None:
+        self.payload = _Payload(payload)
+        self._out = out
+
+    def reply(self, key_expr: str, payload: bytes) -> None:
+        sample = type("Sample", (), {"payload": _Payload(payload)})()
+        self._out.put(type("Reply", (), {"ok": sample, "err": None})())
+
+
+class _Bridge:
+    """A Zenoh stand-in joining the Scheduler's real client to the node's real server.
+
+    `get` hands the Scheduler's encoded request to the node's queryable callback and
+    returns an iterator over whatever the node replies, ending once it has finished.
+    """
+
+    def __init__(self) -> None:
+        self.callback: object = None
+        self.server: object = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+
+    def declare_queryable(self, key_expr: str, callback: object, **_: object) -> object:
+        self.callback = callback
+        return type("Queryable", (), {"undeclare": lambda self: None})()
+
+    def get(self, selector: str, *args: object, **kwargs: object) -> object:
+        out: queue.Queue[object] = queue.Queue()
+        self.callback(_NodeQuery(kwargs["payload"], out))  # type: ignore[operator]
+        done = asyncio.run_coroutine_threadsafe(
+            self.server.wait_for_inflight(timeout=5.0),  # type: ignore[attr-defined]
+            asyncio.get_running_loop(),
+        )
+        end = object()
+        done.add_done_callback(lambda _f: out.put(end))
+
+        def replies() -> object:
+            while (item := out.get(timeout=5.0)) is not end:
+                yield item
+
+        return replies()
+
+
+class _Ollama:
+    async def generate(self, request: object) -> object:
+        from node.models import InferenceResponse
+
+        return InferenceResponse(model="llama3", response="from the real node")
+
+    async def generate_stream(self, request: object) -> object:
+        for chunk in ("a", "b", "c"):
+            yield chunk
+
+
+async def _wired(node_token: str) -> tuple[object, object]:
+    from node.clients.mesh_inference_server import ZenohInferenceServer
+    from node.core.configuration import Settings as NodeSettings
+    from scheduler.core.mesh_inference_client import MeshInferenceClient
+
+    bridge = _Bridge()
+    server = ZenohInferenceServer(
+        NodeSettings(node_id="contract-node", network_auth_token=node_token), bridge, _Ollama()
+    )
+    server.start()
+    bridge.server = server
+    return MeshInferenceClient(bridge, first_reply_timeout=5.0), server
+
+
+@pytest.mark.asyncio
+async def test_a_node_signed_mesh_reply_is_accepted_by_the_scheduler() -> None:
+    client, server = await _wired("contract-token")
+    result = await client.infer(  # type: ignore[attr-defined]
+        node_id="contract-node", token="contract-token", model="llama3", prompt="q"
+    )
+    server.stop()  # type: ignore[attr-defined]
+    assert result == {"model": "llama3", "response": "from the real node"}
+
+
+@pytest.mark.asyncio
+async def test_a_node_signed_mesh_stream_is_accepted_by_the_scheduler() -> None:
+    client, server = await _wired("contract-token")
+    stream = await client.open_stream(  # type: ignore[attr-defined]
+        node_id="contract-node", token="contract-token", model="llama3", prompt="q"
+    )
+    chunks = [chunk async for chunk in stream]
+    server.stop()  # type: ignore[attr-defined]
+    assert chunks == ["a", "b", "c"]
+
+
+@pytest.mark.asyncio
+async def test_a_reply_signed_with_a_token_the_scheduler_does_not_hold_is_a_502() -> None:
+    """The Scheduler verifies with the credential IT holds for the node, nothing else."""
+    from scheduler.core.mesh_inference_client import MeshNodeError
+
+    client, server = await _wired("the-node-was-rekeyed")
+    with pytest.raises(MeshNodeError) as excinfo:
+        await client.infer(  # type: ignore[attr-defined]
+            node_id="contract-node", token="contract-token", model="llama3", prompt="q"
+        )
+    server.stop()  # type: ignore[attr-defined]
+    assert excinfo.value.status == 502

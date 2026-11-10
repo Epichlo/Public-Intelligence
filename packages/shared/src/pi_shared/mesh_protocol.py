@@ -40,6 +40,17 @@ window; that is a pre-existing gap in a different envelope, not something fixed 
 What is deliberately NOT protected: the prompt and the completion cross the router in
 plaintext, exactly as they do today over `http://`. The HMAC keeps the credential off the
 wire; it does not make the mesh confidential. TLS on Zenoh links is its own piece of work.
+
+## Replies are signed too (decision D13)
+
+Every reply a node sends for a request it has verified -- result, stream chunk,
+terminator, error -- carries the request's nonce and an HMAC keyed by the same node
+token, over the canonical JSON of the whole reply. The Scheduler verifies each one
+against the nonce it generated, so a reply cannot be forged by another mesh peer, nor
+replayed from or swapped into a different request. An unsigned or invalid reply is a
+node failure (502), never data. The one unsigned reply is the refusal of a request
+that did not verify (`encode_unsigned_error`): the node signs only after verifying, so
+it is not a signing oracle for whatever nonce a stranger sends it.
 """
 
 from __future__ import annotations
@@ -54,16 +65,18 @@ __all__ = [
     "NONCE_CACHE_SIZE",
     "PROTOCOL_VERSION",
     "MeshInferenceRequest",
+    "MeshReplyError",
     "MeshRequestError",
     "NonceCache",
     "build_request",
-    "decode_reply",
     "encode_chunk",
     "encode_done",
     "encode_error",
     "encode_request",
     "encode_result",
+    "encode_unsigned_error",
     "infer_key_expr",
+    "verify_reply",
     "verify_request",
 ]
 
@@ -106,14 +119,25 @@ class MeshRequestError(Exception):
         self.status = status
 
 
+class MeshReplyError(Exception):
+    """A mesh reply is unsigned, signed for another request, or forged.
+
+    The Scheduler treats this as a node failure, never as data (decision D13).
+    """
+
+
 @dataclass(frozen=True)
 class MeshInferenceRequest:
-    """A verified inference request received over the mesh."""
+    """A verified inference request received over the mesh.
+
+    `nonce` is the request's own, which every reply is signed over (D13).
+    """
 
     node_id: str
     model: str
     prompt: str
     stream: bool
+    nonce: str
 
 
 # A node id is spliced into Zenoh key expressions, where '*', '**' and '/' are
@@ -346,49 +370,126 @@ def verify_request(
     if nonce_cache is not None and not nonce_cache.claim(nonce, float(timestamp)):
         raise MeshRequestError("Mesh request nonce has already been used.", status=401)
 
-    return MeshInferenceRequest(node_id=node_id, model=model, prompt=prompt, stream=stream)
+    return MeshInferenceRequest(
+        node_id=node_id, model=model, prompt=prompt, stream=stream, nonce=nonce
+    )
 
 
-def encode_result(model: str, response: str) -> bytes:
-    """Encode the single reply to a non-streaming request."""
-    return json.dumps({"ok": True, "model": model, "response": response}).encode("utf-8")
+# Domain separation: a reply signature can never be mistaken for a request signature,
+# whose message has a different shape and no such prefix.
+_REPLY_DOMAIN = "pi-mesh-reply/v1"
 
 
-def encode_chunk(index: int, chunk: str) -> bytes:
-    """Encode one chunk of a streaming reply.
+def _canonical_json(body: dict[str, Any]) -> str:
+    """One serialisation both sides sign over, independent of key order or spacing."""
+    return json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+
+def _reply_signature(token: str, node_id: str, nonce: str, body: dict[str, Any]) -> str:
+    message = f"{_REPLY_DOMAIN}\n{node_id}\n{nonce}\n{_canonical_json(body)}"
+    return hmac.new(token.encode("utf-8"), message.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _signed(body: dict[str, Any], *, node_id: str, nonce: str, token: str) -> bytes:
+    """Bind `body` to one request (its nonce) and one node (its token)."""
+    if not token:
+        # Fail closed: a node with no token cannot have verified the request either.
+        raise MeshReplyError("Cannot sign a mesh reply without the node's token.")
+    bound = {**body, "nonce": nonce}
+    bound["sig"] = _reply_signature(token, node_id, nonce, bound)
+    return json.dumps(bound).encode("utf-8")
+
+
+def encode_result(model: str, response: str, *, node_id: str, nonce: str, token: str) -> bytes:
+    """Encode the single, signed reply to a non-streaming request."""
+    body = {"ok": True, "model": model, "response": response}
+    return _signed(body, node_id=node_id, nonce=nonce, token=token)
+
+
+def encode_chunk(index: int, chunk: str, *, node_id: str, nonce: str, token: str) -> bytes:
+    """Encode one signed chunk of a streaming reply.
 
     Args:
         index: Position in the stream, from 0. Zenoh gives no ordering guarantee across
             replies, so the receiver uses this to notice reordering rather than assume
-            it cannot happen.
+            it cannot happen. It is inside the signature, so it cannot be relabelled.
         chunk: The token text.
+        node_id: This node's id.
+        nonce: The verified request's nonce.
+        token: This node's auth token, the HMAC key.
     """
-    return json.dumps({"ok": True, "i": index, "chunk": chunk}).encode("utf-8")
+    body = {"ok": True, "i": index, "chunk": chunk}
+    return _signed(body, node_id=node_id, nonce=nonce, token=token)
 
 
-def encode_done() -> bytes:
-    """Encode the terminator of a streaming reply."""
-    return json.dumps({"ok": True, "done": True}).encode("utf-8")
+def encode_done(*, node_id: str, nonce: str, token: str) -> bytes:
+    """Encode the signed terminator of a streaming reply."""
+    return _signed({"ok": True, "done": True}, node_id=node_id, nonce=nonce, token=token)
 
 
-def encode_error(message: str, status: int = 500) -> bytes:
-    """Encode a failure the node is reporting deliberately.
+def encode_error(message: str, status: int = 500, *, node_id: str, nonce: str, token: str) -> bytes:
+    """Encode a signed failure the node is reporting deliberately for a verified request.
 
     Distinct from sending nothing: a caller that receives this knows the node answered,
     so it must surface the error rather than retry over another transport.
     """
+    body = {"ok": False, "status": status, "error": message}
+    return _signed(body, node_id=node_id, nonce=nonce, token=token)
+
+
+def encode_unsigned_error(message: str, status: int = 500) -> bytes:
+    """Encode the refusal of a request that did not verify, or could not be served.
+
+    Unsigned on purpose: signing a reply for an unverified request would hand anyone
+    who can reach the queryable a signed reply for a nonce of their choosing. The
+    Scheduler reads it as a node failure (502), which is what it is from its side.
+    """
     return json.dumps({"ok": False, "status": status, "error": message}).encode("utf-8")
 
 
-def decode_reply(payload: bytes | str) -> dict[str, Any]:
-    """Decode one reply envelope.
+def verify_reply(
+    payload: bytes | str, *, node_id: str, nonce: str, token: str | None
+) -> dict[str, Any]:
+    """Verify one reply against the request it must answer, and return its body.
+
+    Args:
+        payload: Raw reply payload.
+        node_id: The node the request was addressed to.
+        nonce: The nonce of the request the caller sent.
+        token: That node's auth token. `None` or empty fails closed.
+
+    Returns:
+        The reply body without `nonce` and `sig`.
 
     Raises:
-        ValueError: If the payload is not a JSON object.
+        MeshReplyError: Malformed, unsigned, bound to another request, or forged.
     """
+    if not token:
+        raise MeshReplyError("No token to verify the mesh reply with.")
     if isinstance(payload, bytes):
-        payload = payload.decode("utf-8", errors="replace")
-    decoded = json.loads(payload)
+        try:
+            payload = payload.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise MeshReplyError("Mesh reply is not UTF-8.") from exc
+    try:
+        decoded = json.loads(payload)
+    except json.JSONDecodeError as exc:
+        raise MeshReplyError("Mesh reply is not JSON.") from exc
     if not isinstance(decoded, dict):
-        raise ValueError("Mesh reply is not a JSON object.")
+        raise MeshReplyError("Mesh reply is not a JSON object.")
+
+    signature = decoded.pop("sig", None)
+    if not isinstance(signature, str):
+        raise MeshReplyError("Mesh reply is unsigned.")
+    claimed_nonce = decoded.get("nonce")
+    if not isinstance(claimed_nonce, str) or not hmac.compare_digest(
+        claimed_nonce.encode("utf-8"), nonce.encode("utf-8")
+    ):
+        raise MeshReplyError("Mesh reply answers a different request.")
+    expected = _reply_signature(token, node_id, nonce, decoded)
+    # Bytes: `signature` is attacker-controlled, and compare_digest raises TypeError on
+    # a non-ASCII str (the request-side lesson of M-32c19b8cb6).
+    if not hmac.compare_digest(signature.encode("utf-8"), expected.encode("utf-8")):
+        raise MeshReplyError("Mesh reply signature is not valid.")
+    del decoded["nonce"]
     return decoded

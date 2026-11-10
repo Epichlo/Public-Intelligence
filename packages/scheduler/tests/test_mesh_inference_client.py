@@ -10,8 +10,10 @@ The Zenoh session is faked here. The real router is exercised in the root suite
 """
 
 import asyncio
+import json
 import threading
 import time
+from collections.abc import Callable
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -50,11 +52,33 @@ class FakeSample:
 
 
 class FakeReply:
-    """A successful zenoh reply."""
+    """A successful zenoh reply.
 
-    def __init__(self, raw: bytes) -> None:
-        self.ok = FakeSample(raw)
+    `raw` may be a function of the query's nonce: since decision D13 a node signs every
+    reply over the request's nonce, which only exists once the client has sent it.
+    Sessions call `bind` with that nonce before yielding the reply.
+    """
+
+    def __init__(self, raw: bytes | Callable[[str], bytes]) -> None:
+        self._make = raw if callable(raw) else None
+        self.ok = None if callable(raw) else FakeSample(raw)
         self.err = None
+
+    def bind(self, nonce: str) -> "FakeReply":
+        if self._make is not None:
+            self.ok = FakeSample(self._make(nonce))
+        return self
+
+
+def signed(encoder: Callable[..., bytes], *args: Any, **kwargs: Any) -> Callable[[str], bytes]:
+    """A reply as NODE_ID signs it for whichever request it answers (D13)."""
+    return lambda nonce: encoder(*args, **kwargs, node_id=NODE_ID, nonce=nonce, token=TOKEN)
+
+
+def _bind(replies: list[Any], kwargs: dict[str, Any]) -> list[Any]:
+    """Sign each lazily-built reply for the query the client just sent."""
+    nonce = json.loads(kwargs["payload"])["nonce"]
+    return [r.bind(nonce) if isinstance(r, FakeReply) else r for r in replies]
 
 
 class FakeReplyError:
@@ -77,7 +101,7 @@ class FakeSession:
         self.calls.append({"selector": selector, **kwargs})
         if self._raises is not None:
             raise self._raises
-        return iter(self._replies)
+        return iter(_bind(self._replies, kwargs))
 
 
 class SlowSession:
@@ -105,7 +129,7 @@ def _client(session: Any, **kwargs: Any) -> MeshInferenceClient:
 
 @pytest.mark.asyncio
 async def test_non_streaming_request_returns_the_completion() -> None:
-    session = FakeSession([FakeReply(encode_result("llama3", "the answer"))])
+    session = FakeSession([FakeReply(signed(encode_result, "llama3", "the answer"))])
     client = _client(session)
 
     result = await client.infer(node_id=NODE_ID, token=TOKEN, model="llama3", prompt="q")
@@ -116,7 +140,7 @@ async def test_non_streaming_request_returns_the_completion() -> None:
 @pytest.mark.asyncio
 async def test_query_goes_to_that_node_and_is_signed_for_it() -> None:
     """The node verifies the signature, so a malformed query would simply be refused."""
-    session = FakeSession([FakeReply(encode_result("llama3", "ok"))])
+    session = FakeSession([FakeReply(signed(encode_result, "llama3", "ok"))])
     client = _client(session)
 
     await client.infer(node_id=NODE_ID, token=TOKEN, model="llama3", prompt="the prompt")
@@ -132,7 +156,7 @@ async def test_query_goes_to_that_node_and_is_signed_for_it() -> None:
 @pytest.mark.asyncio
 async def test_streaming_query_is_signed_as_streaming() -> None:
     """`stream` is inside the signed digest, so it cannot be flipped in transit."""
-    session = FakeSession([FakeReply(encode_chunk(0, "a")), FakeReply(encode_done())])
+    session = FakeSession([FakeReply(signed(encode_chunk, 0, "a")), FakeReply(signed(encode_done))])
     client = _client(session)
 
     stream = await client.open_stream(node_id=NODE_ID, token=TOKEN, model="llama3", prompt="p")
@@ -150,7 +174,7 @@ async def test_replies_are_not_consolidated() -> None:
     Under the default AUTO consolidation Zenoh may drop samples with the same key, which
     would silently eat tokens. NONE is required, not a preference.
     """
-    session = FakeSession([FakeReply(encode_result("llama3", "ok"))])
+    session = FakeSession([FakeReply(signed(encode_result, "llama3", "ok"))])
     client = _client(session)
 
     await client.infer(node_id=NODE_ID, token=TOKEN, model="llama3", prompt="q")
@@ -220,7 +244,7 @@ async def test_zenoh_level_reply_error_is_mesh_unavailable() -> None:
 @pytest.mark.asyncio
 async def test_node_error_reply_is_not_mesh_unavailable() -> None:
     """The node answered. Falling back to HTTP would hide a real 404 behind a retry."""
-    session = FakeSession([FakeReply(encode_error("model 'nope' not found", status=404))])
+    session = FakeSession([FakeReply(signed(encode_error, "model 'nope' not found", status=404))])
     client = _client(session)
 
     with pytest.raises(MeshNodeError) as excinfo:
@@ -234,10 +258,10 @@ async def test_node_error_reply_is_not_mesh_unavailable() -> None:
 async def test_streaming_yields_chunks_in_order_then_stops() -> None:
     session = FakeSession(
         [
-            FakeReply(encode_chunk(0, "Hel")),
-            FakeReply(encode_chunk(1, "lo")),
-            FakeReply(encode_chunk(2, "!")),
-            FakeReply(encode_done()),
+            FakeReply(signed(encode_chunk, 0, "Hel")),
+            FakeReply(signed(encode_chunk, 1, "lo")),
+            FakeReply(signed(encode_chunk, 2, "!")),
+            FakeReply(signed(encode_done)),
         ]
     )
     client = _client(session)
@@ -260,7 +284,7 @@ async def test_streaming_with_no_reply_is_mesh_unavailable_before_any_chunk() ->
 
 @pytest.mark.asyncio
 async def test_streaming_error_before_any_chunk_is_a_node_error() -> None:
-    session = FakeSession([FakeReply(encode_error("model 'nope' not found", status=404))])
+    session = FakeSession([FakeReply(signed(encode_error, "model 'nope' not found", status=404))])
     client = _client(session)
 
     with pytest.raises(MeshNodeError) as excinfo:
@@ -274,8 +298,8 @@ async def test_streaming_error_after_a_chunk_propagates() -> None:
     """Once a chunk is out there is no falling back; the error must reach the caller."""
     session = FakeSession(
         [
-            FakeReply(encode_chunk(0, "partial")),
-            FakeReply(encode_error("ollama died", status=500)),
+            FakeReply(signed(encode_chunk, 0, "partial")),
+            FakeReply(signed(encode_error, "ollama died", status=500)),
         ]
     )
     client = _client(session)
@@ -296,7 +320,7 @@ async def test_stream_ending_without_done_is_not_silently_truncated() -> None:
     If it did, a node killed mid-generation would return a truncated answer that the
     caller had no way to tell from a complete one.
     """
-    session = FakeSession([FakeReply(encode_chunk(0, "half an ans"))])
+    session = FakeSession([FakeReply(signed(encode_chunk, 0, "half an ans"))])
     client = _client(session)
 
     stream = await client.open_stream(node_id=NODE_ID, token=TOKEN, model="llama3", prompt="p")
@@ -317,9 +341,9 @@ async def test_out_of_order_chunks_are_still_delivered() -> None:
     """
     session = FakeSession(
         [
-            FakeReply(encode_chunk(1, "second")),
-            FakeReply(encode_chunk(0, "first")),
-            FakeReply(encode_done()),
+            FakeReply(signed(encode_chunk, 1, "second")),
+            FakeReply(signed(encode_chunk, 0, "first")),
+            FakeReply(signed(encode_done)),
         ]
     )
     client = _client(session)
@@ -343,8 +367,8 @@ async def test_malformed_reply_does_not_crash_the_caller() -> None:
 @pytest.mark.asyncio
 async def test_concurrent_requests_do_not_interfere() -> None:
     """Each query gets its own reply stream; the bridge must not share state."""
-    client_a = _client(FakeSession([FakeReply(encode_result("llama3", "A"))]))
-    client_b = _client(FakeSession([FakeReply(encode_result("llama3", "B"))]))
+    client_a = _client(FakeSession([FakeReply(signed(encode_result, "llama3", "A"))]))
+    client_b = _client(FakeSession([FakeReply(signed(encode_result, "llama3", "B"))]))
 
     results = await asyncio.gather(
         client_a.infer(node_id=NODE_ID, token=TOKEN, model="llama3", prompt="a"),
@@ -419,7 +443,7 @@ class ChunkThenBlockSession(ClosableBlockingSession):
     """One real chunk first, then blocks -- the mid-stream abandonment case."""
 
     def get(self, selector: str, *args: Any, **kwargs: Any) -> Any:
-        first = FakeReply(encode_chunk(0, "first"))
+        first = _bind([FakeReply(signed(encode_chunk, 0, "first"))], kwargs)[0]
 
         def generator() -> Any:
             try:
@@ -526,7 +550,7 @@ class ErrorFirstSession(ClosableBlockingSession):
     """An immediate node failure -- the after-contact error case."""
 
     def get(self, selector: str, *args: Any, **kwargs: Any) -> Any:
-        first = FakeReply(encode_error("ollama died", status=500))
+        first = _bind([FakeReply(signed(encode_error, "ollama died", status=500))], kwargs)[0]
 
         def generator() -> Any:
             try:
@@ -613,7 +637,7 @@ class ItemsThenBlockSession(ClosableBlockingSession):
         self._items = items
 
     def get(self, selector: str, *args: Any, **kwargs: Any) -> Any:
-        items = list(self._items)
+        items = _bind(list(self._items), kwargs)
 
         def generator() -> Any:
             try:
@@ -629,7 +653,7 @@ class ItemsThenBlockSession(ClosableBlockingSession):
 
 @pytest.mark.asyncio
 async def test_a_successful_infer_closes_its_query() -> None:
-    session = ItemsThenBlockSession([FakeReply(encode_result("llama3", "Paris"))])
+    session = ItemsThenBlockSession([FakeReply(signed(encode_result, "llama3", "Paris"))])
     known_before = set(_drain_tasks)
 
     result = await _client(session, first_reply_timeout=2.0).infer(
@@ -678,16 +702,18 @@ async def test_cancelling_the_first_reply_wait_closes_the_query() -> None:
 @pytest.mark.parametrize(
     ("ending", "raised"),
     [
-        pytest.param(FakeReply(encode_error("ollama died", 500)), MeshNodeError, id="node-error"),
+        pytest.param(
+            FakeReply(signed(encode_error, "ollama died", 500)), MeshNodeError, id="node-error"
+        ),
         pytest.param(FakeReplyError(), MeshNodeError, id="reply-err"),
-        pytest.param(FakeReply(encode_done()), StopAsyncIteration, id="done"),
+        pytest.param(FakeReply(signed(encode_done)), StopAsyncIteration, id="done"),
     ],
 )
 async def test_a_stream_ending_after_its_first_chunk_closes_the_query_itself(
     ending: Any, raised: type[BaseException]
 ) -> None:
     """No aclose() from the caller: the stream that ended abandons its own drain."""
-    session = ItemsThenBlockSession([FakeReply(encode_chunk(0, "first")), ending])
+    session = ItemsThenBlockSession([FakeReply(signed(encode_chunk, 0, "first")), ending])
     known_before = set(_drain_tasks)
 
     stream = await _client(session, first_reply_timeout=2.0).open_stream(

@@ -118,19 +118,24 @@ def test_a_wrong_token_is_rejected_across_packages() -> None:
 
 
 def test_reply_encoders_agree_across_packages() -> None:
-    """The node encodes replies; the Scheduler decodes them."""
+    """The node signs replies; the Scheduler verifies them (decision D13)."""
     from node.core.mesh_protocol import (
         encode_chunk,
         encode_done,
         encode_error,
         encode_result,
     )
-    from scheduler.core.mesh_protocol import decode_reply
+    from scheduler.core.mesh_protocol import verify_reply
 
-    assert decode_reply(encode_result("llama3", "hi"))["response"] == "hi"
-    assert decode_reply(encode_chunk(2, "tok")) == {"ok": True, "i": 2, "chunk": "tok"}
-    assert decode_reply(encode_done())["done"] is True
-    assert decode_reply(encode_error("nope", status=404))["status"] == 404
+    keys = {"node_id": "node-parity", "nonce": "n-1", "token": "parity-token"}
+
+    def opened(raw: bytes) -> dict[str, object]:
+        return verify_reply(raw, **keys)
+
+    assert opened(encode_result("llama3", "hi", **keys))["response"] == "hi"
+    assert opened(encode_chunk(2, "tok", **keys)) == {"ok": True, "i": 2, "chunk": "tok"}
+    assert opened(encode_done(**keys))["done"] is True
+    assert opened(encode_error("nope", status=404, **keys))["status"] == 404
 
 
 def test_key_expressions_agree_across_packages() -> None:

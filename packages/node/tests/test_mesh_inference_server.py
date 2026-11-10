@@ -19,7 +19,7 @@ import pytest
 
 from node.clients.mesh_inference_server import ZenohInferenceServer
 from node.core.configuration import Settings
-from node.core.mesh_protocol import encode_request, infer_key_expr
+from node.core.mesh_protocol import encode_request, infer_key_expr, verify_reply
 from node.models import InferenceRequest, InferenceResponse
 
 NODE_ID = "node-mesh-server"
@@ -41,12 +41,18 @@ class FakeQuery:
 
     def __init__(self, payload: bytes) -> None:
         self.payload = FakeZBytes(payload)
+        try:
+            self.nonce = str(json.loads(payload)["nonce"])
+        except (ValueError, KeyError, TypeError):
+            self.nonce = ""  # a garbage query has no nonce to sign over
+        self.raw: list[bytes] = []
         self.replies: list[dict[str, Any]] = []
         self.errors: list[str] = []
 
     # key_expr is unused but kept: this double mirrors Zenoh's Query.reply signature,
     # which the server calls positionally. Dropping it would hide a real argument.
     def reply(self, key_expr: str, payload: bytes) -> None:
+        self.raw.append(payload)
         self.replies.append(json.loads(payload.decode("utf-8")))
 
     def reply_err(self, payload: bytes) -> None:
@@ -112,6 +118,11 @@ class PerPromptOllama(FakeOllama):
         return InferenceResponse(model=request.model, response=f"answer to {request.prompt}")
 
 
+def _verified(query: FakeQuery) -> list[dict[str, Any]]:
+    """Each reply as the Scheduler would accept it: signed for this query (D13)."""
+    return [verify_reply(r, node_id=NODE_ID, nonce=query.nonce, token=TOKEN) for r in query.raw]
+
+
 @pytest.fixture
 def settings() -> Settings:
     return Settings(node_id=NODE_ID, network_auth_token=TOKEN)
@@ -170,7 +181,7 @@ async def test_serves_a_signed_non_streaming_request(settings: Settings) -> None
     query = FakeQuery(_request(prompt="what is 2+2"))
     await _drain(server, query)
 
-    assert query.replies == [{"ok": True, "model": "llama3", "response": "the completion"}]
+    assert _verified(query) == [{"ok": True, "model": "llama3", "response": "the completion"}]
     assert [r.prompt for r in ollama.seen] == ["what is 2+2"]
 
 
@@ -185,7 +196,7 @@ async def test_serves_a_streaming_request_as_chunks_then_done(settings: Settings
     query = FakeQuery(_request(stream=True))
     await _drain(server, query)
 
-    assert query.replies == [
+    assert _verified(query) == [
         {"ok": True, "i": 0, "chunk": "Hel"},
         {"ok": True, "i": 1, "chunk": "lo"},
         {"ok": True, "i": 2, "chunk": "!"},
@@ -351,3 +362,32 @@ async def test_wait_for_inflight_returns_when_idle(settings: Settings) -> None:
     server.start()
 
     await asyncio.wait_for(server.wait_for_inflight(timeout=1.0), timeout=2.0)
+
+
+@pytest.mark.asyncio
+async def test_a_failure_for_a_verified_request_is_signed(settings: Settings) -> None:
+    """The Scheduler must be able to tell the node's own error from a forged one (D13)."""
+    from node.clients import OllamaError
+
+    ollama = FakeOllama()
+    ollama.error = OllamaError("model 'nope' not found")
+    server = ZenohInferenceServer(settings, FakeSession(), ollama)
+    server.start()
+
+    query = FakeQuery(_request())
+    await _drain(server, query)
+
+    assert _verified(query) == [{"ok": False, "status": 404, "error": "model 'nope' not found"}]
+
+
+@pytest.mark.asyncio
+async def test_the_refusal_of_an_unverified_request_is_not_signed(settings: Settings) -> None:
+    """Signing for a nonce a stranger chose would make the node a signing oracle."""
+    server = ZenohInferenceServer(settings, FakeSession(), FakeOllama())
+    server.start()
+
+    query = FakeQuery(_request(token="not-the-node-token"))
+    await _drain(server, query)
+
+    assert query.replies[0]["ok"] is False
+    assert "sig" not in query.replies[0]

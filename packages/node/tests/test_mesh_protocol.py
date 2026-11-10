@@ -12,16 +12,18 @@ import pytest
 
 from node.core.mesh_protocol import (
     MAX_CLOCK_SKEW_SECONDS,
+    MeshReplyError,
     MeshRequestError,
     NonceCache,
     build_request,
-    decode_reply,
     encode_chunk,
     encode_done,
     encode_error,
     encode_request,
     encode_result,
+    encode_unsigned_error,
     infer_key_expr,
+    verify_reply,
     verify_request,
 )
 
@@ -217,20 +219,71 @@ def test_streaming_flag_survives_verification() -> None:
     assert verified.stream is True
 
 
+REPLY_KEYS = {"node_id": NODE_ID, "nonce": "request-nonce", "token": TOKEN}
+
+
+def _open(
+    raw: bytes, *, node_id: str = NODE_ID, nonce: str = "request-nonce", token: str = TOKEN
+) -> dict[str, object]:
+    return verify_reply(raw, node_id=node_id, nonce=nonce, token=token)
+
+
 def test_reply_encoders_round_trip() -> None:
-    """Every reply shape the node can send must decode to what the client expects."""
-    assert decode_reply(encode_result("llama3", "hi")) == {
+    """Every reply shape the node can send must verify to what the client expects.
+
+    Signed since decision D13; `verify_reply` replaced `decode_reply`, which accepted
+    any JSON object.
+    """
+    assert _open(encode_result("llama3", "hi", **REPLY_KEYS)) == {
         "ok": True,
         "model": "llama3",
         "response": "hi",
     }
-    assert decode_reply(encode_chunk(3, "tok")) == {"ok": True, "i": 3, "chunk": "tok"}
-    assert decode_reply(encode_done()) == {"ok": True, "done": True}
-    assert decode_reply(encode_error("boom", status=404)) == {
+    assert _open(encode_chunk(3, "tok", **REPLY_KEYS)) == {"ok": True, "i": 3, "chunk": "tok"}
+    assert _open(encode_done(**REPLY_KEYS)) == {"ok": True, "done": True}
+    assert _open(encode_error("boom", status=404, **REPLY_KEYS)) == {
         "ok": False,
         "status": 404,
         "error": "boom",
     }
+
+
+def test_a_verified_request_carries_its_nonce_for_the_replies() -> None:
+    envelope = json.loads(_signed().decode())
+    verified = verify_request(json.dumps(envelope).encode(), node_id=NODE_ID, token=TOKEN)
+    assert verified.nonce == envelope["nonce"]
+
+
+@pytest.mark.parametrize(
+    ("raw", "overrides"),
+    [
+        pytest.param(encode_unsigned_error("refused", 401), {}, id="unsigned"),
+        pytest.param(b'{"ok": true, "response": "x"}', {}, id="plain-json"),
+        pytest.param(b"not json", {}, id="not-json"),
+        pytest.param(b"[1]", {}, id="not-an-object"),
+        pytest.param(b"\xff\xfe", {}, id="not-utf8"),
+        pytest.param(encode_done(**REPLY_KEYS), {"nonce": "another"}, id="other-request"),
+        pytest.param(encode_done(**REPLY_KEYS), {"node_id": "node-x"}, id="other-node"),
+        pytest.param(encode_done(**REPLY_KEYS), {"token": "wrong"}, id="wrong-token"),
+        pytest.param(encode_done(**REPLY_KEYS), {"token": ""}, id="no-token"),
+    ],
+)
+def test_a_reply_that_does_not_verify_is_refused(raw: bytes, overrides: dict[str, str]) -> None:
+    with pytest.raises(MeshReplyError):
+        _open(raw, **overrides)
+
+
+@pytest.mark.parametrize("forged", ["é" * 64, "☃" * 64])
+def test_a_non_ascii_reply_signature_is_refused_not_a_crash(forged: str) -> None:
+    body = json.loads(encode_done(**REPLY_KEYS))
+    body["sig"] = forged
+    with pytest.raises(MeshReplyError):
+        _open(json.dumps(body).encode())
+
+
+def test_a_reply_cannot_be_signed_without_a_token() -> None:
+    with pytest.raises(MeshReplyError):
+        encode_done(node_id=NODE_ID, nonce="n", token="")
 
 
 def test_build_request_generates_a_fresh_nonce_each_time() -> None:

@@ -22,6 +22,7 @@ decision with no consequence in the tree is a decision that was not really made.
 | D10 | Who may remove a node? | The node itself, or the operator with a separate operator token | [D10](D10-eviction-needs-identity.md) |
 | D11 | Who may read the dashboard? | The operator: dashboard reads need `X-Operator-Token`; unset refuses | [D11](D11-dashboard-reads-need-the-operator.md) |
 | D12 | May a node reach its Scheduler over plain HTTP? | Only on the local network; otherwise HTTPS, refused at config validation | [D12](D12-https-off-the-local-network.md) |
+| D13 | Does the Scheduler believe whatever answers a mesh query? | No: nodes sign every reply; unsigned or invalid is a 502 | [D13](D13-signed-mesh-replies.md) |
 
 ## How to read these
 

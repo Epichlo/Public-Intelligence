@@ -22,12 +22,18 @@ detectable immediately instead of only via the timeout: the iterator simply ends
 from __future__ import annotations
 
 import asyncio
+import json
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
 import structlog
 
-from scheduler.core.mesh_protocol import decode_reply, encode_request, infer_key_expr
+from scheduler.core.mesh_protocol import (
+    MeshReplyError,
+    build_request,
+    infer_key_expr,
+    verify_reply,
+)
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -130,13 +136,17 @@ class MeshStream:
         *,
         bridge: _QueryBridge,
         finished: bool = False,
+        first_index: int | None = None,
     ) -> None:
         self._first_chunk = first_chunk
         self._queue = queue
         self._bridge = bridge
         self._node_id = node_id
-        self._last_index = 0
+        self._last_index = 0 if first_index is None else first_index
         self._finished = finished
+        # Every chunk is signed over its index (D13), so a repeated index can only be a
+        # replay of a chunk already delivered -- refused, not appended twice.
+        self._seen_indices: set[int] = set() if first_index is None else {first_index}
 
     async def aclose(self) -> None:
         """Abandon the stream: stop draining the underlying query.
@@ -193,6 +203,12 @@ class MeshStream:
 
             index = item.get("i")
             if isinstance(index, int):
+                if index in self._seen_indices:
+                    await self.aclose()
+                    raise MeshNodeError(
+                        f"Node {self._node_id} sent stream chunk {index} twice.", status=502
+                    )
+                self._seen_indices.add(index)
                 if index < self._last_index:
                     logger.warning(
                         "mesh_stream_out_of_order_chunk",
@@ -311,7 +327,14 @@ class MeshInferenceClient:
             bridge.abandon()
             raise MeshNodeError("Node sent a reply with no content.", status=502)
 
-        return MeshStream(str(chunk), bridge.queue, node_id, bridge=bridge)
+        index = reply.get("i")
+        return MeshStream(
+            str(chunk),
+            bridge.queue,
+            node_id,
+            bridge=bridge,
+            first_index=index if isinstance(index, int) else None,
+        )
 
     def _start_query(
         self,
@@ -338,13 +361,16 @@ class MeshInferenceClient:
 
         import zenoh
 
-        payload = encode_request(
+        envelope = build_request(
             node_id=node_id,
             model=model,
             prompt=prompt,
             stream=stream,
             token=token,
         )
+        payload = json.dumps(envelope).encode("utf-8")
+        # Every reply must be signed over this nonce with this node's token (D13).
+        nonce: str = envelope["nonce"]
 
         try:
             replies = self._session.get(
@@ -385,10 +411,18 @@ class MeshInferenceClient:
                         raw = bytes(sample.payload)
 
                     try:
-                        decoded = decode_reply(raw)
-                    except Exception as e:
+                        decoded = verify_reply(raw, node_id=node_id, nonce=nonce, token=token)
+                    except MeshReplyError as e:
+                        # A node failure, never data, and not a reason to fall back: a
+                        # peer forging replies must not be able to steer traffic either
+                        # (decision D13).
+                        logger.warning("mesh_reply_rejected", node_id=node_id, reason=str(e))
                         loop.call_soon_threadsafe(
-                            queue.put_nowait, MeshUnavailableError(f"Undecodable mesh reply: {e}")
+                            queue.put_nowait,
+                            MeshNodeError(
+                                f"Node {node_id} sent an unsigned or invalid mesh reply: {e}",
+                                status=502,
+                            ),
                         )
                         continue
 
@@ -434,6 +468,11 @@ class MeshInferenceClient:
 
         if item is _END:
             raise MeshUnavailableError(f"No queryable answered for node {node_id}.")
+
+        if isinstance(item, MeshNodeError):
+            # An unsigned or forged reply (D13): a node failure, abandoned like any other.
+            bridge.abandon()
+            raise item
 
         if isinstance(item, MeshUnavailableError):
             # A reply_err or undecodable reply is followed by more draining, not by

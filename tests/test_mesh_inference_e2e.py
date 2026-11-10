@@ -170,7 +170,9 @@ async def test_an_unsigned_request_is_refused_over_a_real_router() -> None:
                 prompt="let me in",
             )
 
-    assert excinfo.value.status == 401
+    # 502, not the node's 401: the node does not sign the refusal of a request it could
+    # not verify, and the Scheduler treats an unsigned reply as a node failure (D13).
+    assert excinfo.value.status == 502
     assert ollama.seen == [], "an unauthenticated mesh request reached the backend"
 
 
@@ -185,7 +187,8 @@ async def test_a_node_with_no_token_refuses_over_a_real_router() -> None:
                 node_id=NODE_ID, token=TOKEN, model="llama3", prompt="hello"
             )
 
-    assert excinfo.value.status == 401
+    # 502 for the reason above: a node with no token cannot sign anything (D13).
+    assert excinfo.value.status == 502
     assert ollama.seen == []
 
 
@@ -275,3 +278,41 @@ async def test_the_node_stops_answering_after_it_is_stopped() -> None:
             )
 
     assert ollama.seen == []
+
+
+@pytest.mark.asyncio
+async def test_an_impostor_queryable_cannot_answer_for_a_node_over_a_real_router() -> None:
+    """Any mesh peer can declare a queryable on another node's key (M-4d69734489).
+
+    Before decision D13 its plain-JSON reply was returned to the requester as that
+    node's completion (M-365255e071). Without the node's token it cannot sign, so the
+    Scheduler reports a node failure and never the forged text.
+    """
+    import json
+
+    from node.core.mesh_protocol import infer_key_expr
+
+    scheduler_session = _scheduler_session()
+    impostor_session = _node_session()
+    try:
+        await asyncio.sleep(0.4)
+        forged = json.dumps({"ok": True, "model": "llama3", "response": "forged"}).encode()
+
+        def answer(query: Any) -> None:
+            query.reply(infer_key_expr(NODE_ID), forged)
+
+        queryable = impostor_session.declare_queryable(infer_key_expr(NODE_ID), answer)
+        await asyncio.sleep(0.4)
+
+        client = MeshInferenceClient(scheduler_session, first_reply_timeout=10.0, timeout=20.0)
+        with pytest.raises(MeshNodeError) as excinfo:
+            await client.infer(node_id=NODE_ID, token=TOKEN, model="llama3", prompt="hi")
+        queryable.undeclare()
+    finally:
+        for session in (impostor_session, scheduler_session):
+            with contextlib.suppress(Exception):
+                session.close()
+        await asyncio.sleep(0.1)
+
+    assert excinfo.value.status == 502
+    assert "forged" not in str(excinfo.value)
