@@ -17,10 +17,6 @@
     ],
     "ask": [
       "Bash(git push:*)",
-      "Bash(git commit:*)",
-      "Bash(pip install:*)",
-      "Bash(npm install:*)",
-      "Bash(npm ci:*)",
       "Bash(curl:*)",
       "Bash(wget:*)"
     ],
