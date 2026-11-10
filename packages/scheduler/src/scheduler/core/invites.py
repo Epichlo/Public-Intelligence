@@ -165,9 +165,11 @@ class InviteRegistry:
         """Create a code. Returns `(code, record)` -- the code is shown once."""
         code = generate_code()
         invite = InviteCode(code_hash=hash_code(code), label=label, max_uses=max_uses)
-        self._invites[invite.code_hash] = invite
+        # Persisted first: a failed save raised past a caller who never got the code,
+        # and left the record in memory anyway (M-97df9465f2).
         if self._store is not None:
             await self._store.save_invite(invite)
+        self._invites[invite.code_hash] = invite
         logger.info("invite_issued: label=%s max_uses=%d", label or "(none)", max_uses)
         return code, invite
 
@@ -215,7 +217,13 @@ class InviteRegistry:
                 return None
             invite.uses += 1
             if self._store is not None:
-                await self._store.save_invite(invite)
+                try:
+                    await self._store.save_invite(invite)
+                except BaseException:
+                    # Unrecorded, so unspent: memory must not show a use the store
+                    # never took (M-117d383f42).
+                    invite.uses -= 1
+                    raise
         logger.info(
             "invite_reserved: node_id=%s label=%s uses=%d/%d",
             node_id,

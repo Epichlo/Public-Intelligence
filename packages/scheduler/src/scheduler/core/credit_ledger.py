@@ -92,6 +92,16 @@ class CreditLedger:
         """Return each account's net balance, for status and test assertions."""
         return {account_id: account.net_balance for account_id, account in self._accounts.items()}
 
+    def peek_account(self, account_id: str) -> CreditAccount:
+        """The account if there is one, else a zeroed account that is NOT kept.
+
+        For readers. `get_or_create_account` keeps what it creates, so a GET for any
+        id -- a typo, a node that never registered -- grew `_accounts` for good
+        (M-da59262ef5).
+        """
+        account = self._accounts.get(account_id)
+        return account if account is not None else CreditAccount(account_id=account_id)
+
     def get_or_create_account(self, account_id: str) -> CreditAccount:
         """Get or initialize account for given ID.
 

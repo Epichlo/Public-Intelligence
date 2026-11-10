@@ -36,6 +36,9 @@ def setup_logging(log_level: str) -> None:
     formatter = structlog.stdlib.ProcessorFormatter(
         processors=[
             structlog.stdlib.ProcessorFormatter.remove_processors_meta,
+            # Renders exc_info as an "exception" traceback string. Without it the
+            # JSON line said `"exc_info": true` and carried no traceback (M-dbf95231b5).
+            structlog.processors.format_exc_info,
             structlog.processors.JSONRenderer(),
         ],
         foreign_pre_chain=shared_processors,

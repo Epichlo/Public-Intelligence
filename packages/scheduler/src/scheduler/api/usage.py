@@ -78,7 +78,7 @@ async def node_usage(node_id: str, meter: MeterDep, ledger: LedgerDep) -> dict[s
     would be right about one half and wrong about the other.
     """
     totals = meter.totals_for_node(node_id)
-    account = ledger.get_or_create_account(node_id)
+    account = ledger.peek_account(node_id)
 
     return {
         "node_id": node_id,
