@@ -3,6 +3,7 @@
 import asyncio
 import json
 import time
+from collections.abc import Coroutine
 from datetime import UTC, datetime
 from typing import Any
 
@@ -103,6 +104,17 @@ class ZenohRouter:
         # version of it would do. The module is in experimental/.
         self._background_tasks: set[asyncio.Task[Any]] = set()
 
+    def _spawn(self, coro: Coroutine[Any, Any, None]) -> None:
+        """Run `coro` as a task the router holds until it finishes.
+
+        The loop keeps only a weak reference to a task, so one whose result nobody
+        held could be collected mid-flight; `_background_tasks` existed for this and
+        was never used (M-696a37f858, M-5fa64312ea).
+        """
+        task = asyncio.create_task(coro)
+        self._background_tasks.add(task)
+        task.add_done_callback(self._background_tasks.discard)
+
     def start(self) -> None:
         """Start the Zenoh router session and declare the subscriber."""
         if self.session is not None:
@@ -191,7 +203,7 @@ class ZenohRouter:
 
         # Schedule the processing on the asyncio event loop thread-safely
         self._loop.call_soon_threadsafe(
-            lambda: asyncio.create_task(self._process_heartbeat(payload_str, str(sample.key_expr)))
+            lambda: self._spawn(self._process_heartbeat(payload_str, str(sample.key_expr)))
         )
 
     def _node_id_from_topic(self, key_expr: str, index: int) -> str | None:
@@ -319,13 +331,13 @@ class ZenohRouter:
 
         if sample.kind == zenoh.SampleKind.DELETE:
             self._loop.call_soon_threadsafe(
-                lambda: asyncio.create_task(self._process_deathrattle(node_id, key_expr))
+                lambda: self._spawn(self._process_deathrattle(node_id, key_expr))
             )
         else:
             # A PUT means the node has just declared its liveliness token, which is the
             # earliest evidence it is on the mesh -- it arrives before the first heartbeat.
             self._loop.call_soon_threadsafe(
-                lambda: asyncio.create_task(self._process_liveliness_alive(node_id, key_expr))
+                lambda: self._spawn(self._process_liveliness_alive(node_id, key_expr))
             )
 
     # A liveliness token carries NO PAYLOAD, so there is nothing to sign and the
@@ -473,7 +485,7 @@ class ZenohRouter:
                 payload_str = str(sample.payload)
 
         self._loop.call_soon_threadsafe(
-            lambda: asyncio.create_task(self._process_telemetry(payload_str, str(sample.key_expr)))
+            lambda: self._spawn(self._process_telemetry(payload_str, str(sample.key_expr)))
         )
 
     async def _process_telemetry(self, payload_str: str, key_expr: str) -> None:
