@@ -26,6 +26,14 @@ flag, because a flag that turns the check off is the default someone copies.
 - **Name-based trust is a heuristic.** A single-label or `.local` name is assumed
   local because it resolves through the LAN or a search domain; a search domain that
   points at a public host would be let through. Addresses are judged exactly.
+- **A numeric host is an address, never a name.** The first cut treated any dot-less
+  host as a single-label name, so `http://134744072` and `http://0x08080808` passed —
+  and getaddrinfo resolves both to 8.8.8.8 (independent verifier, 2026-11-10). Any
+  host `socket.inet_aton` parses (decimal, octal, hex, short forms like `10.1`) is now
+  judged as the address it parses to, so `0x7f000001` stays loopback and the public
+  spellings are refused. A numeric-looking host `inet_aton` rejects (`4294967296`,
+  `0x`) is refused outright rather than handed to the single-label rule. This is the
+  only copy of the check; the Scheduler has none.
 - **CGNAT / Tailscale (`100.64.0.0/10`) is not local.** Those links usually encrypt
   already, but this check cannot know that; such deployments use a MagicDNS
   single-label name or HTTPS.
@@ -38,7 +46,8 @@ flag, because a flag that turns the check off is the default someone copies.
 - `node.core.configuration.require_https_unless_local`, applied to `scheduler_url`
   by a field validator after the existing scheme check.
 - `packages/node/tests/test_scheduler_url_needs_https.py`: both sides of the rule
-  (10 refused URLs were red before the change, all 30 cases pass after).
+  (10 refused URLs were red before the change, all 30 cases pass after; the numeric
+  bypass cases added 7 more red-then-green, 42 cases in all).
 - `tests/test_shipped_scheduler_urls_validate.py` reads the defaults out of
   `docker-compose*.yml`, `install.sh` and `install.ps1` and validates each.
 - `docs/OPERATING.md` states the rule.

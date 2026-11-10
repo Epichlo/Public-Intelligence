@@ -3,6 +3,8 @@
 import ipaddress
 import json
 import os
+import re
+import socket
 import sys
 from functools import lru_cache
 from typing import Any
@@ -33,11 +35,21 @@ _LOCAL_NETWORKS = tuple(
 )
 
 
+# A dot-separated run of decimal, octal or hex numbers. getaddrinfo reads these as an
+# IPv4 address, never as a name, so they must not reach the single-label rule.
+_NUMERIC_HOST = re.compile(r"^(0x[0-9a-f]*|[0-9]+)(\.(0x[0-9a-f]*|[0-9]+))*$")
+
+
 def _host_is_local(host: str) -> bool:
     """Whether `host` names something on this machine or the local network.
 
     Loopback, RFC1918, ULA and link-local addresses; `localhost`; single-label names
     (docker-compose service names, LAN hostnames); and `.local` (mDNS) names.
+
+    A numeric host is judged as the address it names, never as a name:
+    `http://134744072` and `http://0x08080808` are single labels, and getaddrinfo
+    resolves both to 8.8.8.8. Anything `inet_aton` parses is the address it parses
+    to (so `0x7f000001` is loopback); anything else numeric-looking is refused.
     """
     host = host.lower().rstrip(".")
     if not host:
@@ -45,7 +57,12 @@ def _host_is_local(host: str) -> bool:
     try:
         address = ipaddress.ip_address(host)
     except ValueError:
-        return host == "localhost" or "." not in host or host.endswith(".local")
+        try:
+            address = ipaddress.IPv4Address(socket.inet_aton(host))
+        except OSError:
+            if _NUMERIC_HOST.match(host):
+                return False
+            return host == "localhost" or "." not in host or host.endswith(".local")
     if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
         address = address.ipv4_mapped
     return any(address in network for network in _LOCAL_NETWORKS)

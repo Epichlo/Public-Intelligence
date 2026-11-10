@@ -31,6 +31,12 @@ ALLOWED = [
     "https://scheduler.example.com",
     "https://203.0.113.7:8443",
     "  https://scheduler.example.com  ",
+    # Numeric forms inet_aton accepts are judged as the address they name, so a
+    # loopback spelled in hex or octal stays loopback.
+    "http://0x7f000001:8000",
+    "http://2130706433:8000",
+    "http://0177.0.0.1:8000",
+    "http://10.1:8000",
 ]
 
 REFUSED = [
@@ -44,6 +50,17 @@ REFUSED = [
     "http://local.example.com",
     "http://user:pw@scheduler.example.com",
     "http://",
+    # The verifier's D12 bypass: dot-less numeric hosts were taken for single-label
+    # names, and getaddrinfo resolves both of these to 8.8.8.8.
+    "http://134744072",
+    "http://0x08080808",
+    "http://0x08080808:8000",
+    "http://010.010.010.010",
+    "http://0x8.0x8.0x8.0x8",
+    "http://8.526344",
+    # Numeric-looking but outside what inet_aton accepts: never a hostname either.
+    "http://4294967296",
+    "http://0x",
 ]
 
 
