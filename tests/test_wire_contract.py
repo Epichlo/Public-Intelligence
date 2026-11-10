@@ -20,7 +20,9 @@ This is the root suite because it is the only interpreter where both `node` and
 """
 
 import asyncio
+import json
 import queue
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -309,11 +311,21 @@ class _Payload:
 class _NodeQuery:
     """What the node's queryable receives; its replies go straight to the Scheduler."""
 
-    def __init__(self, payload: bytes, out: "queue.Queue[object]") -> None:
+    def __init__(
+        self,
+        payload: bytes,
+        out: "queue.Queue[object]",
+        transform: Callable[[bytes], bytes] | None = None,
+    ) -> None:
         self.payload = _Payload(payload)
         self._out = out
+        self._transform = transform
 
     def reply(self, key_expr: str, payload: bytes) -> None:
+        # The transform is what an attacker on the path does to a reply the node
+        # really sent: the node's own signing is untouched.
+        if self._transform is not None:
+            payload = self._transform(payload)
         sample = type("Sample", (), {"payload": _Payload(payload)})()
         self._out.put(type("Reply", (), {"ok": sample, "err": None})())
 
@@ -325,10 +337,11 @@ class _Bridge:
     returns an iterator over whatever the node replies, ending once it has finished.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, transform: Callable[[bytes], bytes] | None = None) -> None:
         self.callback: object = None
         self.server: object = None
         self._loop: asyncio.AbstractEventLoop | None = None
+        self._transform = transform
 
     def declare_queryable(self, key_expr: str, callback: object, **_: object) -> object:
         self.callback = callback
@@ -336,7 +349,7 @@ class _Bridge:
 
     def get(self, selector: str, *args: object, **kwargs: Any) -> object:
         out: queue.Queue[object] = queue.Queue()
-        self.callback(_NodeQuery(kwargs["payload"], out))  # type: ignore[operator]
+        self.callback(_NodeQuery(kwargs["payload"], out, self._transform))  # type: ignore[operator]
         done = asyncio.run_coroutine_threadsafe(
             self.server.wait_for_inflight(timeout=5.0),  # type: ignore[attr-defined]
             asyncio.get_running_loop(),
@@ -362,12 +375,14 @@ class _Ollama:
             yield chunk
 
 
-async def _wired(node_token: str) -> tuple[object, object]:
+async def _wired(
+    node_token: str, transform: Callable[[bytes], bytes] | None = None
+) -> tuple[object, object]:
     from node.clients.mesh_inference_server import ZenohInferenceServer
     from node.core.configuration import Settings as NodeSettings
     from scheduler.core.mesh_inference_client import MeshInferenceClient
 
-    bridge = _Bridge()
+    bridge = _Bridge(transform)
     server = ZenohInferenceServer(
         NodeSettings(node_id="contract-node", network_auth_token=node_token), bridge, _Ollama()
     )
@@ -409,3 +424,47 @@ async def test_a_reply_signed_with_a_token_the_scheduler_does_not_hold_is_a_502(
         )
     server.stop()  # type: ignore[attr-defined]
     assert excinfo.value.status == 502
+
+
+@pytest.mark.parametrize("attack", ["tampered-after-signing", "re-signed-with-another-key"])
+@pytest.mark.asyncio
+async def test_a_reply_the_node_signed_then_altered_on_the_path_is_a_502(attack: str) -> None:
+    """The signature check itself, reached: the node ACCEPTS the request and signs.
+
+    The wrong-token case above never gets this far -- the node refuses the request
+    first and sends an unsigned refusal, so it only proves an unsigned reply is
+    rejected. Here the same token is on both sides, the node signs a real result,
+    and only then is the reply altered.
+    """
+    from pi_shared.mesh_protocol import encode_result
+    from scheduler.core.mesh_inference_client import MeshNodeError
+
+    seen: list[dict[str, Any]] = []
+
+    def alter(raw: bytes) -> bytes:
+        body: dict[str, Any] = json.loads(raw)
+        seen.append(dict(body))
+        if attack == "tampered-after-signing":
+            body["response"] = "words the node never said"
+            return json.dumps(body).encode("utf-8")
+        return encode_result(
+            body["model"],
+            "words the node never said",
+            node_id="contract-node",
+            nonce=body["nonce"],
+            token="a-key-the-scheduler-does-not-hold",
+        )
+
+    client, server = await _wired("contract-token", alter)
+    with pytest.raises(MeshNodeError) as excinfo:
+        await client.infer(  # type: ignore[attr-defined]
+            node_id="contract-node", token="contract-token", model="llama3", prompt="q"
+        )
+    server.stop()  # type: ignore[attr-defined]
+
+    assert seen and seen[0].get("ok") is True and "sig" in seen[0], (
+        f"the node did not accept and sign the request, so nothing reached the "
+        f"signature check: {seen}"
+    )
+    assert excinfo.value.status == 502
+    assert "signature is not valid" in str(excinfo.value)
