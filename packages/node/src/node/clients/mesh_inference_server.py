@@ -163,6 +163,16 @@ class ZenohInferenceServer:
             logger.warning("Rejected mesh inference query: %s", e)
             self._reply(query, encode_unsigned_error(str(e), status=e.status))
             return
+        except Exception as e:
+            # `verify_request` is total, but reading the payload is not inside it, and
+            # an escape here sends no reply -- which the Scheduler reads as silence,
+            # the one outcome that permits its HTTP fallback (decision D13). Unsigned:
+            # nothing has been verified, so nothing may be signed.
+            logger.error("Unexpected error verifying mesh inference query: %s", e, exc_info=True)
+            self._reply(
+                query, encode_unsigned_error("Node could not verify the request.", status=500)
+            )
+            return
 
         try:
             if request.stream:

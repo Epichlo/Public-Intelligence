@@ -148,13 +148,19 @@ def open_envelope(raw: str, *, node_id: str, token: str, purpose: str) -> dict[s
             because a caller that treats "forged" differently from "corrupt" is a
             caller that can be probed for the difference.
     """
-    # ValueError covers JSONDecodeError and the UnicodeDecodeError of non-UTF-8 bytes;
-    # RecursionError is a deeply nested document. Both escaped before (M-eabf29d96f),
-    # on input that arrives before any key is consulted.
+    # Total over Exception (decision D13): whatever `raw` holds, the caller sees only
+    # MeshAuthError. Listing exception types lost to the one not listed, more than
+    # once (M-eabf29d96f and after). BaseException still propagates.
     try:
-        envelope = json.loads(raw)
-    except (TypeError, ValueError, RecursionError) as exc:
-        raise MeshAuthError(f"envelope is not JSON: {exc}") from exc
+        return _open_envelope(raw, node_id=node_id, token=token, purpose=purpose)
+    except MeshAuthError:
+        raise
+    except Exception as exc:
+        raise MeshAuthError(f"envelope cannot be opened: {type(exc).__name__}") from exc
+
+
+def _open_envelope(raw: str, *, node_id: str, token: str, purpose: str) -> dict[str, Any]:
+    envelope = json.loads(raw)
 
     if not isinstance(envelope, dict):
         raise MeshAuthError("envelope is not an object")
@@ -184,12 +190,8 @@ def open_envelope(raw: str, *, node_id: str, token: str, purpose: str) -> dict[s
     except (InvalidTag, ValueError, TypeError) as exc:
         raise MeshAuthError(f"verification failed: {exc}") from exc
 
-    # Authenticated, but decoded with the same breadth as the outer document: a
-    # 4301-digit integer or deep nesting is not a JSONDecodeError either.
-    try:
-        payload = json.loads(plaintext)
-    except (TypeError, ValueError, RecursionError) as exc:
-        raise MeshAuthError(f"decrypted payload is not JSON: {exc}") from exc
+    # Authenticated, but still decoded under the outer catch-all above.
+    payload = json.loads(plaintext)
 
     if not isinstance(payload, dict):
         raise MeshAuthError("decrypted payload is not an object")

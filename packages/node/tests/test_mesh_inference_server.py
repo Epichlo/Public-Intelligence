@@ -422,3 +422,86 @@ async def test_an_undecodable_request_is_answered_with_a_400(
     assert query.replies[0]["status"] == 400
     assert "sig" not in query.replies[0], "the refusal of an unverified request was signed"
     assert ollama.seen == []
+
+
+def _request_with(**overrides: Any) -> bytes:
+    """A validly signed, fresh request with fields replaced after signing.
+
+    `json.dumps` escapes a lone surrogate as `\\ud800`, so `json.loads` hands it back.
+    """
+    envelope = json.loads(_request())
+    envelope.update(overrides)
+    return json.dumps(envelope).encode("ascii")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("overrides", "status"),
+    [
+        pytest.param({"timestamp": 10**400}, 400, id="timestamp-10**400"),
+        pytest.param({"nonce": "\ud800"}, 400, id="surrogate-nonce"),
+        pytest.param({"model": "\ud800"}, 400, id="surrogate-model"),
+        pytest.param({"prompt": "\ud800"}, 400, id="surrogate-prompt"),
+        pytest.param({"signature": "\ud800"}, 401, id="surrogate-signature"),
+    ],
+)
+async def test_the_verifiers_requests_get_one_unsigned_refusal(
+    settings: Settings, overrides: dict[str, Any], status: int
+) -> None:
+    """Each raised OverflowError or UnicodeEncodeError and the query got NO reply,
+    which the Scheduler reads as silence (independent verifier, D13 third pass)."""
+    session = FakeSession()
+    ollama = FakeOllama()
+    server = ZenohInferenceServer(settings, session, ollama)
+    server.start()
+
+    query = FakeQuery(_request_with(**overrides))
+    await _drain(server, query)
+
+    assert len(query.replies) == 1, "a hostile request went unanswered"
+    assert query.replies[0]["ok"] is False
+    assert query.replies[0]["status"] == status
+    assert "sig" not in query.replies[0], "the refusal of an unverified request was signed"
+    assert ollama.seen == []
+
+
+class _ExplodingZBytes:
+    def to_bytes(self) -> bytes:
+        raise RuntimeError("payload accessor blew up")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("where", ["verify_request", "payload"])
+async def test_an_unexpected_failure_while_verifying_still_gets_an_answer(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch, where: str
+) -> None:
+    """Whatever raises before a request is verified, the query is answered, unsigned.
+
+    The contract of `verify_request` is total, but the server must not depend on that
+    alone: an exception escaping `_serve` sends no reply, and silence is the one
+    outcome the Scheduler treats as "unavailable".
+    """
+    import node.clients.mesh_inference_server as server_module
+
+    session = FakeSession()
+    ollama = FakeOllama()
+    server = ZenohInferenceServer(settings, session, ollama)
+    server.start()
+
+    query = FakeQuery(_request())
+    if where == "verify_request":
+
+        def explode(*_args: Any, **_kwargs: Any) -> Any:
+            raise RuntimeError("unexpected")
+
+        monkeypatch.setattr(server_module, "verify_request", explode)
+    else:
+        query.payload = _ExplodingZBytes()  # type: ignore[assignment]
+
+    await asyncio.wait_for(_drain(server, query), timeout=5.0)
+
+    assert len(query.replies) == 1, "an unexpected failure left the query unanswered"
+    assert query.replies[0]["ok"] is False
+    assert query.replies[0]["status"] == 500
+    assert "sig" not in query.replies[0]
+    assert ollama.seen == []

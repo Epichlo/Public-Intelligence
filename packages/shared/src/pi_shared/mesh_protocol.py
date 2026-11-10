@@ -84,12 +84,13 @@ __all__ = [
 import hashlib
 import hmac
 import json
+import math
 import re
 import secrets
 import threading
 import time
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, TypeGuard
 
 # Key expression a node serves inference on. `{node_id}` is a concrete segment, so one
 # node's queryable never matches another's query.
@@ -233,17 +234,45 @@ class NonceCache:
             return True
 
 
-# What json.loads raises on hostile input, and not only JSONDecodeError: a non-UTF-8
-# byte string is UnicodeDecodeError, an integer past the int/str conversion limit is a
-# plain ValueError, deep nesting is RecursionError. Both decoders catch all of them.
-_UNDECODABLE = (ValueError, RecursionError, TypeError)
-
-
 def _decode_json(payload: bytes | str) -> Any:
-    """Parse one mesh payload. Raises only the `_UNDECODABLE` types on bad input."""
-    if isinstance(payload, bytes):
+    """Parse one mesh payload. May raise anything; the public decoders wrap it."""
+    if isinstance(payload, (bytes, bytearray)):
         payload = payload.decode("utf-8")
     return json.loads(payload)
+
+
+# A timestamp outside this range is malformed, not merely stale: it is checked before
+# any arithmetic, so `10**400` cannot reach `float()` (OverflowError) and NaN -- for
+# which `abs(now - nan) > window` is False -- cannot pass the freshness window.
+_MAX_TIMESTAMP = 2.0**40
+
+# A nonce or signature is a printable ASCII token, never free text: what the signer
+# produces is hex. Checking the shape up front means no attacker-chosen character
+# reaches `.encode()` or `compare_digest`.
+_TOKEN = re.compile(r"[\x21-\x7e]{1,256}")
+
+
+def _is_timestamp(value: object) -> TypeGuard[int | float]:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    if isinstance(value, float) and not math.isfinite(value):
+        return False
+    return 0 <= value <= _MAX_TIMESTAMP
+
+
+def _is_token(value: object) -> TypeGuard[str]:
+    return isinstance(value, str) and _TOKEN.fullmatch(value) is not None
+
+
+def _is_text(value: object) -> TypeGuard[str]:
+    """A str that survives UTF-8 encoding, i.e. one holding no lone surrogate."""
+    if not isinstance(value, str):
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 def build_request(
@@ -315,8 +344,30 @@ def verify_request(
     Raises:
         MeshRequestError: On any verification failure. The message is safe to return
             to the caller; it never distinguishes a wrong signature from an unknown
-            token, so it cannot be used to probe for valid credentials.
+            token, so it cannot be used to probe for valid credentials. Nothing else
+            escapes: the contract is total over `Exception` (decision D13), because an
+            escaped error sends the Scheduler no reply, which it reads as silence.
     """
+    try:
+        return _verify_request(
+            payload, node_id=node_id, token=token, nonce_cache=nonce_cache, now=now
+        )
+    except MeshRequestError:
+        raise
+    except Exception as exc:
+        # Total, not a list of types: patching one exception type at a time lost
+        # twice (OverflowError, UnicodeEncodeError). BaseException still propagates.
+        raise MeshRequestError("Malformed mesh request payload.", status=400) from exc
+
+
+def _verify_request(
+    payload: bytes | str,
+    *,
+    node_id: str,
+    token: str | None,
+    nonce_cache: NonceCache | None,
+    now: float | None,
+) -> MeshInferenceRequest:
     if not token:
         # Fail closed, as `verify_node_auth` does: an unconfigured node serves nothing.
         raise MeshRequestError(
@@ -327,10 +378,7 @@ def verify_request(
 
     if len(payload) > MAX_PAYLOAD_BYTES:
         raise MeshRequestError("Mesh request payload is too large.", status=400)
-    try:
-        envelope = _decode_json(payload)
-    except _UNDECODABLE as exc:
-        raise MeshRequestError("Malformed mesh request payload.", status=400) from exc
+    envelope = _decode_json(payload)
 
     if not isinstance(envelope, dict):
         raise MeshRequestError("Malformed mesh request payload.", status=400)
@@ -349,12 +397,11 @@ def verify_request(
 
     if (
         not isinstance(claimed_node, str)
-        or not isinstance(model, str)
-        or not isinstance(prompt, str)
+        or not _is_text(model)
+        or not _is_text(prompt)
         or not isinstance(stream, bool)
-        or not isinstance(nonce, str)
-        or not isinstance(timestamp, (int, float))
-        or isinstance(timestamp, bool)
+        or not _is_token(nonce)
+        or not _is_timestamp(timestamp)
         or not isinstance(signature, str)
     ):
         raise MeshRequestError("Malformed mesh request payload.", status=400)
@@ -372,10 +419,12 @@ def verify_request(
     expected = _signature(
         token, node_id, nonce, float(timestamp), _body_digest(model, prompt, stream)
     )
-    # Bytes, not str: compare_digest raises TypeError on a str holding non-ASCII
-    # characters, and `signature` is attacker-controlled -- a forged "é..." escaped as
-    # an unexpected exception instead of a 401 (audit finding M-32c19b8cb6).
-    if not hmac.compare_digest(signature.encode("utf-8"), expected.encode("utf-8")):
+    # A signature that is not even a printable ASCII token is a wrong signature (401,
+    # as M-32c19b8cb6 settled), checked before `.encode()`: a lone surrogate there was
+    # a UnicodeEncodeError, and compare_digest raises TypeError on a non-ASCII str.
+    if not _is_token(signature) or not hmac.compare_digest(
+        signature.encode("ascii"), expected.encode("ascii")
+    ):
         raise MeshRequestError("Mesh request signature is not valid.", status=401)
 
     # Claimed only after the signature verifies, so an unauthenticated caller cannot
@@ -479,34 +528,36 @@ def verify_reply(
     """
     if not token:
         raise MeshReplyError("No token to verify the mesh reply with.")
-    # Present but undecodable is a forged reply, never silence: whatever the exception,
-    # it must reach the caller as MeshReplyError. Anything else escapes to the drain's
-    # catch-all, reads as "unavailable", and lets the sender force the HTTP fallback.
+    try:
+        return _verify_reply(payload, node_id=node_id, nonce=nonce, token=token)
+    except MeshReplyError:
+        raise
+    except Exception as exc:
+        # Present but undecodable is a forged reply, never silence: whatever the
+        # exception, it reaches the caller as MeshReplyError. Anything else escaped to
+        # the drain's catch-all, read as "unavailable", and let the sender force the
+        # HTTP fallback (decision D13). Total over Exception; BaseException propagates.
+        raise MeshReplyError(f"Mesh reply cannot be verified: {type(exc).__name__}.") from exc
+
+
+def _verify_reply(payload: bytes | str, *, node_id: str, nonce: str, token: str) -> dict[str, Any]:
     if len(payload) > MAX_PAYLOAD_BYTES:
         raise MeshReplyError("Mesh reply is too large.")
-    try:
-        decoded = _decode_json(payload)
-    except _UNDECODABLE as exc:
-        raise MeshReplyError(f"Mesh reply is not decodable JSON: {type(exc).__name__}.") from exc
+    decoded = _decode_json(payload)
     if not isinstance(decoded, dict):
         raise MeshReplyError("Mesh reply is not a JSON object.")
 
     signature = decoded.pop("sig", None)
-    if not isinstance(signature, str):
+    if not _is_token(signature):
         raise MeshReplyError("Mesh reply is unsigned.")
     claimed_nonce = decoded.get("nonce")
-    if not isinstance(claimed_nonce, str) or not hmac.compare_digest(
-        claimed_nonce.encode("utf-8"), nonce.encode("utf-8")
+    # Both are printable ASCII once `_is_token` holds, so the comparison cannot raise.
+    if not _is_token(claimed_nonce) or not hmac.compare_digest(
+        claimed_nonce.encode("ascii"), nonce.encode("utf-8")
     ):
         raise MeshReplyError("Mesh reply answers a different request.")
-    try:
-        # Re-serialises a document of the sender's shape, so it can fail the same ways.
-        expected = _reply_signature(token, node_id, nonce, decoded)
-    except _UNDECODABLE as exc:
-        raise MeshReplyError(f"Mesh reply cannot be verified: {type(exc).__name__}.") from exc
-    # Bytes: `signature` is attacker-controlled, and compare_digest raises TypeError on
-    # a non-ASCII str (the request-side lesson of M-32c19b8cb6).
-    if not hmac.compare_digest(signature.encode("utf-8"), expected.encode("utf-8")):
+    expected = _reply_signature(token, node_id, nonce, decoded)
+    if not hmac.compare_digest(signature.encode("ascii"), expected.encode("ascii")):
         raise MeshReplyError("Mesh reply signature is not valid.")
     del decoded["nonce"]
     return decoded

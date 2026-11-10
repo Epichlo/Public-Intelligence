@@ -44,14 +44,41 @@ outcome a peer cannot manufacture without also answering.
 `JSONDecodeError`, but `json.loads` raises a plain `ValueError` for an integer past
 the 4300-digit int/str conversion limit and `RecursionError` for deep nesting. Either
 escaped to the drain's catch-all, read as "unavailable", and fell back to HTTP — the
-same downgrade by another payload. The rule is now held at two layers: the decoders
-catch every exception `json.loads` raises on hostile input (`ValueError`,
-`RecursionError`, `TypeError`) and refuse a payload over `MAX_PAYLOAD_BYTES` (8 MiB)
-before parsing it; and the client's drain treats *any* exception raised while
-verifying a present reply as a node failure (502), so a decoder that misses a type
-still cannot produce a fallback. The node's request decoder had the same narrow
-catch — an escaped error sent no reply at all, which the Scheduler reads as silence —
-and now refuses with an unsigned 400.
+same downgrade by another payload. The node's request decoder had the same narrow
+catch — an escaped error sent no reply at all, which the Scheduler reads as silence.
+
+**Every mesh decode boundary is total** (independent verifier, third pass,
+2026-11-10). The second fix listed `ValueError`, `RecursionError` and `TypeError`,
+and the next check found what the list missed: `"timestamp": 10**400` is an
+`OverflowError` in `float()`, and a lone surrogate (`\ud800`) in `signature`, `nonce`,
+`model` or `prompt` — or in a reply's `nonce` or `sig` — is a `UnicodeEncodeError`
+when the field is encoded for the HMAC. The request one again meant no reply at all.
+Listing types lost twice, so the rule is no longer a list:
+
+- `verify_request`, `verify_reply` and `pi_shared.mesh_auth.open_envelope` each wrap
+  their whole body in one `except Exception` that re-raises as their single
+  documented error (`MeshRequestError` 400 / `MeshReplyError` / `MeshAuthError`)
+  `from` the cause. `BaseException` (`KeyboardInterrupt`, `CancelledError`) still
+  propagates. The 8 MiB size bound is still checked before parsing.
+- Fields are validated before use rather than left to fail: a request timestamp is a
+  finite int or float in `[0, 2**40]` (NaN previously *passed* the freshness window,
+  since `abs(now - nan) > 30` is false — the signature still stopped it); `nonce`
+  and reply `sig` are printable-ASCII tokens of 1–256 characters; `model` and
+  `prompt` are `str` that UTF-8 can encode. A request `signature` that is not such a
+  token is a wrong signature (401), as M-32c19b8cb6 settled; every other malformed
+  field is a 400.
+- The node answers every query it cannot verify. Its handler catches the documented
+  error (unsigned reply with its status) and, separately, any other exception raised
+  before verification completes (unsigned 500), because reading the payload is not
+  inside `verify_request`.
+- The client's drain still treats *any* exception from verifying a present reply as a
+  502. That is now defence in depth, not the thing holding the rule.
+
+A seeded fuzz test (`tests/test_mesh_decode_is_total.py`, 3,000 cases per decoder)
+asserts the contract directly. Before the fix it found `OverflowError` and
+`UnicodeEncodeError` escaping `verify_request` and `UnicodeEncodeError` escaping
+`verify_reply`; with only the catch-alls removed it also finds `UnicodeDecodeError`
+and `JSONDecodeError` escaping all three, so the wrappers are load-bearing.
 
 ## What it costs
 
@@ -97,7 +124,8 @@ and now refuses with an unsigned 400.
   (the real client through the gateway: 502, HTTP never dialled).
   Undecodable replies: `test_mesh_dispatch_routing.py::test_an_undecodable_reply_cannot_force_the_http_fallback`
   and `..._first_chunk_cannot_force_the_http_stream_fallback` (4301-digit integer,
-  1,000,000-deep nesting, over the size bound), `tests/test_mesh_protocol_malformed.py`
+  1,000,000-deep nesting, and a reply over the size bound that is validly signed for
+  the query, so only the bound refuses it), `tests/test_mesh_protocol_malformed.py`
   (request, reply and envelope decoders), and
   `test_mesh_inference_client.py::test_any_failure_verifying_a_present_reply_is_a_502_not_unavailable`
   (the drain's layer alone).

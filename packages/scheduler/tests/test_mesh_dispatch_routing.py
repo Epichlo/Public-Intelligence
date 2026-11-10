@@ -10,6 +10,8 @@ then quietly fell back to a loopback address would satisfy a weaker test while l
 bug in place.
 """
 
+import json
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -330,12 +332,44 @@ def test_an_injected_reply_err_cannot_force_the_http_fallback(
 # JSONDecodeError: a 4301-digit integer is a plain ValueError (the int/str conversion
 # limit), and nesting past the stack is a RecursionError. Each once escaped verify_reply,
 # reached the drain's catch-all as MeshUnavailableError, and fell back to HTTP -- so any
-# mesh peer could force the downgrade D13 forbids. The oversized one is the size bound.
+# mesh peer could force the downgrade D13 forbids.
+#
+# Each entry builds the reply from the query it answers, `(nonce, stream) -> bytes`.
+# The oversized one is the size bound, and it must be the ONLY thing refusing it: it is
+# validly signed for the query's nonce with the node's real token, so with the bound
+# removed it would be accepted as the node's completion. An unsigned oversized body
+# was refused as "unsigned" either way, so that case could not see the bound at all.
+def _oversized_but_validly_signed(nonce: str, stream: bool) -> bytes:
+    from scheduler.core.mesh_protocol import MAX_PAYLOAD_BYTES, encode_chunk, encode_result
+
+    text = "a" * MAX_PAYLOAD_BYTES
+    keys = {"node_id": NODE_ID, "nonce": nonce, "token": NODE_TOKEN}
+    return encode_chunk(0, text, **keys) if stream else encode_result("llama3", text, **keys)
+
+
 _UNDECODABLE_REPLIES = [
-    pytest.param(b'{"ok": true, "response": ' + b"1" * 4301 + b"}", id="4301-digit-int"),
-    pytest.param(b'{"ok": true, "x": ' + b"[" * 1_000_000 + b"]" * 1_000_000 + b"}", id="deep"),
-    pytest.param(b'{"ok": true, "response": "' + b"a" * (8 * 1024 * 1024) + b'"}', id="oversized"),
+    pytest.param(
+        lambda _n, _s: b'{"ok": true, "response": ' + b"1" * 4301 + b"}", id="4301-digit-int"
+    ),
+    pytest.param(
+        lambda _n, _s: b'{"ok": true, "x": ' + b"[" * 1_000_000 + b"]" * 1_000_000 + b"}",
+        id="deep",
+    ),
+    pytest.param(_oversized_but_validly_signed, id="oversized"),
 ]
+
+_ReplyFactory = Callable[[str, bool], bytes]
+
+
+def _injecting_session(make_reply: _ReplyFactory) -> Any:
+    """A session whose only answer to a query is the bytes `make_reply` builds for it."""
+
+    class _InjectingSession:
+        def get(self, *args: Any, payload: bytes, **kwargs: Any) -> Any:
+            request = json.loads(payload)
+            return iter([_InjectedOkReply(make_reply(request["nonce"], request["stream"]))])
+
+    return _InjectingSession()
 
 
 class _InjectedOkReply:
@@ -349,18 +383,14 @@ class _InjectedOkReply:
 
 @pytest.mark.parametrize("raw", _UNDECODABLE_REPLIES)
 def test_an_undecodable_reply_cannot_force_the_http_fallback(
-    client: TestClient, key_pair: tuple[rsa.RSAPrivateKey, str], raw: bytes
+    client: TestClient, key_pair: tuple[rsa.RSAPrivateKey, str], raw: _ReplyFactory
 ) -> None:
     """A reply that is present but cannot be decoded is a 502, never silence (D13)."""
     from scheduler.core.mesh_inference_client import MeshInferenceClient
 
-    class _InjectingSession:
-        def get(self, *args: Any, **kwargs: Any) -> Any:
-            return iter([_InjectedOkReply(raw)])
-
     private_key, _ = key_pair
     _register_node(mesh_reachable=True)
-    app.state.mesh_client = MeshInferenceClient(_InjectingSession(), first_reply_timeout=5.0)
+    app.state.mesh_client = MeshInferenceClient(_injecting_session(raw), first_reply_timeout=5.0)
 
     http_post = AsyncMock(side_effect=lambda *a, **k: _http_ok())
     with patch("httpx.AsyncClient.post", new=http_post):
@@ -376,17 +406,13 @@ def test_an_undecodable_reply_cannot_force_the_http_fallback(
 
 @pytest.mark.parametrize("raw", _UNDECODABLE_REPLIES)
 def test_an_undecodable_first_chunk_cannot_force_the_http_stream_fallback(
-    client: TestClient, key_pair: tuple[rsa.RSAPrivateKey, str], raw: bytes
+    client: TestClient, key_pair: tuple[rsa.RSAPrivateKey, str], raw: _ReplyFactory
 ) -> None:
     from scheduler.core.mesh_inference_client import MeshInferenceClient
 
-    class _InjectingSession:
-        def get(self, *args: Any, **kwargs: Any) -> Any:
-            return iter([_InjectedOkReply(raw)])
-
     private_key, _ = key_pair
     _register_node(mesh_reachable=True)
-    app.state.mesh_client = MeshInferenceClient(_InjectingSession(), first_reply_timeout=5.0)
+    app.state.mesh_client = MeshInferenceClient(_injecting_session(raw), first_reply_timeout=5.0)
 
     http_stream = MagicMock(side_effect=lambda *a, **k: _FakeHTTPStream())
     with patch("httpx.AsyncClient.stream", new=http_stream):
