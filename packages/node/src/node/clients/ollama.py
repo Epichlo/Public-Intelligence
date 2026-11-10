@@ -208,6 +208,12 @@ class OllamaClient:
             ) from e
         except Exception as e:
             raise OllamaError(f"Ollama streaming generation failed: {e}") from e
+        finally:
+            # Close the HTTP response now, however this ended -- a consumer that
+            # stopped early otherwise left it to garbage collection (M-ea16cbd99e).
+            aclose = getattr(stream, "aclose", None)
+            if aclose is not None:
+                await aclose()
 
     async def health(self) -> bool:
         """Check if the local Ollama server is running and healthy.

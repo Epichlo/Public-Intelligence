@@ -126,6 +126,11 @@ class CompletionCache:
         if not completion.strip():
             return
         key = (model, prompt)
+        # A re-insert replaces the entry, so its old bytes leave the count; adding
+        # without subtracting drifted bytes_used up and evicted early (M-68c86fda3b).
+        previous = self.entries.pop(key, None)
+        if previous is not None:
+            self.bytes_used -= self._entry_bytes(model, prompt, previous.completion)
         self.entries[key] = _Entry(completion=completion, inserted_at=self._clock())
         self.bytes_used += self._entry_bytes(model, prompt, completion)
         # Enforce BOTH bounds after every insert, LRU-oldest first. A single

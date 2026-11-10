@@ -82,9 +82,9 @@ class ZenohHeartbeatClient:
             )
         except Exception as e:
             logger.warning("Zenoh WAN connection deferred: %s", e)
-            self.session = None
-            self.publisher = None
-            self.liveliness_token = None
+            # Close what opened before the failure; dropping the reference left the
+            # session and its publisher open (M-53e55d02e4).
+            self._release()
 
     def is_connected(self) -> bool:
         """Whether the Zenoh path has shown life within the staleness window.
@@ -105,8 +105,9 @@ class ZenohHeartbeatClient:
     def seconds_since_last_publish(self) -> float | None:
         """Age of the newest confirmed publish, for honest readiness payloads.
 
-        None means nothing has ever been published -- including on a session
-        that only just opened.
+        None means there is no evidence at all: nothing published and no session
+        opened. Opening a session seeds the clock (see `start`), so a session that
+        only just opened reports the time since it opened (M-3a06c4c911).
         """
         if self._last_publish_ok_monotonic is None:
             return None
@@ -118,20 +119,30 @@ class ZenohHeartbeatClient:
             return
 
         logger.info("Closing Zenoh session...")
-        try:
-            if self.liveliness_token is not None:
-                self.liveliness_token.undeclare()
-                self.liveliness_token = None
-            if self.publisher is not None:
-                self.publisher.undeclare()  # type: ignore[no-untyped-call]
-                self.publisher = None
-            self.session.close()  # type: ignore[no-untyped-call]
-        except Exception as e:
-            logger.error("Error closing Zenoh session: %s", e)
-        finally:
-            self.session = None
-            self.liveliness_token = None
-            logger.info("Zenoh session closed.")
+        self._release()
+        logger.info("Zenoh session closed.")
+
+    def _release(self) -> None:
+        """Undeclare the token and publisher and close the session, each on its own.
+
+        One try around all three meant a token undeclare that raised skipped the
+        publisher's undeclare and the session close (M-1d8aca3b17).
+        """
+        token, publisher, session = self.liveliness_token, self.publisher, self.session
+        self.liveliness_token = None
+        self.publisher = None
+        self.session = None
+        for what, resource, method in (
+            ("liveliness token", token, "undeclare"),
+            ("publisher", publisher, "undeclare"),
+            ("session", session, "close"),
+        ):
+            if resource is None:
+                continue
+            try:
+                getattr(resource, method)()
+            except Exception as e:
+                logger.error("Error closing Zenoh %s: %s", what, e)
 
     def publish(self, heartbeat: Heartbeat) -> None:
         """Publish a heartbeat message to the Zenoh network.
