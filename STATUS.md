@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-09 13:14 UTC
+**Generated:** 2026-11-10 16:19 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 597 | 0 | 0 | 19.75s |
-| Node | PASS | 341 | 0 | 0 | 7.77s |
-| Root E2E | PASS | 397 | 0 | 0 | 50.04s |
-| **Total** | **PASSING** | **1335** | **0** | **0** | |
+| Scheduler | PASS | 619 | 0 | 0 | 29.98s |
+| Node | PASS | 348 | 0 | 0 | 6.54s |
+| Root E2E | PASS | 425 | 0 | 0 | 50.00s |
+| **Total** | **PASSING** | **1392** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,17 +26,21 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `45a999b` docs(remediation): correct the session's outcome counts to 36 fixed, 2 not_reproduced, 2 wont_fix
-- **Author / date:** Atharv Deshpande — 2026-11-09 18:43:33 +0530
+- **Last commit:** `390a023` fix(node runtime): sandbox-log subscriber queues are bounded; a failed start tears down what it started
+- **Author / date:** Atharv Deshpande — 2026-11-10 21:45:40 +0530
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 403
+- **Total commits:** 413
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** clean
+- **Working tree:** 1 uncommitted change(s)
+
+```
+  M .remediation/NEXT.md
+```
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (45a999b2). The most recent run covers a40d99f2, which is 106 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (390a0239). The most recent run covers a40d99f2, which is 116 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts

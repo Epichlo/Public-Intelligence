@@ -88,9 +88,8 @@ PASS (60cc3b2, 3bc3e1c, f4a5e3d, 51a38bc, 81f619b). 40 new outcomes -- 36 fixed
   generator: exit 5, '|' in subjects, in-progress CI UNVERIFIED.
 
 Known follow-ups found on the way, not done:
-- install.ps1 rewrites NODE_FLEET_TOKEN / NODE_SCHEDULER_URL with `-replace`, whose
-  replacement side interprets `$` -- the PowerShell twin of M-dd9fd4fdea. No pwsh
-  here to show it red.
+- (Done 13ed62a/083fceb) install.ps1's `-replace` writes -- every .env rewrite now
+  goes through Set-EnvLine. Static tests only; no pwsh here.
 - M-d7f923f450 (mesh server in-flight snapshot gap) left open: shutdown-only, and a
   deterministic test needs a thread-interleaving harness.
 - scripts/verify.sh stamps the fingerprint after the checks (M-7e00c6d3c0) -- do not
@@ -100,6 +99,59 @@ Measured after (same definition as above: model findings, shipped non-document
 files): open high 1, open medium 647 (89 `security`, unchanged). Non-security open
 medium in `packages/*/src`, `scripts/` and installers, all sources: 367 (298 model,
 69 tool; mostly BLE001/TRY400 ruff rows -- style, good wont_fix candidates).
+
+2026-11-09..10 session, open medium in shipped code: 7 fix commits, each gated
+PASS (083fceb, aaf9bde, 0adf3e2, 861726f, e4eac30, e4ee732, 390a023). 51 new
+outcomes, counted with `git diff 13ed62a..390a023 -- .remediation/fixes.jsonl`:
+43 fixed (each test seen red first and red under a mutation of its fix), 8
+not_reproduced, 0 wont_fix.
+- 083fceb installers: install.ps1 Set-EnvLine appends a missing key (the "[OK]
+  Updated" over nothing, M-90013bf68d), NODE_BOOTSTRAP_ROUTERS written verbatim and
+  only when -BootstrapRouter is passed, health-failure path stops its daemon,
+  download has -TimeoutSec -- all STATIC tests, no pwsh here. bootstrap.sh: relative
+  PI_REPO absolutised; a changed PI_BRANCH refuses instead of merging (executed
+  against a local origin).
+- aaf9bde scripts: watcher and status generator survive IncompleteRead and
+  non-object bodies; economics label; spoof Ollama streams by default.
+- 0adf3e2 mesh/gateway: every ending of a mesh query abandons its drain (success,
+  reply_err first, cancelled wait, stream error/done); role chunk inside the
+  close; open_envelope maps UnicodeDecodeError/RecursionError to MeshAuthError.
+  M-e0ab0732f2, M-5a37aba02f, M-ab0093ba8c not reproduced (fixed earlier).
+- 861726f scheduler state: invite reserve/issue roll back on a failed save; usage
+  GET creates no account (peek_account); tracebacks logged (format_exc_info).
+  M-033545816d, M-4b0cb0d144, M-abfa5dcbd4 not reproduced.
+- e4eac30 registry/router: store-first register; departure listeners fire even
+  when the store write fails; load drops orphan tokens; mesh-reachable only for
+  registered ids; router holds its callback tasks.
+- e4ee732 node clients: cache bytes counted once; Zenoh releases each resource on
+  its own; Ollama stream closed early; one docstring corrected.
+- 390a023 node runtime: sandbox-log subscriber queues bounded; a failed start tears
+  down what it started. M-d228a4327c, M-bd7865e232 not reproduced.
+
+Method note: mutation runs must not reuse bytecode. Two mutations of one file can
+share size and mtime-second, and Python then loads the previous mutant's .pyc --
+one "passed under mutation" result this session was exactly that. Run mutants with
+PYTHONDONTWRITEBYTECODE=1 and `python -B`, after clearing __pycache__.
+
+Not done, found on the way:
+- install.sh/install.ps1 reset NODE_SCHEDULER_URL to the default on a re-run without
+  --scheduler-url (M-85e357fd15 is the ps1 row); changing it needs both twins and an
+  executed install.sh test.
+- install.sh leaves an existing dashboard .env.local alone when the upgrade path
+  appends a new node token, so the two disagree (M-c4c0520062).
+- watch_scheduler: non-numeric metric fields still raise in evaluate (the mypy
+  call-overload rows T-3716825331/T-0224697bd9/T-0258c1f60e), and the watch loop
+  has no per-iteration guard (M-d7300b06a9).
+- 4 `mypy --strict` no-any-return rows in scheduler src reproduce under --strict
+  only; the gate's mypy config passes. Undecided between casting and wont_fix.
+- Commit ee70fd6 (`.claude/settings.json`, "stop prompting for commits and
+  installs") landed on this branch mid-session from another session; this session
+  did not author or review it.
+
+Measured after (definitions as above): open high 1; open medium model findings in
+shipped non-document files 596 (was 646 at 13ed62a). Open medium of any source in
+`packages/*/src`, `scripts/` and the two installers: 314, of which 284 non-security
+(same filter gave 364 / 334 at 13ed62a; the "367" above used a different filter).
 
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
