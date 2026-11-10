@@ -592,3 +592,110 @@ async def test_open_mesh_streams_do_not_starve_the_default_executor() -> None:
             s._close_requested.set()
         await asyncio.gather(*tasks, return_exceptions=True)
         await _await_drain_tasks_settled(known_before)
+
+
+# Audit findings M-2fc5114bc2, M-2588951942, M-cbe0a8412c, M-f380481fc5: paths that
+# ended a query -- success, a first reply that is an error, a cancelled wait, a
+# stream failing after its first chunk -- without abandoning the drain, so the
+# worker kept consuming the reply iterator until Zenoh's own timeout.
+
+
+class ItemsThenBlockSession(ClosableBlockingSession):
+    """Yields the given replies, then stays open until the CLIENT closes it.
+
+    Bounded at 3s -- far past the 1s the tests wait for `closed` -- so a client that
+    never closes fails the assertion instead of leaving a drain thread that blocks
+    interpreter exit.
+    """
+
+    def __init__(self, items: list[Any]) -> None:
+        super().__init__()
+        self._items = items
+
+    def get(self, selector: str, *args: Any, **kwargs: Any) -> Any:
+        items = list(self._items)
+
+        def generator() -> Any:
+            try:
+                yield from items
+                deadline = time.monotonic() + 3.0
+                while not self._close_requested.wait(0.01) and time.monotonic() < deadline:
+                    yield None
+            finally:
+                self.closed.set()
+
+        return _BlockingReceiver(generator(), self._close_requested)
+
+
+@pytest.mark.asyncio
+async def test_a_successful_infer_closes_its_query() -> None:
+    session = ItemsThenBlockSession([FakeReply(encode_result("llama3", "Paris"))])
+    known_before = set(_drain_tasks)
+
+    result = await _client(session, first_reply_timeout=2.0).infer(
+        node_id=NODE_ID, token=TOKEN, model="llama3", prompt="q"
+    )
+
+    assert result["response"] == "Paris"
+    assert session.closed.wait(timeout=1.0), "a completed infer left its query draining"
+    await _await_drain_tasks_settled(known_before)
+
+
+@pytest.mark.asyncio
+async def test_a_transport_error_as_the_first_reply_closes_the_query() -> None:
+    session = ItemsThenBlockSession([FakeReplyError()])
+    known_before = set(_drain_tasks)
+
+    with pytest.raises(MeshUnavailableError):
+        await _client(session, first_reply_timeout=2.0).infer(
+            node_id=NODE_ID, token=TOKEN, model="llama3", prompt="q"
+        )
+
+    assert session.closed.wait(timeout=1.0), "a reply_err first reply left its query draining"
+    await _await_drain_tasks_settled(known_before)
+
+
+@pytest.mark.asyncio
+async def test_cancelling_the_first_reply_wait_closes_the_query() -> None:
+    session = ItemsThenBlockSession([])
+    known_before = set(_drain_tasks)
+
+    task = asyncio.create_task(
+        _client(session, first_reply_timeout=10.0).infer(
+            node_id=NODE_ID, token=TOKEN, model="llama3", prompt="q"
+        )
+    )
+    await asyncio.sleep(0.05)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert session.closed.wait(timeout=1.0), "a cancelled caller left its query draining"
+    await _await_drain_tasks_settled(known_before)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("ending", "raised"),
+    [
+        pytest.param(FakeReply(encode_error("ollama died", 500)), MeshNodeError, id="node-error"),
+        pytest.param(FakeReplyError(), MeshNodeError, id="reply-err"),
+        pytest.param(FakeReply(encode_done()), StopAsyncIteration, id="done"),
+    ],
+)
+async def test_a_stream_ending_after_its_first_chunk_closes_the_query_itself(
+    ending: Any, raised: type[BaseException]
+) -> None:
+    """No aclose() from the caller: the stream that ended abandons its own drain."""
+    session = ItemsThenBlockSession([FakeReply(encode_chunk(0, "first")), ending])
+    known_before = set(_drain_tasks)
+
+    stream = await _client(session, first_reply_timeout=2.0).open_stream(
+        node_id=NODE_ID, token=TOKEN, model="llama3", prompt="p"
+    )
+    assert await stream.__anext__() == "first"
+    with pytest.raises(raised):
+        await stream.__anext__()
+
+    assert session.closed.wait(timeout=1.0), "an ended stream left its query draining"
+    await _await_drain_tasks_settled(known_before)

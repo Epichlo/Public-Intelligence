@@ -173,19 +173,22 @@ class MeshStream:
                     "Node stopped streaming without completing the response.", status=502
                 )
 
+            # Every ending abandons its own drain. Raising and leaving that to the
+            # caller's aclose() kept the worker consuming the reply iterator for any
+            # caller that did not (M-f380481fc5).
             if isinstance(item, BaseException):
-                self._finished = True
+                await self.aclose()
                 raise MeshNodeError(f"Mesh stream failed: {item}", status=502) from item
 
             if not item.get("ok", False):
-                self._finished = True
+                await self.aclose()
                 raise MeshNodeError(
                     str(item.get("error", "Node reported an error.")),
                     status=int(item.get("status", 500)),
                 )
 
             if item.get("done"):
-                self._finished = True
+                await self.aclose()
                 raise StopAsyncIteration
 
             index = item.get("i")
@@ -260,6 +263,9 @@ class MeshInferenceClient:
                 status=int(reply.get("status", 500)),
             )
 
+        # The one reply a non-streaming query needs has arrived. Abandon now rather
+        # than leave the drain running until Zenoh ends the iterator (M-2fc5114bc2).
+        bridge.abandon()
         return {
             "model": str(reply.get("model", model)),
             "response": str(reply.get("response", "")),
@@ -420,11 +426,19 @@ class MeshInferenceClient:
             raise MeshUnavailableError(
                 f"Node {node_id} did not answer over the mesh within {self._first_reply_timeout}s."
             ) from e
+        except BaseException:
+            # A cancelled caller -- the requester disconnected -- gives up on the
+            # query just as surely as a timeout does (M-cbe0a8412c).
+            bridge.abandon()
+            raise
 
         if item is _END:
             raise MeshUnavailableError(f"No queryable answered for node {node_id}.")
 
         if isinstance(item, MeshUnavailableError):
+            # A reply_err or undecodable reply is followed by more draining, not by
+            # the end of the iterator, so it must abandon like a timeout (M-2588951942).
+            bridge.abandon()
             raise item
 
         if isinstance(item, BaseException):

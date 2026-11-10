@@ -364,12 +364,14 @@ async def create_chat_completion(
                     )
                 ],
             )
-            yield f"data: {role_chunk.model_dump_json()}\n\n"
 
             # 2) Relay tokens from whichever transport was chosen above. Both hand back plain
             # token strings, so no SSE or JSON unwrapping happens here any more -- that moved
             # into node_dispatch alongside the HTTP client that produces the framing.
             try:
+                # Inside the try: a disconnect at this first yield must reach the
+                # `finally` that closes the token stream (M-16d2227ec3).
+                yield f"data: {role_chunk.model_dump_json()}\n\n"
                 async for token_content in token_stream:
                     # The generated text, not the frame. The wrapper used to measure the
                     # length of the serialised `data: {...}` envelopes, which counts JSON

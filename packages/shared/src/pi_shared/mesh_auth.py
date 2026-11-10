@@ -148,9 +148,12 @@ def open_envelope(raw: str, *, node_id: str, token: str, purpose: str) -> dict[s
             because a caller that treats "forged" differently from "corrupt" is a
             caller that can be probed for the difference.
     """
+    # ValueError covers JSONDecodeError and the UnicodeDecodeError of non-UTF-8 bytes;
+    # RecursionError is a deeply nested document. Both escaped before (M-eabf29d96f),
+    # on input that arrives before any key is consulted.
     try:
         envelope = json.loads(raw)
-    except (TypeError, json.JSONDecodeError) as exc:
+    except (TypeError, ValueError, RecursionError) as exc:
         raise MeshAuthError(f"envelope is not JSON: {exc}") from exc
 
     if not isinstance(envelope, dict):

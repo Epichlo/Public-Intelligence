@@ -157,6 +157,7 @@ async def _drive(
     *,
     spec_version: str,
     send_fails_on: str | None = None,
+    fail_body_containing: bytes = b"Paris",
 ) -> None:
     """Call the ASGI app directly, so a disconnect can be staged precisely.
 
@@ -180,7 +181,8 @@ async def _drive(
 
     async def send(message: dict[str, Any]) -> None:
         if message["type"] == send_fails_on and (
-            send_fails_on == "http.response.start" or b"Paris" in message.get("body", b"")
+            send_fails_on == "http.response.start"
+            or fail_body_containing in message.get("body", b"")
         ):
             raise OSError("client went away")
         if b"Paris" in message.get("body", b""):
@@ -275,6 +277,40 @@ def test_a_picked_node_that_has_left_is_released(app: FastAPI, bearer: str) -> N
         json={"model": "llama3", "messages": [{"role": "user", "content": "q"}]},
     )
     assert response.status_code == 503
+    assert app.state.scheduling_engine.released == 1
+
+
+async def test_a_send_failing_on_the_role_chunk_still_closes_the_stream(
+    app: FastAPI, bearer: str
+) -> None:
+    """M-16d2227ec3: the role chunk was yielded before sse_generator's try/finally.
+
+    A disconnect at that first yield unwound outside the `finally` that closes the
+    token stream, so the transport stayed open until GC finalised it.
+    """
+    tokens = _Tokens()
+    with patch("scheduler.api.openai.open_inference_stream", new=AsyncMock(return_value=tokens)):
+        await _drive(
+            app,
+            bearer,
+            spec_version="2.4",
+            send_fails_on="http.response.body",
+            fail_body_containing=b'"role":"assistant"',
+        )
+
+    assert tokens.closed
+    assert app.state.scheduling_engine.released == 1
+
+
+def test_an_unexpected_non_streaming_failure_releases_the_node(app: FastAPI, bearer: str) -> None:
+    """M-5a37aba02f: only NodeDispatchError released; anything else kept the pressure."""
+    with patch("scheduler.api.openai.infer_once", new=AsyncMock(side_effect=RuntimeError("boom"))):
+        response = TestClient(app, raise_server_exceptions=False).post(
+            "/v1/chat/completions",
+            headers={"Authorization": f"Bearer {bearer}"},
+            json={"model": "llama3", "messages": [{"role": "user", "content": "q"}]},
+        )
+    assert response.status_code == 500
     assert app.state.scheduling_engine.released == 1
 
 
