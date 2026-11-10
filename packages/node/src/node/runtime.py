@@ -191,6 +191,12 @@ class Runtime:
             # `ollama rm` reach the Scheduler without restarting the node.
             self.model_refresh_task = asyncio.create_task(self._model_refresh_loop())
         except Exception:
+            # Tear down whatever had started -- Zenoh session, telemetry, mesh
+            # server, the registration itself. Only flipping is_running left them
+            # up behind a node reporting itself stopped (M-1b1b090cee).
+            if self.is_running:
+                with suppress(Exception):
+                    await self.stop()
             self.is_running = False
             self.registration_status = "failed"
             raise

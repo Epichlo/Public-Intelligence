@@ -56,7 +56,11 @@ class SandboxLogBuffer:
             self._buffer.clear()
 
     def subscribe(self) -> asyncio.Queue[dict[str, Any]]:
-        queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+        # Bounded like the ring buffer. Unbounded, a client reading slower than a
+        # sandbox logs grew its queue without limit (M-f2c4d9c3a3); a full queue now
+        # drops new entries for that subscriber (put_nowait's QueueFull is
+        # suppressed in add_log), and the buffer keeps the history.
+        queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=self._buffer.maxlen or 0)
         with self._lock:
             self._subscribers.append(queue)
         return queue
