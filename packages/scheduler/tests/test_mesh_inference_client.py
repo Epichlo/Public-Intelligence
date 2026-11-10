@@ -232,13 +232,19 @@ async def test_absent_session_is_mesh_unavailable() -> None:
 
 
 @pytest.mark.asyncio
-async def test_zenoh_level_reply_error_is_mesh_unavailable() -> None:
-    """A `reply_err` is a transport-shaped failure, not an answer from our protocol."""
+async def test_zenoh_level_reply_error_is_a_node_failure_not_mesh_unavailable() -> None:
+    """A `reply_err` is unsigned and any mesh peer can send it (decision D13).
+
+    This used to assert MeshUnavailableError, which lets the caller fall back to
+    HTTP -- so whoever could inject a `reply_err` chose the transport. Our node
+    never sends one; it is treated like any other unauthenticated reply.
+    """
     session = FakeSession([FakeReplyError()])
     client = _client(session)
 
-    with pytest.raises(MeshUnavailableError):
+    with pytest.raises(MeshNodeError) as excinfo:
         await client.infer(node_id=NODE_ID, token=TOKEN, model="llama3", prompt="q")
+    assert excinfo.value.status == 502
 
 
 @pytest.mark.asyncio
@@ -666,11 +672,12 @@ async def test_a_successful_infer_closes_its_query() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_transport_error_as_the_first_reply_closes_the_query() -> None:
+async def test_a_reply_err_as_the_first_reply_closes_the_query() -> None:
     session = ItemsThenBlockSession([FakeReplyError()])
     known_before = set(_drain_tasks)
 
-    with pytest.raises(MeshUnavailableError):
+    # MeshNodeError, not MeshUnavailableError, since D13 stopped trusting reply_err.
+    with pytest.raises(MeshNodeError):
         await _client(session, first_reply_timeout=2.0).infer(
             node_id=NODE_ID, token=TOKEN, model="llama3", prompt="q"
         )

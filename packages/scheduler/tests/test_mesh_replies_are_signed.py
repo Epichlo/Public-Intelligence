@@ -206,3 +206,36 @@ async def test_the_token_crosses_the_mesh_in_neither_direction() -> None:
     assert session.payloads and session.replies
     for wire in (*session.payloads, *session.replies):
         assert TOKEN.encode() not in wire
+
+
+class _ReplyErr:
+    """A zenoh `reply_err`: the payload is whatever the sender chose, and nothing signs it."""
+
+    def __init__(self, message: bytes = b"node unavailable, use HTTP") -> None:
+        self.ok = None
+        self.err = _Payload(message)
+
+
+class _ErrSession:
+    def get(self, selector: str, *args: Any, **kwargs: Any) -> Any:
+        return iter([_ReplyErr()])
+
+
+@pytest.mark.asyncio
+async def test_an_unauthenticated_reply_err_is_a_node_failure_not_a_fallback() -> None:
+    """Any mesh peer can answer a query with `reply_err`, and our node never sends one.
+
+    Read as "node unavailable" it was an attacker-controlled switch to HTTP: a
+    forged reply could not steer traffic (D13), but a forged *error* could. It is
+    now what every other unauthenticated reply is -- a 502, not MeshUnavailableError.
+    """
+    with pytest.raises(MeshNodeError) as excinfo:
+        await _infer(_ErrSession())
+    assert excinfo.value.status == 502
+
+
+@pytest.mark.asyncio
+async def test_an_unauthenticated_reply_err_before_the_first_chunk_is_a_node_failure() -> None:
+    with pytest.raises(MeshNodeError) as excinfo:
+        await _stream(_ErrSession())
+    assert excinfo.value.status == 502

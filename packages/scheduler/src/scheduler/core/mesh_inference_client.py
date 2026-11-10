@@ -8,7 +8,9 @@ session and reads the replies back. See `specs/node-reachability.md`.
 Two failure modes matter and they are deliberately different exceptions:
 
 - `MeshUnavailableError` -- nothing answered. The node may not have declared a queryable, the
-  session may be down. The caller is free to fall back to HTTP.
+  session may be down. The caller is free to fall back to HTTP. Only the absence of a reply
+  means this: anything a peer *sends*, including a zenoh `reply_err`, is unauthenticated
+  unless signed, and so cannot be allowed to choose the transport (decision D13).
 - `MeshNodeError` -- the node answered, and the answer was a failure. Falling back would
   fail the same way while replacing a precise error (a 404 for an unpulled model) with a
   vague one, so the caller must surface it instead.
@@ -394,10 +396,18 @@ class MeshInferenceClient:
                 for reply in replies:
                     error = getattr(reply, "err", None)
                     if error is not None:
-                        # A zenoh-level `reply_err`. Our protocol never sends one, so this
-                        # is transport-shaped and the caller may fall back.
+                        # A zenoh-level `reply_err`. Our node never sends one, and nothing
+                        # signs it, so any mesh peer can. It used to mean "unavailable,
+                        # fall back to HTTP" -- which let that peer pick the transport.
+                        # Unauthenticated, so treated like any unsigned reply: a node
+                        # failure, never a fallback (decision D13).
+                        logger.warning("mesh_reply_err_rejected", node_id=node_id)
                         loop.call_soon_threadsafe(
-                            queue.put_nowait, MeshUnavailableError("Node replied with an error.")
+                            queue.put_nowait,
+                            MeshNodeError(
+                                f"Node {node_id} sent an unauthenticated mesh error reply.",
+                                status=502,
+                            ),
                         )
                         continue
 
@@ -475,8 +485,8 @@ class MeshInferenceClient:
             raise item
 
         if isinstance(item, MeshUnavailableError):
-            # A reply_err or undecodable reply is followed by more draining, not by
-            # the end of the iterator, so it must abandon like a timeout (M-2588951942).
+            # The drain failing is followed by more draining, not by the end of the
+            # iterator, so it must abandon like a timeout (M-2588951942).
             bridge.abandon()
             raise item
 

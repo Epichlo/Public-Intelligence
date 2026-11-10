@@ -292,6 +292,40 @@ def test_node_error_over_the_mesh_does_not_fall_back(
     assert http_post.await_count == 0, "fell back to HTTP after the node reported an error"
 
 
+def test_an_injected_reply_err_cannot_force_the_http_fallback(
+    client: TestClient, key_pair: tuple[rsa.RSAPrivateKey, str]
+) -> None:
+    """The real mesh client, a session answering only with an unsigned `reply_err`.
+
+    That is what any peer on the mesh can send. If it meant "unavailable", the peer
+    would choose the transport -- a downgrade to HTTP on demand (decision D13).
+    """
+    from scheduler.core.mesh_inference_client import MeshInferenceClient
+
+    class _ReplyErr:
+        ok = None
+        err = type("Payload", (), {"to_bytes": lambda self: b"go use http"})()
+
+    class _InjectingSession:
+        def get(self, *args: Any, **kwargs: Any) -> Any:
+            return iter([_ReplyErr()])
+
+    private_key, _ = key_pair
+    _register_node(mesh_reachable=True)
+    app.state.mesh_client = MeshInferenceClient(_InjectingSession(), first_reply_timeout=2.0)
+
+    http_post = AsyncMock(side_effect=lambda *a, **k: _http_ok())
+    with patch("httpx.AsyncClient.post", new=http_post):
+        response = client.post(
+            "/v1/chat/completions",
+            json={"model": "llama3", "messages": [{"role": "user", "content": "hi"}]},
+            headers=bearer(private_key),
+        )
+
+    assert response.status_code == 502, response.text
+    assert http_post.await_count == 0, "an unauthenticated reply_err steered dispatch to HTTP"
+
+
 def test_streaming_is_served_over_the_mesh(
     client: TestClient, key_pair: tuple[rsa.RSAPrivateKey, str]
 ) -> None:

@@ -27,6 +27,18 @@ a **node failure (502)**, never data, and never a reason to fall back to HTTP.
 The node does **not** sign its refusal of a request that failed verification. Signing
 for a nonce a stranger chose would make the node a signing oracle.
 
+**A zenoh `reply_err` is an unauthenticated reply too** (independent verifier,
+2026-11-10). The first cut still read one as "node unavailable" and fell back to HTTP.
+Nothing signs a `reply_err`, any peer that can answer the query can send one, and our
+node never does — so that rule let an attacker choose the transport: force a
+downgrade to HTTP on demand, and steer traffic to whatever `ip_address` the node
+registered. A narrower rule was considered (fall back only on a `reply_err` from the
+Zenoh runtime itself) and rejected, because the Scheduler cannot tell who produced
+one. It is now a node failure (502) like every other unsigned reply. **Only the
+absence of any reply** — no queryable, the iterator ending, the first-reply deadline
+— still means "unavailable" and permits the fallback, because silence is the one
+outcome a peer cannot manufacture without also answering.
+
 ## What it costs
 
 - **The Scheduler no longer sees the node's 401.** A request the node refuses (wrong
@@ -34,7 +46,7 @@ for a nonce a stranger chose would make the node a signing oracle.
   than 401. The Scheduler cannot tell a genuine refusal from a forged one, so it
   reports the one thing it knows: the node did not give a valid answer.
 - **A peer that can answer first can still deny service.** An impostor's unsigned
-  reply now fails the request instead of being believed. It cannot inject data; it
+  reply — or `reply_err` — now fails the request instead of being believed. It cannot inject data; it
   can make a request fail. Waiting past bad replies for a good one would trade that
   for timeouts and is not done.
 - **Prompts are still readable on the mesh.** A rogue queryable on a node's key still
@@ -57,8 +69,15 @@ for a nonce a stranger chose would make the node a signing oracle.
   `decode_reply`; `MeshInferenceRequest` carries the verified nonce.
 - `node.clients.mesh_inference_server` signs every reply to a verified request.
 - `scheduler.core.mesh_inference_client` verifies every reply, maps failures to
-  `MeshNodeError(status=502)`, and refuses a repeated chunk index.
+  `MeshNodeError(status=502)`, and refuses a repeated chunk index. A `reply_err` is
+  `MeshNodeError(502)` too, not `MeshUnavailableError`.
 - Tests: `packages/scheduler/tests/test_mesh_replies_are_signed.py` (red first),
   node protocol and server tests, `tests/test_wire_contract.py` (the node's real
   server into the Scheduler's real client), and an impostor queryable over a real
-  router in `tests/test_mesh_inference_e2e.py`.
+  router in `tests/test_mesh_inference_e2e.py`. `tests/test_wire_contract.py` also
+  has the node accept and sign a real reply that is then tampered with or re-signed
+  under another key, so the signature comparison itself is exercised (the wrong-token
+  case is refused by the node before anything is signed). `reply_err`:
+  `test_mesh_replies_are_signed.py` (infer and stream) and
+  `test_mesh_dispatch_routing.py::test_an_injected_reply_err_cannot_force_the_http_fallback`
+  (the real client through the gateway: 502, HTTP never dialled).
