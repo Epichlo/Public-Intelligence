@@ -127,3 +127,12 @@ def test_verdict_flips_to_marketplace_when_the_arithmetic_says_so():
 def test_script_runs_and_prints_the_verdict():
     """D2 tells a reader to run the script. It must run."""
     assert economics.main([]) == 0
+
+
+def test_the_fully_loaded_label_states_the_utilisation_it_used():
+    """M-0e51eefd7f: the label said 10% whatever --utilisation was."""
+    labels = [
+        s.name for s in economics.scenarios(replace(economics.Assumptions(), utilisation=0.35))
+    ]
+    assert any("35% utilisation" in label for label in labels), labels
+    assert not any("10% utilisation" in label for label in labels), labels

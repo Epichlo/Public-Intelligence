@@ -19,6 +19,7 @@ Exit codes (`--once`): 0 ok or idle, 1 a rule is firing, 2 unreachable or refuse
 """
 
 import argparse
+import http.client
 import json
 import sys
 import time
@@ -132,11 +133,17 @@ def fetch(url: str, token: str, timeout: float) -> tuple[dict[str, object] | Non
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             payload = json.loads(response.read().decode("utf-8"))
-            return payload, None
     except urllib.error.HTTPError as exc:
         return None, classify_http_error(exc.code)
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+    # HTTPException: a truncated or garbled response (IncompleteRead, BadStatusLine)
+    # is not an OSError, and it ended the watcher (M-e128d4a5d9).
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, ValueError):
         return None, "unreachable"
+    # Anything but an object is not a /metrics answer; `evaluate` would crash on
+    # `.get` (M-6f2aa74c69).
+    if not isinstance(payload, dict):
+        return None, "unreachable"
+    return payload, None
 
 
 def poll(

@@ -100,7 +100,9 @@ class Handler(BaseHTTPRequestHandler):
             model = str(body.get("model") or MODEL_NAME)
             prompt = str(body.get("prompt") or "")
             text = generated_text(model, prompt)
-            if body.get("stream"):
+            # Real /api/generate streams unless told `"stream": false`; reading an
+            # omitted field as false served one body where NDJSON was due (M-710a0cd190).
+            if body.get("stream", True):
                 # NDJSON lines -- the framing node/clients/ollama.py iterates. No
                 # chunked encoding: the handler speaks HTTP/1.0 by default, where
                 # the connection close is what ends the body.

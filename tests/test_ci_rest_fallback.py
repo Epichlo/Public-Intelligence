@@ -412,3 +412,25 @@ def test_http_get_maps_transport_failures_to_status_zero(
 
     assert code == 0
     assert "connection refused" in detail
+
+
+def test_a_truncated_rest_body_is_a_transport_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    """M-432219d3af: IncompleteRead escaped _http_get and crashed the generator."""
+    import http.client
+
+    class _Truncated:
+        status = 200
+
+        def __enter__(self) -> _Truncated:
+            return self
+
+        def __exit__(self, *_exc: object) -> None:
+            return None
+
+        def read(self) -> bytes:
+            raise http.client.IncompleteRead(b"{", 10)
+
+    monkeypatch.setattr(generate_status.urllib.request, "urlopen", lambda *_a, **_k: _Truncated())
+    code, detail = generate_status._http_get("https://api.github.com/x", {})
+    assert code == 0
+    assert "IncompleteRead" in detail

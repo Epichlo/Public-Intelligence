@@ -16,6 +16,7 @@ Wired into VERIFY.md step 6.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import re
@@ -373,7 +374,9 @@ def _http_get(url: str, headers: dict[str, str]) -> tuple[int, str]:
         except OSError:
             body = ""
         return exc.code, body[:200]
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+    # HTTPException: a truncated body (IncompleteRead) is not an OSError, and it
+    # crashed the generator instead of reading as "never got an answer" (M-432219d3af).
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError) as exc:
         detail = getattr(exc, "reason", exc)
         return 0, f"{type(exc).__name__}: {detail}"
 

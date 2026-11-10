@@ -182,3 +182,48 @@ def test_a_server_error_is_not_reported_as_unauthorised() -> None:
     from watch_scheduler import classify_http_error  # type: ignore[import-not-found]
 
     assert classify_http_error(500) == "unreachable"
+
+
+class _Response:
+    """Enough of urlopen's response for `fetch`: a context manager with read()."""
+
+    def __init__(self, body: bytes = b"", raises: BaseException | None = None) -> None:
+        self._body = body
+        self._raises = raises
+
+    def __enter__(self) -> "_Response":
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        return None
+
+    def read(self) -> bytes:
+        if self._raises is not None:
+            raise self._raises
+        return self._body
+
+
+@pytest.mark.parametrize("body", [b"[]", b'"ok"', b"null", b"3"])
+def test_a_non_object_payload_is_unreachable_not_a_crash(
+    monkeypatch: pytest.MonkeyPatch, body: bytes
+) -> None:
+    """M-6f2aa74c69: a list/string/null body reached `metrics.get` and crashed."""
+    import watch_scheduler  # type: ignore[import-not-found]
+
+    monkeypatch.setattr(
+        watch_scheduler.urllib.request, "urlopen", lambda *_a, **_k: _Response(body)
+    )
+    result = watch_scheduler.poll("http://s", "t", 1.0, watch_scheduler.Thresholds(), {})
+    assert result.state == "unreachable"
+
+
+def test_a_truncated_body_is_unreachable_not_a_crash(monkeypatch: pytest.MonkeyPatch) -> None:
+    """M-e128d4a5d9: IncompleteRead is an HTTPException, not an OSError."""
+    import http.client
+
+    import watch_scheduler  # type: ignore[import-not-found]
+
+    truncated = _Response(raises=http.client.IncompleteRead(b"{", 10))
+    monkeypatch.setattr(watch_scheduler.urllib.request, "urlopen", lambda *_a, **_k: truncated)
+    metrics, error = watch_scheduler.fetch("http://s", "t", 1.0)
+    assert (metrics, error) == (None, "unreachable")

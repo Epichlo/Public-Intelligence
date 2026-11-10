@@ -132,7 +132,7 @@ def fully_loaded_cost(a: Assumptions) -> float:
 def scenarios(a: Assumptions) -> list[Scenario]:
     return [
         Scenario(
-            "Fully loaded (hardware + idle + power, 10% utilisation)",
+            f"Fully loaded (hardware + idle + power, {a.utilisation:.0%} utilisation)",
             fully_loaded_cost(a),
             "the honest number a host should use",
         ),
