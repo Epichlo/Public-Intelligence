@@ -22,6 +22,12 @@ OPERATOR_READS = [
     "/nodes/node-1/usage",
     "/nodes/canary",
     "/status",
+    # Extended by the verifier's D11 finding: the inventory names every node's
+    # hostname, IP, region and GPU, and /metrics counts requests per node. Nothing
+    # but the operator's dashboard and tools reads them.
+    "/nodes",
+    "/nodes/node-1",
+    "/metrics",
 ]
 
 

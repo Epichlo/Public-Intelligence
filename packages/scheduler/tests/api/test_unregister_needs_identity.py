@@ -56,7 +56,10 @@ async def client() -> AsyncGenerator[AsyncClient, None]:
 async def test_another_node_cannot_evict_a_node(client: AsyncClient) -> None:
     r = await client.delete("/nodes/node-a", headers={**FLEET, "X-Node-Credential": "cred-b"})
     assert r.status_code == 403
-    assert (await client.get("/nodes/node-a", headers=FLEET)).status_code == 200
+    still_there = await client.get(
+        "/nodes/node-a", headers={**FLEET, "X-Operator-Token": "op-secret"}
+    )
+    assert still_there.status_code == 200
 
 
 async def test_the_fleet_token_alone_cannot_evict(client: AsyncClient) -> None:

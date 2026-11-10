@@ -2,6 +2,8 @@
 
 from httpx import AsyncClient
 
+from tests.factories import OPERATOR
+
 
 def _node_payload(node_id: str = "node-001") -> dict:
     """Build a valid node registration payload."""
@@ -57,14 +59,14 @@ class TestListNodes:
     """Tests for GET /nodes."""
 
     async def test_list_empty(self, client: AsyncClient):
-        response = await client.get("/nodes")
+        response = await client.get("/nodes", headers=OPERATOR)
         assert response.status_code == 200
         assert response.json() == []
 
     async def test_list_after_register(self, client: AsyncClient):
         await client.post("/nodes/register", json=_node_payload("node-a"))
         await client.post("/nodes/register", json=_node_payload("node-b"))
-        response = await client.get("/nodes")
+        response = await client.get("/nodes", headers=OPERATOR)
         assert response.status_code == 200
         nodes = response.json()
         assert len(nodes) == 2
@@ -77,11 +79,11 @@ class TestGetNode:
 
     async def test_get_existing_node(self, client: AsyncClient):
         await client.post("/nodes/register", json=_node_payload("node-x"))
-        response = await client.get("/nodes/node-x")
+        response = await client.get("/nodes/node-x", headers=OPERATOR)
         assert response.status_code == 200
         assert response.json()["node_id"] == "node-x"
 
     async def test_get_missing_node_returns_404(self, client: AsyncClient):
-        response = await client.get("/nodes/nonexistent")
+        response = await client.get("/nodes/nonexistent", headers=OPERATOR)
         assert response.status_code == 404
         assert "not found" in response.json()["detail"].lower()

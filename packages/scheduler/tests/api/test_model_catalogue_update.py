@@ -13,7 +13,7 @@ import pytest
 from httpx import AsyncClient
 
 from scheduler.models.node import Node
-from tests.factories import make_node
+from tests.factories import OPERATOR, make_node
 
 
 async def register(client: AsyncClient, node: Node) -> None:
@@ -34,7 +34,7 @@ async def test_update_replaces_the_catalogue(client: AsyncClient) -> None:
     assert response.status_code == 200
     assert response.json()["available_models"] == ["llama3", "mistral-7b"]
 
-    listed = await client.get("/nodes/n1")
+    listed = await client.get("/nodes/n1", headers=OPERATOR)
     assert listed.json()["available_models"] == ["llama3", "mistral-7b"]
 
 
@@ -101,7 +101,7 @@ async def test_update_requires_authentication(client: AsyncClient) -> None:
 
     assert response.status_code in (401, 403)
 
-    unchanged = await client.get("/nodes/n1")
+    unchanged = await client.get("/nodes/n1", headers=OPERATOR)
     assert unchanged.json()["available_models"] == ["llama3"]
 
 
@@ -164,7 +164,7 @@ async def test_update_does_not_affect_other_nodes(client: AsyncClient) -> None:
 
     await client.put("/nodes/n1/models", json={"available_models": ["mistral-7b"]})
 
-    n2 = await client.get("/nodes/n2")
+    n2 = await client.get("/nodes/n2", headers=OPERATOR)
     assert n2.json()["available_models"] == ["qwen2-7b"]
 
     catalogue = await client.get("/v1/models")

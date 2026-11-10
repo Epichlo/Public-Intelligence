@@ -4,6 +4,8 @@ from datetime import UTC, datetime
 
 from httpx import AsyncClient
 
+from tests.factories import OPERATOR
+
 
 def _node_payload(node_id: str = "node-001") -> dict:
     """Build a valid node registration payload."""
@@ -52,7 +54,7 @@ class TestHeartbeatAPI:
         assert response.json() == {"status": "ok"}
 
         # Fetch the node to check registration is still ok
-        node_response = await client.get("/nodes/node-1")
+        node_response = await client.get("/nodes/node-1", headers=OPERATOR)
         assert node_response.status_code == 200
         assert node_response.json()["node_id"] == "node-1"
 

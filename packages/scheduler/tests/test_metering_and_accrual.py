@@ -378,13 +378,11 @@ def test_usage_responses_state_that_their_totals_are_windowed(
 ) -> None:
     """A counter read as all-time that silently resets when the buffer wraps is worse
     than no counter, so every windowed figure is labelled at the point of use."""
-    headers = {"X-Network-Auth-Token": FLEET_TOKEN}
-
     fleet = client.get("/usage", headers=OPERATOR_READ).json()
     assert fleet["window"] == "recent"
     assert fleet["window_size"] == client.app.state.usage_meter.MAX_RECENT
 
-    metrics = client.get("/metrics", headers=headers).json()
+    metrics = client.get("/metrics", headers=OPERATOR_READ).json()
     assert metrics["window"] == "recent"
     assert "not since process start" in metrics["note"]
 
@@ -406,7 +404,7 @@ def test_metrics_reports_the_failure_ratio_an_operator_watches(
     ):
         _complete(client, auth)
 
-    body = client.get("/metrics", headers={"X-Network-Auth-Token": FLEET_TOKEN}).json()
+    body = client.get("/metrics", headers=OPERATOR_READ).json()
 
     assert body["requests_in_window"] == 2
     assert body["requests_failed_in_window"] == 1

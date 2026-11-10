@@ -6,7 +6,7 @@ from typing import Annotated
 import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 
-from scheduler.api.auth import _matches, verify_auth_token
+from scheduler.api.auth import _matches, verify_auth_token, verify_operator_read
 from scheduler.core.config import Settings, get_settings
 from scheduler.core.mesh_inference_client import MeshInferenceClient
 from scheduler.models.node import ModelCatalogueUpdate, Node, NodeView
@@ -187,7 +187,9 @@ async def register_node(
     # Hostnames, addresses, GPU models, RAM and per-node catalogues. Its siblings
     # in this router (register, update-models, unregister) were already guarded;
     # three protected routes and two open ones is an oversight, not a policy.
-    dependencies=[Depends(verify_auth_token)],
+    # The operator's token too (decision D11): every node holds the fleet token, and
+    # no node, gateway path or installer reads the inventory -- only the operator.
+    dependencies=[Depends(verify_auth_token), Depends(verify_operator_read)],
 )
 async def list_nodes(
     registry: RegistryDep,
@@ -202,7 +204,7 @@ async def list_nodes(
 @router.get(
     "/nodes/{node_id}",
     response_model=NodeView,
-    dependencies=[Depends(verify_auth_token)],
+    dependencies=[Depends(verify_auth_token), Depends(verify_operator_read)],
 )
 async def get_node(
     node_id: str,

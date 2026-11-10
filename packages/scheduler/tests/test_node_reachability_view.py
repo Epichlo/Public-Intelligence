@@ -11,6 +11,8 @@ a node must not be able to assert that it is mesh-reachable.
 
 import pytest
 
+from tests.factories import OPERATOR
+
 NODE_BODY = {
     "node_id": "node-1",
     "hostname": "host",
@@ -28,7 +30,7 @@ async def test_list_nodes_reports_http_before_mesh_is_observed(client) -> None: 
     """A node not yet seen on the mesh is only reachable over HTTP."""
     assert (await client.post("/nodes/register", json=NODE_BODY)).status_code == 201
 
-    body = (await client.get("/nodes")).json()
+    body = (await client.get("/nodes", headers=OPERATOR)).json()
 
     assert len(body) == 1
     assert body[0]["reachability"] == "http"
@@ -41,7 +43,7 @@ async def test_list_nodes_reports_mesh_once_observed(client) -> None:  # type: i
 
     client._transport.app.state.registry.mark_mesh_reachable("node-1")
 
-    body = (await client.get("/nodes")).json()
+    body = (await client.get("/nodes", headers=OPERATOR)).json()
 
     assert body[0]["reachability"] == "mesh"
 
@@ -52,7 +54,7 @@ async def test_get_node_reports_reachability(client) -> None:  # type: ignore[no
     assert (await client.post("/nodes/register", json=NODE_BODY)).status_code == 201
     client._transport.app.state.registry.mark_mesh_reachable("node-1")
 
-    body = (await client.get("/nodes/node-1")).json()
+    body = (await client.get("/nodes/node-1", headers=OPERATOR)).json()
 
     assert body["reachability"] == "mesh"
     assert body["node_id"] == "node-1"
@@ -65,7 +67,7 @@ async def test_reachability_cannot_be_asserted_by_the_node(client) -> None:  # t
 
     assert (await client.post("/nodes/register", json=body)).status_code == 201
 
-    listed = (await client.get("/nodes")).json()
+    listed = (await client.get("/nodes", headers=OPERATOR)).json()
 
     assert listed[0]["reachability"] == "http"
 
@@ -81,7 +83,7 @@ async def test_listing_still_never_leaks_the_node_token(client) -> None:  # type
         )
     ).status_code == 201
 
-    raw = (await client.get("/nodes")).text
+    raw = (await client.get("/nodes", headers=OPERATOR)).text
 
     assert "test-auth-token" not in raw
     assert "token" not in raw.lower()

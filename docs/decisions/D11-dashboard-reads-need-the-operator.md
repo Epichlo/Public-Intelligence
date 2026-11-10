@@ -35,18 +35,44 @@ login, so nothing would call it, and an unused authorisation path is an untested
   can evict nodes and mint requester credentials. That was already nearly true (it
   held the fleet token); it is now exactly true, and it is the reason the website must
   stay server-side-only for this variable.
-- **`/metrics` is unchanged.** It stays on the fleet token so
-  `scripts/watch_scheduler.py` keeps working; it reports aggregate counters, not
-  per-node records. A node can still read fleet-wide totals.
-- **`GET /nodes` and `GET /nodes/{id}` are unchanged.** Nodes and the gateway path use
-  them, and the website does not.
+- **`GET /nodes`, `GET /nodes/{id}` and `/metrics` need it too** (extension below).
+  The operator's tools have to send it: `scripts/watch_scheduler.py` reads
+  `SCHEDULER_OPERATOR_TOKEN` (or `--operator-token`), and so does
+  `packages/node/examples/demo.py`. A node can no longer read fleet-wide totals.
+
+## Extension: the inventory and `/metrics` (2026-11-10)
+
+The first version left three routes on the fleet token, and the reasons it gave were
+wrong. The independent verifier found both:
+
+- It said `/metrics` "reports aggregate counters, not per-node records". It does not:
+  `requests_by_node_in_window` counts served requests **per node**, which is exactly
+  the per-node usage this decision moved behind the operator token.
+- It said "nodes and the gateway path use" `GET /nodes` and `GET /nodes/{id}`. **They
+  do not.** A grep of every caller found none in `packages/node/src`, none in the
+  Scheduler's own gateway or dispatch (they read the registry in-process), none in
+  the installers and none in the website. The callers were the operator's: the node
+  demo script, the CI compose job, `docker-compose.test.yml`'s instructions, and tests.
+  These routes return every node's hostname, IP, region, GPU and catalogue — the
+  inventory D11's own reasoning says a node must not read.
+
+So all three take `verify_operator_read` alongside `verify_auth_token`. No node needs
+a peer listing — mesh dispatch is the Scheduler's, and a node only ever talks to its
+own records (`/nodes/register`, `PUT /nodes/{id}/models`, `DELETE /nodes/{id}`) — so
+there is no narrow node path to keep. If one is ever needed it should return the
+caller's own record keyed on `X-Node-Credential`, not the fleet.
+
+`packages/scheduler/tests/test_read_surface_auth.py::test_operator_routes_keep_the_operator_guard`
+pins the full set of operator-guarded routes, so a route downgraded to the fleet token
+alone fails the ratchet; the unguarded-route ratchet could not see that.
 
 ## What changes in the code
 
 - `scheduler.api.auth.verify_operator_read`, and `_matches` moved there from
   `scheduler.api.nodes` (still importable from it).
-- The telemetry router, `/status`, and the three usage-router reads take it as a
-  dependency, alongside `verify_auth_token`.
+- The telemetry router, `/status`, the three usage-router reads, `GET /nodes`,
+  `GET /nodes/{id}` and `/metrics` take it as a dependency, alongside
+  `verify_auth_token`.
 - `packages/scheduler/tests/test_dashboard_reads_need_operator.py`: fleet token only,
   a wrong operator token, and an unset operator token are 403; the operator token
   without the fleet token is 401; both together are 200.

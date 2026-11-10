@@ -24,7 +24,33 @@ TOKEN = "network-token-for-tests"
 OPERATOR = "operator-token-for-tests"
 # Decision D11 made these operator reads: the fleet token still has to be presented,
 # and the operator token too. test_dashboard_reads_need_operator.py covers the 403s.
-OPERATOR_READS = {"/nodes/canary", "/nodes/telemetry", "/nodes/node-1/telemetry", "/status"}
+OPERATOR_READS = {
+    "/nodes",
+    "/nodes/node-1",
+    "/nodes/canary",
+    "/nodes/telemetry",
+    "/nodes/node-1/telemetry",
+    "/status",
+}
+
+# Every route that must carry an operator guard (D10 issuance, D11 dashboard reads),
+# pinned so that downgrading one to the fleet token alone fails
+# `test_operator_routes_keep_the_operator_guard`. DELETE /nodes/{node_id} is not here:
+# it accepts the node's own credential OR the operator token in its body (D10), so it
+# has no dependency to pin; tests/api/test_unregister_needs_identity.py covers it.
+OPERATOR_GUARDS = {"verify_operator_read", "verify_operator"}
+OPERATOR_GUARDED = {
+    ("GET", "/status"),
+    ("GET", "/nodes"),
+    ("GET", "/nodes/{node_id}"),
+    ("GET", "/nodes/telemetry"),
+    ("GET", "/nodes/{node_id}/telemetry"),
+    ("GET", "/usage"),
+    ("GET", "/nodes/{node_id}/usage"),
+    ("GET", "/nodes/canary"),
+    ("GET", "/metrics"),
+    ("POST", "/v1/credentials"),
+}
 
 # Routes that answer without a credential, ON PURPOSE. Anything unguarded and not
 # on this list fails `test_no_route_is_unauthenticated_by_accident`.
@@ -202,7 +228,7 @@ def _guards_of(dependant: object) -> set[str]:
     guards: set[str] = set()
     for sub in getattr(dependant, "dependencies", []):
         name = getattr(getattr(sub, "call", None), "__name__", "")
-        if name in {"verify_auth_token", "verify_jwt"}:
+        if name in {"verify_auth_token", "verify_jwt"} | OPERATOR_GUARDS:
             guards.add(name)
         guards |= _guards_of(sub)
     return guards
@@ -271,3 +297,24 @@ def test_no_route_is_unauthenticated_by_accident() -> None:
         f"DELIBERATELY_PUBLIC allowlist: {unguarded}. Either guard them, or add "
         "them to the allowlist with a comment saying why they are public."
     )
+
+
+def test_operator_routes_keep_the_operator_guard() -> None:
+    """The unguarded-route ratchet above cannot see a downgrade.
+
+    A route moved from `verify_operator_read` back to `verify_auth_token` alone is
+    still "guarded", so that ratchet passes -- while every node, each holding the
+    fleet token (D9), can read it again. This pins the operator routes exactly: one
+    losing its operator guard fails, and so does a new operator route nobody listed.
+    Each must also keep the fleet token, which the operator token does not replace.
+    """
+    routes = _mounted_routes(create_app())
+    operator_guarded = {(m, p) for m, p, guards in routes if guards & OPERATOR_GUARDS}
+
+    assert operator_guarded == OPERATOR_GUARDED, (
+        f"missing an operator guard: {sorted(OPERATOR_GUARDED - operator_guarded)}; "
+        f"operator-guarded but not pinned: {sorted(operator_guarded - OPERATOR_GUARDED)}"
+    )
+    for method, path, guards in routes:
+        if (method, path) in OPERATOR_GUARDED:
+            assert "verify_auth_token" in guards, f"{method} {path} dropped the fleet token"

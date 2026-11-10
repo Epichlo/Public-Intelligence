@@ -7,6 +7,7 @@ from httpx import ASGITransport, AsyncClient
 
 from scheduler.core.config import Settings, get_settings
 from scheduler.main import create_app
+from tests.factories import OPERATOR_TOKEN
 
 
 @pytest.fixture
@@ -17,6 +18,7 @@ def settings() -> Settings:
         debug=True,
         log_level="debug",
         network_auth_token="test-auth-token",
+        operator_token=OPERATOR_TOKEN,
     )
 
 

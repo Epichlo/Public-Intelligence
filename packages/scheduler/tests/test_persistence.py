@@ -583,11 +583,15 @@ def test_a_node_registered_over_http_is_there_after_a_restart(db: Path) -> None:
 
         second_app = create_app(store=SQLiteStore(db))
         second_app.dependency_overrides[get_settings] = lambda: Settings(
-            network_auth_token="tok-from-the-wire"
+            network_auth_token="tok-from-the-wire", operator_token="op-from-the-wire"
         )
         with TestClient(second_app) as client:
             listed = client.get(
-                f"/nodes/{'node-1'}", headers={"X-Network-Auth-Token": "tok-from-the-wire"}
+                f"/nodes/{'node-1'}",
+                headers={
+                    "X-Network-Auth-Token": "tok-from-the-wire",
+                    "X-Operator-Token": "op-from-the-wire",
+                },
             )
             assert listed.status_code == 200
             assert listed.json()["gpu"]["vram_total_gb"] == 24.0

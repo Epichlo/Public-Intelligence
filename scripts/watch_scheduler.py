@@ -12,8 +12,14 @@ report that -- it is silent in exactly the case it exists for.
 Stdlib only, no daemon, no config file, no delivery transport. It prints one JSON
 object per poll; a cron line or a systemd unit decides what that means.
 
-    scripts/watch_scheduler.py --once --url http://localhost:8000 --token "$TOKEN"
+    SCHEDULER_OPERATOR_TOKEN=... \
+      scripts/watch_scheduler.py --once --url http://localhost:8000 --token "$TOKEN"
     scripts/watch_scheduler.py --watch --interval 60 --url ... --token ...
+
+`/metrics` counts requests per node, so it needs the operator's X-Operator-Token as
+well as the fleet token (decision D11). It is read from SCHEDULER_OPERATOR_TOKEN, or
+`--operator-token`, which overrides it but shows in a process listing. Unset, no
+header is sent and the Scheduler's refusal is reported as `unauthorised`.
 
 Exit codes (`--once`): 0 ok or idle, 1 a rule is firing, 2 unreachable or refused.
 """
@@ -21,6 +27,7 @@ Exit codes (`--once`): 0 ok or idle, 1 a rule is firing, 2 unreachable or refuse
 import argparse
 import http.client
 import json
+import os
 import sys
 import time
 import urllib.error
@@ -124,12 +131,14 @@ def evaluate(
     )
 
 
-def fetch(url: str, token: str, timeout: float) -> tuple[dict[str, object] | None, str | None]:
+def fetch(
+    url: str, token: str, timeout: float, operator_token: str = ""
+) -> tuple[dict[str, object] | None, str | None]:
     """Return (metrics, error_state). Exactly one of the two is None."""
-    request = urllib.request.Request(
-        url.rstrip("/") + "/metrics",
-        headers={"X-Network-Auth-Token": token},
-    )
+    headers = {"X-Network-Auth-Token": token}
+    if operator_token:
+        headers["X-Operator-Token"] = operator_token
+    request = urllib.request.Request(url.rstrip("/") + "/metrics", headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             payload = json.loads(response.read().decode("utf-8"))
@@ -147,9 +156,14 @@ def fetch(url: str, token: str, timeout: float) -> tuple[dict[str, object] | Non
 
 
 def poll(
-    url: str, token: str, timeout: float, thresholds: Thresholds, breaches: dict[str, int]
+    url: str,
+    token: str,
+    timeout: float,
+    thresholds: Thresholds,
+    breaches: dict[str, int],
+    operator_token: str = "",
 ) -> Result:
-    metrics, error = fetch(url, token, timeout)
+    metrics, error = fetch(url, token, timeout, operator_token)
     if error is not None or metrics is None:
         # Deliberately does NOT reset the breach counters: an outage in the middle of
         # a degradation is a continuation of it, not a recovery.
@@ -182,6 +196,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="http://localhost:8000", help="Scheduler base URL")
     parser.add_argument("--token", default="", help="fleet credential (X-Network-Auth-Token)")
+    parser.add_argument(
+        "--operator-token",
+        default=None,
+        help="operator credential (X-Operator-Token); defaults to $SCHEDULER_OPERATOR_TOKEN",
+    )
     parser.add_argument("--once", action="store_true", help="poll once and exit")
     parser.add_argument("--watch", action="store_true", help="poll forever")
     parser.add_argument("--interval", type=float, default=60.0, help="seconds between polls")
@@ -197,14 +216,20 @@ def main(argv: list[str] | None = None) -> int:
         consecutive=args.consecutive,
     )
 
+    operator_token = (
+        args.operator_token
+        if args.operator_token is not None
+        else os.environ.get("SCHEDULER_OPERATOR_TOKEN", "")
+    )
+
     if not args.watch:
-        result = poll(args.url, args.token, args.timeout, thresholds, {})
+        result = poll(args.url, args.token, args.timeout, thresholds, {}, operator_token)
         _emit(result, once=True)
         return _exit_code(result)
 
     breaches: dict[str, int] = {}
     while True:
-        result = poll(args.url, args.token, args.timeout, thresholds, breaches)
+        result = poll(args.url, args.token, args.timeout, thresholds, breaches, operator_token)
         breaches = result.breaches
         _emit(result, once=False)
         time.sleep(args.interval)

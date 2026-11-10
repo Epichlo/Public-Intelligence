@@ -43,3 +43,16 @@ def test_the_node_demo_authenticates_and_observes_a_heartbeat() -> None:
     assert '"X-Network-Auth-Token": settings.network_auth_token' in demo
     assert "last_heartbeat_at" in demo
     assert "Heartbeat loop verified" not in demo
+
+
+def test_the_node_demo_reads_the_inventory_as_the_operator() -> None:
+    """`GET /nodes` is an operator read (decision D11), so the fleet token alone is 403.
+
+    The demo reads the operator's token from the environment -- the node's own
+    settings must never hold it -- and says so on a 403 instead of reporting that
+    registration failed.
+    """
+    demo = (REPO / "packages" / "node" / "examples" / "demo.py").read_text(encoding="utf-8")
+    assert 'os.environ.get("SCHEDULER_OPERATOR_TOKEN"' in demo
+    assert 'scheduler_headers["X-Operator-Token"]' in demo
+    assert "resp.status_code == 403" in demo

@@ -19,10 +19,16 @@ website's server-side proxy sends it from a server-only env var.
 - [ ] `docs/OPERATING.md` names the variable and warns against `NEXT_PUBLIC_*`.
 - [ ] Decision record `docs/decisions/D11-dashboard-reads-need-the-operator.md`.
 
+- [ ] Extension (verifier FAIL, 2026-11-10): `GET /nodes`, `GET /nodes/{id}` and
+      `/metrics` need the operator token too — same test file, red before; every
+      caller sends it (`scripts/watch_scheduler.py` from `SCHEDULER_OPERATOR_TOKEN`
+      or `--operator-token`, `packages/node/examples/demo.py`, the CI compose job);
+      the operator-guarded route set is pinned by
+      `test_read_surface_auth.py::test_operator_routes_keep_the_operator_guard`.
+
 ## Out of scope
 
-- `/metrics` (aggregate, used by `scripts/watch_scheduler.py`) stays on the fleet token.
-- `GET /nodes`, `GET /nodes/{id}` are unchanged.
+- A node-scoped peer listing: no node reads `GET /nodes` (D11, "Extension").
 - Per-host self-service reads with `X-Node-Credential` (no caller exists).
 
 ## Verification

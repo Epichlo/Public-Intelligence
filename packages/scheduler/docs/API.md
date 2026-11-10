@@ -53,13 +53,16 @@ GET /nodes
 
 List all registered nodes.
 
+Requires `X-Network-Auth-Token` and the operator's `X-Operator-Token` (decision D11);
+403 without the operator token.
+
 Returns: list[Node] (HTTP 200)
 
 ---
 
 GET /nodes/{node_id}
 
-Get a specific node by ID.
+Get a specific node by ID. Same credentials as `GET /nodes`.
 
 Returns: Node (HTTP 200)
 

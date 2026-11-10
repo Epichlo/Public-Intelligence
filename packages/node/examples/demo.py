@@ -40,6 +40,12 @@ async def run_demo() -> None:
     # checks below were always 401, so registration could never be confirmed.
     admission = settings.fleet_token or settings.network_auth_token or ""
     scheduler_headers = {"X-Network-Auth-Token": admission}
+    # `GET /nodes` is an operator read (decision D11): every node holds the fleet
+    # token, so the inventory also needs the operator's. It comes from the
+    # environment, never from the node's settings -- a node must not hold it.
+    operator_token = os.environ.get("SCHEDULER_OPERATOR_TOKEN", "")
+    if operator_token:
+        scheduler_headers["X-Operator-Token"] = operator_token
 
     # STEP 1: Verify Ollama is available
     print("\n[STEP 1] Verifying Ollama daemon is running...")
@@ -164,6 +170,12 @@ async def run_demo() -> None:
             try:
                 async with httpx.AsyncClient() as client:
                     resp = await client.get(f"{scheduler_url}/nodes", headers=scheduler_headers)
+                    if resp.status_code == 403:
+                        print(
+                            "\033[91m✗ GET /nodes needs the operator's token: set "
+                            "SCHEDULER_OPERATOR_TOKEN to the Scheduler's value.\033[0m"
+                        )
+                        return
                     if resp.status_code == 200:
                         nodes = resp.json()
                         for node in nodes:

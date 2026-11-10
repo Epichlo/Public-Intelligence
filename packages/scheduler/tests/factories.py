@@ -95,3 +95,12 @@ def make_heartbeat(
         vram_available_gb=vram,
         status=status,
     )
+
+
+# `GET /nodes`, `GET /nodes/{id}` and `/metrics` are operator reads (decision D11).
+# The shared `client` fixture's Settings carry this token, but the client does not
+# send it by default: tests that read the inventory to check state pass
+# `headers=OPERATOR` on those calls only, so every other call still proves only what
+# a fleet-token holder -- any node -- could do.
+OPERATOR_TOKEN = "test-operator-token"
+OPERATOR = {"X-Operator-Token": OPERATOR_TOKEN}

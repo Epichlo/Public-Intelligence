@@ -106,15 +106,18 @@ the fleet token: every admitted node holds the fleet token, so on its own it wou
 any node mint credentials for any tenant ([D10](decisions/D10-eviction-needs-identity.md)).
 Unset, issuance is off.
 
-**You decide who reads the dashboard.** `/status`, `/nodes/telemetry`,
-`/nodes/{id}/telemetry`, `/usage`, `/nodes/{id}/usage` and `/nodes/canary` need
+**You decide who reads the dashboard.** `/status`, `GET /nodes`, `GET /nodes/{id}`,
+`/nodes/telemetry`, `/nodes/{id}/telemetry`, `/usage`, `/nodes/{id}/usage`,
+`/nodes/canary` and `/metrics` need
 `X-Operator-Token` on top of the fleet token, for the same reason
 ([D11](decisions/D11-dashboard-reads-need-the-operator.md)). Unset, nobody reads them.
 The website's server-side proxy sends it from **`SCHEDULER_OPERATOR_TOKEN`** in the
 website's own environment, next to `SCHEDULER_URL` and `SCHEDULER_NETWORK_AUTH_TOKEN`.
 Set it there as a plain server env var — never as `NEXT_PUBLIC_*`, which Next.js inlines
-into the browser bundle. `/metrics` stays on the fleet token for
-`scripts/watch_scheduler.py`.
+into the browser bundle. `scripts/watch_scheduler.py` polls `/metrics` and reads the
+operator token from `SCHEDULER_OPERATOR_TOKEN` in its environment (`--operator-token`
+overrides it, but a flag's value shows in a process listing); without it every poll
+reports `unauthorised`.
 
 **A remote Scheduler needs HTTPS.** A node refuses to start with a plain `http://`
 `NODE_SCHEDULER_URL` (`--scheduler-url`) unless the host is `localhost`, a loopback,

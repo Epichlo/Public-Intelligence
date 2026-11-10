@@ -2,10 +2,16 @@
 #
 #   .venv/bin/python scripts/mint_token.py --generate-keypair
 #   export SCHEDULER_JWT_PUBLIC_KEY="$(cat .secrets/jwt_public_key.pem)"
+#   export SCHEDULER_OPERATOR_TOKEN="$(openssl rand -hex 16)"
 #   docker compose -f docker-compose.test.yml up --build
-#   curl -H "X-Network-Auth-Token: local-dev-token" http://localhost:8000/nodes
+#   curl -H "X-Network-Auth-Token: local-dev-token" \
+#        -H "X-Operator-Token: $SCHEDULER_OPERATOR_TOKEN" http://localhost:8000/nodes
 #
-# The control-plane path above works with no further setup. The GATEWAY path needs a
+# `GET /nodes` is an operator read (decision D11), so listing the fleet needs the
+# operator token as well; unset, the Scheduler refuses the listing (403) and
+# registration itself still works.
+#
+# Registration works with no further setup. The GATEWAY path needs a
 # real credential by design (ROADMAP C4): an unconfigured Scheduler refuses every
 # request rather than fall back to a key of unknown provenance, so the exported
 # SCHEDULER_JWT_PUBLIC_KEY is not optional decoration -- without it,
@@ -109,6 +115,9 @@ services:
       # minted keypair before `up` (see header), or the gateway refuses every
       # request -- deliberately, since ROADMAP C4.
       - SCHEDULER_JWT_PUBLIC_KEY=${SCHEDULER_JWT_PUBLIC_KEY:-}
+      # The operator's token, for `GET /nodes` and the other operator reads (D11).
+      # Exported, never written here; blank means unset, and those reads refuse.
+      - SCHEDULER_OPERATOR_TOKEN=${SCHEDULER_OPERATOR_TOKEN:-}
     networks:
       - pi-test-net
     healthcheck:

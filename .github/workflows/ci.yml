@@ -292,6 +292,10 @@ jobs:
           TOKEN="$(python scripts/mint_token.py --tenant ci-compose-e2e --hours 1 | head -n1)"
           test -n "$TOKEN" || { echo "::error::minted no caller token"; exit 1; }
           echo "CALLER_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          # `GET /nodes` is an operator read (decision D11); a fresh one per run.
+          OPERATOR="$(openssl rand -hex 16)"
+          echo "::add-mask::$OPERATOR"
+          echo "SCHEDULER_OPERATOR_TOKEN=$OPERATOR" >> "$GITHUB_ENV"
 
       - name: Bring the stack up
         run: |
@@ -302,7 +306,8 @@ jobs:
       - name: Both nodes register through the fleet credential
         run: |
           deadline=$((SECONDS + 180))
-          until curl -fsS -H "X-Network-Auth-Token: local-dev-token" http://localhost:8000/nodes \
+          until curl -fsS -H "X-Network-Auth-Token: local-dev-token" \
+              -H "X-Operator-Token: $SCHEDULER_OPERATOR_TOKEN" http://localhost:8000/nodes \
               | tee /tmp/nodes.json | jq -e '
                 ([.[].node_id] | sort) == ["node-worker-1", "node-worker-2"]' >/dev/null 2>&1; do
             if [ $SECONDS -ge $deadline ]; then

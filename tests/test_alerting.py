@@ -227,3 +227,62 @@ def test_a_truncated_body_is_unreachable_not_a_crash(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(watch_scheduler.urllib.request, "urlopen", lambda *_a, **_k: truncated)
     metrics, error = watch_scheduler.fetch("http://s", "t", 1.0)
     assert (metrics, error) == (None, "unreachable")
+
+
+# ---------------------------------------------------------------------------
+# /metrics is an operator read (decision D11)
+# ---------------------------------------------------------------------------
+
+
+def _capture_requests(monkeypatch: pytest.MonkeyPatch) -> list[object]:
+    import watch_scheduler  # type: ignore[import-not-found]
+
+    sent: list[object] = []
+
+    def fake_urlopen(request: object, *_a: object, **_k: object) -> _Response:
+        sent.append(request)
+        return _Response(json.dumps(_metrics()).encode())
+
+    monkeypatch.setattr(watch_scheduler.urllib.request, "urlopen", fake_urlopen)
+    return sent
+
+
+def test_the_watcher_sends_the_operator_token_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`/metrics` counts requests per node, so it needs X-Operator-Token (D11).
+
+    The environment is the primary source: a flag's value shows in a process listing.
+    """
+    import watch_scheduler  # type: ignore[import-not-found]
+
+    sent = _capture_requests(monkeypatch)
+    monkeypatch.setenv("SCHEDULER_OPERATOR_TOKEN", "op-from-env")
+
+    assert watch_scheduler.main(["--once", "--url", "http://s", "--token", "t"]) == 0
+    assert sent[0].get_header("X-operator-token") == "op-from-env"  # type: ignore[attr-defined]
+    assert sent[0].get_header("X-network-auth-token") == "t"  # type: ignore[attr-defined]
+
+
+def test_the_operator_token_flag_overrides_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import watch_scheduler  # type: ignore[import-not-found]
+
+    sent = _capture_requests(monkeypatch)
+    monkeypatch.setenv("SCHEDULER_OPERATOR_TOKEN", "op-from-env")
+
+    argv = ["--once", "--url", "http://s", "--token", "t", "--operator-token", "op-flag"]
+    assert watch_scheduler.main(argv) == 0
+    assert sent[0].get_header("X-operator-token") == "op-flag"  # type: ignore[attr-defined]
+
+
+def test_no_operator_token_is_invented(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unset means no header -- the Scheduler then refuses, and that is `unauthorised`."""
+    import watch_scheduler  # type: ignore[import-not-found]
+
+    sent = _capture_requests(monkeypatch)
+    monkeypatch.delenv("SCHEDULER_OPERATOR_TOKEN", raising=False)
+
+    watch_scheduler.main(["--once", "--url", "http://s", "--token", "t"])
+    assert sent[0].get_header("X-operator-token") is None  # type: ignore[attr-defined]
