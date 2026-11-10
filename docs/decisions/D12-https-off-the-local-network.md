@@ -34,6 +34,12 @@ flag, because a flag that turns the check off is the default someone copies.
   spellings are refused. A numeric-looking host `inet_aton` rejects (`4294967296`,
   `0x`) is refused outright rather than handed to the single-label rule. This is the
   only copy of the check; the Scheduler has none.
+- **A non-ASCII host is refused for plain http://.** getaddrinfo IDNA-encodes a
+  host before resolving it, which folds fullwidth digits to ASCII and reads U+3002 as
+  a dot, so a dot-less run of fullwidth digits spelling `134744072` is 8.8.8.8 while
+  looking like a single label (independent verifier, third pass, 2026-11-10).
+  Refusing every non-ASCII host is narrower to reason about than re-implementing
+  IDNA here; an IDN LAN name can be written in its punycode form.
 - **CGNAT / Tailscale (`100.64.0.0/10`) is not local.** Those links usually encrypt
   already, but this check cannot know that; such deployments use a MagicDNS
   single-label name or HTTPS.

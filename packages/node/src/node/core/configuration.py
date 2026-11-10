@@ -50,9 +50,14 @@ def _host_is_local(host: str) -> bool:
     `http://134744072` and `http://0x08080808` are single labels, and getaddrinfo
     resolves both to 8.8.8.8. Anything `inet_aton` parses is the address it parses
     to (so `0x7f000001` is loopback); anything else numeric-looking is refused.
+
+    A non-ASCII host is refused outright. getaddrinfo IDNA-encodes it first, which
+    folds fullwidth digits to ASCII and reads U+3002 as a dot: a dot-less host of
+    fullwidth digits (U+FF10..U+FF19) is 8.8.8.8 while looking like a single label
+    here. Use the punycode form.
     """
     host = host.lower().rstrip(".")
-    if not host:
+    if not host or not host.isascii():
         return False
     try:
         address = ipaddress.ip_address(host)

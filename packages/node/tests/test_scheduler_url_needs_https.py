@@ -61,6 +61,13 @@ REFUSED = [
     # Numeric-looking but outside what inet_aton accepts: never a hostname either.
     "http://4294967296",
     "http://0x",
+    # Non-ASCII hosts. getaddrinfo IDNA-encodes them first, which NFKC-folds fullwidth
+    # digits (U+FF10..) to ASCII and reads U+3002 as a dot: the first two are 8.8.8.8,
+    # yet a dot-less non-ASCII host looked like a single-label LAN name.
+    "http://\uff11\uff13\uff14\uff17\uff14\uff14\uff10\uff17\uff12",
+    "http://8\u30028\u30028\u30028",
+    "http://\u0661\u0663\u0664",
+    "http://b\u00fccher:8000",
 ]
 
 
