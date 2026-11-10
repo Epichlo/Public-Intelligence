@@ -153,6 +153,38 @@ shipped non-document files 596 (was 646 at 13ed62a). Open medium of any source i
 `packages/*/src`, `scripts/` and the two installers: 314, of which 284 non-security
 (same filter gave 364 / 334 at 13ed62a; the "367" above used a different filter).
 
+2026-11-10 session (verifier FAIL closure + decisions D11-D13): commits a1da847,
+ba4898f, 192208e, e0984ba, f37d2c0, plus this docs commit. 18 fixes.jsonl rows
+touched, counted with `git diff c4e01e5..HEAD -- .remediation/fixes.jsonl`: 8 revised
+and 10 new; across the 18, 13 fixed, 4 not_reproduced, 1 wont_fix. Gates:
+a1da847 PASS 31 but stamped "dirty tree" (edits made during the run, M-7e00c6d3c0);
+ba4898f PASS 31; 192208e PASS 31; e0984ba FAIL (mypy tests), fixed in f37d2c0.
+- Verifier FAIL closed: M-3a06c4c911 is a behaviour fix now (no publish age before
+  the first put). M-5aa91ea4da's origin half is enforced in bootstrap.sh, with
+  https/SSH/ssh:// normalisation. Registry deletes write the store first; a failed
+  delete keeps the node in memory (M-20baab6605, M-11f82f250a, M-9de377655d
+  evidence rewritten). M-abfa5dcbd4 and M-033545816d cite tests run this session.
+  M-d228a4327c line numbers corrected.
+- D11 (docs/decisions/D11-...): dashboard reads need X-Operator-Token. Fixed
+  M-642ca0b9d6, M-e46b9782dd, M-b410ca7d39, M-9522e4072b, M-414fefde62. The in-repo
+  website proxy sends SCHEDULER_OPERATOR_TOKEN. **The live deploy repo
+  (website-PublicIntelligence, outside this repo) was NOT changed**: until it sends
+  the header and has the env var, its status, telemetry and usage pages get 403.
+- D12: a non-local NODE_SCHEDULER_URL must be https. Fixed M-70bfa11d56.
+- D13: nodes sign every mesh reply over the request nonce; the Scheduler rejects
+  unsigned or invalid replies with 502. Fixed M-3afdc606b9, M-365255e071;
+  M-8e03a8befd not_reproduced (token never on the wire, tested); M-4d69734489
+  wont_fix for its unfixed half (a rogue queryable still reads prompts; needs Zenoh
+  TLS/ACL).
+
+Not done, found on the way:
+- The live deploy website repo needs the D11 header (see above).
+- No website env-docs file exists; the variable is documented in docs/OPERATING.md
+  only. `.env.example` files were not read or edited.
+- M-80a1919154 / M-a04d0990d9 (set_node_token unlocked vs unregister) are still open.
+  The store-first delete changes the interleaving but does not close them.
+- Mesh prompt confidentiality (Zenoh TLS) is still not done; see D13.
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.
