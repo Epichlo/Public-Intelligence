@@ -1,10 +1,12 @@
 """Configuration management for the Public Intelligence Node."""
 
+import ipaddress
 import json
 import os
 import sys
 from functools import lru_cache
 from typing import Any
+from urllib.parse import urlsplit
 
 from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import (
@@ -12,6 +14,61 @@ from pydantic_settings import (
     PydanticBaseSettingsSource,
     SettingsConfigDict,
 )
+
+# Where plain http:// may carry this node's credential (decision D12): addresses that
+# cannot leave the machine or the local network. 100.64.0.0/10 (CGNAT, Tailscale) is
+# deliberately absent -- it routes across networks the operator does not own.
+_LOCAL_NETWORKS = tuple(
+    ipaddress.ip_network(n)
+    for n in (
+        "127.0.0.0/8",
+        "10.0.0.0/8",
+        "172.16.0.0/12",
+        "192.168.0.0/16",
+        "169.254.0.0/16",
+        "::1/128",
+        "fc00::/7",
+        "fe80::/10",
+    )
+)
+
+
+def _host_is_local(host: str) -> bool:
+    """Whether `host` names something on this machine or the local network.
+
+    Loopback, RFC1918, ULA and link-local addresses; `localhost`; single-label names
+    (docker-compose service names, LAN hostnames); and `.local` (mDNS) names.
+    """
+    host = host.lower().rstrip(".")
+    if not host:
+        return False
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return host == "localhost" or "." not in host or host.endswith(".local")
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
+        address = address.ipv4_mapped
+    return any(address in network for network in _LOCAL_NETWORKS)
+
+
+def require_https_unless_local(url: str) -> str:
+    """Refuse plain http:// to a host off the local network (decision D12).
+
+    The node sends X-Node-Credential and the fleet token to the Scheduler on every
+    request; over http:// to a public host a passive observer reads both
+    (M-70bfa11d56). There is no opt-out flag.
+    """
+    parts = urlsplit(url)
+    if parts.scheme == "https":
+        return url
+    if parts.scheme == "http" and _host_is_local(parts.hostname or ""):
+        return url
+    raise ValueError(
+        f"NODE_SCHEDULER_URL {url!r} must use https://: plain http:// is allowed only "
+        "for localhost, loopback, private (RFC1918/ULA), link-local, single-label or "
+        ".local hosts, because the node sends its credential to this URL "
+        "(docs/decisions/D12-https-off-the-local-network.md)."
+    )
 
 
 class Settings(BaseSettings):
@@ -291,6 +348,12 @@ class Settings(BaseSettings):
         if not stripped.startswith(("http://", "https://")):
             raise ValueError("URL must start with http:// or https://")
         return stripped
+
+    @field_validator("scheduler_url")
+    @classmethod
+    def scheduler_url_needs_https_off_the_local_network(cls, v: str) -> str:
+        """The node's credential goes to this URL; see `require_https_unless_local`."""
+        return require_https_unless_local(v)
 
     @field_validator("port")
     @classmethod

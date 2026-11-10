@@ -21,6 +21,7 @@ decision with no consequence in the tree is a decision that was not really made.
 | D8 | The wedge | Self-hosted OpenAI-compatible control plane for hardware you already own | [D8](D8-the-wedge.md) |
 | D10 | Who may remove a node? | The node itself, or the operator with a separate operator token | [D10](D10-eviction-needs-identity.md) |
 | D11 | Who may read the dashboard? | The operator: dashboard reads need `X-Operator-Token`; unset refuses | [D11](D11-dashboard-reads-need-the-operator.md) |
+| D12 | May a node reach its Scheduler over plain HTTP? | Only on the local network; otherwise HTTPS, refused at config validation | [D12](D12-https-off-the-local-network.md) |
 
 ## How to read these
 

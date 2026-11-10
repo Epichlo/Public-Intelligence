@@ -116,6 +116,13 @@ Set it there as a plain server env var — never as `NEXT_PUBLIC_*`, which Next.
 into the browser bundle. `/metrics` stays on the fleet token for
 `scripts/watch_scheduler.py`.
 
+**A remote Scheduler needs HTTPS.** A node refuses to start with a plain `http://`
+`NODE_SCHEDULER_URL` (`--scheduler-url`) unless the host is `localhost`, a loopback,
+RFC1918, ULA or link-local address, a single-label name such as a compose service, or
+a `.local` name: the node sends its credential and the fleet token on every request
+([D12](decisions/D12-https-off-the-local-network.md)). There is no opt-out flag; put
+TLS in front of the Scheduler (a reverse proxy is enough).
+
 A gateway token must carry `iss: public-intelligence-scheduler` and
 `aud: public-intelligence-gateway`, which `/v1/credentials` and `scripts/mint_token.py`
 set; a token signed with the same key for anything else is refused. Tokens minted
