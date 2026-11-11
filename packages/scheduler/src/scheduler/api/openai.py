@@ -180,11 +180,11 @@ async def create_chat_completion(
         nonlocal released
         if engine_assigned and not released and scheduling_engine is not None:
             released = True
-            scheduling_engine.release_assignment(str(target_node_id))
+            scheduling_engine.release_assignment(str(target_node_id), tx_hash)
 
     if scheduling_engine is not None:
         try:
-            _tx_hash, target_node_id = await scheduling_engine.schedule_task(task_data)
+            tx_hash, target_node_id = await scheduling_engine.schedule_task(task_data)
             engine_assigned = True
         except ValueError as e:
             logger.warning("openai_scheduling_failed", error=str(e))

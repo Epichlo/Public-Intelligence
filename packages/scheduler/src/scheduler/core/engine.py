@@ -58,7 +58,10 @@ class SchedulingEngine:
         # dragging un-telemetered nodes down by ~15 score points per assignment,
         # forever. Assignments are this engine's own ephemeral state; scoring
         # combines them with verified telemetry at read time (see matchmaker).
-        self._in_flight: dict[str, deque[float]] = {}
+        # (assigned_at, tx_hash): the hash is what lets a release remove its OWN
+        # entry; popping the oldest removed a live request's once the finished
+        # one had expired (M-a2a235dc6e).
+        self._in_flight: dict[str, deque[tuple[float, str]]] = {}
         # If the strategy can consume live pressure, hand it ours. Looked up by
         # name rather than required on the ABC so other strategies stay legal.
         set_in_flight_source = getattr(self.strategy, "set_in_flight_source", None)
@@ -76,30 +79,34 @@ class SchedulingEngine:
         timestamps = self._in_flight.get(node_id)
         if not timestamps:
             return 0
-        while timestamps and now - timestamps[0] > self._in_flight_ttl:
+        while timestamps and now - timestamps[0][0] > self._in_flight_ttl:
             timestamps.popleft()
         if not timestamps:
             del self._in_flight[node_id]
             return 0
         return len(timestamps)
 
-    def mark_assigned(self, node_id: str) -> None:
-        """Record one assignment against a node's in-flight pressure."""
+    def mark_assigned(self, node_id: str, tx_hash: str) -> None:
+        """Record one assignment, keyed by its tx hash, against a node's pressure."""
         self.in_flight_pressure(node_id)
-        self._in_flight.setdefault(node_id, deque()).append(self._clock())
+        self._in_flight.setdefault(node_id, deque()).append((self._clock(), tx_hash))
 
-    def release_assignment(self, node_id: str) -> None:
-        """Drop one assignment on completion or failure.
+    def release_assignment(self, node_id: str, tx_hash: str) -> None:
+        """Drop the assignment `tx_hash` on completion or failure.
 
         Callers that know a request finished (the gateways, after dispatch
         returns either way) call this so pressure tracks reality rather than
-        the TTL's worst case.
+        the TTL's worst case. An assignment that already expired is gone, and
+        releasing it removes nothing else.
         """
-        timestamps = self._in_flight.get(node_id)
-        if not timestamps:
+        entries = self._in_flight.get(node_id)
+        if not entries:
             return
-        timestamps.popleft()
-        if not timestamps:
+        for entry in entries:
+            if entry[1] == tx_hash:
+                entries.remove(entry)
+                break
+        if not entries:
             del self._in_flight[node_id]
 
     async def schedule_task(self, task: dict[str, Any]) -> tuple[str, str]:
@@ -134,13 +141,13 @@ class SchedulingEngine:
 
         # 4. Record the assignment. Ephemeral pressure on OUR structure, never a
         # synthetic counter in the registry's verified-telemetry dict.
+        # 5. Route the transaction hash out (SHA-256 of node_id + task_id + score).
+        # Computed first: it is the key the assignment is released by.
         node_id = selected_node.node_id
-        self.mark_assigned(node_id)
-
-        # 5. Route the transaction hash out (SHA-256 of node_id + task_id + score)
         task_id = task.get("task_id", str(uuid.uuid4()))
         tx_raw = f"{node_id}:{task_id}:{score}"
         tx_hash = hashlib.sha256(tx_raw.encode("utf-8")).hexdigest()
+        self.mark_assigned(node_id, tx_hash)
 
         return tx_hash, node_id
 
@@ -276,7 +283,7 @@ class SchedulingEngine:
 
             # Record the stage assignment as ephemeral pressure; dampeners stay
             # registry-owned (they decay on heartbeats by design).
-            self.mark_assigned(node.node_id)
+            self.mark_assigned(node.node_id, f"{task_id}:{node.node_id}")
             await self.registry.increment_dampener(node.node_id)
 
         # 6. Generate transaction hash
@@ -426,7 +433,7 @@ class SchedulingEngine:
             )
             stages.append(r_stage)
 
-            self.mark_assigned(node.node_id)
+            self.mark_assigned(node.node_id, f"split:{model_id}:{node.node_id}")
             await self.registry.increment_dampener(node.node_id)
 
         # 3. Stage K: Client Local LM Head

@@ -10,6 +10,18 @@ from scheduler.models.node import Node
 from scheduler.registry.node_registry import NodeRegistry
 
 
+def _as_float(value: object) -> float:
+    """A node-reported figure as a float, or NaN (which _bounded scores worst).
+
+    float() raised out of score_nodes on None or a string, failing every match
+    for the whole fleet over one node's report (M-0d326ea16f).
+    """
+    try:
+        return float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError, OverflowError):
+        return math.nan
+
+
 def _bounded(value: float, lo: float, hi: float, *, worst: float) -> float:
     """`value` clamped to [lo, hi]; NaN and infinities become `worst`."""
     if not math.isfinite(value):
@@ -135,7 +147,7 @@ class CapabilityMatchmaker(SchedulingStrategy):
 
             # Get queue depth from VERIFIED telemetry (lower queue depth
             # increases score)
-            current_queue_depth = float(
+            current_queue_depth = _as_float(
                 telemetry.get(
                     "current_queue_depth",
                     telemetry.get("queue_depth", getattr(heartbeat, "queue_length", 0)),
@@ -143,7 +155,7 @@ class CapabilityMatchmaker(SchedulingStrategy):
             )
 
             # Get CPU utilization (minimal CPU utilization increases score)
-            current_cpu_utilization_pct = float(
+            current_cpu_utilization_pct = _as_float(
                 telemetry.get(
                     "current_cpu_utilization_pct",
                     telemetry.get(
@@ -154,7 +166,7 @@ class CapabilityMatchmaker(SchedulingStrategy):
             )
 
             # Get historical reliability score (maximum reliability increases score)
-            reliability_score = float(
+            reliability_score = _as_float(
                 telemetry.get(
                     "reliability_score",
                     telemetry.get("reliability", 1.0),

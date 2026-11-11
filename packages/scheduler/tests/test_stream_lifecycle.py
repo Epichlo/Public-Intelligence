@@ -59,8 +59,9 @@ class _Engine:
     async def schedule_task(self, _task: dict[str, Any]) -> tuple[str, str]:
         return "tx", self.node_id
 
-    def release_assignment(self, node_id: str) -> None:
+    def release_assignment(self, node_id: str, tx_hash: str) -> None:
         assert node_id == self.node_id
+        assert tx_hash == "tx"
         self.released += 1
 
 
@@ -399,7 +400,7 @@ def test_a_failed_dispatch_releases_only_its_own_assignment(
     """A NodeDispatchError path reaches `_release()` twice; the second must be a no-op.
 
     The handler releases before metering the failure, then the outer
-    `except BaseException` releases again. `release_assignment` pops one timestamp
+    `except BaseException` releases again. `release_assignment` used to pop one timestamp
     per call, so without the once-only guard the second call drops ANOTHER request's
     in-flight count, and the matchmaker ranks a busy node as idle.
     """
@@ -409,7 +410,7 @@ def test_a_failed_dispatch_releases_only_its_own_assignment(
     registry = app.state.registry
     engine = SchedulingEngine(registry, CapabilityMatchmaker(registry, canary=app.state.canary))
     app.state.scheduling_engine = engine
-    engine.mark_assigned(NODE_ID)  # another request, still in flight on this node
+    engine.mark_assigned(NODE_ID, "another-request")  # still in flight on this node
 
     failing = AsyncMock(side_effect=NodeDispatchError("node failed", status=502))
     target = "open_inference_stream" if stream else "infer_once"

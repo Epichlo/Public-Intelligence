@@ -274,7 +274,13 @@ class InviteRegistry:
                 return False
             invite.revoked = True
             if self._store is not None:
-                await self._store.save_invite(invite)
+                try:
+                    await self._store.save_invite(invite)
+                except BaseException:
+                    # The store still honours the code, so memory must say so too
+                    # (M-f9af7abd5d), as reserve() does for a use.
+                    invite.revoked = False
+                    raise
         logger.info("invite_revoked: label=%s", invite.label or "(none)")
         return True
 

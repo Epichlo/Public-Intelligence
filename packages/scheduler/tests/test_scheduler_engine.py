@@ -170,12 +170,12 @@ async def test_assignment_pressure_accumulates_releases_and_decays(
     )
 
     task = {"task_id": "t", "requirements": {"model_name": "llama3"}}
-    await engine.schedule_task(task)
+    first, _ = await engine.schedule_task(task)
     await engine.schedule_task(task)
     assert engine.in_flight_pressure("node-1") == 2
 
-    # Explicit decrement on completion/failure.
-    engine.release_assignment("node-1")
+    # Explicit decrement on completion/failure, by the assignment's tx hash.
+    engine.release_assignment("node-1", first)
     assert engine.in_flight_pressure("node-1") == 1
 
     # TTL decay for assignments no one released.
@@ -205,13 +205,13 @@ async def test_scoring_combines_verified_telemetry_with_pressure(
     # The wiring happened at construction: the strategy reads the engine's
     # pressure, not synthetic counters in the telemetry dict. Bound methods
     # compare by behaviour, not identity.
-    engine.mark_assigned("node-1")
+    engine.mark_assigned("node-1", "a")
     assert strategy.in_flight is not None and strategy.in_flight("node-1") == 1
 
-    engine.release_assignment("node-1")
+    engine.release_assignment("node-1", "a")
     assert strategy.in_flight("node-1") == 0
 
-    engine.mark_assigned("node-1")
+    engine.mark_assigned("node-1", "b")
 
     ranked = strategy.score_nodes({}, [test_nodes[0], test_nodes[1]])
     assert ranked[0][0].node_id == "node-2"

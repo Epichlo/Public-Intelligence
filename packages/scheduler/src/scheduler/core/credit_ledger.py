@@ -173,7 +173,14 @@ class CreditLedger:
         account.earned_credits += earned
         account.updated_at = time.time()
         if self._store is not None:
-            await self._store.save_account(account)
+            try:
+                await self._store.save_account(account)
+            except BaseException:
+                # Unsaved, so unearned: memory must not hold a credit the store never
+                # took (M-8205501e01). Subtracted, not restored, so a concurrent
+                # accrual to the same account is kept.
+                account.earned_credits -= earned
+                raise
         logger.info(
             "credit_accrued: node_id=%s earned=%.2f new_balance=%.2f",
             node_id,
@@ -194,8 +201,13 @@ class CreditLedger:
             Updated CreditAccount.
         """
         account = self.get_or_create_account(account_id)
-        account.consumed_credits += max(0.0, amount)
+        spent = max(0.0, amount)
+        account.consumed_credits += spent
         account.updated_at = time.time()
         if self._store is not None:
-            await self._store.save_account(account)
+            try:
+                await self._store.save_account(account)
+            except BaseException:
+                account.consumed_credits -= spent  # as above (M-e58ba557da)
+                raise
         return account

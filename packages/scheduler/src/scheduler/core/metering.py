@@ -131,6 +131,10 @@ class UsageMeter:
 
     def recent(self, node_id: str | None = None, limit: int = 50) -> list[UsageRecord]:
         """Most recent records, newest first, optionally for one node."""
+        # `records[-0:]` is the whole buffer and a negative limit slices from the
+        # front (M-cf310fde91).
+        if limit <= 0:
+            return []
         records: Sequence[UsageRecord] = self._recent
         if node_id is not None:
             records = [r for r in records if r.node_id == node_id]
