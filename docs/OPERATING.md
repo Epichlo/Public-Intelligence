@@ -172,6 +172,35 @@ cannot serve each other over the mesh. What you see when versions are mixed:
 The same unsigned-reply message also appears when the node's token is not the one
 the Scheduler holds for it; the node's own log line says which.
 
+**There is no default bootstrap router any more** (2026-11-11, M-938792fed4). The
+Scheduler used to dial `tcp/bootstrap.public-intelligence.net:7447` whenever
+`SCHEDULER_BOOTSTRAP_ROUTERS` was unset. Nobody registers or operates that domain
+([D6](decisions/D6-is-there-a-network.md)), so whoever registered it would have received
+a connection from every Scheduler. The default is now empty, like the node's. A
+Scheduler with neither `SCHEDULER_BOOTSTRAP_ROUTERS` nor `SCHEDULER_ZENOH_PEER_ENDPOINTS`
+set dials nothing. It still listens on `SCHEDULER_ZENOH_LISTEN_ENDPOINTS` (default
+`tcp/0.0.0.0:7447`), and nodes dial in to it, so a single Scheduler loses nothing. If
+you peer Schedulers over WAN and relied on the old default, list your own router in
+`SCHEDULER_BOOTSTRAP_ROUTERS` (a JSON list, e.g. `["tcp/router.example.org:7447"]`).
+
+**An unloadable signing key is now a 503, not a 500** (2026-11-11, M-e178e1afbd).
+Some keys could not be loaded by `POST /v1/credentials`: an encrypted
+(passphrase-protected) PEM at `SCHEDULER_JWT_PRIVATE_KEY_PATH`, a key type the
+cryptography backend does not support, a malformed file or an unreadable path. Any of
+these used to escape as a bare 500 with a traceback. Now the request gets **503**
+`Signing key for kid '<kid>' could not be loaded.` The Scheduler logs
+`credential_signing_key_unreadable` with `kid`, `path` and the error. The key material
+is never logged. To fix it, look at the file that log line names:
+- if it is encrypted, write an unencrypted copy readable only by the Scheduler's user
+  (`openssl pkey -in key.pem -out key-plain.pem`, then `chmod 600`), and point the
+  variable at it. The Scheduler loads keys with no passphrase, and none can be
+  configured;
+- if it is not an RSA key, generate one with `scripts/mint_token.py --generate-keypair`;
+- if the path is wrong or unreadable, fix the path or its permissions.
+
+Issuance only reads the key when a request arrives, so the first sign of a bad key
+is that 503, not a startup error.
+
 ## Things that are true about the network path
 
 **Zenoh links are plaintext by default.** Messages that change registry state —

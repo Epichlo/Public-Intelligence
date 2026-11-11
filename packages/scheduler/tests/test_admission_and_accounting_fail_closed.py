@@ -26,10 +26,12 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from structlog.testing import capture_logs
 
 from scheduler.api import credentials as credentials_module
 from scheduler.api import openai as openai_module
@@ -90,6 +92,25 @@ def test_a_failed_credential_save_undoes_the_registration() -> None:
     assert fresh.uses == 0, "the refund and the registry disagree"
 
 
+def test_a_failed_rollback_is_logged_and_the_save_error_still_surfaces() -> None:
+    # If undoing the registration also fails, the node is left registered with no
+    # credential. That must be visible in the log, and the original failure must
+    # still be what the caller sees.
+    client = _client()
+    code, _ = asyncio.run(client.app.state.invites.issue(label="t"))
+    registry = client.app.state.registry
+    registry.set_node_token = AsyncMock(side_effect=OSError("database is locked"))
+    registry.unregister = AsyncMock(side_effect=OSError("still locked"))
+
+    with capture_logs() as logs:
+        response = _register(client, code)
+
+    assert response.status_code == 500
+    rollback = [e for e in logs if e["event"] == "registration_rollback_failed"]
+    assert rollback, f"rollback failure not logged: {[e['event'] for e in logs]}"
+    assert rollback[0]["node_id"] == "node-1"
+
+
 def test_an_encrypted_signing_key_is_a_503_not_a_crash(tmp_path: Path) -> None:
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     pem = key.private_bytes(
@@ -103,6 +124,22 @@ def test_an_encrypted_signing_key_is_a_503_not_a_crash(tmp_path: Path) -> None:
     settings = Settings(jwt_private_key_path=str(path))
     with (
         patch.object(credentials_module, "get_settings", return_value=settings),
+        pytest.raises(HTTPException) as caught,
+    ):
+        credentials_module._signing_key(credentials_module.KID_PRIMARY)
+    assert caught.value.status_code == 503
+
+
+def test_a_key_type_the_backend_cannot_load_is_a_503_not_a_crash(tmp_path: Path) -> None:
+    # UnsupportedAlgorithm is not a ValueError/TypeError/OSError, so only its own
+    # entry in the except tuple keeps it from escaping as a bare 500.
+    path = tmp_path / "jwt_private_key.pem"
+    path.write_bytes(b"-----BEGIN PRIVATE KEY-----\n-----END PRIVATE KEY-----\n")
+    settings = Settings(jwt_private_key_path=str(path))
+    refused = UnsupportedAlgorithm("key type not supported by this backend")
+    with (
+        patch.object(credentials_module, "get_settings", return_value=settings),
+        patch.object(credentials_module.serialization, "load_pem_private_key", side_effect=refused),
         pytest.raises(HTTPException) as caught,
     ):
         credentials_module._signing_key(credentials_module.KID_PRIMARY)

@@ -279,9 +279,9 @@ class CanaryProber:
         self._mesh_client = mesh_client
         self.interval = interval
         self._node_cursor = 0
-        self._canary_turn: dict[str, int] = {}
         # Per node: one shared cursor advancing in step with the node cursor would
-        # ask each node about the same model every time.
+        # ask each node about the same model every time. The canary is derived from
+        # this same cursor (see check_one_node), so there is one counter, not two.
         self._model_cursor: dict[str, int] = {}
         self._task: asyncio.Task[None] | None = None
 
@@ -330,8 +330,6 @@ class CanaryProber:
         live = {n.node_id for n in nodes}
         for gone in self._model_cursor.keys() - live:
             del self._model_cursor[gone]
-        for gone in self._canary_turn.keys() - live:
-            del self._canary_turn[gone]
         if not nodes:
             return False
 
@@ -342,21 +340,22 @@ class CanaryProber:
             logger.debug("canary_probe_skipped_no_models: node_id=%s", node.node_id)
             return False
 
-        # Rotate through the shipped canaries so a host cannot tune itself to one
-        # prompt it has learned to answer.
-        # Per node, like the model cursor: one cursor advancing in step with the
-        # node cursor gave each node a fixed subset whenever the fleet size shared a
-        # factor with len(CANARIES) -- one prompt each at four nodes (M-6b469ad11d).
-        seen = self._canary_turn.get(node.node_id, 0)
-        canary = CANARIES[seen % len(CANARIES)]
-        self._canary_turn[node.node_id] = seen + 1
-
         # Every listed model is probed in turn, not just the first: a host could
         # serve a real model under the first name and fake the rest (audit
         # finding M-9523f404d9).
         turn = self._model_cursor.get(node.node_id, 0)
-        model = node.available_models[turn % len(node.available_models)]
+        models = node.available_models
+        model = models[turn % len(models)]
         self._model_cursor[node.node_id] = turn + 1
+
+        # Rotate through the shipped canaries so a host cannot tune itself to one
+        # prompt it has learned to answer. Per node (M-6b469ad11d: one fleet-wide
+        # cursor gave each node a fixed subset), and advanced once per full pass over
+        # the node's models: a canary cursor stepping with the model cursor paired
+        # model i with canary i forever whenever the model count shared a factor
+        # with len(CANARIES). This way model m on pass j is asked canary j, so every
+        # model meets every canary.
+        canary = CANARIES[(turn // len(models)) % len(CANARIES)]
 
         try:
             result = await infer_once(

@@ -20,6 +20,7 @@ This is still one process on loopback. Two machines behind two NATs is ROADMAP 1
 
 import asyncio
 import contextlib
+import socket
 from collections.abc import AsyncGenerator
 from typing import Any
 
@@ -36,7 +37,6 @@ from scheduler.core.mesh_inference_client import (
 
 NODE_ID = "node-e2e-mesh"
 TOKEN = "e2e-shared-node-token"
-ENDPOINT = "tcp/127.0.0.1:7453"
 
 
 class FakeOllama:
@@ -65,19 +65,31 @@ class FakeOllama:
             yield chunk
 
 
-def _scheduler_session() -> Any:
+def _free_endpoint() -> str:
+    """A loopback TCP endpoint on a port the OS just handed out.
+
+    Fixed ports collided when two runs overlapped (this harness used 7453, and
+    packages/scheduler/tests/test_zenoh_integration.py used 7449-7454).
+    """
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    return f"tcp/127.0.0.1:{port}"
+
+
+def _scheduler_session(endpoint: str) -> Any:
     """The Scheduler's session: listens, as the deployed router does."""
     config = zenoh.Config()
-    config.insert_json5("listen/endpoints", f'["{ENDPOINT}"]')
+    config.insert_json5("listen/endpoints", f'["{endpoint}"]')
     config.insert_json5("mode", '"router"')
     config.insert_json5("scouting/multicast/enabled", "false")
     return zenoh.open(config)
 
 
-def _node_session() -> Any:
+def _node_session(endpoint: str) -> Any:
     """The node's session: dials out and holds the connection, as a NAT'd host must."""
     config = zenoh.Config()
-    config.insert_json5("connect/endpoints", f'["{ENDPOINT}"]')
+    config.insert_json5("connect/endpoints", f'["{endpoint}"]')
     config.insert_json5("mode", '"client"')
     config.insert_json5("scouting/multicast/enabled", "false")
     return zenoh.open(config)
@@ -94,8 +106,9 @@ class MeshHarness:
         self.server: ZenohInferenceServer | None = None
 
     async def __aenter__(self) -> "MeshHarness":
-        self.scheduler_session = _scheduler_session()
-        self.node_session = _node_session()
+        endpoint = _free_endpoint()
+        self.scheduler_session = _scheduler_session(endpoint)
+        self.node_session = _node_session(endpoint)
         # Let the TCP handshake and queryable declaration propagate through the router.
         await asyncio.sleep(0.4)
 
@@ -292,8 +305,9 @@ async def test_an_impostor_queryable_cannot_answer_for_a_node_over_a_real_router
 
     from node.core.mesh_protocol import infer_key_expr
 
-    scheduler_session = _scheduler_session()
-    impostor_session = _node_session()
+    endpoint = _free_endpoint()
+    scheduler_session = _scheduler_session(endpoint)
+    impostor_session = _node_session(endpoint)
     try:
         await asyncio.sleep(0.4)
         forged = json.dumps({"ok": True, "model": "llama3", "response": "forged"}).encode()

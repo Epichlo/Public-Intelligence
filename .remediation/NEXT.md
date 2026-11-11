@@ -1,5 +1,28 @@
 # NEXT
 
+## End of every round: re-check the tool rows (required)
+
+After the **last code commit** of a round, and before the final docs commit and gate:
+
+```bash
+.venv/bin/python .remediation/scripts/build_ledger.py
+.venv/bin/python .remediation/scripts/recheck_tool_rows.py
+```
+
+It re-runs ruff, bandit or mypy --strict for every closed tool row (`wont_fix`,
+`not_reproduced`, `fixed`) on the current tree. It fails when a `wont_fix` is no
+longer reported, when a `fixed` or `not_reproduced` row is still reported in its
+function, or when a cited line is not a current hit in the same function. Fix every
+mismatch by appending a row to `fixes.jsonl`, rebuild, and re-run until it prints
+`0 mismatch(es)`. Then commit and gate. Three verifier rounds in a row failed on
+evidence that a later commit had made stale. Each time the evidence was right when
+it was written.
+
+It is **not** in `scripts/verify.sh` on purpose. Tool versions differ between
+machines, so the same tree can give different hits, and the gate must mean the same
+thing everywhere. Cite lines as `path/file.py:N in func()` so the checker can read
+them; see the script's docstring for the grammar.
+
 ## State
 
 **Audit phases 0, 1 and adjudication are complete (2026-10-31). Phase 2 — fixing —

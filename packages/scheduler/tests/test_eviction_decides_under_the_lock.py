@@ -18,6 +18,7 @@ from __future__ import annotations
 import time
 
 import pytest
+from structlog.testing import capture_logs
 
 from scheduler.core.zenoh_router import ZenohRouter
 from scheduler.models.node import GPUInfo, Node
@@ -60,6 +61,28 @@ async def test_a_heartbeat_in_the_gap_stops_the_eviction(monkeypatch: pytest.Mon
     monkeypatch.setattr(registry, "exists", exists_then_heartbeat)
     assert await router._evict_if_stale("n1") is False
     assert await registry.exists("n1"), "a node that just heartbeated was evicted"
+
+
+@pytest.mark.anyio
+async def test_a_heartbeat_in_the_gap_is_reported_as_freshened_not_as_a_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A node that heartbeated in the gap is healthy; warning that the eviction
+    "had no effect" would page an operator about a registry that worked."""
+    registry, router = await _stale_router("n1")
+    real_exists = registry.exists
+
+    async def exists_then_heartbeat(node_id: str) -> bool:
+        present = await real_exists(node_id)
+        router._last_verified_heartbeat[node_id] = time.monotonic()
+        return present
+
+    monkeypatch.setattr(registry, "exists", exists_then_heartbeat)
+    with capture_logs() as logs:
+        assert await router._evict_if_stale("n1") is False
+    events = [entry["event"] for entry in logs]
+    assert "zenoh_node_freshened_before_eviction" in events
+    assert "zenoh_node_eviction_had_no_effect" not in events
 
 
 @pytest.mark.anyio

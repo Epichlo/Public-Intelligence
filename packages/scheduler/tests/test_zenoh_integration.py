@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import json
+import socket
 import time
 from datetime import UTC, datetime
 
@@ -13,6 +14,18 @@ from scheduler.core.mesh_auth import PURPOSE_HEARTBEAT, PURPOSE_TELEMETRY, seal
 from scheduler.core.zenoh_router import ZenohRouter
 from scheduler.models.node import GPUInfo, Node
 from scheduler.registry.node_registry import NodeRegistry
+
+
+def _free_endpoint() -> str:
+    """A loopback TCP endpoint on a port the OS just handed out.
+
+    Fixed ports collided when two runs overlapped (this file once used 7449-7454,
+    and tests/test_mesh_inference_e2e.py used 7453 too).
+    """
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    return f"tcp/127.0.0.1:{port}"
 
 
 @pytest.fixture()
@@ -49,7 +62,8 @@ async def test_zenoh_heartbeat_routing(test_node: Node, node_id: str) -> None:
 
     # Configure Router session to listen on TCP loopback and disable multicast scouting
     router_config = zenoh.Config()
-    router_config.insert_json5("listen/endpoints", '["tcp/127.0.0.1:7449"]')
+    endpoint = _free_endpoint()
+    router_config.insert_json5("listen/endpoints", f'["{endpoint}"]')
     router_config.insert_json5("scouting/multicast/enabled", "false")
 
     # 2. Start ZenohRouter with the custom configuration
@@ -58,7 +72,7 @@ async def test_zenoh_heartbeat_routing(test_node: Node, node_id: str) -> None:
 
     # Configure Publisher session to connect directly to the Router TCP endpoint
     pub_config = zenoh.Config()
-    pub_config.insert_json5("connect/endpoints", '["tcp/127.0.0.1:7449"]')
+    pub_config.insert_json5("connect/endpoints", f'["{endpoint}"]')
     pub_config.insert_json5("scouting/multicast/enabled", "false")
     # An explicit IPv4 loopback listener. Without it zenoh falls back to its
     # default `tcp/[::]:0`, which is an IPv6 wildcard -- so every one of these
@@ -137,7 +151,8 @@ async def test_zenoh_liveliness_deathrattle(test_node: Node, node_id: str) -> No
 
     # Configure Router session to listen on TCP loopback and disable multicast scouting
     router_config = zenoh.Config()
-    router_config.insert_json5("listen/endpoints", '["tcp/127.0.0.1:7450"]')
+    endpoint = _free_endpoint()
+    router_config.insert_json5("listen/endpoints", f'["{endpoint}"]')
     router_config.insert_json5("scouting/multicast/enabled", "false")
 
     # 2. Start ZenohRouter with the custom configuration
@@ -152,7 +167,7 @@ async def test_zenoh_liveliness_deathrattle(test_node: Node, node_id: str) -> No
 
     # Configure Publisher session to connect directly to the Router TCP endpoint
     pub_config = zenoh.Config()
-    pub_config.insert_json5("connect/endpoints", '["tcp/127.0.0.1:7450"]')
+    pub_config.insert_json5("connect/endpoints", f'["{endpoint}"]')
     pub_config.insert_json5("scouting/multicast/enabled", "false")
     # An explicit IPv4 loopback listener. Without it zenoh falls back to its
     # default `tcp/[::]:0`, which is an IPv6 wildcard -- so every one of these
@@ -198,7 +213,8 @@ async def test_zenoh_telemetry_mapping(test_node: Node, node_id: str) -> None:
 
     # Configure Router session to listen on TCP loopback
     router_config = zenoh.Config()
-    router_config.insert_json5("listen/endpoints", '["tcp/127.0.0.1:7451"]')
+    endpoint = _free_endpoint()
+    router_config.insert_json5("listen/endpoints", f'["{endpoint}"]')
     router_config.insert_json5("scouting/multicast/enabled", "false")
 
     # 2. Start ZenohRouter
@@ -207,7 +223,7 @@ async def test_zenoh_telemetry_mapping(test_node: Node, node_id: str) -> None:
 
     # Configure Publisher session to connect directly to the Router TCP endpoint
     pub_config = zenoh.Config()
-    pub_config.insert_json5("connect/endpoints", '["tcp/127.0.0.1:7451"]')
+    pub_config.insert_json5("connect/endpoints", f'["{endpoint}"]')
     pub_config.insert_json5("scouting/multicast/enabled", "false")
     # An explicit IPv4 loopback listener. Without it zenoh falls back to its
     # default `tcp/[::]:0`, which is an IPv6 wildcard -- so every one of these
@@ -271,7 +287,8 @@ async def test_zenoh_telemetry_tampered_payload_rejection(test_node: Node, node_
 
     # Configure Router session to listen on TCP loopback
     router_config = zenoh.Config()
-    router_config.insert_json5("listen/endpoints", '["tcp/127.0.0.1:7452"]')
+    endpoint = _free_endpoint()
+    router_config.insert_json5("listen/endpoints", f'["{endpoint}"]')
     router_config.insert_json5("scouting/multicast/enabled", "false")
 
     # 2. Start ZenohRouter
@@ -280,7 +297,7 @@ async def test_zenoh_telemetry_tampered_payload_rejection(test_node: Node, node_
 
     # Configure Publisher session to connect directly to the Router TCP endpoint
     pub_config = zenoh.Config()
-    pub_config.insert_json5("connect/endpoints", '["tcp/127.0.0.1:7452"]')
+    pub_config.insert_json5("connect/endpoints", f'["{endpoint}"]')
     pub_config.insert_json5("scouting/multicast/enabled", "false")
     # An explicit IPv4 loopback listener. Without it zenoh falls back to its
     # default `tcp/[::]:0`, which is an IPv6 wildcard -- so every one of these
@@ -341,14 +358,15 @@ async def test_zenoh_telemetry_stale_timestamp_rejection(test_node: Node, node_i
     await registry.register(test_node)
 
     router_config = zenoh.Config()
-    router_config.insert_json5("listen/endpoints", '["tcp/127.0.0.1:7453"]')
+    endpoint = _free_endpoint()
+    router_config.insert_json5("listen/endpoints", f'["{endpoint}"]')
     router_config.insert_json5("scouting/multicast/enabled", "false")
 
     router = ZenohRouter(registry, config=router_config)
     router.start()
 
     pub_config = zenoh.Config()
-    pub_config.insert_json5("connect/endpoints", '["tcp/127.0.0.1:7453"]')
+    pub_config.insert_json5("connect/endpoints", f'["{endpoint}"]')
     pub_config.insert_json5("scouting/multicast/enabled", "false")
     # An explicit IPv4 loopback listener. Without it zenoh falls back to its
     # default `tcp/[::]:0`, which is an IPv6 wildcard -- so every one of these
@@ -397,14 +415,15 @@ async def test_zenoh_telemetry_future_timestamp_rejection(test_node: Node, node_
     await registry.register(test_node)
 
     router_config = zenoh.Config()
-    router_config.insert_json5("listen/endpoints", '["tcp/127.0.0.1:7454"]')
+    endpoint = _free_endpoint()
+    router_config.insert_json5("listen/endpoints", f'["{endpoint}"]')
     router_config.insert_json5("scouting/multicast/enabled", "false")
 
     router = ZenohRouter(registry, config=router_config)
     router.start()
 
     pub_config = zenoh.Config()
-    pub_config.insert_json5("connect/endpoints", '["tcp/127.0.0.1:7454"]')
+    pub_config.insert_json5("connect/endpoints", f'["{endpoint}"]')
     pub_config.insert_json5("scouting/multicast/enabled", "false")
     # An explicit IPv4 loopback listener. Without it zenoh falls back to its
     # default `tcp/[::]:0`, which is an IPv6 wildcard -- so every one of these
