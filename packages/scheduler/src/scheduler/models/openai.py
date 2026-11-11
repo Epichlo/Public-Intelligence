@@ -18,6 +18,31 @@ class ChatMessage(BaseModel):
     content: str = Field(max_length=MAX_PROMPT_CHARS, description="The contents of the message.")
     name: str | None = Field(default=None, description="Optional name for the author.")
 
+    @field_validator("content", mode="before")
+    @classmethod
+    def _flatten_content(cls, value: object) -> object:
+        """Accept the spec's other two shapes, as text (M-3f28e6c080).
+
+        `null` is an assistant turn that only made tool calls, so it carries no text.
+        A list of content parts is joined when every part is text. Any other part
+        (an image, say) is refused: the nodes serve text models, and silently
+        dropping it would answer a different question than the one asked.
+        """
+        if value is None:
+            return ""
+        if isinstance(value, list):
+            texts = []
+            for part in value:
+                if not (
+                    isinstance(part, dict)
+                    and part.get("type") == "text"
+                    and isinstance(part.get("text"), str)
+                ):
+                    raise ValueError("only text content parts are supported")
+                texts.append(part["text"])
+            return "".join(texts)
+        return value
+
 
 class ChatCompletionRequest(BaseModel):
     """Request payload for POST /v1/chat/completions."""

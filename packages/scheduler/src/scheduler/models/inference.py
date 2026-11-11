@@ -1,5 +1,7 @@
 """Scheduler-side inference request and result models."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 # Bounds on requester-supplied text, which is relayed to a node verbatim. Generous
@@ -13,7 +15,10 @@ class InferenceRequest(BaseModel):
 
     model: str = Field(min_length=1, max_length=MAX_MODEL_NAME_CHARS)
     prompt: str = Field(min_length=1, max_length=MAX_PROMPT_CHARS)
-    stream: bool = False
+    # `/infer` answers with one JSON object, so a request for a stream is refused (422)
+    # rather than silently answered whole (M-152da858a7). Streams are served by
+    # `/v1/chat/completions`.
+    stream: Literal[False] = False
 
 
 class InferenceResponse(BaseModel):

@@ -51,3 +51,11 @@ def setup_logging(log_level: str) -> None:
     root_logger.handlers.clear()
     root_logger.addHandler(handler)
     root_logger.setLevel(level)
+
+    # `uvicorn scheduler.main:app` applies uvicorn's own logging config first, which
+    # gives `uvicorn` and `uvicorn.access` plain-text handlers and propagate=False, so
+    # their lines skipped the JSON formatter above (M-e2739c8002). Route them to it.
+    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        uvicorn_logger = logging.getLogger(name)
+        uvicorn_logger.handlers.clear()
+        uvicorn_logger.propagate = True

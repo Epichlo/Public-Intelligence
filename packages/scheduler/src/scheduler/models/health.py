@@ -14,7 +14,7 @@ class HealthResponse(BaseModel):
 
 
 class ReadinessResponse(BaseModel):
-    """Readiness probe response."""
+    """Readiness probe response. Startup state only; see `api/health.readiness`."""
 
     status: str = Field(description="Service status")
     version: str = Field(description="Application version")

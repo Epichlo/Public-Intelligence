@@ -37,7 +37,14 @@ async def health(
 async def readiness(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ReadinessResponse:
-    """Readiness probe. Returns 200 when the service can accept traffic."""
+    """Readiness probe: 200 once startup has completed.
+
+    uvicorn serves no request until the lifespan startup has finished: the registry,
+    ledger and invites are loaded from the store, and startup raises if that fails.
+    So answering at all means startup succeeded. Nothing is probed after that. This
+    does not check SQLite, a Zenoh session (optional; HTTP dispatch works without it)
+    or any node (M-685aa2a62d).
+    """
     return ReadinessResponse(
         status="ready",
         version=__version__,
