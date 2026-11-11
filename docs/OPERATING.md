@@ -150,6 +150,28 @@ sequence, not an outage: set the old key as `SCHEDULER_JWT_PUBLIC_KEY_SECONDARY`
 new tokens with the new one, and drop the secondary once the last old token has
 expired.
 
+## Upgrading
+
+**Upgrade every node and the Scheduler together when the mesh protocol version
+changes.** `PROTOCOL_VERSION` in `pi_shared.mesh_protocol` went from 1 to 2 on
+2026-11-11 (the request body digest changed, M-2b51a5239e). A v1 peer and a v2 peer
+cannot serve each other over the mesh. What you see when versions are mixed:
+
+- **v2 Scheduler, v1 node** (or the reverse): the node logs `Rejected mesh inference
+  query: Unsupported mesh protocol version: 2.` (or `1`) and answers with an unsigned
+  error. The Scheduler cannot trust an unsigned reply's text, so it logs
+  `mesh_reply_rejected` with `Mesh reply is unsigned: ... Likely a mesh protocol
+  version mismatch ...`, and the request fails with **502**.
+- **There is no HTTP fallback.** A reply that arrived is never treated as silence
+  (decision [D13](decisions/D13-signed-mesh-replies.md)): otherwise any mesh peer
+  could force a downgrade by answering unsigned. Every request routed to a
+  mismatched node fails until both sides run the same version.
+- Registration, heartbeats and telemetry are unaffected, so the node still shows as
+  online. The 502s on inference are the symptom.
+
+The same unsigned-reply message also appears when the node's token is not the one
+the Scheduler holds for it; the node's own log line says which.
+
 ## Things that are true about the network path
 
 **Zenoh links are plaintext by default.** Messages that change registry state —

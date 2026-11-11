@@ -4,6 +4,8 @@
 #   export SCHEDULER_JWT_PUBLIC_KEY="$(cat .secrets/jwt_public_key.pem)"
 #   export SCHEDULER_OPERATOR_TOKEN="$(openssl rand -hex 16)"
 #   export PI_FLEET_TOKEN="$(openssl rand -hex 16)"
+#   export PI_WORKER_1_TOKEN="$(openssl rand -hex 16)"
+#   export PI_WORKER_2_TOKEN="$(openssl rand -hex 16)"
 #   docker compose -f docker-compose.test.yml up --build
 #   curl -H "X-Network-Auth-Token: $PI_FLEET_TOKEN" \
 #        -H "X-Operator-Token: $SCHEDULER_OPERATOR_TOKEN" http://localhost:8000/nodes
@@ -15,6 +17,9 @@
 # The fleet token is PI_FLEET_TOKEN, required: it was the literal `local-dev-token` in
 # this public file (M-666fd38c40). Published ports are bound to 127.0.0.1 for the same
 # reason; the containers talk over pi-test-net, which publishing does not touch.
+# Each worker's own credential is required the same way, PI_WORKER_1_TOKEN and
+# PI_WORKER_2_TOKEN: they were the literals `worker-1-own-credential` and
+# `worker-2-own-credential` here, so anyone reading this file held both nodes' keys.
 #
 # Registration works with no further setup. The GATEWAY path needs a
 # real credential by design (ROADMAP C4): an unconfigured Scheduler refuses every
@@ -163,7 +168,7 @@ services:
       # envelopes. Both workers carried `local-dev-token` for both until D9, which
       # is precisely the collision that made 2.7's per-node isolation untrue --
       # visible here, in the only file that runs two nodes at once.
-      - NODE_NETWORK_AUTH_TOKEN=worker-1-own-credential
+      - NODE_NETWORK_AUTH_TOKEN=${PI_WORKER_1_TOKEN:?set PI_WORKER_1_TOKEN to its own openssl rand -hex 16, not worker 2's}
       - NODE_FLEET_TOKEN=${PI_FLEET_TOKEN:?set PI_FLEET_TOKEN, e.g. to the output of openssl rand -hex 16}
       - NODE_BOOTSTRAP_ROUTERS=["tcp/scheduler:7447"]
     extra_hosts:
@@ -191,7 +196,7 @@ services:
       - NODE_SCHEDULER_URL=http://scheduler:8000
       - NODE_OLLAMA_HOST=${NODE_OLLAMA_HOST:-http://host.docker.internal:11434}
       # Deliberately NOT worker-1's credential. See the comment above.
-      - NODE_NETWORK_AUTH_TOKEN=worker-2-own-credential
+      - NODE_NETWORK_AUTH_TOKEN=${PI_WORKER_2_TOKEN:?set PI_WORKER_2_TOKEN to its own openssl rand -hex 16, not worker 1's}
       - NODE_FLEET_TOKEN=${PI_FLEET_TOKEN:?set PI_FLEET_TOKEN, e.g. to the output of openssl rand -hex 16}
       - NODE_BOOTSTRAP_ROUTERS=["tcp/scheduler:7447"]
     extra_hosts:

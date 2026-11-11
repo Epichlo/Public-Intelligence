@@ -300,6 +300,13 @@ jobs:
           FLEET="$(openssl rand -hex 16)"
           echo "::add-mask::$FLEET"
           echo "PI_FLEET_TOKEN=$FLEET" >> "$GITHUB_ENV"
+          # Each worker's own credential (decision D9), one draw each.
+          WORKER1="$(openssl rand -hex 16)"
+          echo "::add-mask::$WORKER1"
+          echo "PI_WORKER_1_TOKEN=$WORKER1" >> "$GITHUB_ENV"
+          WORKER2="$(openssl rand -hex 16)"
+          echo "::add-mask::$WORKER2"
+          echo "PI_WORKER_2_TOKEN=$WORKER2" >> "$GITHUB_ENV"
 
       - name: Bring the stack up
         run: |

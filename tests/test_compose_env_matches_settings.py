@@ -337,23 +337,69 @@ def test_the_two_workers_do_not_share_a_credential() -> None:
     workers = {name: env for name, env in values.items() if name.startswith("node-worker")}
     assert len(workers) >= 2, "expected docker-compose.test.yml to define two workers"
 
+    # Judged by WHERE each value comes from, not by the raw text (M-8ca4aa7f5a): the
+    # text `${A:-shared}` differs from `${B:-shared}` and both resolve to `shared`, and
+    # two different variables can hold one value. So each credential must be its own
+    # REQUIRED variable -- `:?`, no default for compose to fall back to -- and CI must
+    # mint each from its own random draw (test_ci_mints_every_compose_secret_per_run).
     credentials = {name: env.get("NODE_NETWORK_AUTH_TOKEN") for name, env in workers.items()}
-    assert all(credentials.values()), (
-        f"a worker has no NODE_NETWORK_AUTH_TOKEN, so its control API serves "
-        f"nothing and the Scheduler cannot dispatch to it: {credentials}"
+    variables = {name: _required_variable(value) for name, value in credentials.items()}
+    assert all(variables.values()), (
+        f"a worker's NODE_NETWORK_AUTH_TOKEN is not a required ${{VAR:?...}} with no "
+        f"default -- a literal in this public file, a default, or missing: {credentials}"
     )
-    assert len(set(credentials.values())) == len(credentials), (
-        f"two workers share one NODE_NETWORK_AUTH_TOKEN, so either can seal mesh "
-        f"envelopes as the other and ROADMAP 2.7's per-node isolation is false in "
-        f"the demo itself (decision D9): {credentials}"
+    assert len(set(variables.values())) == len(variables), (
+        f"two workers read one variable for NODE_NETWORK_AUTH_TOKEN, so either can seal "
+        f"mesh envelopes as the other and ROADMAP 2.7's per-node isolation is false in "
+        f"the demo itself (decision D9): {variables}"
     )
 
-    fleet = values.get("scheduler", {}).get("SCHEDULER_NETWORK_AUTH_TOKEN")
-    for name, credential in credentials.items():
-        assert credential != fleet, (
+    fleet = _required_variable(values.get("scheduler", {}).get("SCHEDULER_NETWORK_AUTH_TOKEN"))
+    assert fleet, "the scheduler's SCHEDULER_NETWORK_AUTH_TOKEN was not parsed as a variable"
+    for name, variable in variables.items():
+        assert variable != fleet, (
             f"{name}'s own credential IS the fleet's admission secret, which every "
             f"host on the fleet holds -- the exact conflation D9 separates"
         )
+
+
+def _required_variable(value: str | None) -> str | None:
+    """`VAR` for a value that is exactly `${VAR:?message}`, else None."""
+    match = re.fullmatch(r"\$\{([A-Z_][A-Z0-9_]*):\?[^}]*\}", value or "")
+    return match.group(1) if match else None
+
+
+def _compose_secret_variables() -> set[str]:
+    code = "\n".join(
+        ln
+        for ln in COMPOSE.read_text(encoding="utf-8").splitlines()
+        if not ln.lstrip().startswith("#")
+    )
+    return set(re.findall(r"\$\{([A-Z_][A-Z0-9_]*):\?", code))
+
+
+def test_ci_mints_every_compose_secret_per_run() -> None:
+    """Every required variable the stack reads is a fresh random value in CI.
+
+    Distinct variables only mean distinct credentials if nothing sets two of them to
+    one value, so each must be written to $GITHUB_ENV from its own `openssl rand`.
+    SCHEDULER_JWT_PUBLIC_KEY is the exception: it is a public key, read from the
+    keypair the job generates.
+    """
+    workflow = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    secrets = _compose_secret_variables() - {"SCHEDULER_JWT_PUBLIC_KEY"}
+    assert {"PI_FLEET_TOKEN", "PI_WORKER_1_TOKEN", "PI_WORKER_2_TOKEN"} <= secrets, secrets
+    drawn: dict[str, str] = {}
+    for variable in sorted(secrets):
+        exported = re.search(rf'echo "{variable}=\$(\w+)" >> "\$GITHUB_ENV"', workflow)
+        assert exported, f"CI never sets {variable}, so compose-e2e cannot start"
+        shell_var = exported.group(1)
+        assert re.search(rf'^\s*{shell_var}="\$\(openssl rand -hex 16\)"$', workflow, re.M), (
+            f"{variable} is not drawn from openssl rand in CI"
+        )
+        assert re.search(rf'::add-mask::\${shell_var}"', workflow), f"{variable} is not masked"
+        drawn[variable] = shell_var
+    assert len(set(drawn.values())) == len(drawn), f"two secrets share one draw: {drawn}"
 
 
 def test_the_compose_file_does_not_reference_removed_settings() -> None:

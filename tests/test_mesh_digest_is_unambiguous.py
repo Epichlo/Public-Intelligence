@@ -38,5 +38,11 @@ def test_a_re_split_request_does_not_verify() -> None:
 
 
 def test_the_digest_change_is_a_new_protocol_version() -> None:
-    """An old peer then says 'unsupported version', not 'bad signature'."""
+    """The digest change bumps the version, so a v1 and a v2 peer refuse each other.
+
+    The NODE refuses on the version field ("Unsupported mesh protocol version"), but
+    that refusal is unsigned, so the Scheduler sees only "Mesh reply is unsigned" and
+    a 502 -- it cannot trust the reply's text. tests/test_mesh_mixed_versions.py runs
+    both directions.
+    """
     assert mp.PROTOCOL_VERSION == 2

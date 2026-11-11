@@ -546,6 +546,15 @@ def verify_reply(
         raise MeshReplyError(f"Mesh reply cannot be verified: {type(exc).__name__}.") from exc
 
 
+# A node signs only requests it verified, so an unsigned reply is a refusal. The usual
+# cause in an otherwise working fleet is a mixed upgrade (docs/OPERATING.md).
+_UNSIGNED_REPLY = (
+    "Mesh reply is unsigned: the node refused the request without verifying it. "
+    f"Likely a mesh protocol version mismatch (this side speaks v{PROTOCOL_VERSION}; "
+    "nodes and the Scheduler must be upgraded together) or a wrong node token."
+)
+
+
 def _verify_reply(payload: bytes | str, *, node_id: str, nonce: str, token: str) -> dict[str, Any]:
     if len(payload) > MAX_PAYLOAD_BYTES:
         raise MeshReplyError("Mesh reply is too large.")
@@ -555,7 +564,8 @@ def _verify_reply(payload: bytes | str, *, node_id: str, nonce: str, token: str)
 
     signature = decoded.pop("sig", None)
     if not _is_token(signature):
-        raise MeshReplyError("Mesh reply is unsigned.")
+        # A fixed hint, never the reply's own text: unsigned content is not trusted.
+        raise MeshReplyError(_UNSIGNED_REPLY)
     claimed_nonce = decoded.get("nonce")
     # Both are printable ASCII once `_is_token` holds, so the comparison cannot raise.
     if not _is_token(claimed_nonce) or not hmac.compare_digest(
