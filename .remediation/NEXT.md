@@ -327,6 +327,24 @@ fix removed (PYTHONDONTWRITEBYTECODE=1).
   command line is one the launcher uses; otherwise start/stop/status leave the
   process and node.pid alone and say what to do (docs/OPERATING.md).
 
+2026-11-11 session (verifier FAIL on 0d4eb5b, last Stop hook round -- D14): each fix
+seen red first, and red again with the fix removed.
+- git comes from TRUSTED_GIT_DIRS only (/usr/bin, /opt/homebrew/bin, /usr/local/bin,
+  Git for Windows), never PATH; none found blocks. One helper, git_executable().
+- Every git call: GIT_* scrubbed, GIT_CONFIG_NOSYSTEM=1, GIT_CONFIG_GLOBAL=devnull,
+  HOME/XDG_CONFIG_HOME an empty temp dir, -c status.showUntrackedFiles=all
+  -c core.fsmonitor=false -c core.untrackedCache=false. Closes M-1ae9f74338.
+- The hook no longer runs `git status`: dirty == fingerprint != CLEAN_FINGERPRINT.
+  assume-unchanged/skip-worktree files are hashed from disk (git diff skipped them).
+- Untracked listing uses --exclude-per-directory=.gitignore: info/exclude and
+  core.excludesFile no longer hide files. M-9060e5ce8c: Kilo worktrees moved into
+  the committed .gitignore.
+- Launcher: an identity-less PID counts as an older launcher's node only if its cwd
+  (/proc or lsof) is inside this checkout.
+- D14 records the threat model. Further spoofs that need write access to .git/, the
+  hooks or settings go in its "What it costs", not into another hardening round.
+- Untested: the Windows git paths (no Windows host here).
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.
