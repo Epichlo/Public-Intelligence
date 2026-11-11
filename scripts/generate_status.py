@@ -232,19 +232,23 @@ def _runs_verdict(runs: list[dict], head: str) -> tuple[str, str]:
     CLAUDE.md records a session reporting "CI unverifiable" for a change whose CI
     run had already failed; this is that error with the sign flipped.
     """
-    for entry in runs:
-        if entry.get("headSha") == head:
-            conclusion = entry.get("conclusion")
-            if conclusion == "success":
-                return "PASS", f"run for HEAD ({head[:8]}) concluded success"
-            # A run with no conclusion yet, or one that was skipped, neutral or
-            # cancelled, tested nothing: that is not a failure of this code, and not
-            # a pass either (M-2ef7187d69).
-            if not conclusion:
-                return "UNVERIFIED", f"run for HEAD ({head[:8]}) is still in progress"
-            if conclusion in ("skipped", "neutral", "cancelled"):
-                return "UNVERIFIED", f"run for HEAD ({head[:8]}) concluded {conclusion!r}"
-            return "FAIL", f"run for HEAD ({head[:8]}) concluded {conclusion!r}"
+    # EVERY run for HEAD counts, worst first. Taking the first match made the answer
+    # depend on list order when two workflows, or a push and a pull_request run,
+    # covered one commit (M-7b821a10e8).
+    conclusions = [entry.get("conclusion") for entry in runs if entry.get("headSha") == head]
+    for conclusion in conclusions:
+        if conclusion and conclusion not in ("success", "skipped", "neutral", "cancelled"):
+            return "FAIL", f"a run for HEAD ({head[:8]}) concluded {conclusion!r}"
+    # A run with no conclusion yet, or one that was skipped, neutral or cancelled,
+    # tested nothing: that is not a failure of this code, and not a pass either
+    # (M-2ef7187d69).
+    for conclusion in conclusions:
+        if not conclusion:
+            return "UNVERIFIED", f"a run for HEAD ({head[:8]}) is still in progress"
+    if "success" in conclusions:
+        return "PASS", f"every finished run for HEAD ({head[:8]}) concluded success"
+    if conclusions:
+        return "UNVERIFIED", f"runs for HEAD ({head[:8]}) concluded {conclusions!r}"
 
     latest = runs[0]
     behind = "unknown"
@@ -298,7 +302,14 @@ def ci_signal() -> tuple[str, str]:
     if shutil.which("gh") is None:
         gh_failure = "gh CLI not installed"
     else:
-        code, out = run(["gh", "run", "list", "--limit", "20", "--json", "conclusion,headSha"])
+        # Ask about origin's repository by name. Left to itself gh picks GH_REPO, or the
+        # upstream parent in a fork (M-f754daeab6). Runs are matched by headSha, so
+        # other branches in the list cannot produce a wrong verdict.
+        argv = ["gh", "run", "list", "--limit", "20", "--json", "conclusion,headSha"]
+        slug, _ = _origin_slug()
+        if slug:
+            argv += ["--repo", slug]
+        code, out = run(argv)
         if code != 0:
             gh_failure = f"gh ran but failed: {out[:160]}"
         elif not out.strip() or out.strip() == "[]":
@@ -490,10 +501,12 @@ def rel(path: Path) -> str:
 # --------------------------------------------------------------------------
 
 
-def render(results: list[SuiteResult], git: dict[str, str]) -> str:
+def render(
+    results: list[SuiteResult], git: dict[str, str], ci: tuple[str, str] | None = None
+) -> str:
     """Build STATUS.md from collected signals."""
     now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
-    ci_status, ci_reason = ci_signal()
+    ci_status, ci_reason = ci if ci is not None else ci_signal()
     submodules = submodule_signals()
 
     ran = [r for r in results if r.status in ("PASS", "FAIL")]
@@ -643,7 +656,9 @@ def repo_facts_section() -> list[str]:
         if not (path / ".git").exists():
             lines.append(f"| {name} | (not a git repo) | - | - |")
             continue
-        _, remote = run(["git", "remote", "get-url", "origin"], cwd=path)
+        rcode, remote = run(["git", "remote", "get-url", "origin"], cwd=path)
+        if rcode != 0:
+            remote = ""  # its error text is not a remote (M-27a032ee5d)
         _, branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=path)
         code, upstream = run(
             ["git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], cwd=path
@@ -683,8 +698,11 @@ def repo_facts_section() -> list[str]:
         if py.exists():
             _, ver = run([str(py), "-V"])
             lines.append(f"- **{label} venv interpreter:** {ver.strip()}")
-    _, ruff_v = run([str(node_py), "-m", "ruff", "--version"])
-    if ruff_v.strip():
+    ruff_code, ruff_v = (
+        run([str(node_py), "-m", "ruff", "--version"]) if node_py.exists() else (127, "")
+    )
+    # Only a version ruff actually printed; an error is not one (M-7811202a65).
+    if ruff_code == 0 and ruff_v.strip():
         lines.append(f"- **ruff:** {ruff_v.strip()} (pinned in both pyproject `[dev]` extras)")
 
     # --- duplicate-module drift ---
@@ -773,6 +791,11 @@ def main() -> int:
 
     print("Collecting real signals (this runs the test suites)...", file=sys.stderr)
 
+    # Before the suites, so the commit and CI verdict describe the tree the tests ran
+    # against rather than whatever was checked out when they finished (M-57ca1330c0).
+    git = git_signals()
+    ci = ci_signal()
+
     results = []
     for name, python, tests in SUITES:
         print(f"  running {name}...", file=sys.stderr)
@@ -783,7 +806,7 @@ def main() -> int:
         )
         results.append(result)
 
-    content = render(results, git_signals())
+    content = render(results, git, ci)
 
     if args.stdout:
         print(content)
@@ -791,8 +814,12 @@ def main() -> int:
         STATUS_FILE.write_text(content, encoding="utf-8")
         print(f"Wrote {rel(STATUS_FILE)}", file=sys.stderr)
 
-    # Non-zero when a suite actually failed, so this can gate a hook or CI step.
-    return 1 if any(r.status == "FAIL" for r in results) else 0
+    # Non-zero when a suite actually failed, so this can gate a hook or CI step. A suite
+    # that did not run is not a pass either: 2, so "nothing ran" cannot read as green
+    # (M-ae7d1f1d0d).
+    if any(r.status == "FAIL" for r in results):
+        return 1
+    return 2 if any(r.status != "PASS" for r in results) else 0
 
 
 if __name__ == "__main__":
