@@ -4,12 +4,18 @@
 # ==============================================================================
 # Fetch the project and start a host node in a single line:
 #
+#   read -rs -p 'Fleet token: ' NETWORK_AUTH_TOKEN; echo; export NETWORK_AUTH_TOKEN
+#   read -rs -p 'Invite code: ' INVITE_CODE; echo; export INVITE_CODE
 #   curl -fsSL https://raw.githubusercontent.com/Epichlo/Public-Intelligence/main/scripts/bootstrap.sh \
-#     | bash -s -- --scheduler-url https://scheduler.example --fleet-token TOKEN --invite-code CODE
+#     | bash -s -- --scheduler-url https://scheduler.example
 #
-# Everything after `bash -s --` is forwarded verbatim to install.sh (see
-# `install.sh --help`). This clones (or updates) the repo and runs `install.sh --start`,
-# so the one line ends with a RUNNING node rather than just files.
+# The secrets travel in the environment, which install.sh reads: an argument is shown
+# by `ps` to every user on the host and kept in shell history (M-fc7ff2b4c2).
+#
+# Everything after `bash -s --` is forwarded to install.sh (see `install.sh --help`),
+# except that the fleet token and invite code flags, if given anyway, are moved into
+# the environment first. This clones (or updates) the repo and runs
+# `install.sh --start`, so the one line ends with a RUNNING node rather than just files.
 #
 # curl|bash runs remote code. This script embeds no secrets and writes none -- it runs
 # the repository's own install.sh. Read it at the URL first if you prefer, or clone the
@@ -30,6 +36,34 @@ die() {
 }
 
 command -v git >/dev/null 2>&1 || die "git is required but was not found on PATH."
+
+# Secret flags leave the argument list here and reach install.sh as the environment
+# variables it already reads, so they are not in the process list for the length of
+# the install (M-f1c4ebc262). Every other argument is forwarded unchanged and in order.
+FORWARD=()
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --fleet-token | --network-auth-token | --invite-code)
+            [[ $# -ge 2 ]] || die "$1 needs a value."
+            if [[ "$1" == --invite-code ]]; then INVITE_CODE="$2"; else NETWORK_AUTH_TOKEN="$2"; fi
+            shift 2
+            ;;
+        --fleet-token=* | --network-auth-token=*)
+            NETWORK_AUTH_TOKEN="${1#*=}"
+            shift
+            ;;
+        --invite-code=*)
+            INVITE_CODE="${1#*=}"
+            shift
+            ;;
+        *)
+            FORWARD+=("$1")
+            shift
+            ;;
+    esac
+done
+if [[ -n "${NETWORK_AUTH_TOKEN+set}" ]]; then export NETWORK_AUTH_TOKEN; fi
+if [[ -n "${INVITE_CODE+set}" ]]; then export INVITE_CODE; fi
 
 # Reduce a repository URL to host/path so the https, scp-style SSH and ssh:// spellings
 # of one repository compare equal: scheme, user@, :port, a trailing / and .git go, and
@@ -102,6 +136,7 @@ INSTALL="${PI_DIR}/install.sh"
 [[ -f "${INSTALL}" ]] || die "install.sh not found at ${INSTALL} after fetch."
 
 log "Running the installer and starting the node..."
-# --start makes the installer leave a running daemon; "$@" forwards the flags the caller
-# passed after `bash -s --`, so --scheduler-url / --fleet-token / --invite-code reach it.
-exec bash "${INSTALL}" --start "$@"
+# --start makes the installer leave a running daemon; "${FORWARD[@]}" is the flags the
+# caller passed after `bash -s --` (minus the secrets, which are in the environment), so
+# --scheduler-url and the rest reach it.
+exec bash "${INSTALL}" --start ${FORWARD[@]+"${FORWARD[@]}"}

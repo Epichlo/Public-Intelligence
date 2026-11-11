@@ -63,11 +63,15 @@ def test_bootstrap_runs_the_installer_with_start() -> None:
 
 
 def test_bootstrap_forwards_its_arguments_to_the_installer() -> None:
-    """`bash -s -- --fleet-token X` must reach install.sh, or admission is impossible."""
+    """Flags after `bash -s --` must reach install.sh, or admission is impossible.
+
+    Secret flags reach it through the environment (M-f1c4ebc262); that path is
+    executed in tests/test_installer_secrets_stay_off_argv.py.
+    """
     text = _read(BOOTSTRAP)
-    assert '"$@"' in text, (
-        'bootstrap.sh does not forward "$@" to install.sh, so flags like --fleet-token '
-        "and --invite-code passed through `curl | bash -s --` are dropped and the node "
+    assert 'exec bash "${INSTALL}" --start ${FORWARD[@]+"${FORWARD[@]}"}' in text, (
+        "bootstrap.sh does not forward its arguments to install.sh, so flags like "
+        "--scheduler-url passed through `curl | bash -s --` are dropped and the node "
         "cannot register against any real Scheduler"
     )
 

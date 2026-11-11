@@ -296,6 +296,10 @@ jobs:
           OPERATOR="$(openssl rand -hex 16)"
           echo "::add-mask::$OPERATOR"
           echo "SCHEDULER_OPERATOR_TOKEN=$OPERATOR" >> "$GITHUB_ENV"
+          # The fleet admission token too: docker-compose.test.yml requires it.
+          FLEET="$(openssl rand -hex 16)"
+          echo "::add-mask::$FLEET"
+          echo "PI_FLEET_TOKEN=$FLEET" >> "$GITHUB_ENV"
 
       - name: Bring the stack up
         run: |
@@ -306,7 +310,7 @@ jobs:
       - name: Both nodes register through the fleet credential
         run: |
           deadline=$((SECONDS + 180))
-          until curl -fsS -H "X-Network-Auth-Token: local-dev-token" \
+          until curl -fsS -H "X-Network-Auth-Token: $PI_FLEET_TOKEN" \
               -H "X-Operator-Token: $SCHEDULER_OPERATOR_TOKEN" http://localhost:8000/nodes \
               | tee /tmp/nodes.json | jq -e '
                 ([.[].node_id] | sort) == ["node-worker-1", "node-worker-2"]' >/dev/null 2>&1; do

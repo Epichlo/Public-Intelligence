@@ -109,6 +109,7 @@ usage() {
 }
 
 # Parse command-line flags
+SECRET_FLAGS=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --dry-run)
@@ -125,6 +126,7 @@ while [[ $# -gt 0 ]]; do
             ;;
         --invite-code)
             INVITE_CODE="$2"
+            SECRET_FLAGS+=("$1")
             shift 2
             ;;
         --fleet-token|--network-auth-token)
@@ -134,6 +136,7 @@ while [[ $# -gt 0 ]]; do
             # Both mean the OPERATOR's admission secret -- neither one sets this
             # host's own credential, which is always generated.
             NETWORK_AUTH_TOKEN="$2"
+            SECRET_FLAGS+=("$1")
             shift 2
             ;;
         --bootstrap-router)
@@ -161,6 +164,14 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
+
+# Still accepted, because written-down command lines use them, but an argument is
+# shown by `ps` to every user on the host and kept in shell history (M-79cdf85a40).
+# The environment form has always worked and is what bootstrap.sh now passes.
+if [[ ${#SECRET_FLAGS[@]} -gt 0 ]]; then
+    log_warn "${SECRET_FLAGS[*]} put a secret on the command line, where the process list and shell history can show it."
+    log_warn "Prefer the environment: read -rs NETWORK_AUTH_TOKEN; read -rs INVITE_CODE; export NETWORK_AUTH_TOKEN INVITE_CODE"
+fi
 
 echo -e "${BLUE}"
 echo "=============================================================================="

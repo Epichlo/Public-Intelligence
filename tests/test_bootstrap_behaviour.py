@@ -63,7 +63,10 @@ def test_a_relative_local_repo_path_clones(origin: Path, tmp_path: Path) -> None
     """M-87e7ce702e: `file://` + a relative path made git read `..` as the URL's host."""
     result = _bootstrap(tmp_path, PI_REPO="origin", PI_DIR=str(tmp_path / "checkout"))
     assert result.returncode == 0, result.stderr
-    assert "INSTALL --start --fleet-token X" in result.stdout
+    # The fleet token reaches install.sh through its environment, not argv
+    # (M-f1c4ebc262); tests/test_installer_secrets_stay_off_argv.py checks it arrives.
+    assert "INSTALL --start" in result.stdout
+    assert "X" not in result.stdout.split("INSTALL", 1)[1].splitlines()[0]
 
 
 def test_a_changed_branch_is_not_merged_into_the_old_one(origin: Path, tmp_path: Path) -> None:

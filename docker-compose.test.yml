@@ -3,13 +3,18 @@
 #   .venv/bin/python scripts/mint_token.py --generate-keypair
 #   export SCHEDULER_JWT_PUBLIC_KEY="$(cat .secrets/jwt_public_key.pem)"
 #   export SCHEDULER_OPERATOR_TOKEN="$(openssl rand -hex 16)"
+#   export PI_FLEET_TOKEN="$(openssl rand -hex 16)"
 #   docker compose -f docker-compose.test.yml up --build
-#   curl -H "X-Network-Auth-Token: local-dev-token" \
+#   curl -H "X-Network-Auth-Token: $PI_FLEET_TOKEN" \
 #        -H "X-Operator-Token: $SCHEDULER_OPERATOR_TOKEN" http://localhost:8000/nodes
 #
 # `GET /nodes` is an operator read (decision D11), so listing the fleet needs the
 # operator token as well; unset, the Scheduler refuses the listing (403) and
 # registration itself still works.
+#
+# The fleet token is PI_FLEET_TOKEN, required: it was the literal `local-dev-token` in
+# this public file (M-666fd38c40). Published ports are bound to 127.0.0.1 for the same
+# reason; the containers talk over pi-test-net, which publishing does not touch.
 #
 # Registration works with no further setup. The GATEWAY path needs a
 # real credential by design (ROADMAP C4): an unconfigured Scheduler refuses every
@@ -98,14 +103,14 @@ services:
     # than in the shared template because the three services start different things.
     command: ["uvicorn", "scheduler.main:app", "--host", "0.0.0.0", "--port", "8000"]
     ports:
-      - "8000:8000"
-      - "7447:7447"
+      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:7447:7447"
     environment:
       - SCHEDULER_HOST=0.0.0.0
       - SCHEDULER_PORT=8000
       - SCHEDULER_LOG_LEVEL=debug
       - SCHEDULER_ENVIRONMENT=development
-      - SCHEDULER_NETWORK_AUTH_TOKEN=local-dev-token
+      - SCHEDULER_NETWORK_AUTH_TOKEN=${PI_FLEET_TOKEN:?set PI_FLEET_TOKEN, e.g. to the output of openssl rand -hex 16}
       # Mesh envelopes are keyed on each NODE's own credential as of ROADMAP 2.7,
       # so there is no fleet-wide telemetry secret to agree on any more. A comment
       # here used to say both services had to share TELEMETRY_SECRET_KEY; that
@@ -140,7 +145,7 @@ services:
     # env-binding ratchet already pins as names the Node Settings actually read.
     command: ["python", "-m", "node.main"]
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       # NODE_NODE_ID, not NODE_ID: env_prefix `NODE_` + field `node_id`.
       - NODE_NODE_ID=node-worker-1
@@ -159,7 +164,7 @@ services:
       # is precisely the collision that made 2.7's per-node isolation untrue --
       # visible here, in the only file that runs two nodes at once.
       - NODE_NETWORK_AUTH_TOKEN=worker-1-own-credential
-      - NODE_FLEET_TOKEN=local-dev-token
+      - NODE_FLEET_TOKEN=${PI_FLEET_TOKEN:?set PI_FLEET_TOKEN, e.g. to the output of openssl rand -hex 16}
       - NODE_BOOTSTRAP_ROUTERS=["tcp/scheduler:7447"]
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -178,7 +183,7 @@ services:
     # Same start command as worker 1; see the comment there.
     command: ["python", "-m", "node.main"]
     ports:
-      - "8081:8080"
+      - "127.0.0.1:8081:8080"
     environment:
       - NODE_NODE_ID=node-worker-2
       - NODE_HOST=0.0.0.0
@@ -187,7 +192,7 @@ services:
       - NODE_OLLAMA_HOST=${NODE_OLLAMA_HOST:-http://host.docker.internal:11434}
       # Deliberately NOT worker-1's credential. See the comment above.
       - NODE_NETWORK_AUTH_TOKEN=worker-2-own-credential
-      - NODE_FLEET_TOKEN=local-dev-token
+      - NODE_FLEET_TOKEN=${PI_FLEET_TOKEN:?set PI_FLEET_TOKEN, e.g. to the output of openssl rand -hex 16}
       - NODE_BOOTSTRAP_ROUTERS=["tcp/scheduler:7447"]
     extra_hosts:
       - "host.docker.internal:host-gateway"

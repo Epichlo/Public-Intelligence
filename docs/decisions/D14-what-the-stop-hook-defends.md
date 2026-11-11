@@ -76,7 +76,9 @@ Each one is pinned in `tests/test_stop_hook_fails_closed.py` or
 
 - **Other gaps remain open, by decision.** A clean filter or `core.worktree` set in
   `.git/config` can still mislead git. So can an untracked `.gitignore` that also
-  ignores itself. And a file already ignored by a `.gitignore` when the gate ran can
+  ignores itself. So can a submodule: edits inside one show in `git diff` only as
+  `-dirty`, so two different edits there share a fingerprint (M-1ae9f74338; this repo
+  has no submodules). And a file already ignored by a `.gitignore` when the gate ran can
   change afterwards without moving the fingerprint; that is by design, because
   ignored files are not source. (Editing a tracked `.gitignore` is not a gap: the
   edit is in `git diff HEAD`.) All of these are edits to local state or to ignore

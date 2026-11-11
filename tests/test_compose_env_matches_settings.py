@@ -377,3 +377,27 @@ def test_the_compose_file_does_not_reference_removed_settings() -> None:
             f"docker-compose.test.yml still SETS {removed}, which no longer exists. "
             f"(Mentioning it in a comment is fine and expected.)"
         )
+
+
+def test_the_fleet_token_is_not_in_the_compose_file_and_ports_stay_local() -> None:
+    """M-666fd38c40: the fleet admission token was the literal `local-dev-token`, and
+    the Scheduler published 8000/7447 on every host interface. Anyone who could reach
+    the host and read this public file could register a node into the demo fleet.
+
+    The token now comes from PI_FLEET_TOKEN (compose refuses to start without it), and
+    every published port is bound to loopback; containers reach each other over the
+    compose network, which publishing does not affect.
+    """
+    text = COMPOSE.read_text(encoding="utf-8")
+    code = [ln for ln in text.splitlines() if not ln.lstrip().startswith("#")]
+    for name in ("SCHEDULER_NETWORK_AUTH_TOKEN", "NODE_FLEET_TOKEN"):
+        values = [ln.split("=", 1)[1] for ln in code if ln.strip().startswith(f"- {name}=")]
+        assert values, f"{name} is not set in docker-compose.test.yml"
+        assert all(v.startswith("${PI_FLEET_TOKEN:?") for v in values), (
+            f"{name} is not taken from a required PI_FLEET_TOKEN: {values}"
+        )
+    published = re.findall(r'^\s+- "([^"]+:\d+)"$', "\n".join(code), flags=re.M)
+    assert published, "found no published ports to check"
+    assert all(p.startswith("127.0.0.1:") for p in published), (
+        f"a port is published on every interface: {published}"
+    )
