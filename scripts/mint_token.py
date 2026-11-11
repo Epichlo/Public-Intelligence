@@ -23,6 +23,7 @@ file. Keep the private key off the server -- it only signs tokens.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -41,6 +42,21 @@ PRIVATE_KEY = KEY_DIR / "jwt_private_key.pem"
 PUBLIC_KEY = KEY_DIR / "jwt_public_key.pem"
 
 
+def _write_private(path: Path, data: bytes) -> None:
+    """Write `data` to `path` as a file that is 0600 from its first byte.
+
+    `write_bytes` then `chmod` left the key at the umask's mode (commonly 0644) in
+    between, and a --force rotation kept an existing file's mode (M-634d528c2a). A
+    fresh O_EXCL file at 0600 is renamed over the old one instead.
+    """
+    staging = path.with_name(path.name + ".new")
+    staging.unlink(missing_ok=True)
+    fd = os.open(staging, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as handle:
+        handle.write(data)
+    os.replace(staging, path)
+
+
 def generate_keypair(force: bool = False) -> None:
     """Create a 2048-bit RSA keypair for RS256 token signing."""
     if PRIVATE_KEY.exists() and not force:
@@ -56,14 +72,14 @@ def generate_keypair(force: bool = False) -> None:
 
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
-    PRIVATE_KEY.write_bytes(
+    _write_private(
+        PRIVATE_KEY,
         key.private_bytes(
             encoding=serialization.Encoding.PEM,
             format=serialization.PrivateFormat.PKCS8,
             encryption_algorithm=serialization.NoEncryption(),
-        )
+        ),
     )
-    PRIVATE_KEY.chmod(0o600)
 
     public_pem = key.public_key().public_bytes(
         encoding=serialization.Encoding.PEM,

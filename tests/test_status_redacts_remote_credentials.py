@@ -65,3 +65,42 @@ def test_an_ssh_remote_is_unchanged(monkeypatch: pytest.MonkeyPatch) -> None:
         gs, "run", lambda cmd, *a, **k: (0, ssh) if cmd[:2] == ["git", "remote"] else (1, "")
     )
     assert gs.git_signals()["remote"] == ssh
+
+
+# --- every other place a remote URL reaches STATUS.md --------------------------------
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        pytest.param("https://alice:ghp_SECRETTOKEN@github.com/onlyowner", id="unparseable"),
+        pytest.param("https://alice:ghp_SECRETTOKEN@github.com/org/.git", id="no-repo-name"),
+    ],
+)
+def test_a_slug_failure_reason_carries_no_credential(url: str) -> None:
+    """M-46c849ebe1, M-b1bdb2f546: the reason quoted the raw URL into STATUS.md."""
+    slug, reason = gs._parse_github_slug(url)
+    assert slug == ""
+    assert reason, "a failure must still say why"
+    assert "SECRETTOKEN" not in reason
+
+
+def test_the_repo_facts_table_carries_no_credential(monkeypatch: pytest.MonkeyPatch) -> None:
+    """M-63203056af: the Repo facts table printed `git remote get-url origin` verbatim."""
+
+    def fake_run(cmd: list[str], *a: Any, **k: Any) -> tuple[int, str]:
+        if cmd[:3] == ["git", "remote", "get-url"]:
+            return 0, "https://alice:ghp_SECRETTOKEN@github.com/org/repo.git\n"
+        return 1, ""
+
+    monkeypatch.setattr(gs, "run", fake_run)
+    section = "\n".join(gs.repo_facts_section())
+    assert "SECRETTOKEN" not in section
+    assert "github.com/org/repo.git" in section
+
+
+def test_a_password_containing_an_at_sign_is_redacted_whole() -> None:
+    """`[^/@]+@` stopped at the first '@', leaving the rest of the password behind."""
+    redacted = gs.redact_url_credentials("https://alice:pa@ssSECRET@github.com/org/repo")
+    assert "SECRET" not in redacted
+    assert redacted == "https://github.com/org/repo"

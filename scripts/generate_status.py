@@ -158,7 +158,9 @@ def run_suite(name: str, python: Path, tests: Path) -> SuiteResult:
 # --------------------------------------------------------------------------
 
 
-_URL_USERINFO = re.compile(r"(\w+://)[^/@\s]+@")
+# Greedy up to the LAST '@' before the path: a password may itself contain '@', and
+# stopping at the first one left the rest of it behind.
+_URL_USERINFO = re.compile(r"(\w+://)[^/\s]*@")
 
 
 def redact_url_credentials(text: str) -> str:
@@ -336,14 +338,16 @@ def _parse_github_slug(url: str) -> tuple[str, str]:
     url_form = re.match(r"^(?:https?|ssh)://(?:[^/@]+@)?([^/]+)/([^/]+)/(.+)$", url)
     matched = scp_form or url_form
     if matched is None:
-        return "", f"could not parse the origin remote URL '{url[:80]}'"
+        # Redacted: this reason is rendered into STATUS.md (M-46c849ebe1).
+        return "", f"could not parse the origin remote URL '{redact_url_credentials(url)[:80]}'"
 
     host, owner, repo = matched.group(1), matched.group(2), matched.group(3)
     if host.removeprefix("www.") != "github.com":
         return "", f"origin points at {host}, not github.com -- there is no GitHub API to ask"
     repo = repo.rstrip("/").removesuffix(".git")
     if not owner or not repo:
-        return "", f"could not derive owner/repo from the origin remote URL '{url[:80]}'"
+        shown = redact_url_credentials(url)[:80]
+        return "", f"could not derive owner/repo from the origin remote URL '{shown}'"
     return f"{owner}/{repo}", ""
 
 
@@ -631,7 +635,8 @@ def repo_facts_section() -> list[str]:
         code, upstream = run(
             ["git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], cwd=path
         )
-        remote = remote.strip() or "**NONE**"
+        # STATUS.md is committed: a token embedded in the URL must not be (M-63203056af).
+        remote = redact_url_credentials(remote.strip()) or "**NONE**"
         tracking = upstream.strip() if code == 0 else "**none**"
         lines.append(f"| {name} | `{remote}` | {branch.strip()} | {tracking} |")
     lines.append("")
