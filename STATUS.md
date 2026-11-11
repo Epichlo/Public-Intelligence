@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-11 07:02 UTC
+**Generated:** 2026-11-11 13:59 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 691 | 0 | 0 | 54.40s |
-| Node | PASS | 419 | 0 | 0 | 16.50s |
-| Root E2E | PASS | 544 | 0 | 0 | 144.51s |
-| **Total** | **PASSING** | **1654** | **0** | **0** | |
+| Scheduler | PASS | 715 | 0 | 0 | 32.44s |
+| Node | PASS | 422 | 0 | 0 | 6.45s |
+| Root E2E | PASS | 596 | 0 | 0 | 120.38s |
+| **Total** | **PASSING** | **1733** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,23 +26,21 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `6a0329b` fix(ledger): ids no longer depend on the checkout path
-- **Author / date:** Atharv Deshpande — 2026-11-11 12:27:09 +0530
+- **Last commit:** `42a0efc` chore(remediation): 70 tool-row ids re-run; 69 rows wont_fix, 2 not_reproduced
+- **Author / date:** Atharv Deshpande — 2026-11-11 19:15:29 +0530
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 442
+- **Total commits:** 456
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** 3 uncommitted change(s)
+- **Working tree:** 1 uncommitted change(s)
 
 ```
   M .remediation/NEXT.md
-   M .remediation/fixes.jsonl
-   M .remediation/ledger.jsonl
 ```
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (6a0329b6). The most recent run covers a40d99f2, which is 145 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (42a0efc3). The most recent run covers a40d99f2, which is 159 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts

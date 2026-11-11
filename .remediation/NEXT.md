@@ -345,6 +345,56 @@ seen red first, and red again with the fix removed.
   hooks or settings go in its "What it costs", not into another hardening round.
 - Untested: the Windows git paths (no Windows host here).
 
+2026-11-11 session (D14 accuracy FAIL + open-medium round): commits cd209b7, d84a488,
+3ff565e, af6b46f, f1f088a, 68fe12c, 42a0efc, plus this docs commit. Each fix: test red
+first, red again with the fix removed (PYTHONDONTWRITEBYTECODE=1, `python -B`).
+- cd209b7 (verifier FAIL): D14's "pinned" list is now true -- textconv, a driver
+  `command` and `diff.external` in repo config each have a test that goes red with its
+  diff flag removed. verify.sh runs no git of its own: commit, fingerprint and
+  dirtiness come from `state_fingerprint.py --receipt` (trusted git). D14's open gap
+  is now the real one (an already-ignored file can change), plus submodule content.
+- d84a488 security: bootstrap.sh moves secret flags into the environment install.sh
+  reads and its one-liner uses `read -rs`; install.sh warns on argv secrets (still
+  accepted). docker-compose.test.yml needs PI_FLEET_TOKEN and binds 127.0.0.1; CI
+  mints one per run (not exercised locally). M-4dd6549c00 not reproduced (image runs
+  as uid 999). M-9060e5ce8c recorded fixed (d774b43, mutation-checked).
+- 3ff565e dispatch: node failure status must be 4xx/5xx int, else 502; HTTP 200
+  that is not a JSON object and mid-stream transport errors are NodeDispatchError.
+  Mesh body digest is length-prefixed, PROTOCOL_VERSION 2 -- **nodes and Scheduler
+  must be upgraded together.**
+- af6b46f node: RAM usage is psutil total - available everywhere, 0 + warning on
+  failure (the vm_stat parser and its 8 GiB fallback are gone); NodeInfo refuses
+  NaN/inf RAM.
+- f1f088a scheduler: ledger accrue/deduct and invite revoke roll back on a failed
+  save; recent(limit<=0) is empty; in-flight assignments keyed by tx hash;
+  non-numeric telemetry scores worst.
+- 68fe12c: 32 wont_fix as dead code with grep evidence -- sharding.py, pipeline.py,
+  the uncalled engine pipeline/split/restitch methods, and node core/runtime.py's
+  WorktreeManager (no caller; only sandbox_log_buffer is imported).
+- 42a0efc: the 71 open tool rows (70 ids) re-run with ruff --isolated, bandit and
+  mypy --strict: 69 wont_fix (still reported; style or deliberate), 2 not_reproduced
+  (apple_silicon BLE001, state_fingerprint B607).
+
+Not done, found on the way:
+- M-8ca4aa7f5a (security, tests/test_compose_env_matches_settings.py) is outside the
+  shipped-code filter and still open.
+- install.ps1 still takes -FleetToken/-InviteCode as parameters; no pwsh here.
+- docker-compose.test.yml still carries literal per-worker own credentials
+  (worker-1-own-credential); only the fleet token moved to the environment.
+- /schedule's dampener read-modify-write (M-059619614c, M-4e544052eb, M-9ac8703896)
+  is live code and still open.
+- M-d7f923f450, M-80a1919154/M-a04d0990d9 still open (see earlier sessions).
+
+fixes.jsonl, counted against ca8594d: 137 rows over 136 ids -- 19 fixed, 104 rows
+wont_fix (32 dead code, 69 tool rows, 3 security/stop-hook), 14 rows not_reproduced.
+T-1e3b832c59 has one row of each kind by tool_code (B603 wont_fix, B607 not_reproduced).
+Gates: PASS 31 on cd209b7, d84a488, 3ff565e, af6b46f, f1f088a, 68fe12c, 42a0efc.
+
+Measured after (caller's filter: packages/*/src, scripts/, install*, bootstrap.sh,
+Dockerfiles, compose files, workflows; excluding tests/test_compose_env_matches_settings.py):
+open medium 149 rows, was 286; 0 of them model:security. With that test file counted:
+159, 1 security (M-8ca4aa7f5a) and 2 tool rows (PT018, both in that test file).
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.
