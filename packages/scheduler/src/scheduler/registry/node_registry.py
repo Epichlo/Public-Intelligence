@@ -149,22 +149,30 @@ class NodeRegistry:
     # `set_node_token` *is* async, and was made so by ROADMAP 2.1. It is not on a
     # hot path -- it runs once per registration -- and it has to reach the store, or
     # a rotated credential would live only in memory and a restart would resurrect
-    # the stale one. It still does not take the lock, for the deadlock reason above.
+    # the stale one. It takes the lock: its only callers are the registration
+    # route and tests, none inside a locked section, so the deadlock above cannot
+    # arise. Unlocked, its store write interleaved with an unregister's delete and
+    # left a credential row for a node that no longer exists (M-a04d0990d9).
 
     async def set_node_token(self, node_id: str, token: str | None) -> None:
         """Remember the credential a node presented, for use when calling it back.
+
+        Store first, memory only on success, like `local_register`: a failed save
+        used to leave the new token in memory with the old one on disk
+        (M-53cf8163ac).
 
         Args:
             node_id: Node the credential belongs to.
             token: The credential. A falsy value clears any stored token.
         """
-        if token:
-            self._node_tokens[node_id] = token
-        else:
-            self._node_tokens.pop(node_id, None)
-            self._mesh_nodes.discard(node_id)
-        if self._store is not None:
-            await self._store.save_node_token(node_id, token)
+        async with self._lock:
+            if self._store is not None:
+                await self._store.save_node_token(node_id, token)
+            if token:
+                self._node_tokens[node_id] = token
+            else:
+                self._node_tokens.pop(node_id, None)
+                self._mesh_nodes.discard(node_id)
 
     def get_node_token(self, node_id: str) -> str | None:
         """Return the stored credential for a node, or None if unknown."""
@@ -422,6 +430,37 @@ class NodeRegistry:
                 msg = f"Node not found: {node_id}"
                 raise ValueError(msg)
             self._dampeners[node_id] = self._dampeners.get(node_id, 0.0) + 0.1
+
+    async def reserve_lowest(
+        self, score: Callable[[Node, Heartbeat, float], float | None]
+    ) -> Node | None:
+        """Score every node from one snapshot and reserve the lowest, atomically.
+
+        `score(node, heartbeat, dampener)` returns the node's score, or None to
+        exclude it; it is called synchronously, under the lock, so it must not
+        await. The winner's dampener goes up by 0.1 in the same critical section.
+
+        Reading dampeners one await at a time and incrementing at a later await let
+        two concurrent selections both read 0.0 and both reserve the same node
+        (M-059619614c, M-4e544052eb). Ties go to the first node in insertion order.
+
+        Returns:
+            The reserved node, or None if `score` excluded every node.
+        """
+        async with self._lock:
+            best: tuple[Node, float] | None = None
+            for node_id, node in self._nodes.items():
+                heartbeat = self._heartbeats.get(node_id)
+                if heartbeat is None:
+                    continue
+                value = score(node, heartbeat, self._dampeners.get(node_id, 0.0))
+                if value is not None and (best is None or value < best[1]):
+                    best = (node, value)
+            if best is None:
+                return None
+            chosen = best[0].node_id
+            self._dampeners[chosen] = self._dampeners.get(chosen, 0.0) + 0.1
+            return best[0]
 
     async def unregister_node(self, node_id: str) -> bool:
         """Unregister a node and clear its dynamic herd dampeners.

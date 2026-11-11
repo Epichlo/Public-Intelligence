@@ -1,6 +1,7 @@
 """Scheduling algorithm for compute node selection."""
 
 from scheduler.core.canary import CanaryVerifier
+from scheduler.models.heartbeat import Heartbeat
 from scheduler.models.node import Node, NodeStatus
 from scheduler.registry.node_registry import NodeRegistry
 
@@ -43,31 +44,20 @@ class Scheduler:
         Raises:
             ValueError: If no eligible node is found.
         """
-        nodes = await self._registry.list()
-        eligible_nodes_with_scores: list[tuple[Node, float]] = []
+        canary = self._canary
 
-        for node in nodes:
+        def score(node: Node, heartbeat: Heartbeat, dampener: float) -> float | None:
             # 0. Canary quarantine (decision D1), before any capability check.
-            if self._canary is not None and self._canary.is_quarantined(node.node_id):
-                continue
-
-            # 1. Must advertise the requested model
+            if canary is not None and canary.is_quarantined(node.node_id):
+                return None
+            # 1. Must advertise the requested model. (2. A heartbeat is required:
+            # reserve_lowest skips nodes without one.)
             if model_name not in node.available_models:
-                continue
-
-            # 2. Must have a heartbeat
-            heartbeat = await self._registry.get_heartbeat(node.node_id)
-            if heartbeat is None:
-                continue
-
+                return None
             # 3. Must not be OFFLINE
             if heartbeat.status == NodeStatus.OFFLINE:
-                continue
+                return None
 
-            # Get dampener
-            dampener = await self._registry.get_dampener(node.node_id)
-
-            # Compute score
             # Score = (queue_length * 0.4) + (gpu_utilization * 0.3)
             #         + (cpu_utilization * 0.1)
             #         + ((1.0 - (vram_available / vram_total)) * 0.2) + dampener
@@ -79,24 +69,20 @@ class Scheduler:
             # a ratio above 1 made (1 - ratio) negative and won the pick (M-27fd365285).
             vram_ratio = min(vram_ratio, 1.0)
 
-            score = (
+            return (
                 (heartbeat.queue_length * 0.4)
                 + (gpu_util * 0.3)
                 + (cpu_util * 0.1)
                 + ((1.0 - vram_ratio) * 0.2)
                 + dampener
             )
-            eligible_nodes_with_scores.append((node, score))
 
-        if not eligible_nodes_with_scores:
+        # One snapshot, one choice and the +0.1 dampener reservation, in one critical
+        # section: read at separate awaits, two concurrent selections both read 0.0
+        # and both took the same node (M-059619614c, M-4e544052eb, M-9ac8703896).
+        # Ties go to the first node in insertion order.
+        selected = await self._registry.reserve_lowest(score)
+        if selected is None:
             msg = f"No eligible nodes found for model: {model_name}"
             raise ValueError(msg)
-
-        # Stable min: Python's min is stable, so in case of ties it returns
-        # the first node in insertion order (which is preserved in self._registry.list()).
-        selected_node, _ = min(eligible_nodes_with_scores, key=lambda x: x[1])
-
-        # Increment scheduling dampener by 0.1 for active task assignment
-        await self._registry.increment_dampener(selected_node.node_id)
-
-        return selected_node
+        return selected

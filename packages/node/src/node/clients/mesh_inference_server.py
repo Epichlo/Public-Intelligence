@@ -146,8 +146,11 @@ class ZenohInferenceServer:
             )
             return
 
-        future = asyncio.run_coroutine_threadsafe(self._serve(query), loop)
+        # Scheduled and tracked under one lock, which wait_for_inflight's snapshot
+        # also takes: tracked only after scheduling, a shutdown snapshot in between
+        # found nothing pending and returned under a live request (M-d7f923f450).
         with self._inflight_lock:
+            future = asyncio.run_coroutine_threadsafe(self._serve(query), loop)
             self._inflight.add(future)
         future.add_done_callback(self._forget_inflight)
 
