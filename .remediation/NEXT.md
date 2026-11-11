@@ -299,17 +299,33 @@ fix removed (PYTHONDONTWRITEBYTECODE=1).
   Spec decision 7 amended.
 - 37f06c7 launcher: identity is `ps lstart + command`, recorded by `start` in
   packages/node/node.identity, matched exactly; re-checked right before SIGKILL. A
-  pid file from the previous launcher (no identity file) now reads as not running.
+  pid file from the previous launcher (no identity file) read as not running, so
+  `stop` deleted it and orphaned a live daemon; fixed in the next session below.
 - ed438c0 generate_status: GH_TOKEN no longer follows redirects (no-redirect opener).
 - 6a0329b build_ledger: rel() strips the scan root recorded in ruff's output, not
   the current checkout, so a copy at another path builds the same ledger (all ids kept).
-- fixes.jsonl, 27 rows touched: the 24 rows cited "on 38d8565" re-run on 6a0329b with
-  explicit paths, stale lines refreshed (collector :140-143, generate_status :251,
+- fixes.jsonl, 27 rows touched (4 outcome changes, 23 evidence-only; counted by
+  parsing both revisions of the file): the 23 rows cited "on 38d8565" (not 24, as
+  the 71572a6 message says) re-run on 6a0329b with explicit paths, stale lines refreshed (collector :140-143, generate_status :251,
   state_fingerprint :64/:65, scheduler config :54-58, mesh_inference_server :115-129).
   Relabelled wont_fix -> not_reproduced because the tool no longer reports them:
   T-b2e8638d56 (ASYNC109), T-331380033c (S310; ruff flags only Request() at
   watch_scheduler.py:186, which is T-4b346cd9dc), T-93270b34b8 and T-2256109303
   (generate_status urlopen, gone in ed438c0). T-efcc12e323 stays wont_fix at :384.
+
+2026-11-11 session (verifier FAIL on a2c8e85..71572a6):
+- Stop hook: root is the repository holding the hook (cross-checked with
+  CLAUDE_PROJECT_DIR), every git call runs in it with GIT_* scrubbed, and a missing
+  `.git` there blocks. GIT_DIR, GIT_CEILING_DIRECTORIES, GIT_WORK_TREE, an outside cwd
+  and `.git` moved aside each used to allow. state_fingerprint.py takes an explicit
+  root (verify.sh passes it) and scrubs GIT_* too.
+- Hang: the 60s timeout was per call, and a timeout killed only git itself, so a
+  wrapper's child (`sleep 1000`) outlived the hook. Now one 30s deadline covers every
+  git call, git runs in its own process group and the whole group is killed; the
+  Stop hook entry in .claude/settings.json has `"timeout": 60`.
+- Launcher: a live pid without node.identity counts as the node only if its whole
+  command line is one the launcher uses; otherwise start/stop/status leave the
+  process and node.pid alone and say what to do (docs/OPERATING.md).
 
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
