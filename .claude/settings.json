@@ -54,7 +54,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/require-proof-stop.py\""
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/require-proof-stop.py\"",
+            "timeout": 60
           }
         ]
       }

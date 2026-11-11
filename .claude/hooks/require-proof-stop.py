@@ -11,11 +11,19 @@ The contract:
   and a Stop hook that always blocks is a loop (see the blueprint's caveats).
 * Code changed -> require `zones/verified/latest.verified.json` with `verdict: pass`,
   whose `commit` and `state_fingerprint` match the tree right now.
-* No repository here -> allow. That is the ONE failure that means "nothing to check".
-* Anything else it cannot judge -> BLOCK and say why: a git timeout, a git error, a
+* Anything it cannot judge -> BLOCK and say why: a git timeout, a git error, a
   fingerprint it cannot compute (or a bundle recording `unknown`), any exception.
   These used to allow, so a hung git waved through a session that changed code.
   `stop_hook_active` still short-circuits the second attempt, so this cannot loop.
+* "No repository" is one of those. The hook's root is the repository it sits in,
+  taken from this file's own path -- never the cwd, never GIT_* -- so a missing or
+  unreadable `.git` there means the repository was moved or hidden, not absent. Finding
+  the root from the cwd let `GIT_DIR=/nonexistent`, `GIT_CEILING_DIRECTORIES`, a cwd
+  outside the repo, or `.git` moved aside each read as "nothing to check".
+
+The only allows left: malformed stdin, `stop_hook_active`, nothing changed, and a
+matching passing bundle. The whole run shares one deadline (HOOK_DEADLINE_SECONDS),
+below the runtime's own timeout in .claude/settings.json, so a hang blocks in time.
 
 Signalling is `{"decision": "block", "reason": ...}` on stdout with exit 0. Note the
 absence of `hookSpecificOutput`: its `hookEventName` enum excludes Stop, so attaching
@@ -24,22 +32,21 @@ which is the worst failure available to this file because it still looks like it
 """
 
 import json
-import subprocess
+import os
 import sys
+import time
 from pathlib import Path
 
-HOOK_DIR = Path(__file__).resolve().parent
-# Resolved from this file, never from the working directory: the fingerprint helper
-# lives in THIS repo, while the tree being fingerprinted may be somewhere else.
-sys.path.insert(0, str(HOOK_DIR.parent.parent / "scripts"))
+# .claude/hooks/<this file> -> the repository root. Resolved from this file, never
+# from the working directory or the environment.
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from state_fingerprint import (  # noqa: E402
-    GIT_TIMEOUT_SECONDS,
-    GitError,
-    NotAGitRepositoryError,
-    compute,
-    repo_root,
-)
+from state_fingerprint import GitError, _git, compute  # noqa: E402
+
+# Total budget for every git call in one run. settings.json gives the runtime a
+# larger timeout, so the hook's own block lands before the runtime kills it.
+HOOK_DEADLINE_SECONDS = 30
 
 BUNDLE = Path("zones") / "verified" / "latest.verified.json"
 
@@ -49,28 +56,32 @@ def _block(reason: str) -> int:
     return 0
 
 
-def _git_out(root: Path, *args: str) -> str:
+def _git_out(root: Path, deadline: float, *args: str) -> str:
     """git's answer, or GitError. A failure used to return "", which read as clean."""
-    cmd = " ".join(args)
-    try:
-        proc = subprocess.run(
-            ["git", *args],
-            cwd=str(root),
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=GIT_TIMEOUT_SECONDS,
+    return _git(root, *args, deadline=deadline).decode("utf-8", "replace").strip()
+
+
+def _own_root(deadline: float) -> Path:
+    """The repository this hook guards, or GitError saying why it cannot be trusted."""
+    root = REPO_ROOT
+    claimed = os.environ.get("CLAUDE_PROJECT_DIR")
+    if claimed and Path(claimed).resolve() != root:
+        raise GitError(
+            f"CLAUDE_PROJECT_DIR is {claimed}, but this hook belongs to {root}; "
+            "it will not judge one repository on behalf of another"
         )
-    except subprocess.TimeoutExpired as exc:
-        raise GitError(f"git {cmd} timed out after {GIT_TIMEOUT_SECONDS}s") from exc
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise GitError(f"git {cmd} could not be run: {exc}") from exc
-    if proc.returncode != 0:
-        raise GitError(f"git {cmd} exited {proc.returncode}: {proc.stderr.strip()}")
-    return proc.stdout.strip()
+    if not (root / ".git").exists():
+        raise GitError(
+            f"{root} holds this hook but has no .git; the repository was moved, "
+            "deleted or hidden, which is not the same as there being nothing to check"
+        )
+    top = Path(_git_out(root, deadline, "rev-parse", "--show-toplevel")).resolve()
+    if top != root:
+        raise GitError(f"git places {root} inside {top}, not at its own top level")
+    return root
 
 
-def _session_changed_code(root: Path, session_id: str) -> bool:
+def _session_changed_code(root: Path, session_id: str, deadline: float) -> bool:
     """Dirty tree, or HEAD moved past this session's SessionStart baseline.
 
     The baseline is what stops `git commit` laundering the work: commit and the tree
@@ -78,7 +89,7 @@ def _session_changed_code(root: Path, session_id: str) -> bool:
     baseline (hook installed mid-session) falls back to the dirty-tree signal rather
     than blocking, because an enforcement gap is not evidence of wrongdoing.
     """
-    if _git_out(root, "status", "--porcelain"):
+    if _git_out(root, deadline, "status", "--porcelain"):
         return True
 
     if not session_id:
@@ -91,7 +102,7 @@ def _session_changed_code(root: Path, session_id: str) -> bool:
         return False
 
     recorded = baseline.get("head")
-    return bool(recorded) and recorded != _git_out(root, "rev-parse", "HEAD")
+    return bool(recorded) and recorded != _git_out(root, deadline, "rev-parse", "HEAD")
 
 
 def _unexpected(exc: BaseException) -> int:
@@ -102,8 +113,8 @@ def _unexpected(exc: BaseException) -> int:
     )
 
 
-def _judge(root: Path, payload: dict[str, object]) -> int:
-    if not _session_changed_code(root, str(payload.get("session_id") or "")):
+def _judge(root: Path, payload: dict[str, object], deadline: float) -> int:
+    if not _session_changed_code(root, str(payload.get("session_id") or ""), deadline):
         return 0
 
     bundle_path = root / BUNDLE
@@ -138,14 +149,14 @@ def _judge(root: Path, payload: dict[str, object]) -> int:
         )
 
     try:
-        current = compute(root)
+        current = compute(root, deadline)
     except GitError as exc:
         return _block(
             f"The Stop hook could not fingerprint the tree ({exc}), so the "
             "evidence cannot be matched to it. Re-run ./scripts/verify.sh, or "
             "report the work as UNVERIFIED."
         )
-    head = _git_out(root, "rev-parse", "HEAD")
+    head = _git_out(root, deadline, "rev-parse", "HEAD")
     if bundle.get("commit") != head or recorded != current:
         return _block(
             "The evidence bundle is stale -- the tree has changed since the gate "
@@ -174,10 +185,9 @@ def main() -> int:
     if not isinstance(payload, dict) or payload.get("stop_hook_active"):
         return 0
 
+    deadline = time.monotonic() + HOOK_DEADLINE_SECONDS
     try:
-        root = repo_root()
-    except NotAGitRepositoryError:
-        return 0
+        root = _own_root(deadline)
     except GitError as exc:
         return _block(
             f"The Stop hook could not ask git about this tree ({exc}), so it cannot tell "
@@ -188,7 +198,7 @@ def main() -> int:
         return _unexpected(exc)
 
     try:
-        return _judge(root, payload)
+        return _judge(root, payload, deadline)
     except GitError as exc:
         return _block(
             f"The Stop hook could not read git state ({exc}), so it cannot check the "

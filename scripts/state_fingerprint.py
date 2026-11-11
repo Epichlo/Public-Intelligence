@@ -31,12 +31,18 @@ from __future__ import annotations
 
 import hashlib
 import os
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
-# The Stop hook runs this on every stop; a hung git must not hang the session.
+# The Stop hook runs this on every stop; a hung git must not hang the session. This is
+# the cap on ONE call; a caller with an overall budget also passes `deadline`.
 GIT_TIMEOUT_SECONDS = 60
+
+# The repository this file belongs to: the CLI's default root, never the cwd.
+OWN_ROOT = Path(__file__).resolve().parents[1]
 
 
 class GitError(RuntimeError):
@@ -44,54 +50,84 @@ class GitError(RuntimeError):
 
 
 class GitTimeoutError(GitError):
-    """git did not answer within GIT_TIMEOUT_SECONDS."""
+    """git did not answer within GIT_TIMEOUT_SECONDS or before the caller's deadline."""
 
 
 class NotAGitRepositoryError(GitError):
-    """There is no repository here -- the one failure that means "nothing to check".
+    """git says there is no repository here.
 
-    Only this one. A hang or an error used to be raised as this too, and the Stop hook
-    allows on it, so a hung git waved through a session that had changed code.
+    The Stop hook no longer allows on this: it lives inside the repository it guards,
+    so "no repository" there means the repository was moved, hidden or spoofed.
     """
 
 
-def _git(root: Path, *args: str) -> bytes:
+def _scrubbed_env() -> dict[str, str]:
+    # GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, GIT_CEILING_DIRECTORIES, GIT_EXTERNAL_DIFF
+    # ... each lets the caller's environment choose which tree git describes. The root
+    # is passed explicitly; nothing else may move it.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    # git's messages are translated; the "not a git repository" test reads one.
+    env["LC_ALL"] = "C"
+    return env
+
+
+def _kill_tree(proc: subprocess.Popen[bytes]) -> None:
+    """Kill git and everything it started. `Popen.kill` reaches only the direct child,
+    and a wrapper's `sleep` (or git's own helpers) outlived it holding the tree open."""
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (AttributeError, OSError):
+        proc.kill()
+    proc.wait()
+    for stream in (proc.stdout, proc.stderr):
+        if stream is not None:
+            stream.close()
+
+
+def _git(root: Path, *args: str, deadline: float | None = None) -> bytes:
     # A missing cwd is no repository; a missing git, a hang (M-7bd64d0e06) or any
     # other refusal is a GitError the caller must not read as "nothing to check".
+    cmd = " ".join(args)
     if not root.is_dir():
         raise NotAGitRepositoryError(f"{root} is not a directory")
+    timeout = float(GIT_TIMEOUT_SECONDS)
+    if deadline is not None:
+        timeout = min(timeout, deadline - time.monotonic())
+        if timeout <= 0:
+            raise GitTimeoutError(f"git {cmd} timed out: the deadline passed before it ran")
     try:
-        proc = subprocess.run(
+        proc = subprocess.Popen(
             ["git", *args],
             cwd=str(root),
-            capture_output=True,
-            check=False,
-            timeout=GIT_TIMEOUT_SECONDS,
-            # git's messages are translated; the "not a git repository" test reads one.
-            env={**os.environ, "LC_ALL": "C"},
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env=_scrubbed_env(),
+            start_new_session=True,  # its own process group, so a timeout kills it all
         )
-    except subprocess.TimeoutExpired as exc:
-        raise GitTimeoutError(
-            f"git {' '.join(args)} timed out after {GIT_TIMEOUT_SECONDS}s in {root}"
-        ) from exc
     except (OSError, subprocess.SubprocessError) as exc:
         raise GitError(f"git could not be run in {root}: {exc}") from exc
+    try:
+        out, err_bytes = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        _kill_tree(proc)
+        raise GitTimeoutError(f"git {cmd} timed out after {timeout:.0f}s in {root}") from exc
     if proc.returncode != 0:
-        err = proc.stderr.decode("utf-8", "replace").strip()
+        err = err_bytes.decode("utf-8", "replace").strip()
         if "not a git repository" in err.lower():
             raise NotAGitRepositoryError(err)
-        raise GitError(err or f"git {' '.join(args)} exited {proc.returncode} in {root}")
-    return proc.stdout
+        raise GitError(err or f"git {cmd} exited {proc.returncode} in {root}")
+    return out
 
 
-def repo_root(start: Path | None = None) -> Path:
+def repo_root(start: Path | None = None, deadline: float | None = None) -> Path:
     """The git top level containing `start`, defaulting to the current directory."""
     origin = start or Path.cwd()
-    out = _git(origin, "rev-parse", "--show-toplevel")
+    out = _git(origin, "rev-parse", "--show-toplevel", deadline=deadline)
     return Path(out.decode("utf-8").strip())
 
 
-def compute(root: Path) -> str:
+def compute(root: Path, deadline: float | None = None) -> str:
     """SHA-256 over the tracked diff plus every untracked, non-ignored file.
 
     `git diff HEAD` covers modifications to tracked files, staged or not. It does NOT
@@ -104,9 +140,12 @@ def compute(root: Path) -> str:
     # prints nothing -- two different edits then fingerprinted identically, so
     # evidence for one passed as evidence for the other. --binary makes binary
     # changes carry their content, not just "Binary files differ".
-    digest.update(_git(root, "diff", _base(root), "--binary", "--no-ext-diff", "--no-textconv"))
+    base = _base(root, deadline)
+    digest.update(
+        _git(root, "diff", base, "--binary", "--no-ext-diff", "--no-textconv", deadline=deadline)
+    )
 
-    listing = _git(root, "ls-files", "-z", "--others", "--exclude-standard")
+    listing = _git(root, "ls-files", "-z", "--others", "--exclude-standard", deadline=deadline)
     for name in sorted(n for n in listing.split(b"\0") if n):
         digest.update(name)
         _hash_path(digest, root / os.fsdecode(name))
@@ -114,15 +153,16 @@ def compute(root: Path) -> str:
     return digest.hexdigest()
 
 
-def _base(root: Path) -> str:
+def _base(root: Path, deadline: float | None = None) -> str:
     """HEAD, or the empty tree before the first commit, when `diff HEAD` fails
     (M-09c0e74e6c). Asked of git, so a SHA-256 repository gets its own empty tree."""
     try:
-        _git(root, "rev-parse", "--verify", "--quiet", "HEAD")
+        _git(root, "rev-parse", "--verify", "--quiet", "HEAD", deadline=deadline)
     except GitTimeoutError:
         raise  # a hang is not "no commits yet"
     except GitError:
-        return _git(root, "hash-object", "-t", "tree", os.devnull).decode("ascii").strip()
+        empty = _git(root, "hash-object", "-t", "tree", os.devnull, deadline=deadline)
+        return empty.decode("ascii").strip()
     return "HEAD"
 
 
@@ -166,9 +206,14 @@ def _stat_marker(path: Path) -> bytes:
     return f"{info.st_size}:{info.st_mtime_ns}".encode("ascii")
 
 
-def main() -> int:
+def main(argv: list[str]) -> int:
+    """`state_fingerprint.py [ROOT]`: ROOT defaults to the repository holding this file."""
+    if len(argv) > 1:
+        print("usage: state_fingerprint.py [ROOT]", file=sys.stderr)
+        return 2
     try:
-        print(compute(repo_root()))
+        root = Path(argv[0]).resolve() if argv else OWN_ROOT
+        print(compute(repo_root(root)))
     except NotAGitRepositoryError as exc:
         print(f"not a git repository: {exc}", file=sys.stderr)
         return 1
@@ -179,4 +224,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

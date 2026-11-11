@@ -16,6 +16,8 @@ See `specs/the-agent-cannot-certify-itself.md` and
 """
 
 import json
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -46,13 +48,17 @@ def _run_hook(
     assertion passed for the wrong reason. Thirteen of these tests were green before a
     line of the implementation existed. An assertion that cannot fail proves nothing.
     """
-    assert hook.exists(), f"{hook.relative_to(REPO_ROOT)} does not exist"
+    assert hook.exists(), f"{hook} does not exist"
+    # The Stop hook refuses a CLAUDE_PROJECT_DIR that is not its own repository, and
+    # this suite may itself run under Claude Code with one set to the real repo.
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
     proc = subprocess.run(
         [sys.executable, str(hook)],
         input=json.dumps(payload),
         capture_output=True,
         text=True,
         cwd=str(cwd or REPO_ROOT),
+        env=env,
         check=False,
     )
     return proc.returncode, proc.stdout, proc.stderr
@@ -314,7 +320,12 @@ def sandbox(tmp_path: Path) -> Path:
     # `zones/` is gitignored here for the same reason it is in the real repo, and the
     # test does not work without it: the fingerprint counts untracked non-ignored
     # files, so an un-ignored bundle would invalidate itself the instant it landed.
-    (repo / ".gitignore").write_text("zones/\n", encoding="utf-8")
+    (repo / ".gitignore").write_text("zones/\n__pycache__/\n", encoding="utf-8")
+    # The Stop hook judges the repository it sits in, so it is installed here.
+    (repo / ".claude" / "hooks").mkdir(parents=True)
+    (repo / "scripts").mkdir()
+    shutil.copy2(STOP_HOOK, repo / ".claude" / "hooks" / STOP_HOOK.name)
+    shutil.copy2(REPO_ROOT / "scripts" / "state_fingerprint.py", repo / "scripts")
     _git(repo, "add", "-A")
     _git(repo, "commit", "-q", "-m", "initial")
     (repo / "zones" / "verified").mkdir(parents=True)
@@ -332,7 +343,7 @@ def _head(repo: Path) -> str:
 def _fingerprint(repo: Path) -> str:
     """Ask the one implementation, so the test cannot drift from the hook."""
     out = subprocess.run(
-        [sys.executable, str(REPO_ROOT / "scripts" / "state_fingerprint.py")],
+        [sys.executable, str(REPO_ROOT / "scripts" / "state_fingerprint.py"), str(repo)],
         cwd=str(repo),
         capture_output=True,
         text=True,
@@ -355,6 +366,10 @@ def _write_bundle(repo: Path, **overrides: object) -> None:
     )
 
 
+def _stop_hook(repo: Path) -> Path:
+    return repo / ".claude" / "hooks" / STOP_HOOK.name
+
+
 def _blocked(stdout: str) -> bool:
     if not stdout.strip():
         return False
@@ -367,14 +382,14 @@ def test_a_clean_tree_with_no_changes_is_allowed_to_stop(sandbox: Path) -> None:
     This is the failure mode the architecture doc warns about by name: a Stop hook
     that always blocks creates a loop. Nothing changed, so there is nothing to prove.
     """
-    code, out, _err = _run_hook(STOP_HOOK, {"stop_hook_active": False}, cwd=sandbox)
+    code, out, _err = _run_hook(_stop_hook(sandbox), {"stop_hook_active": False}, cwd=sandbox)
     assert code == ALLOW
     assert not _blocked(out), f"a no-op session was blocked: {out}"
 
 
 def test_uncommitted_code_with_no_evidence_is_blocked(sandbox: Path) -> None:
     (sandbox / "code.py").write_text("x = 2\n", encoding="utf-8")
-    code, out, _err = _run_hook(STOP_HOOK, {"stop_hook_active": False}, cwd=sandbox)
+    code, out, _err = _run_hook(_stop_hook(sandbox), {"stop_hook_active": False}, cwd=sandbox)
     assert code == ALLOW, "the hook signals via stdout JSON, not via its exit code"
     assert _blocked(out), "changed code with no evidence bundle was allowed to stop"
 
@@ -382,7 +397,7 @@ def test_uncommitted_code_with_no_evidence_is_blocked(sandbox: Path) -> None:
 def test_matching_passing_evidence_is_allowed(sandbox: Path) -> None:
     (sandbox / "code.py").write_text("x = 2\n", encoding="utf-8")
     _write_bundle(sandbox)
-    code, out, _err = _run_hook(STOP_HOOK, {"stop_hook_active": False}, cwd=sandbox)
+    code, out, _err = _run_hook(_stop_hook(sandbox), {"stop_hook_active": False}, cwd=sandbox)
     # Exit code too: a hook that crashes prints nothing, which `_blocked` reads as
     # "allowed", so this passed against a broken hook (audit finding M-724067df70).
     assert code == ALLOW
@@ -392,7 +407,7 @@ def test_matching_passing_evidence_is_allowed(sandbox: Path) -> None:
 def test_a_failing_bundle_is_blocked(sandbox: Path) -> None:
     (sandbox / "code.py").write_text("x = 2\n", encoding="utf-8")
     _write_bundle(sandbox, verdict="FAIL", steps=[{"step": "pytest", "result": "FAIL"}])
-    _code, out, _err = _run_hook(STOP_HOOK, {"stop_hook_active": False}, cwd=sandbox)
+    _code, out, _err = _run_hook(_stop_hook(sandbox), {"stop_hook_active": False}, cwd=sandbox)
     assert _blocked(out), "a FAIL bundle was treated as proof of success"
     assert "pytest" in out, "the block reason must name what failed"
 
@@ -408,7 +423,7 @@ def test_evidence_goes_stale_the_moment_the_code_changes(sandbox: Path) -> None:
     _write_bundle(sandbox)
     (sandbox / "code.py").write_text("x = 3  # edited after the gate ran\n", encoding="utf-8")
 
-    _code, out, _err = _run_hook(STOP_HOOK, {"stop_hook_active": False}, cwd=sandbox)
+    _code, out, _err = _run_hook(_stop_hook(sandbox), {"stop_hook_active": False}, cwd=sandbox)
     assert _blocked(out), "evidence from before the edit was accepted after it"
 
 
@@ -419,7 +434,7 @@ def test_an_untracked_file_invalidates_the_evidence(sandbox: Path) -> None:
     _write_bundle(sandbox)
     (sandbox / "sneaked_in.py").write_text("import os\n", encoding="utf-8")
 
-    _code, out, _err = _run_hook(STOP_HOOK, {"stop_hook_active": False}, cwd=sandbox)
+    _code, out, _err = _run_hook(_stop_hook(sandbox), {"stop_hook_active": False}, cwd=sandbox)
     assert _blocked(out), "a new untracked file did not invalidate the evidence"
 
 
@@ -440,7 +455,7 @@ def test_committing_the_work_does_not_launder_it(sandbox: Path) -> None:
     _git(sandbox, "commit", "-q", "-m", "work")
 
     _code, out, _err = _run_hook(
-        STOP_HOOK, {"stop_hook_active": False, "session_id": "abc"}, cwd=sandbox
+        _stop_hook(sandbox), {"stop_hook_active": False, "session_id": "abc"}, cwd=sandbox
     )
     assert _blocked(out), "committing the change was accepted as a substitute for verifying it"
 
@@ -448,7 +463,7 @@ def test_committing_the_work_does_not_launder_it(sandbox: Path) -> None:
 def test_stop_hook_active_short_circuits(sandbox: Path) -> None:
     """Mandatory guard. Without it a single failing state loops until the block cap."""
     (sandbox / "code.py").write_text("x = 2\n", encoding="utf-8")
-    code, out, _err = _run_hook(STOP_HOOK, {"stop_hook_active": True}, cwd=sandbox)
+    code, out, _err = _run_hook(_stop_hook(sandbox), {"stop_hook_active": True}, cwd=sandbox)
     assert code == ALLOW
     assert not _blocked(out), "stop_hook_active did not short-circuit the check"
 
@@ -461,17 +476,23 @@ def test_the_stop_hook_emits_no_hook_specific_output(sandbox: Path) -> None:
     this hook because it looks like it is working.
     """
     (sandbox / "code.py").write_text("x = 2\n", encoding="utf-8")
-    _code, out, _err = _run_hook(STOP_HOOK, {"stop_hook_active": False}, cwd=sandbox)
+    _code, out, _err = _run_hook(_stop_hook(sandbox), {"stop_hook_active": False}, cwd=sandbox)
     assert "hookSpecificOutput" not in out, (
         "hookSpecificOutput on a Stop hook causes the runtime to discard the block"
     )
 
 
-def test_the_stop_hook_fails_open_outside_a_git_repository(tmp_path: Path) -> None:
-    """No git, no fingerprint, no basis to block. Degrade to the status quo."""
-    code, out, _err = _run_hook(STOP_HOOK, {"stop_hook_active": False}, cwd=tmp_path)
+def test_the_stop_hook_judges_its_own_repository_from_any_cwd(
+    sandbox: Path, tmp_path: Path
+) -> None:
+    """This used to allow: a cwd outside any repository read as "nothing to check".
+    The hook lives in the repository it guards, so the cwd does not choose the tree."""
+    (sandbox / "code.py").write_text("x = 2\n", encoding="utf-8")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    code, out, _err = _run_hook(_stop_hook(sandbox), {"stop_hook_active": False}, cwd=elsewhere)
     assert code == ALLOW
-    assert not _blocked(out), "the hook blocked where it could not compute an answer"
+    assert _blocked(out), "a cwd outside the repository let changed code stop unverified"
 
 
 def test_the_stop_hook_fails_open_on_malformed_input() -> None:

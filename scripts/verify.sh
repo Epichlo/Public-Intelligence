@@ -340,7 +340,7 @@ fi
 SHA="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
 DIRTY="false"
 [ -n "$(git status --porcelain 2>/dev/null)" ] && DIRTY="true"
-FINGERPRINT="$("$PY" "$REPO_ROOT/scripts/state_fingerprint.py" 2>/dev/null || echo unknown)"
+FINGERPRINT="$("$PY" "$REPO_ROOT/scripts/state_fingerprint.py" "$REPO_ROOT" 2>/dev/null || echo unknown)"
 VERDICT="pass"
 [ ${#FAILED[@]} -gt 0 ] && VERDICT="FAIL"
 

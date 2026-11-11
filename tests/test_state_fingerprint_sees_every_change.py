@@ -11,6 +11,8 @@ import ast
 import importlib.util
 import os
 import subprocess
+import sys
+import time
 from pathlib import Path
 from types import ModuleType
 
@@ -149,34 +151,108 @@ def test_a_missing_git_is_a_git_error_not_a_missing_repository(
     assert not isinstance(raised.value, fp.NotAGitRepositoryError)
 
 
+def _fake_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str) -> Path:
+    bindir = tmp_path / "fakebin"
+    bindir.mkdir()
+    (bindir / "git").write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+    (bindir / "git").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ['PATH']}")
+    return bindir
+
+
 def test_a_hung_git_is_a_git_error_not_a_missing_repository(
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """M-7bd64d0e06: the git call had no timeout, so a hung git hung the Stop hook."""
-    seen: dict[str, object] = {}
-
-    def hang(*args: object, **kwargs: object) -> object:
-        seen.update(kwargs)
-        raise subprocess.TimeoutExpired(cmd="git", timeout=float(str(kwargs.get("timeout"))))
-
-    monkeypatch.setattr(fp.subprocess, "run", hang)
+    _fake_git(tmp_path, monkeypatch, "exec sleep 1000")
+    monkeypatch.setattr(fp, "GIT_TIMEOUT_SECONDS", 1)
+    started = time.monotonic()
     with pytest.raises(fp.GitError) as raised:
         fp.repo_root(REPO)
     assert not isinstance(raised.value, fp.NotAGitRepositoryError)
     assert "timed out" in str(raised.value)
-    assert isinstance(seen.get("timeout"), (int, float))
+    assert time.monotonic() - started < 10
+
+
+def test_a_timeout_kills_the_hung_gits_children_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Killing only the direct child left a wrapper's `sleep` running afterwards."""
+    bindir = _fake_git(tmp_path, monkeypatch, 'sleep 1000 & echo $! > "$0.child"; wait')
+    monkeypatch.setattr(fp, "GIT_TIMEOUT_SECONDS", 1)
+    with pytest.raises(fp.GitTimeoutError):
+        fp.repo_root(REPO)
+    child = int((bindir / "git.child").read_text().strip())
+    for _ in range(50):
+        try:
+            os.kill(child, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.1)
+    os.kill(child, 9)
+    pytest.fail("the hung git's child outlived the timeout")
+
+
+def test_a_passed_deadline_refuses_without_running_git(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bindir = _fake_git(tmp_path, monkeypatch, 'touch "$0.ran"; exit 0')
+    with pytest.raises(fp.GitTimeoutError):
+        fp.repo_root(REPO, deadline=time.monotonic() - 1)
+    assert not (bindir / "git.ran").exists()
 
 
 def test_a_failing_git_is_a_git_error_not_a_missing_repository(
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def refuse(cmd: list[str], *args: object, **kwargs: object) -> object:
-        return subprocess.CompletedProcess(cmd, 128, b"", b"fatal: detected dubious ownership")
-
-    monkeypatch.setattr(fp.subprocess, "run", refuse)
+    _fake_git(tmp_path, monkeypatch, "echo 'fatal: detected dubious ownership' >&2; exit 128")
     with pytest.raises(fp.GitError) as raised:
         fp.repo_root(REPO)
     assert not isinstance(raised.value, fp.NotAGitRepositoryError)
+    assert "dubious ownership" in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    "spoof",
+    [
+        {"GIT_DIR": "/nonexistent"},
+        {"GIT_INDEX_FILE": "/nonexistent-index"},
+        {"GIT_WORK_TREE": "/"},
+        {"GIT_CEILING_DIRECTORIES": "/"},
+    ],
+)
+def test_git_env_does_not_reach_the_fingerprint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, spoof: dict[str, str]
+) -> None:
+    """The gate and the Stop hook must hash the same tree whatever GIT_* the caller
+    carries, or a passing bundle can be made to match code it never saw."""
+    root = _repo(tmp_path, "code.py", b"x = 1\n")
+    (root / "code.py").write_bytes(b"x = 2\n")
+    expected = fp.compute(root)
+    for name, value in spoof.items():
+        monkeypatch.setenv(name, value)
+    assert fp.compute(root) == expected
+
+
+def test_the_cli_fingerprints_the_root_it_is_given(tmp_path: Path) -> None:
+    """verify.sh passes its root explicitly; the cwd must not choose the tree."""
+    root = tmp_path / "a"
+    root.mkdir()
+    _repo(root, "code.py", b"x = 1\n")
+    (root / "code.py").write_bytes(b"x = 2\n")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    env = {**os.environ, "GIT_DIR": "/nonexistent"}
+    out = subprocess.run(
+        [sys.executable, str(REPO / "scripts" / "state_fingerprint.py"), str(root)],
+        cwd=elsewhere,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.strip() == fp.compute(root)
 
 
 def test_a_repository_with_no_commits_still_has_a_fingerprint(tmp_path: Path) -> None:
