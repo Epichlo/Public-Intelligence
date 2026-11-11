@@ -106,8 +106,11 @@ class ModelCatalogueUpdate(BaseModel):
     self-asserted figures that 1.2 removed.
     """
 
+    # Required: a default of [] let a body that omitted or misspelled the field
+    # unadvertise every model the node had (M-6341178050). An empty list, sent on
+    # purpose, still means "serving nothing right now".
     available_models: list[str] = Field(
-        default_factory=list, description="Model identifiers the node can currently serve"
+        ..., description="Model identifiers the node can currently serve"
     )
 
 

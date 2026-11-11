@@ -11,15 +11,11 @@ constant published in this repository -- and even with a secret value, a shared
 symmetric key can only stop outsiders, because every host holds it and could forge
 for every other host. See specs/authenticated-mesh-ingress.md.
 
-THIS FILE EXISTS TWICE, byte-identically, at:
-
-    packages/node/src/node/core/mesh_auth.py
-    packages/scheduler/src/scheduler/core/mesh_auth.py
-
-`tests/test_mesh_protocol_parity.py` holds them identical at a drift budget of 0
-and round-trips a real envelope built by one copy through the other. Change one,
-change both. The duplication exists because there is still no shared installable
-package; `packages/shared/` is the recorded end state.
+This is the ONE copy (ROADMAP C8). `node.core.mesh_auth` and
+`scheduler.core.mesh_auth` are thin re-export shims over it, so there is nothing
+to keep in step; `tests/test_mesh_protocol_parity.py` round-trips a real envelope
+from one service's import path through the other's. This docstring used to say the
+file existed twice, byte-identically, with no shared package (M-a5bdc4d7e1).
 """
 
 from __future__ import annotations
@@ -75,6 +71,10 @@ def derive_key(token: str, purpose: str) -> bytes:
     Returns:
         A 32-byte key.
     """
+    if not token or not isinstance(token, str):
+        # Fail closed, as mesh_protocol does: a key derived from nothing is one
+        # anybody can derive (M-1266acd4e7).
+        raise MeshAuthError("No node token to derive a mesh key from.")
     context = f"public-intelligence|mesh|v{ENVELOPE_VERSION}|{purpose}".encode()
     return hashlib.sha256(token.encode("utf-8") + b"|" + context).digest()
 

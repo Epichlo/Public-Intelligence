@@ -243,7 +243,10 @@ class Settings(BaseSettings):
         description="Zenoh WAN endpoints of peer Schedulers.",
     )
     bootstrap_routers: list[str] = Field(
-        default_factory=lambda: ["tcp/bootstrap.public-intelligence.net:7447"],
+        # EMPTY, like the node's twin. D6: no network is operated and no domain is
+        # registered, so the old `tcp/bootstrap.public-intelligence.net:7447` was a
+        # name anyone could register and every Scheduler dialled (M-938792fed4).
+        default_factory=list,
         validation_alias=AliasChoices("SCHEDULER_BOOTSTRAP_ROUTERS", "BOOTSTRAP_ROUTERS"),
         description="Fallback Zenoh bootstrap routers for dynamic WAN peer join.",
     )

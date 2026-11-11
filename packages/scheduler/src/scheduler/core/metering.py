@@ -82,7 +82,11 @@ class UsageRecord(BaseModel):
 
 
 class UsageMeter:
-    """Records usage, and credits the serving node (ROADMAP 3.2 + 3.3).
+    """Records usage (ROADMAP 3.2). It does not credit anyone.
+
+    The host credit (ROADMAP 3.3) is `CreditLedger.record_host_contribution`,
+    called beside this by the gateway's `_meter`; this docstring used to claim the
+    meter did both (M-03a413620b).
 
     Holds a bounded in-memory tail for the dashboard and writes through to the store
     for durability, the same shape `NodeRegistry` and `CreditLedger` use.
