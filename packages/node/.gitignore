@@ -135,6 +135,8 @@ celerybeat.pid
 *.rdb
 *.aof
 *.pid
+# scripts/launch_host_node.sh: the daemon's recorded start time + command line
+node.identity
 
 # RabbitMQ
 mnesia/
