@@ -248,6 +248,45 @@ Not done, found on the way:
 - A malformed request `signature` is still a 401, not a 400, to keep the existing
   M-32c19b8cb6 test's assertion; the Scheduler sees 502 either way.
 
+2026-11-11 session (verifier low + high/medium round): commits 38d8565, 61c3ee9,
+8d657ea, 19378a8, c4a02c9, 2dc5490, plus this docs commit; each gated PASS 31.
+fixes.jsonl: 65 rows over 64 ids, counted with `git diff abd404b..HEAD --
+.remediation/fixes.jsonl`: 24 fixed (each test red first and red under a mutation),
+13 ids not_reproduced (14 rows; T-46dc28a47a has one per tool_code), 27 wont_fix.
+- 38d8565 (verifier low): tests/test_mesh_decode_is_total.py is now reproducible --
+  seeded nonce and IV, a hash-twice determinism test, and BaseException propagation
+  over all three decoders x CancelledError/KeyboardInterrupt/SystemExit/GeneratorExit.
+- 61c3ee9: the open HIGH rows in shipped code were 37, not ~90 (the larger number
+  counts package tests/examples/docs). All tool rows. 33 triaged with ruff 0.16.1
+  re-run on the tree: S110/S607/S605/ASYNC119/some ASYNC240 not reproduced; S404,
+  S603, S104, S311, ASYNC109/110 wont_fix with reasons.
+- 8d657ea watcher: redirects carried both tokens cross-origin (seen with two real
+  servers); file:/scheme-less URLs; token from env; non-numeric/missing figures are
+  `malformed` (new state, exit 2); one failed poll no longer ends --watch.
+- 19378a8 state_fingerprint: -z listing, symlinks/dirs/unreadable files hashed,
+  git errors and timeout are NotAGitRepositoryError, empty-tree base before the first
+  commit, runs on python 3.9. The fingerprint value changed for every tree.
+- c4a02c9 secrets: STATUS.md slug reasons and Repo facts table redacted; '@' in a
+  password; mint_token key and install.sh env files created 0600.
+- 2dc5490 launcher: stop/status ignore a reused PID that is not the node.
+
+Measured after (caller's filter: packages/*/src, scripts/, install*, bootstrap.sh,
+Dockerfiles, compose files, workflows): open high 0; open medium 296 rows (286
+excluding tests/test_compose_env_matches_settings.py, which the "compose" filename
+filter catches), 8 of them model:security.
+
+Not done, found on the way:
+- M-9060e5ce8c: `--exclude-standard` honours .git/info/exclude, which here hides
+  .kilo/worktrees/; switching to .gitignore-only would fingerprint those worktrees.
+  Needs a decision. M-1ae9f74338 (diff user config) also left open.
+- watch_scheduler S310 ruff rows are wont_fix only because the syntactic rule still
+  fires; the behaviour is fixed. install.ps1 was not given the 0600 treatment.
+- docker-compose.test.yml (M-666fd38c40) not touched: CI-only, needs Docker.
+- Remaining medium security in shipped code: argv secrets in install.sh/bootstrap.sh
+  (M-79cdf85a40, M-fc7ff2b4c2, M-f1c4ebc262), node Dockerfile runs as root
+  (M-4dd6549c00; the sandbox needs the Docker socket, so a USER needs care),
+  M-cf6053311a (verify.sh; out of scope for agents).
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.
