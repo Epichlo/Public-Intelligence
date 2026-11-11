@@ -279,13 +279,37 @@ Not done, found on the way:
 - M-9060e5ce8c: `--exclude-standard` honours .git/info/exclude, which here hides
   .kilo/worktrees/; switching to .gitignore-only would fingerprint those worktrees.
   Needs a decision. M-1ae9f74338 (diff user config) also left open.
-- watch_scheduler S310 ruff rows are wont_fix only because the syntactic rule still
-  fires; the behaviour is fixed. install.ps1 was not given the 0600 treatment.
+- watch_scheduler's remaining S310 row (T-4b346cd9dc) is wont_fix only because the
+  syntactic rule still fires; the behaviour is fixed. install.ps1 was not given the 0600 treatment.
 - docker-compose.test.yml (M-666fd38c40) not touched: CI-only, needs Docker.
 - Remaining medium security in shipped code: argv secrets in install.sh/bootstrap.sh
   (M-79cdf85a40, M-fc7ff2b4c2, M-f1c4ebc262), node Dockerfile runs as root
   (M-4dd6549c00; the sandbox needs the Docker socket, so a USER needs care),
   M-cf6053311a (verify.sh; out of scope for agents).
+
+2026-11-11 session (verifier FAIL on abd404b..a2c8e85): commits 449341b, 37f06c7,
+ed438c0, 6a0329b, plus this docs commit. Each fix: test red first, red again with the
+fix removed (PYTHONDONTWRITEBYTECODE=1).
+- 449341b Stop hook fails closed: only "not a git repository" (and malformed stdin)
+  allows. A git timeout, git error, uncomputable fingerprint, a bundle recording
+  `unknown`, or any exception blocks with the reason; the hook's own git calls have
+  a timeout. state_fingerprint: GitError / GitTimeoutError / NotAGitRepositoryError
+  (supersedes 19378a8's "timeout is NotAGitRepositoryError"). An unlistable dir in
+  an untracked nested repo hashes path + error class + size:mtime instead of raising.
+  Spec decision 7 amended.
+- 37f06c7 launcher: identity is `ps lstart + command`, recorded by `start` in
+  packages/node/node.identity, matched exactly; re-checked right before SIGKILL. A
+  pid file from the previous launcher (no identity file) now reads as not running.
+- ed438c0 generate_status: GH_TOKEN no longer follows redirects (no-redirect opener).
+- 6a0329b build_ledger: rel() strips the scan root recorded in ruff's output, not
+  the current checkout, so a copy at another path builds the same ledger (all ids kept).
+- fixes.jsonl, 27 rows touched: the 24 rows cited "on 38d8565" re-run on 6a0329b with
+  explicit paths, stale lines refreshed (collector :140-143, generate_status :251,
+  state_fingerprint :64/:65, scheduler config :54-58, mesh_inference_server :115-129).
+  Relabelled wont_fix -> not_reproduced because the tool no longer reports them:
+  T-b2e8638d56 (ASYNC109), T-331380033c (S310; ruff flags only Request() at
+  watch_scheduler.py:186, which is T-4b346cd9dc), T-93270b34b8 and T-2256109303
+  (generate_status urlopen, gone in ed438c0). T-efcc12e323 stays wont_fix at :384.
 
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
