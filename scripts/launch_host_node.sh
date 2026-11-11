@@ -199,6 +199,15 @@ start_node() {
     echo "Executable command: ${EXEC_CMD[*]}"
     echo "Output log: ${LOG_FILE}"
 
+    # node.log is appended to on every start and nothing else bounds it (M-2d6efcab49).
+    # Past NODE_LOG_MAX_BYTES (default 10 MiB) the previous log becomes node.log.1,
+    # replacing the one before. This bounds growth across starts. A single run's own
+    # output is not capped.
+    local max_bytes="${NODE_LOG_MAX_BYTES:-10485760}"
+    if [[ -f "$LOG_FILE" ]] && (( $(wc -c < "$LOG_FILE") > max_bytes )); then
+        mv -f "$LOG_FILE" "${LOG_FILE}.1"
+    fi
+
     (
         cd "$NODE_DIR" || exit 1
         export PYTHONPATH="${NODE_DIR}/src:${PYTHONPATH:-}"
@@ -208,6 +217,25 @@ start_node() {
     )
 
     sleep 1
+
+    # One kill -0 a second after launch passed a daemon that died a moment later, e.g.
+    # on a port already in use (M-0ac87f9c1c). Watch it for up to
+    # NODE_START_WAIT_SECONDS (default 5). /health answering ends the wait early; the
+    # process exiting fails the start below.
+    local wait_max="${NODE_START_WAIT_SECONDS:-5}" waited=1 probe_host="$HOST" watched
+    [[ "$probe_host" == "0.0.0.0" ]] && probe_host="127.0.0.1"
+    while (( waited < wait_max )); do
+        watched=$(get_pid)
+        if ! [[ "$watched" =~ ^[0-9]+$ ]] || ! kill -0 "$watched" 2>/dev/null; then
+            break
+        fi
+        if command -v curl >/dev/null 2>&1 \
+            && curl -fsS -m 2 "http://${probe_host}:${PORT}/health" >/dev/null 2>&1; then
+            break
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
 
     # Recorded once the interpreter has settled (a framework Python re-execs at
     # startup); the PID is the child this launcher spawned a second ago.

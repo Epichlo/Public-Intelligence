@@ -98,6 +98,11 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/generate":
             body = self._read_json()
             model = str(body.get("model") or MODEL_NAME)
+            if model != MODEL_NAME:
+                # Real Ollama 404s a model it does not host. Echoing any name back let
+                # the node's not-found path go untested end to end (M-a7f5575bc3).
+                self._send_json({"error": f"model '{model}' not found"}, status=404)
+                return
             prompt = str(body.get("prompt") or "")
             text = generated_text(model, prompt)
             # Real /api/generate streams unless told `"stream": false`; reading an

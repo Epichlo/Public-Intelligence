@@ -55,3 +55,16 @@ def test_stream_false_is_one_body(base_url: str) -> None:
     lines = _generate(base_url, {"model": spoof_ollama.MODEL_NAME, "prompt": "hi", "stream": False})
     assert len(lines) == 1
     assert lines[0]["done"] is True
+
+
+def test_a_model_it_does_not_host_is_a_404_like_real_ollama(base_url: str) -> None:
+    """M-a7f5575bc3: any model name used to be accepted and echoed back."""
+    request = urllib.request.Request(
+        base_url + "/api/generate",
+        data=json.dumps({"model": "not-pulled", "prompt": "hi"}).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    with pytest.raises(urllib.error.HTTPError) as caught:
+        urllib.request.urlopen(request, timeout=5)
+    assert caught.value.code == 404
+    assert "not found" in json.loads(caught.value.read())["error"]

@@ -57,11 +57,27 @@ def _write_private(path: Path, data: bytes) -> None:
     os.replace(staging, path)
 
 
-def generate_keypair(force: bool = False) -> None:
-    """Create a 2048-bit RSA keypair for RS256 token signing."""
-    if PRIVATE_KEY.exists() and not force:
+def key_pair(kid: str) -> tuple[Path, Path]:
+    """(private, public) key files for `kid`.
+
+    One file pair per kid, so a rotation can hold the old key and the new one at the
+    same time. With a single pair, `--generate-keypair --force` replaced the only key,
+    and `--kid secondary` changed a header label while signing with the primary key
+    (M-0fa818d3f4, M-fa45a6f4a2).
+    """
+    if kid == "primary":
+        return PRIVATE_KEY, PUBLIC_KEY
+    if kid == "secondary":
+        return KEY_DIR / "jwt_private_key_secondary.pem", KEY_DIR / "jwt_public_key_secondary.pem"
+    raise ValueError(f"unknown kid {kid!r}")
+
+
+def generate_keypair(force: bool = False, kid: str = "primary") -> None:
+    """Create a 2048-bit RSA keypair for RS256 token signing under `kid`."""
+    private_path, public_path = key_pair(kid)
+    if private_path.exists() and not force:
         print(
-            f"Refusing to overwrite existing key at {PRIVATE_KEY.relative_to(ROOT)}.\n"
+            f"Refusing to overwrite existing key at {private_path.relative_to(ROOT)}.\n"
             "Re-run with --force if you really mean to rotate (this invalidates "
             "every token already issued).",
             file=sys.stderr,
@@ -73,7 +89,7 @@ def generate_keypair(force: bool = False) -> None:
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
     _write_private(
-        PRIVATE_KEY,
+        private_path,
         key.private_bytes(
             encoding=serialization.Encoding.PEM,
             format=serialization.PrivateFormat.PKCS8,
@@ -85,26 +101,29 @@ def generate_keypair(force: bool = False) -> None:
         encoding=serialization.Encoding.PEM,
         format=serialization.PublicFormat.SubjectPublicKeyInfo,
     )
-    PUBLIC_KEY.write_bytes(public_pem)
-    PUBLIC_KEY.chmod(0o644)
+    public_path.write_bytes(public_pem)
+    public_path.chmod(0o644)
 
-    print(f"Private key -> {PRIVATE_KEY.relative_to(ROOT)} (mode 600, keep secret)")
-    print(f"Public key  -> {PUBLIC_KEY.relative_to(ROOT)}")
-    print("\nSet this as JWT_PUBLIC_KEY on the Scheduler:\n")
+    suffix = "" if kid == "primary" else "_SECONDARY"
+    print(f"Private key -> {private_path.relative_to(ROOT)} (mode 600, keep secret)")
+    print(f"Public key  -> {public_path.relative_to(ROOT)}")
+    print(f"\nSet this as SCHEDULER_JWT_PUBLIC_KEY{suffix} on the Scheduler:\n")
     print(public_pem.decode("utf-8"))
 
 
 def mint(tenant: str, subject: str, hours: int, kid: str = "primary") -> str:
-    """Sign an RS256 JWT carrying the tenant claim the gateway requires."""
-    if not PRIVATE_KEY.exists():
+    """Sign an RS256 JWT carrying the tenant claim the gateway requires, with `kid`'s key."""
+    private_path, _ = key_pair(kid)
+    if not private_path.exists():
+        flag = "" if kid == "primary" else f" --kid {kid}"
         print(
-            f"No private key at {PRIVATE_KEY.relative_to(ROOT)}.\n"
-            "Run: python3 scripts/mint_token.py --generate-keypair",
+            f"No private key at {private_path.relative_to(ROOT)}.\n"
+            f"Run: python3 scripts/mint_token.py --generate-keypair{flag}",
             file=sys.stderr,
         )
         raise SystemExit(1)
 
-    private_key = serialization.load_pem_private_key(PRIVATE_KEY.read_bytes(), password=None)
+    private_key = serialization.load_pem_private_key(private_path.read_bytes(), password=None)
 
     now = datetime.now(UTC)
     return jwt.encode(
@@ -146,7 +165,7 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.generate_keypair:
-        generate_keypair(force=args.force)
+        generate_keypair(force=args.force, kid=args.kid)
         return 0
 
     token = mint(args.tenant, args.subject, args.hours, args.kid)

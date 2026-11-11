@@ -42,7 +42,22 @@ async def _registry() -> InviteRegistry:
             file=sys.stderr,
         )
         raise SystemExit(1)
-    registry = InviteRegistry(store=SQLiteStore(settings.database_path))
+    # Resolved and required to exist. The path is read from this process's working
+    # directory and environment, which need not be the Scheduler's, and SQLiteStore
+    # creates a missing file: a code written there was never seen by any Scheduler,
+    # and the script said nothing (M-ba4bb20303). The Scheduler creates its database
+    # on startup, so a missing file means this is not the Scheduler's database.
+    path = Path(settings.database_path).expanduser().resolve()
+    if not path.is_file():
+        print(
+            f"No Scheduler database at {path}.\n"
+            "Run this with the SCHEDULER_DATABASE_PATH (and working directory, if the path "
+            "is relative) the Scheduler uses, after it has started once.",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+    print(f"Using Scheduler database {path}", file=sys.stderr)
+    registry = InviteRegistry(store=SQLiteStore(path))
     await registry.load()
     return registry
 

@@ -148,7 +148,9 @@ nothing else, so an issued token is valid until it expires. Issue short ones —
 rotate the signing key if you need to invalidate everything at once. Rotation is a
 sequence, not an outage: set the old key as `SCHEDULER_JWT_PUBLIC_KEY_SECONDARY`, sign
 new tokens with the new one, and drop the secondary once the last old token has
-expired.
+expired. `scripts/mint_token.py --generate-keypair --kid secondary` writes a second
+pair (`.secrets/jwt_*_key_secondary.pem`) beside the first without touching it, and
+`--kid secondary` signs with that pair.
 
 ## Upgrading
 
