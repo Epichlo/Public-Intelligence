@@ -61,6 +61,17 @@ slashes, no trailing newline.
   fits in 128. Two hosts whose cleaned hostnames share the same first 118
   characters get the same id. Set `NODE_ID` by hand if that applies to you.
 
+**Upgrading the launcher while a node is running.** `scripts/launch_host_node.sh` now
+records `packages/node/node.identity` at `start` and trusts the PID only if it still
+matches. A node started by an older launcher has `node.pid` but no identity file:
+
+- If its command line is the one the launcher uses, `status` reports it RUNNING
+  with a warning that an older launcher started it, and `stop` stops it as usual.
+  Run `restart` once to record an identity.
+- If not, `start`, `stop` and `status` leave the process **and** `node.pid`
+  alone and print the PID and its command line. Stop that process yourself if it
+  is your node, delete `node.pid`, then run `start`.
+
 ## If you run the **coordinator** (Scheduler)
 
 **You are a trusted party, and a single point of failure.** All matchmaking, the

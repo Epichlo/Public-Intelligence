@@ -80,17 +80,75 @@ identity_of() {
 # exactly the one `start` recorded for the process it launched. (argv[0] cannot be
 # matched instead: a macOS framework Python re-execs, so ps shows Python.app, not the
 # venv interpreter the launcher ran.)
-is_running() {
+#
+# A pid file with NO identity file is what the previous launcher left behind. Reading
+# that as "stopped" let `stop` delete node.pid and orphan a running daemon, so such a
+# PID counts as the node only if its whole command line is one the launcher uses, and
+# a live PID that fails that check is left alone -- process and pid file both.
+#
+# Returns 0: the node. 1: not running (no PID, dead, or the PID changed hands since
+# `start` recorded it). 2: alive but unverifiable; do not signal it, do not forget it.
+node_state() {
     local pid recorded
     pid=$(get_pid)
     [[ "$pid" =~ ^[0-9]+$ ]] || return 1
     kill -0 "$pid" 2>/dev/null || return 1
-    [[ -f "$ID_FILE" ]] || return 1
-    recorded=$(cat "$ID_FILE")
-    [[ -n "$recorded" && "$(identity_of "$pid")" == "$recorded" ]]
+    if [[ -f "$ID_FILE" ]]; then
+        recorded=$(cat "$ID_FILE")
+        [[ -n "$recorded" && "$(identity_of "$pid")" == "$recorded" ]] && return 0
+        return 1
+    fi
+    if started_by_older_launcher "$pid"; then
+        echo "Warning: PID ${pid} was started by an older launcher (no ${ID_FILE##*/});" \
+            "recognised by its command line. Restart it to record an identity."
+        return 0
+    fi
+    return 2
+}
+
+is_running() {
+    node_state
+}
+
+ere_quote() {
+    printf '%s' "$1" | sed 's/[][\.*^$+?(){}|]/\\&/g'
+}
+
+# The command lines `start` launches, matched whole -- never as a substring, so
+# `grep node.main` or an editor on node/main.py is not the node. The interpreter is
+# the venv's own, a space-free path ending in python/Python (a macOS framework Python
+# re-execs as .../Python.app/Contents/MacOS/Python), or a bare `python3`.
+started_by_older_launcher() {
+    local cmd venv interp args re
+    cmd=$(ps -ww -p "$1" -o command= 2>/dev/null) || return 1
+    cmd="${cmd#"${cmd%%[![:space:]]*}"}"
+    venv=$(ere_quote "${NODE_DIR}/.venv/bin")
+    interp="(${venv}/python[0-9.]*|[^ ]*/[Pp]ython[0-9.]*|python3)"
+    args=" --host [^ ]+ --port [^ ]+$"
+    re="^(${interp} )?${venv}/public-intelligence-node${args}"
+    [[ "$cmd" =~ $re ]] && return 0
+    re="^${interp} -m node[.]main${args}"
+    [[ "$cmd" =~ $re ]]
+}
+
+refuse_unverified() {
+    local pid
+    pid=$(get_pid)
+    echo "PID ${pid} in ${PID_FILE} is alive, but nothing confirms it is the node:"
+    echo "there is no ${ID_FILE##*/}, and its command line is not one this launcher uses:"
+    echo "  $(ps -ww -p "$pid" -o command= 2>/dev/null)"
+    echo "Not signalling it, and leaving ${PID_FILE} in place."
+    echo "If it is your node, stop it yourself (kill ${pid}) and delete ${PID_FILE}."
+    echo "If it is not, delete ${PID_FILE}. Then run: $0 start"
 }
 
 start_node() {
+    local state=0
+    node_state >/dev/null || state=$?
+    if [[ $state -eq 2 ]]; then
+        refuse_unverified
+        exit 1
+    fi
     if is_running; then
         local pid
         pid=$(get_pid)
@@ -149,6 +207,12 @@ start_node() {
 }
 
 stop_node() {
+    local state=0
+    node_state >/dev/null || state=$?
+    if [[ $state -eq 2 ]]; then
+        refuse_unverified
+        return 1
+    fi
     if ! is_running; then
         echo "Host node daemon is not running."
         rm -f "$PID_FILE" "$ID_FILE"
@@ -182,6 +246,13 @@ stop_node() {
 }
 
 status_node() {
+    local state=0
+    node_state >/dev/null || state=$?
+    if [[ $state -eq 2 ]]; then
+        echo "Host node daemon status is UNKNOWN."
+        refuse_unverified
+        return 1
+    fi
     if is_running; then
         local pid
         pid=$(get_pid)

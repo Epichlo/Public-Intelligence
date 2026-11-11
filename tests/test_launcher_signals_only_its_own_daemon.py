@@ -46,6 +46,9 @@ def _spawn(*argv: str) -> subprocess.Popen[bytes]:
 
 
 def test_stop_leaves_a_stranger_holding_the_pid_alone(tmp_path: Path) -> None:
+    """Neither the process nor its pid file: an alive, unverified PID may be a node an
+    older launcher started under a command line this one does not recognise, and
+    deleting node.pid would leave it running with nothing pointing at it."""
     root = _tree(tmp_path)
     stranger = _spawn("not-the-node")
     try:
@@ -53,11 +56,74 @@ def test_stop_leaves_a_stranger_holding_the_pid_alone(tmp_path: Path) -> None:
         result = _launcher(root, "stop")
         time.sleep(0.2)
         assert stranger.poll() is None, f"stop killed an unrelated process: {result.stdout}"
-        assert "not running" in result.stdout
-        assert not (root / "packages" / "node" / "node.pid").exists()
+        assert (root / "packages" / "node" / "node.pid").exists(), (
+            f"stop deleted the pid file of a live, unverified process: {result.stdout}"
+        )
+        assert "node.pid" in result.stdout and str(stranger.pid) in result.stdout
     finally:
         stranger.kill()
         stranger.wait()
+
+
+def test_start_does_not_overwrite_the_pid_file_of_a_live_unverified_process(
+    tmp_path: Path,
+) -> None:
+    root = _tree(tmp_path)
+    _fake_node(root, "import time\ntime.sleep(60)\n")
+    stranger = _spawn("not-the-node")
+    pid_file = root / "packages" / "node" / "node.pid"
+    try:
+        pid_file.write_text(f"{stranger.pid}\n")
+        result = _launcher(root, "start")
+        assert pid_file.read_text().strip() == str(stranger.pid), result.stdout
+        assert "started successfully" not in result.stdout
+    finally:
+        stranger.kill()
+        stranger.wait()
+        with contextlib.suppress(ValueError, OSError):
+            _kill(int(pid_file.read_text().split()[0]))
+
+
+def _legacy_node(root: Path, form: str) -> subprocess.Popen[bytes]:
+    """A node the previous launcher started: same argv, but no node.identity."""
+    node_dir = root / "packages" / "node"
+    if form == "cli":
+        _fake_node(root, "import time\ntime.sleep(60)\n")
+        argv = [str(node_dir / ".venv" / "bin" / "public-intelligence-node")]
+    else:
+        (node_dir / "src" / "node").mkdir(parents=True)
+        (node_dir / "src" / "node" / "__init__.py").write_text("")
+        (node_dir / "src" / "node" / "main.py").write_text("import time\ntime.sleep(60)\n")
+        venv_python = node_dir / ".venv" / "bin" / "python3"
+        venv_python.parent.mkdir(parents=True)
+        venv_python.symlink_to(sys.executable)
+        argv = [str(venv_python), "-m", "node.main"]
+    env = {**os.environ, "PYTHONPATH": str(node_dir / "src")}
+    proc = subprocess.Popen([*argv, "--host", "0.0.0.0", "--port", "8080"], cwd=node_dir, env=env)
+    time.sleep(1)  # let a framework Python re-exec before ps is asked
+    (node_dir / "node.pid").write_text(f"{proc.pid}\n")
+    return proc
+
+
+@pytest.mark.parametrize("form", ["cli", "module"])
+def test_a_node_from_the_older_launcher_is_running_and_stop_stops_it(
+    tmp_path: Path, form: str
+) -> None:
+    """No node.identity used to read as STOPPED, and `stop` then deleted node.pid and
+    left the daemon running with nothing pointing at it."""
+    root = _tree(tmp_path)
+    node = _legacy_node(root, form)
+    try:
+        status = _launcher(root, "status")
+        assert "RUNNING" in status.stdout, status.stdout
+        assert "older launcher" in status.stdout
+        result = _launcher(root, "stop")
+        node.wait(timeout=15)
+        assert "stopped" in result.stdout, result.stdout
+        assert not (root / "packages" / "node" / "node.pid").exists()
+    finally:
+        node.kill()
+        node.wait()
 
 
 def test_status_does_not_call_a_stranger_the_node(tmp_path: Path) -> None:
