@@ -26,6 +26,12 @@ set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 WORK="$(mktemp -d 2>/dev/null || mktemp -d -t pi-install)"
+# Both forms can fail (a full or read-only TMPDIR). An empty WORK turned every
+# "$WORK/..." below into a path from / -- the tree copy included (M-162f154ce9).
+if [ -z "$WORK" ] || [ ! -d "$WORK" ]; then
+    printf '\033[31mFAIL\033[0m  could not create a scratch directory (mktemp failed)\n'
+    exit 1
+fi
 cleanup() {
     # Stop a --start daemon before deleting the tree its pid file lives in, so a stage
     # that fails mid-flight cannot orphan a running node process.
@@ -37,6 +43,28 @@ cleanup() {
 trap cleanup EXIT
 
 fail() { printf '\033[31mFAIL\033[0m  %s\n' "$1"; exit 1; }
+
+# Run "$@" for at most $1 seconds; timeout(1) is not on stock macOS. The --start run
+# below had no bound, so a launch that blocked hung the whole gate (M-7d491a9dbb).
+with_deadline() {
+    local secs="$1" waited=0 pid
+    shift
+    "$@" &
+    pid=$!
+    while kill -0 "$pid" 2>/dev/null; do
+        if [ "$waited" -ge "$secs" ]; then
+            pkill -9 -P "$pid" 2>/dev/null || true
+            kill -9 "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null
+            return 124
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+    wait "$pid"
+}
+
+answers() { curl -fsS -m 2 "http://127.0.0.1:$1/health" >/dev/null 2>&1; }
 
 printf 'copying the working tree to %s\n' "$WORK"
 
@@ -125,9 +153,13 @@ FRESH_OWN="$(grep '^NODE_NETWORK_AUTH_TOKEN=' "$ENV_FILE" | cut -d= -f2-)"
     || fail "this host's own credential IS the fleet secret, which every host on the fleet holds (D9)"
 
 # The leak path, checked separately: a different file, and the part nobody looks at.
+# Required to exist (the copy includes packages/website and this run used --force),
+# and searched for the secret under ANY key. Before, a missing file, a wrong path or
+# a leak under another name all passed (M-02dc2e9dea).
 WEB_ENV="$WORK/packages/website/.env.local"
-if [ -f "$WEB_ENV" ] && grep -q "^NODE_AUTH_TOKEN=${FLEET}\$" "$WEB_ENV"; then
-    fail "the fleet secret was written to the dashboard env as NODE_AUTH_TOKEN (D9)"
+[ -f "$WEB_ENV" ] || fail "the fresh install wrote no dashboard env at packages/website/.env.local"
+if grep -qF -- "$FLEET" "$WEB_ENV"; then
+    fail "the fleet secret was written to the dashboard env (D9)"
 fi
 
 # Path 2: an EXISTING host handed a fleet token later -- the order it happened in
@@ -150,6 +182,10 @@ grep -q "^NODE_FLEET_TOKEN=${FLEET}-rotated\$" "$ENV_FILE" \
 OWN_AFTER="$(grep '^NODE_NETWORK_AUTH_TOKEN=' "$ENV_FILE" | cut -d= -f2-)"
 [ "$OWN_AFTER" = "$OWN_BEFORE" ] \
     || fail "rotating the fleet token changed this host's own credential (D9)"
+# The same leak check after the upgrade path, with the rotated token (M-c4e23b2c8b).
+if grep -qF -- "${FLEET}-rotated" "$WEB_ENV"; then
+    fail "the rotated fleet secret was written to the dashboard env (D9)"
+fi
 
 printf '\033[32mOK\033[0m    install.sh keeps the fleet token and the node credential separate (D9)\n'
 
@@ -162,10 +198,19 @@ printf '\033[32mOK\033[0m    install.sh keeps the fleet token and the node crede
 #
 # Reuses the venv the first install built (--skip-venv) on a high port that will not
 # collide with a real node; curl --retry rides out uvicorn's startup.
-START_PORT=18080
+# A port the OS just handed out, not a fixed 18080: two overlapping gate runs, or a
+# node left over from an earlier one, shared it (M-e002a56ad8).
+START_PORT="$("$VENV_PY" -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')" \
+    || fail "could not pick a free port for the --start check"
+# Nothing may answer there yet, or the health probe below could be answered by a
+# stranger (M-53c9d8fa77).
+if answers "$START_PORT"; then
+    fail "something already answers GET /health on :${START_PORT} before --start"
+fi
 printf 're-running install.sh --start on port %s (single-command host)\n' "$START_PORT"
-if ! (cd "$WORK" && NODE_PORT="$START_PORT" bash ./install.sh --start --skip-venv --skip-docker --force \
-        > "$WORK/install-start.log" 2>&1); then
+# shellcheck disable=SC2016 # $1/$2 are expanded by the inner bash, not here
+if ! with_deadline 300 bash -c 'cd "$1" && NODE_PORT="$2" bash ./install.sh --start --skip-venv --skip-docker --force' \
+        _ "$WORK" "$START_PORT" > "$WORK/install-start.log" 2>&1; then
     printf '\n--- installer output ---\n'
     tail -30 "$WORK/install-start.log"
     fail "install.sh --start exited non-zero"
@@ -176,15 +221,29 @@ if curl -fsS --retry 25 --retry-delay 1 --retry-connrefused -m 60 \
         "http://127.0.0.1:${START_PORT}/health" >/dev/null 2>&1; then
     HEALTHY=1
 fi
-# Stop the daemon before judging, so a red result never leaves a process behind.
-(cd "$WORK" && bash ./scripts/launch_host_node.sh stop >/dev/null 2>&1) || true
+# Stop the daemon before judging, so a red result never leaves a process behind. The
+# stop's own result is checked, and so is the port: it must fall silent, which also
+# proves the process that answered was the one this run started (M-8ab0994f14,
+# M-53c9d8fa77).
+STOP_RC=0
+(cd "$WORK" && bash ./scripts/launch_host_node.sh stop >/dev/null 2>&1) || STOP_RC=$?
+STOPPED=""
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    if ! answers "$START_PORT"; then
+        STOPPED=1
+        break
+    fi
+    sleep 1
+done
 
 if [ -z "$HEALTHY" ]; then
     printf '\n--- node log ---\n'
     tail -30 "$WORK/packages/node/node.log" 2>/dev/null || true
     fail "install.sh --start did not leave a node answering GET /health on :${START_PORT}"
 fi
-printf '\033[32mOK\033[0m    install.sh --start left a live node answering /health\n'
+[ "$STOP_RC" -eq 0 ] || fail "launch_host_node.sh stop exited ${STOP_RC}"
+[ -n "$STOPPED" ] || fail "something still answers on :${START_PORT} after launch_host_node.sh stop"
+printf '\033[32mOK\033[0m    install.sh --start left a live node answering /health, and stop ended it\n'
 
 # --- the one-liner: bootstrap.sh clones, installs, and forwards flags -------
 #
