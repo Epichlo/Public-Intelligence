@@ -12,31 +12,56 @@ report that -- it is silent in exactly the case it exists for.
 Stdlib only, no daemon, no config file, no delivery transport. It prints one JSON
 object per poll; a cron line or a systemd unit decides what that means.
 
-    SCHEDULER_OPERATOR_TOKEN=... \
-      scripts/watch_scheduler.py --once --url http://localhost:8000 --token "$TOKEN"
-    scripts/watch_scheduler.py --watch --interval 60 --url ... --token ...
+    SCHEDULER_NETWORK_AUTH_TOKEN=... SCHEDULER_OPERATOR_TOKEN=... \
+      scripts/watch_scheduler.py --once --url http://localhost:8000
+    scripts/watch_scheduler.py --watch --interval 60 --url ...
+
+The fleet token is read from SCHEDULER_NETWORK_AUTH_TOKEN, or `--token`, which
+overrides it but shows in a process listing (M-d36248aee5).
 
 `/metrics` counts requests per node, so it needs the operator's X-Operator-Token as
 well as the fleet token (decision D11). It is read from SCHEDULER_OPERATOR_TOKEN, or
 `--operator-token`, which overrides it but shows in a process listing. Unset, no
 header is sent and the Scheduler's refusal is reported as `unauthorised`.
 
-Exit codes (`--once`): 0 ok or idle, 1 a rule is firing, 2 unreachable or refused.
+Only http and https URLs are dialled, and redirects are not followed: urllib copies
+every custom header to a redirect's target, cross-origin included, and these headers
+are the fleet and operator credentials (M-76e12ccdb3).
+
+Exit codes (`--once`): 0 ok or idle, 1 a rule is firing, 2 unreachable, refused, or
+an answer that is not a `/metrics` payload (`malformed`).
 """
 
 import argparse
 import http.client
 import json
+import math
 import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 
 OK = 0
 FIRING = 1
 UNREACHABLE = 2
+
+# The three figures the rules read. All are always present in the Scheduler's
+# /metrics (scheduler/api/usage.py); one missing means a server this watcher does not
+# understand, which must not read as an idle network (M-d99fac7744).
+_FIGURES = ("requests_in_window", "nodes_registered", "failure_ratio_in_window")
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse every redirect: the request carries credentials in custom headers."""
+
+    def redirect_request(self, *_args: object, **_kwargs: object) -> None:
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
 
 
 @dataclass(frozen=True)
@@ -84,12 +109,27 @@ def evaluate(
     `breaches` carries the consecutive-breach counters between polls. It is read, not
     mutated: a caller holding the previous Result must be able to compare.
     """
+    numbers: list[float] = []
+    for name in _FIGURES:
+        value = metrics.get(name)
+        # bool is an int subclass; True is not a request count. NaN or inf is not a
+        # ratio (M-ee30cfb1a5). Breaches are carried, not reset: an unreadable poll
+        # is not a recovery, the same rule as an outage.
+        if (
+            not isinstance(value, (int, float))
+            or isinstance(value, bool)
+            or not math.isfinite(value)
+        ):
+            return Result(
+                state="malformed",
+                breaches=dict(breaches),
+                detail={"malformed_field": name, "value": repr(value)[:80]},
+            )
+        numbers.append(float(value))
+    requests, nodes, ratio = int(numbers[0]), int(numbers[1]), numbers[2]
+
     counters = dict(breaches)
     firing: list[str] = []
-
-    requests = int(metrics.get("requests_in_window") or 0)
-    nodes = int(metrics.get("nodes_registered") or 0)
-    ratio = float(metrics.get("failure_ratio_in_window") or 0.0)
 
     # Not debounced. Unlike a ratio this is a binary fact rather than a noisy
     # measurement, and there is no reading of "zero nodes registered" that resolves
@@ -135,12 +175,16 @@ def fetch(
     url: str, token: str, timeout: float, operator_token: str = ""
 ) -> tuple[dict[str, object] | None, str | None]:
     """Return (metrics, error_state). Exactly one of the two is None."""
+    # urlopen also serves file: and ftp:, and a scheme-less URL raised ValueError
+    # from Request() before the try below (S310, M-00b0b8c526).
+    if urllib.parse.urlsplit(url).scheme.lower() not in ("http", "https"):
+        return None, "unreachable"
     headers = {"X-Network-Auth-Token": token}
     if operator_token:
         headers["X-Operator-Token"] = operator_token
-    request = urllib.request.Request(url.rstrip("/") + "/metrics", headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        request = urllib.request.Request(url.rstrip("/") + "/metrics", headers=headers)
+        with _OPENER.open(request, timeout=timeout) as response:
             payload = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         return None, classify_http_error(exc.code)
@@ -187,7 +231,7 @@ def _emit(result: Result, *, once: bool) -> None:
 
 
 def _exit_code(result: Result) -> int:
-    if result.state in ("unreachable", "unauthorised"):
+    if result.state in ("unreachable", "unauthorised", "malformed"):
         return UNREACHABLE
     return FIRING if result.firing else OK
 
@@ -195,7 +239,11 @@ def _exit_code(result: Result) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="http://localhost:8000", help="Scheduler base URL")
-    parser.add_argument("--token", default="", help="fleet credential (X-Network-Auth-Token)")
+    parser.add_argument(
+        "--token",
+        default=None,
+        help="fleet credential (X-Network-Auth-Token); defaults to $SCHEDULER_NETWORK_AUTH_TOKEN",
+    )
     parser.add_argument(
         "--operator-token",
         default=None,
@@ -216,6 +264,9 @@ def main(argv: list[str] | None = None) -> int:
         consecutive=args.consecutive,
     )
 
+    token = (
+        args.token if args.token is not None else os.environ.get("SCHEDULER_NETWORK_AUTH_TOKEN", "")
+    )
     operator_token = (
         args.operator_token
         if args.operator_token is not None
@@ -223,13 +274,20 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     if not args.watch:
-        result = poll(args.url, args.token, args.timeout, thresholds, {}, operator_token)
+        result = poll(args.url, token, args.timeout, thresholds, {}, operator_token)
         _emit(result, once=True)
         return _exit_code(result)
 
     breaches: dict[str, int] = {}
     while True:
-        result = poll(args.url, args.token, args.timeout, thresholds, breaches, operator_token)
+        try:
+            result = poll(args.url, token, args.timeout, thresholds, breaches, operator_token)
+        except Exception as exc:
+            # One bad poll must not end the watcher for good (M-d7300b06a9): that is
+            # the silence it exists to prevent. Breaches carry over, as for an outage.
+            result = Result(
+                state="error", breaches=dict(breaches), detail={"error": type(exc).__name__}
+            )
         breaches = result.breaches
         _emit(result, once=False)
         time.sleep(args.interval)
