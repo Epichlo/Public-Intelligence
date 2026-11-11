@@ -395,6 +395,63 @@ Dockerfiles, compose files, workflows; excluding tests/test_compose_env_matches_
 open medium 149 rows, was 286; 0 of them model:security. With that test file counted:
 159, 1 security (M-8ca4aa7f5a) and 2 tool rows (PT018, both in that test file).
 
+2026-11-11 session (verifier FAIL on 2a07f16 + open-medium round): commits f5a6a41,
+2304604, 1ac557a, 89695ba, b1d6205, a5c5ef6, 0969675, plus this docs commit; each
+gated PASS 31. Each fix: test red first, red again with its source file reverted
+(PYTHONDONTWRITEBYTECODE=1, `python -B`).
+- f5a6a41 (verifier FAIL): docs/OPERATING.md "Upgrading" -- mesh PROTOCOL_VERSION 2
+  needs nodes and Scheduler upgraded together; a mixed pair is 502 with no HTTP
+  fallback. verify_reply's unsigned error is a fixed hint (version or token
+  mismatch), never the unsigned text. tests/test_mesh_mixed_versions.py runs a real
+  v1 peer both ways through MeshInferenceClient. Compose worker credentials are
+  required PI_WORKER_1_TOKEN / PI_WORKER_2_TOKEN, drawn per run in CI (not exercised
+  locally). T-3040d8e780, T-2ea791d6c6 not_reproduced (deleted in af6b46f); 56 other
+  42a0efc tool rows re-evidenced per site (scanned function at 677bc94 -> current
+  flagged line), all still wont_fix.
+- 2304604: NodeRegistry.reserve_lowest -- select_node scores one snapshot and takes
+  the +0.1 reservation in one critical section; set_node_token locked, store first;
+  mesh server schedules and tracks a query under one lock.
+  **The registry races need a store whose writes yield.** The shipped SQLiteStore
+  never yields; HEAD's select_node against it alternated 10/10. Labelled fixed with
+  that stated in the evidence; relabel if you read "reproduced" more strictly.
+- 1ac557a node: prompt passed on unchanged; constant GPU figures no longer in
+  telemetry; mid-stream failures logged.
+- 89695ba scheduler: no invite registry = 503; failed credential save undoes the
+  registration; encrypted signing key = 503; usage and credit attempted separately;
+  every SQLiteStore write is one transaction.
+- b1d6205: zenoh 1.9's reply Handler has no close/cancel, so abandon() did nothing;
+  queries now carry a zenoh.CancellationToken (seen over a real router). Eviction
+  re-judged under the registry lock (unregister_node(only_if=...)); one failed
+  eviction no longer ends the sweep; node stops a stream whose replies fail.
+- a5c5ef6: the Scheduler's default bootstrap router (an unregistered domain) is
+  gone; PUT /nodes/{id}/models requires available_models; derive_key refuses an
+  empty token.
+- 0969675: per-node canary rotation; honest sentences are not echoes; runtime
+  refresh loop and stop() survive failed tasks.
+
+fixes.jsonl, counted with `git diff 2a07f16..HEAD -- .remediation/fixes.jsonl`: 129
+rows over 129 ids. 56 are per-site evidence revisions of wont_fix tool rows (outcome
+unchanged). The other 73: 40 fixed (39 medium + M-cc146c6e0e, low), 26
+not_reproduced (24 findings + the 2 telemetry tool rows), 7 wont_fix.
+
+Measured after (caller's filter, excluding tests/test_compose_env_matches_settings.py):
+open medium 81 rows, was 149; 0 model:security. With that test file: 89.
+
+Not done, found on the way:
+- M-152da858a7: Scheduler /infer accepts stream=True and ignores it. The website
+  status route forwards arbitrary bodies to /infer, so refusing it needs a website
+  check first.
+- verify.sh rows (M-fe697e59f6, M-caa57b01f0, M-1525dbb846, M-262c7c1bf6,
+  M-08ba5ac7cc, M-9f99567d36) left open: they change the gate itself, like
+  M-7e00c6d3c0, which was skipped by instruction.
+- Remaining open medium in shipped code is mostly scripts/ (generate_status,
+  install-hooks, verify_install, economics), install.sh/install.ps1, ci.yml, and a
+  tail of node/scheduler config rows. M-c6791e8e03 and M-7e00c6d3c0 still skipped.
+- A set_node_token for an id unregistered moments earlier is still recorded (tests
+  set tokens before registering); load drops the orphan row on restart.
+- The line numbers in the 56 re-evidenced rows are as of f5a6a41; later commits in
+  this session moved some (mesh_inference_server.py, runtime.py, zenoh_router.py).
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.
