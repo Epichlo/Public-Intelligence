@@ -102,7 +102,9 @@ $PythonCmd = $null
 function Test-PythonCandidate ($cmd) {
     try {
         $res = (& $cmd --version 2>&1).ToString()
-        if ($res -like "Python 3*") { return $true }
+        # 3.10+, as the error below and the package require. "Python 3*" accepted a
+        # 3.8 that then failed inside pip (M-038d4495a1).
+        if ($res -match '^Python 3\.(\d+)') { return ([int]$Matches[1] -ge 10) }
     } catch {}
     return $false
 }
@@ -166,6 +168,15 @@ if (-not (Test-Path (Join-Path $NodeDir "pyproject.toml"))) {
         Assert-LastExitCode "Could not update the existing checkout at $WorkDir (offline or partial fetch?)"
     } else {
         Write-Host "[INFO] Downloading Public Intelligence from GitHub..." -ForegroundColor Blue
+        # A zip download has no .git, so the next run lands here and deletes it. The
+        # node's .env holds this host's credential, which the Scheduler already has;
+        # losing it orphaned the host (M-d2ee53a536). Carried across the re-download.
+        $SavedEnv = $null
+        $OldEnv = Join-Path $WorkDir "packages/node/.env"
+        if (Test-Path $OldEnv) {
+            $SavedEnv = Join-Path $env:TEMP "public-intelligence-node.env.keep"
+            Copy-Item -Path $OldEnv -Destination $SavedEnv -Force
+        }
         if (Test-Path $WorkDir) { Remove-Item -Path $WorkDir -Recurse -Force }
         if (Get-Command "git" -ErrorAction SilentlyContinue) {
             # A failed clone otherwise left the previous message standing over
@@ -186,6 +197,11 @@ if (-not (Test-Path (Join-Path $NodeDir "pyproject.toml"))) {
                 Remove-Item -Path $Extracted -Recurse -Force
             }
             if (Test-Path $ZipPath) { Remove-Item -Path $ZipPath -Force }
+        }
+        if ($SavedEnv) {
+            Copy-Item -Path $SavedEnv -Destination (Join-Path $WorkDir "packages/node/.env") -Force
+            Remove-Item -Path $SavedEnv -Force
+            Write-Host "[OK] Kept the existing packages/node/.env across the re-download." -ForegroundColor Green
         }
     }
     $RepoRoot = $WorkDir
@@ -259,8 +275,15 @@ NODE_INVITE_CODE=$InviteCode
     Write-Host "[OK] Environment configured: $EnvFile" -ForegroundColor Green
     Write-Host "[OK] Generated NODE_NETWORK_AUTH_TOKEN for the local control API." -ForegroundColor Green
 } else {
-    Set-EnvLine -Path $EnvFile -Key "NODE_SCHEDULER_URL" -Value $SchedulerUrl
-    Write-Host "[OK] Updated NODE_SCHEDULER_URL in $EnvFile to $SchedulerUrl" -ForegroundColor Green
+    # A re-run without -SchedulerUrl used to reset the URL to the default
+    # (M-85e357fd15). Only a URL the caller chose replaces the existing one.
+    if ($PSBoundParameters.ContainsKey('SchedulerUrl') -or $env:SCHEDULER_URL -or
+        -not (Select-String -Path $EnvFile -Pattern '^NODE_SCHEDULER_URL=' -Quiet)) {
+        Set-EnvLine -Path $EnvFile -Key "NODE_SCHEDULER_URL" -Value $SchedulerUrl
+        Write-Host "[OK] Updated NODE_SCHEDULER_URL in $EnvFile to $SchedulerUrl" -ForegroundColor Green
+    } else {
+        Write-Host "[INFO] Kept NODE_SCHEDULER_URL in $EnvFile (pass -SchedulerUrl to change it)." -ForegroundColor Blue
+    }
 
     # Upgrade path: installs predating the control-API credential have no token,
     # and the API fails closed, so add one rather than leave the node unreachable.

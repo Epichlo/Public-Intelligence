@@ -18,6 +18,7 @@ PROJECT_ROOT="$SCRIPT_DIR"
 DRY_RUN=false
 FORCE=false
 SKIP_DOCKER=false
+CREDENTIAL_ADDED=false
 SKIP_VENV=false
 # --start turns this from a one-command INSTALLER into one-command HOSTING: after a
 # successful install it launches the node daemon. Opt-in, never the default, so a plain
@@ -36,6 +37,10 @@ START_NODE=false
 # No bootstrap router by default means Zenoh scouts the local network, which is right
 # for machines on one LAN. Reaching another network is now an explicit
 # --bootstrap-router, because it always was a decision and used to be a hidden one.
+# Whether the caller chose a URL (flag or environment). Only a chosen one may
+# replace the URL an existing install already has (M-85e357fd15).
+SCHEDULER_URL_GIVEN=false
+[[ -n "${SCHEDULER_URL:-}" ]] && SCHEDULER_URL_GIVEN=true
 SCHEDULER_URL="${SCHEDULER_URL:-http://localhost:8000}"
 BOOTSTRAP_ROUTERS=()
 # Empty is valid: a Scheduler that has issued no invite codes registers anyone, which
@@ -109,6 +114,14 @@ usage() {
 }
 
 # Parse command-line flags
+# A value flag given last made `shift 2` fail, and one followed by another flag
+# swallowed that flag as its value (M-85850dead9).
+need_value() {
+    if [[ $# -lt 2 || -z "$2" || "$2" == --* ]]; then
+        log_error "$1 needs a value."
+        usage 2
+    fi
+}
 SECRET_FLAGS=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -121,10 +134,13 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --scheduler-url)
+            need_value "$@"
             SCHEDULER_URL="$2"
+            SCHEDULER_URL_GIVEN=true
             shift 2
             ;;
         --invite-code)
+            need_value "$@"
             INVITE_CODE="$2"
             SECRET_FLAGS+=("$1")
             shift 2
@@ -135,11 +151,13 @@ while [[ $# -gt 0 ]]; do
             # called when it shipped and what any written-down command line says.
             # Both mean the OPERATOR's admission secret -- neither one sets this
             # host's own credential, which is always generated.
+            need_value "$@"
             NETWORK_AUTH_TOKEN="$2"
             SECRET_FLAGS+=("$1")
             shift 2
             ;;
         --bootstrap-router)
+            need_value "$@"
             BOOTSTRAP_ROUTERS+=("$2")
             shift 2
             ;;
@@ -186,6 +204,21 @@ fi
 # ------------------------------------------------------------------------------
 # 1. Multi-Platform Hardware Auto-Discovery
 # ------------------------------------------------------------------------------
+# Run a probe with a deadline. timeout(1) is not on stock macOS. nvidia-smi hangs on a
+# wedged driver and `docker info` on a daemon that accepts but never answers, and
+# either hung the installer for good (M-ca010adc67, M-72e8bfbaf4).
+PROBE_TIMEOUT_SECONDS="${PI_PROBE_TIMEOUT_SECONDS:-15}"
+run_with_timeout() {
+    "$@" &
+    local pid=$! rc=0
+    ( sleep "$PROBE_TIMEOUT_SECONDS"; kill -9 "$pid" 2>/dev/null ) >/dev/null 2>&1 &
+    local watcher=$!
+    wait "$pid" || rc=$?
+    kill "$watcher" 2>/dev/null || true
+    wait "$watcher" 2>/dev/null || true
+    return "$rc"
+}
+
 detect_hardware() {
     log_info "Detecting host system hardware capabilities..."
 
@@ -223,7 +256,7 @@ detect_hardware() {
         log_info "NVIDIA GPU detected via nvidia-smi utility."
         GPU_VENDOR="NVIDIA"
         local nv_info
-        nv_info=$(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits 2>/dev/null | head -n 1)
+        nv_info=$(run_with_timeout nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits 2>/dev/null | head -n 1 || true)
         if [[ -n "$nv_info" ]]; then
             GPU_NAME=$(echo "$nv_info" | cut -d',' -f1 | xargs)
             local vram_mb
@@ -310,7 +343,7 @@ check_prerequisites() {
     else
         if ! command -v docker >/dev/null 2>&1; then
             log_warn "Docker binary not found. Docker sandbox container runtime will be disabled."
-        elif ! docker info >/dev/null 2>&1; then
+        elif ! run_with_timeout docker info >/dev/null 2>&1; then
             log_warn "Docker daemon is not accessible. Docker sandbox container runtime will be disabled."
         else
             log_success "Docker daemon accessibility verified."
@@ -400,6 +433,21 @@ configure_environment() {
     fi
 
     if [[ "$DRY_RUN" == "true" ]]; then
+        if [[ -f "$ENV_FILE" ]] && [[ "$FORCE" != "true" ]]; then
+            # The real run keeps an existing file and changes only what was passed;
+            # printing a fresh file here described a run that would not happen.
+            log_dry_run "Would keep ${ENV_FILE} (exists; --force rewrites it) and:"
+            if [[ "$SCHEDULER_URL_GIVEN" == "true" ]]; then
+                log_dry_run "  set NODE_SCHEDULER_URL=${SCHEDULER_URL_VAL}"
+            else
+                log_dry_run "  keep its NODE_SCHEDULER_URL (no --scheduler-url given)"
+            fi
+            log_dry_run "  keep its NODE_NETWORK_AUTH_TOKEN (add one if it has none)"
+            [[ -n "$NETWORK_AUTH_TOKEN" ]] && log_dry_run "  set NODE_FLEET_TOKEN=<the --fleet-token you passed>"
+            [[ -n "$INVITE_CODE" ]] && log_dry_run "  set NODE_INVITE_CODE=${INVITE_CODE}"
+            [[ ${#BOOTSTRAP_ROUTERS[@]} -gt 0 ]] && log_dry_run "  set NODE_BOOTSTRAP_ROUTERS=${BOOTSTRAP_ROUTERS_JSON}"
+            return 0
+        fi
         log_dry_run "Would configure ${ENV_FILE} with:"
         log_dry_run "  NODE_ID=${NODE_ID_VAL}"
         log_dry_run "  NODE_HOST=0.0.0.0"
@@ -458,12 +506,37 @@ EOF
         log_success "Created ${ENV_FILE} with P2P WAN endpoints."
         log_success "Generated NODE_NETWORK_AUTH_TOKEN for the local control API."
     else
-        if grep -q "^NODE_SCHEDULER_URL=" "$ENV_FILE"; then
-            set_env_line NODE_SCHEDULER_URL "$SCHEDULER_URL_VAL" "$ENV_FILE"
+        # Re-running without --scheduler-url used to reset the URL to the default
+        # (M-85e357fd15): only a URL the caller chose replaces the existing one.
+        if [[ "$SCHEDULER_URL_GIVEN" == "true" ]] || ! grep -q "^NODE_SCHEDULER_URL=" "$ENV_FILE"; then
+            if grep -q "^NODE_SCHEDULER_URL=" "$ENV_FILE"; then
+                set_env_line NODE_SCHEDULER_URL "$SCHEDULER_URL_VAL" "$ENV_FILE"
+            else
+                echo "NODE_SCHEDULER_URL=${SCHEDULER_URL_VAL}" >> "$ENV_FILE"
+            fi
+            log_success "Updated NODE_SCHEDULER_URL=${SCHEDULER_URL_VAL} in ${ENV_FILE}."
         else
-            echo "NODE_SCHEDULER_URL=${SCHEDULER_URL_VAL}" >> "$ENV_FILE"
+            log_info "Kept NODE_SCHEDULER_URL in ${ENV_FILE} (pass --scheduler-url to change it)."
         fi
-        log_success "Updated NODE_SCHEDULER_URL=${SCHEDULER_URL_VAL} in ${ENV_FILE}."
+
+        # An invite code or bootstrap routers given on a re-run were dropped
+        # without a word, though the dry-run said they would be written (M-0ca81790ba).
+        if [[ -n "$INVITE_CODE" ]]; then
+            if grep -q "^NODE_INVITE_CODE=" "$ENV_FILE"; then
+                set_env_line NODE_INVITE_CODE "$INVITE_CODE" "$ENV_FILE"
+            else
+                echo "NODE_INVITE_CODE=${INVITE_CODE}" >> "$ENV_FILE"
+            fi
+            log_success "Set NODE_INVITE_CODE in ${ENV_FILE}."
+        fi
+        if [[ ${#BOOTSTRAP_ROUTERS[@]} -gt 0 ]]; then
+            if grep -q "^NODE_BOOTSTRAP_ROUTERS=" "$ENV_FILE"; then
+                set_env_line NODE_BOOTSTRAP_ROUTERS "$BOOTSTRAP_ROUTERS_JSON" "$ENV_FILE"
+            else
+                echo "NODE_BOOTSTRAP_ROUTERS=${BOOTSTRAP_ROUTERS_JSON}" >> "$ENV_FILE"
+            fi
+            log_success "Set NODE_BOOTSTRAP_ROUTERS=${BOOTSTRAP_ROUTERS_JSON} in ${ENV_FILE}."
+        fi
 
         # Upgrade path: installs predating the control-API credential have no
         # token, and the API fails closed, so add one rather than leave the node
@@ -471,6 +544,7 @@ EOF
         if ! grep -q "^NODE_NETWORK_AUTH_TOKEN=" "$ENV_FILE"; then
             echo "NODE_NETWORK_AUTH_TOKEN=${AUTH_TOKEN_VAL}" >> "$ENV_FILE"
             restrict_secret_file "$ENV_FILE"
+            CREDENTIAL_ADDED=true
             log_success "Added NODE_NETWORK_AUTH_TOKEN to ${ENV_FILE} (control API now requires it)."
         else
             # The node keeps its existing credential, so the dashboard must get that
@@ -518,6 +592,11 @@ configure_website_environment() {
     [[ -d "$WEB_DIR" ]] || return 0
 
     if [[ "$DRY_RUN" == "true" ]]; then
+        if [[ -f "$WEB_ENV" ]] && [[ "$FORCE" != "true" ]]; then
+            log_dry_run "Would leave ${WEB_ENV} alone (exists; --force rewrites it),"
+            log_dry_run "  setting its NODE_AUTH_TOKEN only if the node .env gains a new credential."
+            return 0
+        fi
         log_dry_run "Would configure ${WEB_ENV} with:"
         log_dry_run "  SCHEDULER_URL=${SCHEDULER_URL}"
         log_dry_run "  NODE_AUTH_TOKEN=<the same token written to packages/node/.env>"
@@ -525,6 +604,18 @@ configure_website_environment() {
     fi
 
     if [[ -f "$WEB_ENV" ]] && [[ "$FORCE" != "true" ]]; then
+        # The node .env just gained a credential, so the dashboard's copy is stale
+        # and the two files disagree (M-c4c0520062). Update only that key.
+        if [[ "$CREDENTIAL_ADDED" == "true" ]]; then
+            if grep -q "^NODE_AUTH_TOKEN=" "$WEB_ENV"; then
+                set_env_line NODE_AUTH_TOKEN "$AUTH_TOKEN_VAL" "$WEB_ENV"
+            else
+                echo "NODE_AUTH_TOKEN=${AUTH_TOKEN_VAL}" >> "$WEB_ENV"
+            fi
+            restrict_secret_file "$WEB_ENV"
+            log_success "Set NODE_AUTH_TOKEN in ${WEB_ENV} to the node's new credential."
+            return 0
+        fi
         log_info "Left ${WEB_ENV} alone (already exists; --force overwrites)."
         return 0
     fi

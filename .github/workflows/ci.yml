@@ -23,14 +23,14 @@ on:
   pull_request:
     branches: [ main, master ]
 
-# A branch with an open PR now fires BOTH a push event (refs/heads/<branch>) and a
-# pull_request event (refs/pull/N/merge). Those are different refs, so grouping on
-# github.ref alone would let them double-execute; keying the group on the SOURCE
-# branch name for PRs makes both events land in one group, so the later run
-# supersedes the earlier instead of racing it. Branches stay isolated from each
-# other, and pushes to main supersede each other as before.
+# One group per event kind and target. A push run tests the branch head and a
+# pull_request run tests the merge commit (refs/pull/N/merge): different trees, so
+# sharing a group let whichever started second cancel the other (M-8738647708). PRs
+# are keyed on their NUMBER, not the head branch name: a fork's branch called `main`
+# used to land in main's push group and cancel it (M-0b2725fa03). A newer run of the
+# same group still supersedes an older one.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || github.ref_name }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -208,9 +208,12 @@ jobs:
           $envFile = Join-Path $nodeDir ".env"
           if (-not (Test-Path $envFile)) { throw "installer did not create packages\node\.env" }
           $lines = Get-Content $envFile
-          foreach ($key in @("NODE_ID", "NODE_SCHEDULER_URL", "NODE_NETWORK_AUTH_TOKEN", "NODE_FLEET_TOKEN")) {
-            if (-not ($lines | Where-Object { $_ -match "^$key=" })) { throw ".env is missing $key" }
+          # A key line with nothing after `=` is a missing value, not a present key
+          # (M-b90c056236). NODE_FLEET_TOKEN may be empty: this job passes none.
+          foreach ($key in @("NODE_ID", "NODE_SCHEDULER_URL", "NODE_NETWORK_AUTH_TOKEN")) {
+            if (-not ($lines | Where-Object { $_ -match "^$key=\S" })) { throw ".env has no value for $key" }
           }
+          if (-not ($lines | Where-Object { $_ -match "^NODE_FLEET_TOKEN=" })) { throw ".env is missing NODE_FLEET_TOKEN" }
           # The control API fails closed without its credential; a token shorter than
           # 16 hex chars means the generator did not really run.
           $own = ($lines | Select-String '^NODE_NETWORK_AUTH_TOKEN=(.+)$').Matches[0].Groups[1].Value
@@ -251,12 +254,16 @@ jobs:
           # Ollama and the Scheduler do not exist here -- but nothing may leave one
           # running either.
           $dest = Join-Path $env:RUNNER_TEMP "pi-windows-install"
-          Get-CimInstance Win32_Process |
-            Where-Object { $_.ExecutablePath -like "$dest*" } |
-            ForEach-Object {
-              Write-Host "stopping leftover daemon pid $($_.ProcessId): $($_.ExecutablePath)"
-              Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
-            }
+          # A venv's python.exe is a launcher that runs the base interpreter (from the
+          # hostedtoolcache) as a CHILD, so the real daemon's ExecutablePath is not under
+          # $dest (M-8bdb950deb). Stop the matched processes and their children.
+          $all = @(Get-CimInstance Win32_Process)
+          $roots = @($all | Where-Object { $_.ExecutablePath -like "$dest*" } | ForEach-Object { $_.ProcessId })
+          $children = @($all | Where-Object { $roots -contains $_.ParentProcessId } | ForEach-Object { $_.ProcessId })
+          foreach ($procId in ($children + $roots | Select-Object -Unique)) {
+            Write-Host "stopping leftover daemon pid $procId"
+            Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+          }
           Start-Sleep -Seconds 2
           if (Test-Path $dest) { Remove-Item -Recurse -Force $dest -ErrorAction SilentlyContinue }
 
@@ -345,11 +352,14 @@ jobs:
         run: |
           deadline=$((SECONDS + 120))
           while true; do
+            # `|| true`: the step runs under bash -e, so a transport error (curl exit
+            # 7, 52, 56) aborted the step instead of retrying (M-136e8d7a1e). curl
+            # still prints 000 for http_code then.
             code=$(curl -sS -o /tmp/completion.json -w "%{http_code}" \
               -X POST http://localhost:8000/v1/chat/completions \
               -H "Authorization: Bearer $CALLER_TOKEN" \
               -H 'Content-Type: application/json' \
-              -d '{"model":"ci-test-model","messages":[{"role":"user","content":"ping"}]}')
+              -d '{"model":"ci-test-model","messages":[{"role":"user","content":"ping"}]}') || true
             [ "$code" = "200" ] && break
             if [ $SECONDS -ge $deadline ]; then
               echo "::error::chat completion never returned 200 (last: $code)"
