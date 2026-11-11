@@ -38,6 +38,7 @@ from typing import Annotated, Any
 
 import jwt
 import structlog
+from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -149,7 +150,9 @@ def _signing_key(kid: str) -> Any:
     try:
         with open(path, "rb") as handle:
             return serialization.load_pem_private_key(handle.read(), password=None)
-    except (OSError, ValueError) as e:
+    # TypeError: an encrypted PEM (password=None). UnsupportedAlgorithm: a key type
+    # this backend cannot load. Both used to escape as a bare 500 (M-e178e1afbd).
+    except (OSError, ValueError, TypeError, UnsupportedAlgorithm) as e:
         # The path and the reason, never the key material.
         logger.error("credential_signing_key_unreadable", kid=kid, path=path, error=str(e))
         raise HTTPException(

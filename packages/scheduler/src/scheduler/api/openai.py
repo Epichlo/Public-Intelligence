@@ -632,8 +632,10 @@ async def _meter(
     # `perf_counter`, matching how `started_at` was taken. See the comment there.
     duration = max(0.0, time.perf_counter() - started_at)
 
-    try:
-        if meter is not None:
+    # Two records, two tries: sharing one let a failed usage write skip the credit
+    # for work that was done (M-0b66da0519). Each failure is its own logged gap.
+    if meter is not None:
+        try:
             await meter.record(
                 UsageRecord(
                     request_id=request_id,
@@ -646,10 +648,13 @@ async def _meter(
                     succeeded=succeeded,
                 )
             )
-        # Only successful work accrues. Crediting a failed request would pay a node
-        # for returning an error, which is precisely the incentive
-        # docs/decisions/D1-execution-integrity.md exists to avoid creating.
-        if ledger is not None and succeeded:
+        except Exception:
+            logger.exception("metering_failed", request_id=request_id, node_id=node.node_id)
+    # Only successful work accrues. Crediting a failed request would pay a node
+    # for returning an error, which is precisely the incentive
+    # docs/decisions/D1-execution-integrity.md exists to avoid creating.
+    if ledger is not None and succeeded:
+        try:
             # `ram_total_gb` is passed so a CPU-only host accrues at all. It is
             # ignored when the node has VRAM, so no GPU host is repriced by this.
             await ledger.record_host_contribution(
@@ -658,8 +663,8 @@ async def _meter(
                 duration_seconds=duration,
                 ram_gb=node.ram_total_gb,
             )
-    except Exception:
-        logger.exception("metering_failed", request_id=request_id, node_id=node.node_id)
+        except Exception:
+            logger.exception("crediting_failed", request_id=request_id, node_id=node.node_id)
 
 
 @router.get(

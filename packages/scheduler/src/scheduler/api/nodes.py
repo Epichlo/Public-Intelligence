@@ -76,7 +76,9 @@ async def register_node(
     It is stored outside the `Node` model and so is never echoed back in this
     response or listed by `GET /nodes`.
 
-    **A credential is recorded only for a node that proved identity.** On a first
+    **A credential is recorded only for a node that proved identity**, with one
+    exception: a legacy record that has no credential on file takes the one the
+    re-registering caller presents, as a first registration would. On a first
     registration that proof is the successful admission itself: the id was free,
     this caller claimed it, what they present is what gets stored. On
     re-registration (the 409 path) the record already belongs to someone, so the
@@ -122,12 +124,19 @@ async def register_node(
     # registrations could both pass on one single-use code. A failed registration
     # refunds the use, so a 409 retry loop still does not spend the invite.
     invites = getattr(request.app.state, "invites", None)
+    if invites is None:
+        # Fail closed: an app wired without the invite registry used to skip
+        # admission entirely (M-368a9ea45a). create_app always attaches one.
+        logger.error("registration_refused_no_invite_registry", node_id=node.node_id)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Node admission is not configured on this Scheduler.",
+        )
     reserved = None
-    if invites is not None:
-        # Invites can be minted or revoked by scripts/mint_invite.py while this
-        # process runs; `enforcing` must reflect the database, not startup state.
-        await invites.refresh()
-    if invites is not None and invites.enforcing:
+    # Invites can be minted or revoked by scripts/mint_invite.py while this
+    # process runs; `enforcing` must reflect the database, not startup state.
+    await invites.refresh()
+    if invites.enforcing:
         reserved = await invites.reserve(x_invite_code, node.node_id)
         if reserved is None:
             logger.warning("registration_refused_no_invite", node_id=node.node_id)
@@ -163,7 +172,9 @@ async def register_node(
                     ),
                 ) from None
             # Nothing on file (a legacy record with no credential): recording what
-            # was presented restores parity with a first registration.
+            # was presented restores parity with a first registration. This is the
+            # one exception to "recorded only for a node that proved identity"
+            # (see the docstring): there is nothing on file to prove against.
             await registry.set_node_token(node.node_id, candidate)
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -172,10 +183,20 @@ async def register_node(
 
         # Recorded only AFTER admission succeeded, so a credential on file always
         # belonged to a node that actually registered.
-        await registry.set_node_token(node.node_id, candidate)
+        try:
+            await registry.set_node_token(node.node_id, candidate)
+        except BaseException:
+            # Undo the registration, so the refund below is true: a node left
+            # registered with no credential could not be dispatched to, and its
+            # invite came back as if it had never joined (M-bd1fbeb555).
+            try:
+                await registry.unregister(node.node_id)
+            except Exception:
+                logger.exception("registration_rollback_failed", node_id=node.node_id)
+            raise
         admitted = True
     finally:
-        if reserved is not None and invites is not None and not admitted:
+        if reserved is not None and not admitted:
             await invites.refund(reserved, node.node_id)
 
     return node

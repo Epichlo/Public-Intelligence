@@ -106,7 +106,10 @@ class CapabilityMatchmaker(SchedulingStrategy):
             if backend_req:
                 telemetry = self.registry._telemetry.get(node.node_id, {})
                 backend_type = telemetry.get("backend_type")
-                # Fallback to matching standard metadata or properties
+                # Verified telemetry only: there is no fallback to the node's own
+                # advertisement, so a node whose telemetry carries no backend_type
+                # is excluded (M-6e1f220be5). The gateway never sets this
+                # requirement (openai.py task_data has model_name only).
                 if not backend_type or str(backend_type).lower() != str(backend_req).lower():
                     continue
 
