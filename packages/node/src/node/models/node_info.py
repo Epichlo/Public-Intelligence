@@ -33,6 +33,8 @@ class NodeInfo(BaseModel):
     )
     ram_total_gb: float = Field(
         ...,
+        # `v <= 0.0` below is False for NaN and inf is positive (M-a7ee55d322).
+        allow_inf_nan=False,
         description="Total system RAM in gigabytes.",
     )
     gpu: GPUInfo = Field(

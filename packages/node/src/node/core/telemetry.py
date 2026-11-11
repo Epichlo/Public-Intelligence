@@ -2,10 +2,6 @@
 
 import asyncio
 import logging
-import re
-import shutil
-import subprocess
-import sys
 from contextlib import suppress
 from datetime import UTC, datetime
 from typing import Any
@@ -15,15 +11,6 @@ import psutil
 from node.core.mesh_auth import PURPOSE_TELEMETRY, seal
 
 logger = logging.getLogger(__name__)
-
-_PROBE_TIMEOUT_SECONDS = 5
-
-
-def _run_probe(argv: list[str]) -> str:
-    proc = subprocess.run(
-        argv, capture_output=True, text=True, check=True, timeout=_PROBE_TIMEOUT_SECONDS
-    )
-    return proc.stdout
 
 
 def get_cpu_utilization() -> float:
@@ -56,69 +43,24 @@ def get_cpu_utilization() -> float:
 
 
 def get_ram_usage_bytes() -> int:
-    """Retrieve system RAM usage in bytes.
+    """Retrieve system RAM in use, in bytes: total minus available.
+
+    psutil, as `node.core.hardware` reports free RAM in the heartbeat, so the two can
+    no longer disagree about one machine. The per-platform probes this replaced
+    counted macOS inactive and file-backed pages as used while Linux subtracted its
+    caches (M-563df9205e), ran two subprocesses on the event loop (M-75ccb52da3), and
+    on any failure returned a made-up 8 GiB (M-0a0d680676, M-297eeb941e).
 
     Returns:
-        RAM usage in bytes.
+        RAM usage in bytes, or 0 when it cannot be read -- zero rather than an
+        invented figure, as `get_cpu_utilization` does.
     """
-    if sys.platform == "darwin":
-        try:
-            # Resolved paths, list argv, no shell, bounded waits (B607/B605).
-            sysctl = shutil.which("sysctl")
-            vm_stat = shutil.which("vm_stat")
-            if not sysctl or not vm_stat:
-                raise FileNotFoundError("sysctl or vm_stat not found on PATH")
-            total_bytes = int(_run_probe([sysctl, "-n", "hw.memsize"]).strip())
-            vm_output = _run_probe([vm_stat])
-            pages_free = 0
-            pages_speculative = 0
-            page_size = 4096
-            for line in vm_output.splitlines():
-                if "page size of" in line:
-                    # The header reads "...: (page size of 16384 bytes)"; the old
-                    # `split()[4]` was "(page", so every Mac fell to the 8 GiB fallback.
-                    match = re.search(r"page size of (\d+)", line)
-                    if match:
-                        page_size = int(match.group(1))
-                elif "Pages free:" in line:
-                    pages_free = int(line.split()[2].rstrip("."))
-                elif "Pages speculative:" in line:
-                    pages_speculative = int(line.split()[2].rstrip("."))
-            free_bytes = (pages_free + pages_speculative) * page_size
-            return max(0, total_bytes - free_bytes)
-        except Exception as e:
-            logger.debug("Failed to retrieve macOS memory info: %s", e)
-            return 8 * 1024 * 1024 * 1024
-    elif sys.platform == "linux":
-        try:
-            # Explicit encoding: without it this reads in the platform default, which
-            # is not UTF-8 under every locale. /proc/meminfo is ASCII, but relying on
-            # the default is the exact fault that broke ROADMAP 2.7 on Windows CI.
-            with open("/proc/meminfo", encoding="utf-8") as f:
-                lines = f.readlines()
-            mem_total = 0
-            mem_free = 0
-            mem_cached = 0
-            mem_buffers = 0
-            for line in lines:
-                parts = line.split()
-                if len(parts) >= 2:
-                    key = parts[0].rstrip(":")
-                    val = int(parts[1]) * 1024
-                    if key == "MemTotal":
-                        mem_total = val
-                    elif key == "MemFree":
-                        mem_free = val
-                    elif key == "Cached":
-                        mem_cached = val
-                    elif key == "Buffers":
-                        mem_buffers = val
-            used = mem_total - mem_free - mem_buffers - mem_cached
-            return max(0, used)
-        except Exception as e:
-            logger.debug("Failed to retrieve Linux memory info: %s", e)
-            return 8 * 1024 * 1024 * 1024
-    return 8 * 1024 * 1024 * 1024
+    try:
+        mem = psutil.virtual_memory()
+        return max(0, int(mem.total - mem.available))
+    except Exception as e:
+        logger.warning("RAM usage read failed, reporting 0: %s", e)
+        return 0
 
 
 class TelemetryEmitter:

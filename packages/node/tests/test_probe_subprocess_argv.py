@@ -10,6 +10,9 @@ passes `timeout=5`; these now do the same.
 Bandit B110 (T-83d484212e, T-a1820baeae, T-0bdfd7867b): three probes swallowed every
 exception with `except Exception: pass`, so a broken probe and a machine without the
 hardware looked identical. They still fall back, but now say why in the log.
+
+The macOS RAM probe (vm_stat) is gone: telemetry reads psutil now, so it spawns
+nothing. tests/test_ram_usage_is_measured.py covers it.
 """
 
 from __future__ import annotations
@@ -23,14 +26,9 @@ from typing import Any
 import pytest
 
 from node.clients.ollama import OllamaClient
-from node.core import apple_silicon, telemetry
+from node.core import apple_silicon
 from node.core.configuration import Settings
 from node.telemetry import collector as collector_mod
-
-VM_STAT = """Mach Virtual Memory Statistics: (page size of 16384 bytes)
-Pages free:                                    18945.
-Pages speculative:                              1055.
-"""
 
 
 class _Recorder:
@@ -80,34 +78,15 @@ def test_apple_silicon_probe_uses_resolved_sysctl_with_timeout(
     assert result["unified_memory_gb"] == 16.0
 
 
-def test_macos_ram_probe_uses_resolved_executables_and_no_shell(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    total = 64 * 1024**3
-    rec = _Recorder({"hw.memsize": str(total), "vm_stat": VM_STAT})
-    monkeypatch.setattr(telemetry.sys, "platform", "darwin")
-    monkeypatch.setattr(shutil, "which", _which)
-    monkeypatch.setattr(telemetry.subprocess, "run", rec.run)
-    monkeypatch.setattr(telemetry.subprocess, "getoutput", rec.refuse)
-    monkeypatch.setattr(telemetry.subprocess, "check_output", rec.refuse)
-
-    ram = telemetry.get_ram_usage_bytes()
-
-    _assert_safe(rec)
-    assert ram == total - (18945 + 1055) * 16384
-
-
 def test_a_missing_probe_binary_falls_back_without_spawning(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     rec = _Recorder({})
     monkeypatch.setattr(apple_silicon.sys, "platform", "darwin")
-    monkeypatch.setattr(telemetry.sys, "platform", "darwin")
     monkeypatch.setattr(shutil, "which", lambda _name: None)
     monkeypatch.setattr(subprocess, "run", rec.run)
 
     assert apple_silicon.detect_apple_silicon_hardware()["is_apple_silicon"] is False
-    assert telemetry.get_ram_usage_bytes() == 8 * 1024**3
     assert rec.calls == []
 
 
@@ -159,25 +138,3 @@ async def test_a_failing_nvidia_smi_is_logged_not_swallowed(
 
     assert gpu["name"] == "N/A"
     assert any("nvidia-smi not executable" in r.getMessage() for r in caplog.records)
-
-
-def test_a_failing_macos_ram_probe_falls_back_rather_than_parsing_its_output(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # vm_stat exiting non-zero with no output must not read as "0 pages free": that
-    # would report every byte of RAM as used. `check=True` is what turns the exit
-    # status into the fallback; this models subprocess.run's own handling of it.
-    def run(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
-        ok = os.path.basename(argv[0]) == "sysctl"
-        proc = subprocess.CompletedProcess(
-            argv, 0 if ok else 1, stdout=str(64 * 1024**3) if ok else "", stderr=""
-        )
-        if kwargs.get("check"):
-            proc.check_returncode()
-        return proc
-
-    monkeypatch.setattr(telemetry.sys, "platform", "darwin")
-    monkeypatch.setattr(shutil, "which", _which)
-    monkeypatch.setattr(telemetry.subprocess, "run", run)
-
-    assert telemetry.get_ram_usage_bytes() == 8 * 1024**3

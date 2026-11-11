@@ -49,3 +49,19 @@ def test_gpu_figures_must_be_finite(value: float) -> None:
 def test_gpu_cannot_have_more_free_than_total() -> None:
     with pytest.raises(ValidationError):
         GPUInfo(name="g", vram_total_gb=8.0, vram_available_gb=16.0)
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_total_ram_must_be_finite(value: float) -> None:
+    """M-a7ee55d322: `v <= 0.0` is False for NaN, and inf is > 0, so both registered."""
+    from node.models.node_info import NodeInfo
+
+    with pytest.raises(ValidationError):
+        NodeInfo(
+            node_id="n",
+            hostname="h",
+            region="r",
+            ip_address="127.0.0.1",
+            cpu_cores=4,
+            ram_total_gb=value,
+        )
