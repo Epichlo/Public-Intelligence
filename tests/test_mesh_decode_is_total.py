@@ -16,10 +16,12 @@ generator -- `hypothesis` is not a dev dependency -- so a failure reproduces exa
 
 from __future__ import annotations
 
+import asyncio
 import base64
+import hashlib
+import importlib
 import json
 import math
-import os
 import random
 from collections.abc import Callable
 from typing import Any
@@ -55,14 +57,22 @@ CASES = 3000
 SURROGATE = "\ud800"
 
 
-def _request_with(**overrides: Any) -> bytes:
+def _request_with(signed_nonce: str = NONCE, **overrides: Any) -> bytes:
     """A validly signed, fresh request with some fields replaced after signing.
 
     `json.dumps` escapes a lone surrogate as `\\ud800`, so the bytes are valid ASCII
     and `json.loads` hands the surrogate back -- exactly what a hostile sender does.
+    The nonce is passed in: left to `build_request`, it is `secrets.token_hex`, and the
+    nonce and the signature over it would differ on every run.
     """
     envelope = build_request(
-        node_id=NODE_ID, model="m", prompt="p", stream=False, token=TOKEN, timestamp=NOW
+        node_id=NODE_ID,
+        model="m",
+        prompt="p",
+        stream=False,
+        token=TOKEN,
+        timestamp=NOW,
+        nonce=signed_nonce,
     )
     envelope.update(overrides)
     return json.dumps(envelope).encode("ascii")
@@ -232,33 +242,40 @@ def _run(
     assert not escaped, f"exceptions escaped the {allowed.__name__} contract: {escaped}"
 
 
-def test_fuzzed_requests_raise_only_mesh_request_error() -> None:
+def _request_cases() -> list[bytes | str]:
     rng = random.Random(SEED)
-    base = json.loads(_request_with())
-    cases = [_serialise(rng, _mutated(rng, base, _REQUEST_FIELDS)) for _ in range(CASES)]
+    base = json.loads(_request_with(signed_nonce=rng.randbytes(16).hex()))
+    return [_serialise(rng, _mutated(rng, base, _REQUEST_FIELDS)) for _ in range(CASES)]
+
+
+def test_fuzzed_requests_raise_only_mesh_request_error() -> None:
     _run(
-        cases,
+        _request_cases(),
         lambda raw: verify_request(raw, node_id=NODE_ID, token=TOKEN, now=NOW),
         MeshRequestError,
     )
 
 
-def test_fuzzed_replies_raise_only_mesh_reply_error() -> None:
+def _reply_cases() -> list[bytes | str]:
     rng = random.Random(SEED + 1)
     bases = [
         json.loads(_reply_with()),
         json.loads(encode_chunk(0, "c", node_id=NODE_ID, nonce=NONCE, token=TOKEN)),
     ]
-    cases = [_serialise(rng, _mutated(rng, rng.choice(bases), _REPLY_FIELDS)) for _ in range(CASES)]
+    return [_serialise(rng, _mutated(rng, rng.choice(bases), _REPLY_FIELDS)) for _ in range(CASES)]
+
+
+def test_fuzzed_replies_raise_only_mesh_reply_error() -> None:
     _run(
-        cases,
+        _reply_cases(),
         lambda raw: verify_reply(raw, node_id=NODE_ID, nonce=NONCE, token=TOKEN),
         MeshReplyError,
     )
 
 
-def _envelope_around(plaintext: bytes) -> str:
-    iv = os.urandom(12)
+def _envelope_around(plaintext: bytes, rng: random.Random) -> str:
+    """What `seal` builds, but with the IV drawn from the seeded RNG, not `os.urandom`."""
+    iv = rng.randbytes(12)
     ciphertext = AESGCM(derive_key(TOKEN, PURPOSE_HEARTBEAT)).encrypt(
         iv, plaintext, _associated_data(NODE_ID, PURPOSE_HEARTBEAT)
     )
@@ -272,23 +289,68 @@ def _envelope_around(plaintext: bytes) -> str:
     )
 
 
-def test_fuzzed_envelopes_raise_only_mesh_auth_error() -> None:
+def _envelope_cases() -> list[bytes | str]:
     rng = random.Random(SEED + 2)
-    base = json.loads(seal({"x": 1}, node_id=NODE_ID, token=TOKEN, purpose=PURPOSE_HEARTBEAT))
-    cases: list[Any] = []
+    # Not `seal(...)`: its IV is `os.urandom`. `test_a_seeded_envelope_opens_like_a_sealed_one`
+    # pins that this base is a valid envelope, so the mutations start from a real one.
+    base = json.loads(_envelope_around(json.dumps({"x": 1}).encode("utf-8"), rng))
+    cases: list[bytes | str] = []
     for _ in range(CASES):
         if rng.random() < 0.3:
             # Authenticated outer layer, hostile plaintext: the inner decode's turn.
             inner = _serialise(rng, _hostile_value(rng))
-            cases.append(_envelope_around(inner if isinstance(inner, bytes) else inner.encode()))
+            plaintext = inner if isinstance(inner, bytes) else inner.encode()
+            cases.append(_envelope_around(plaintext, rng))
         else:
             fields = ("v", "node_id", "iv", "ciphertext")
             cases.append(_serialise(rng, _mutated(rng, base, fields)))
+    return cases
+
+
+def test_fuzzed_envelopes_raise_only_mesh_auth_error() -> None:
     _run(
-        cases,
+        _envelope_cases(),
         lambda raw: open_envelope(raw, node_id=NODE_ID, token=TOKEN, purpose=PURPOSE_HEARTBEAT),  # type: ignore[arg-type]
         MeshAuthError,
     )
+
+
+def test_a_seeded_envelope_opens_like_a_sealed_one() -> None:
+    sealed = seal({"x": 1}, node_id=NODE_ID, token=TOKEN, purpose=PURPOSE_HEARTBEAT)
+    seeded = _envelope_around(json.dumps({"x": 1}).encode("utf-8"), random.Random(SEED))
+    assert json.loads(seeded).keys() == json.loads(sealed).keys()
+    opened = open_envelope(seeded, node_id=NODE_ID, token=TOKEN, purpose=PURPOSE_HEARTBEAT)
+    assert opened == {"x": 1}
+
+
+def _digest(cases: list[bytes | str]) -> str:
+    """One hash over the case list; the type is in it, so `b"x"` and `"x"` differ."""
+    hasher = hashlib.sha256()
+    for raw in cases:
+        data = raw if isinstance(raw, bytes) else raw.encode("utf-8", "surrogatepass")
+        hasher.update(b"b" if isinstance(raw, bytes) else b"s")
+        hasher.update(len(data).to_bytes(8, "big"))
+        hasher.update(data)
+    return hasher.hexdigest()
+
+
+@pytest.mark.parametrize(
+    "generate",
+    [
+        pytest.param(_request_cases, id="requests"),
+        pytest.param(_reply_cases, id="replies"),
+        pytest.param(_envelope_cases, id="envelopes"),
+    ],
+)
+def test_the_fuzz_cases_are_identical_on_every_run(
+    generate: Callable[[], list[bytes | str]],
+) -> None:
+    """The docstring promises a failure reproduces exactly; this is what holds it to that.
+
+    A random nonce (and so signature) or IV anywhere in a base document makes every
+    generated case differ between runs, and a failing case cannot be replayed.
+    """
+    assert _digest(generate()) == _digest(generate())
 
 
 @pytest.mark.parametrize(
@@ -308,18 +370,51 @@ def test_a_payload_of_the_wrong_type_is_still_the_documented_error(raw: Any) -> 
         open_envelope(raw, node_id=NODE_ID, token=TOKEN, purpose=PURPOSE_HEARTBEAT)
 
 
-@pytest.mark.parametrize("error", [KeyboardInterrupt, SystemExit])
+_BASE_EXCEPTIONS = [
+    pytest.param(asyncio.CancelledError, id="CancelledError"),
+    pytest.param(KeyboardInterrupt, id="KeyboardInterrupt"),
+    pytest.param(SystemExit, id="SystemExit"),
+    pytest.param(GeneratorExit, id="GeneratorExit"),
+]
+
+
+def _decode_request() -> Any:
+    return verify_request(_request_with(), node_id=NODE_ID, token=TOKEN, now=NOW)
+
+
+def _decode_reply() -> Any:
+    return verify_reply(_reply_with(), node_id=NODE_ID, nonce=NONCE, token=TOKEN)
+
+
+def _decode_envelope() -> Any:
+    sealed = seal({"x": 1}, node_id=NODE_ID, token=TOKEN, purpose=PURPOSE_HEARTBEAT)
+    return open_envelope(sealed, node_id=NODE_ID, token=TOKEN, purpose=PURPOSE_HEARTBEAT)
+
+
+# Each decoder's public function wraps a private one in the catch-all. The patched
+# name is called INSIDE that try, so a catch-all widened to BaseException would eat it.
+_DECODERS = [
+    pytest.param("pi_shared.mesh_protocol", "_decode_json", _decode_request, id="verify_request"),
+    pytest.param("pi_shared.mesh_protocol", "_decode_json", _decode_reply, id="verify_reply"),
+    pytest.param("pi_shared.mesh_auth", "_open_envelope", _decode_envelope, id="open_envelope"),
+]
+
+
+@pytest.mark.parametrize("error", _BASE_EXCEPTIONS)
+@pytest.mark.parametrize(("module", "inner", "decode"), _DECODERS)
 def test_base_exceptions_are_not_swallowed(
-    monkeypatch: pytest.MonkeyPatch, error: type[BaseException]
+    monkeypatch: pytest.MonkeyPatch,
+    module: str,
+    inner: str,
+    decode: Callable[[], Any],
+    error: type[BaseException],
 ) -> None:
-    """Total over Exception, never over BaseException: a Ctrl-C must still stop us."""
-    import pi_shared.mesh_protocol as protocol
+    """Total over Exception, never over BaseException: a Ctrl-C or a task cancellation
+    must still stop us, not come back as a refused payload."""
 
     def interrupt(*_args: Any, **_kwargs: Any) -> Any:
         raise error
 
-    monkeypatch.setattr(protocol, "_decode_json", interrupt)
+    monkeypatch.setattr(importlib.import_module(module), inner, interrupt)
     with pytest.raises(error):
-        verify_request(_request_with(), node_id=NODE_ID, token=TOKEN, now=NOW)
-    with pytest.raises(error):
-        verify_reply(_reply_with(), node_id=NODE_ID, nonce=NONCE, token=TOKEN)
+        decode()
