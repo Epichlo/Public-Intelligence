@@ -230,8 +230,7 @@ class Runtime:
         # Cancel background heartbeat task
         if self.heartbeat_task is not None:
             self.heartbeat_task.cancel()
-            with suppress(asyncio.CancelledError):
-                await self.heartbeat_task
+            await self._reap(self.heartbeat_task)
             self.heartbeat_task = None
 
         # Cancel the registration retry task. Normally already finished -- it exits as
@@ -239,15 +238,13 @@ class Runtime:
         # the case where it is still sleeping on a backoff.
         if self.registration_retry_task is not None:
             self.registration_retry_task.cancel()
-            with suppress(asyncio.CancelledError):
-                await self.registration_retry_task
+            await self._reap(self.registration_retry_task)
             self.registration_retry_task = None
 
         # Cancel background model-catalogue refresh task
         if self.model_refresh_task is not None:
             self.model_refresh_task.cancel()
-            with suppress(asyncio.CancelledError):
-                await self.model_refresh_task
+            await self._reap(self.model_refresh_task)
             self.model_refresh_task = None
 
         # Stop telemetry emitter
@@ -433,7 +430,12 @@ class Runtime:
             # nothing for this loop to do until then.
             if self.registration_status != "registered":
                 continue
-            await self._refresh_model_catalogue()
+            try:
+                await self._refresh_model_catalogue()
+            except Exception:
+                # One failed refresh used to end this task silently, for good
+                # (M-3c81c159b6). The next tick tries again.
+                logger.exception("Model catalogue refresh failed; retrying next interval")
 
     async def _refresh_model_catalogue(self) -> None:
         """Read the current catalogue and push it to the Scheduler if it differs."""
@@ -521,13 +523,33 @@ class Runtime:
         )
         return True
 
+    @staticmethod
+    async def _reap(task: "asyncio.Task[Any]") -> None:
+        """Await a cancelled task, whatever it ended with.
+
+        A task that had already died with an error re-raised it here, and stop()
+        skipped the rest of its shutdown (M-bffdf8488a). It is logged instead.
+        """
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        except Exception:
+            logger.exception("A background task had failed before stop()")
+
     def _resolve_ip(self) -> str:
         """Resolve settings hostname to an IP address."""
         if self.settings.hostname == "localhost":
             return "127.0.0.1"
         try:
             return socket.gethostbyname(self.settings.hostname)
-        except socket.gaierror:
+        except socket.gaierror as e:
+            # Still 127.0.0.1, but said: it was silent (M-6ce0206e36).
+            logger.warning(
+                "Hostname %r does not resolve (%s); advertising 127.0.0.1",
+                self.settings.hostname,
+                e,
+            )
             return "127.0.0.1"
 
     def _get_cpu_cores(self) -> int:

@@ -2,8 +2,10 @@
 
 D1 chose invite-only admission as the primary defence and this as the mechanism that
 makes the resulting trust **checkable rather than assumed**. A canary is a prompt with
-a deterministic, low-entropy answer, dispatched down the ordinary inference path at
-`temperature=0` and scored against what a working model would say.
+a deterministic, low-entropy answer, dispatched down the ordinary inference path
+and scored against what a working model would say. No temperature is sent: the path
+has no such parameter, so decoding is the node's default. The prompts are chosen so
+any sampling a working model does still lands on the accepted word (M-873ec52158).
 
 ## What this proves, and what it does not
 
@@ -107,6 +109,11 @@ def looks_like_an_echo(prompt: str, response: str) -> bool:
     prompt_words = set(_WORD.findall(prompt.lower()))
     response_words = _WORD.findall(response.lower())
     if not response_words:
+        return False
+    # An answer adds something the prompt did not say. "The capital of France is
+    # Paris." reuses five of the prompt's words in six and was failed as an echo
+    # (M-f541d0bdd1); it is only an echo if nothing new was said.
+    if any(w not in prompt_words for w in response_words):
         return False
     overlap = sum(1 for w in response_words if w in prompt_words)
     return overlap / len(response_words) > 0.8
@@ -272,7 +279,7 @@ class CanaryProber:
         self._mesh_client = mesh_client
         self.interval = interval
         self._node_cursor = 0
-        self._canary_cursor = 0
+        self._canary_turn: dict[str, int] = {}
         # Per node: one shared cursor advancing in step with the node cursor would
         # ask each node about the same model every time.
         self._model_cursor: dict[str, int] = {}
@@ -323,6 +330,8 @@ class CanaryProber:
         live = {n.node_id for n in nodes}
         for gone in self._model_cursor.keys() - live:
             del self._model_cursor[gone]
+        for gone in self._canary_turn.keys() - live:
+            del self._canary_turn[gone]
         if not nodes:
             return False
 
@@ -335,8 +344,12 @@ class CanaryProber:
 
         # Rotate through the shipped canaries so a host cannot tune itself to one
         # prompt it has learned to answer.
-        canary = CANARIES[self._canary_cursor % len(CANARIES)]
-        self._canary_cursor = (self._canary_cursor + 1) % len(CANARIES)
+        # Per node, like the model cursor: one cursor advancing in step with the
+        # node cursor gave each node a fixed subset whenever the fleet size shared a
+        # factor with len(CANARIES) -- one prompt each at four nodes (M-6b469ad11d).
+        seen = self._canary_turn.get(node.node_id, 0)
+        canary = CANARIES[seen % len(CANARIES)]
+        self._canary_turn[node.node_id] = seen + 1
 
         # Every listed model is probed in turn, not just the first: a host could
         # serve a real model under the first name and fake the rest (audit
