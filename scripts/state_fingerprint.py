@@ -16,9 +16,18 @@ ONE implementation, two callers. The gate shells out to the CLI below; the hook
 imports `compute`. A second copy of this hashing in bash would drift from this one
 silently, and a fingerprint that disagrees with itself fails open every time.
 
-Ignored files are excluded via `--exclude-standard`, which is what lets the gate
-write its bundle into the gitignored `zones/` without invalidating the bundle it
-just wrote.
+Ignored files are excluded by `.gitignore` files only (`--exclude-per-directory`),
+which is what lets the gate write its bundle into the gitignored `zones/` without
+invalidating the bundle it just wrote. Not `--exclude-standard`: that also honours
+`.git/info/exclude` and `core.excludesFile`, which are local, unreviewable, and hid a
+new module from both the gate and the Stop hook.
+
+git itself is chosen and configured here, not by the caller (D14). It is resolved from
+TRUSTED_GIT_DIRS, never PATH, so a `git` prepended to PATH cannot answer for it, and
+every call runs without system or global config and with fsmonitor and the untracked
+cache off, so neither a HOME `.gitconfig` nor a monitor answering "nothing changed"
+decides what is dirty. Index bits that tell git not to look at a file
+(assume-unchanged, skip-worktree) are read and those files hashed from disk.
 
 Untracked paths are listed NUL-separated (`-z`), because the default listing C-quotes
 any name with a non-ASCII byte, a quote or a backslash, and `root / '"\\303\\251.txt"'`
@@ -31,9 +40,11 @@ from __future__ import annotations
 
 import hashlib
 import os
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -43,6 +54,31 @@ GIT_TIMEOUT_SECONDS = 60
 
 # The repository this file belongs to: the CLI's default root, never the cwd.
 OWN_ROOT = Path(__file__).resolve().parents[1]
+
+# Where git may come from, in order. PATH is caller-controlled, so it is never asked.
+# The Windows entries are Git for Windows' fixed install locations.
+TRUSTED_GIT_DIRS: tuple[str, ...] = (
+    "/usr/bin",
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+    r"C:\Program Files\Git\cmd",
+    r"C:\Program Files\Git\bin",
+)
+
+# Settings that would otherwise come from repository config and change what git
+# reports as dirty. `-c` outranks every config file.
+_GIT_OVERRIDES = (
+    "-c",
+    "status.showUntrackedFiles=all",
+    "-c",
+    "core.fsmonitor=false",
+    "-c",
+    "core.untrackedCache=false",
+)
+
+# compute() of a tree with nothing to hash: no diff against HEAD, no untracked file,
+# no file git was told not to look at. The Stop hook's "nothing changed".
+CLEAN_FINGERPRINT = hashlib.sha256().hexdigest()
 
 
 class GitError(RuntimeError):
@@ -61,11 +97,29 @@ class NotAGitRepositoryError(GitError):
     """
 
 
-def _scrubbed_env() -> dict[str, str]:
+def git_executable() -> str:
+    """The git to run: the first in TRUSTED_GIT_DIRS. The hook and the gate share it."""
+    found = shutil.which("git", path=os.pathsep.join(TRUSTED_GIT_DIRS))
+    if found is None:
+        raise GitError(
+            "no git in the trusted directories "
+            + ", ".join(TRUSTED_GIT_DIRS)
+            + "; PATH is not consulted"
+        )
+    return found
+
+
+def _scrubbed_env(empty_home: str) -> dict[str, str]:
     # GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, GIT_CEILING_DIRECTORIES, GIT_EXTERNAL_DIFF
     # ... each lets the caller's environment choose which tree git describes. The root
     # is passed explicitly; nothing else may move it.
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    # No system or global config: a HOME .gitconfig or ~/.config/git/ignore must not
+    # decide what is dirty. HOME is emptied too, for gits older than GIT_CONFIG_GLOBAL.
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
+    env["HOME"] = empty_home
+    env["XDG_CONFIG_HOME"] = empty_home
     # git's messages are translated; the "not a git repository" test reads one.
     env["LC_ALL"] = "C"
     return env
@@ -95,23 +149,25 @@ def _git(root: Path, *args: str, deadline: float | None = None) -> bytes:
         timeout = min(timeout, deadline - time.monotonic())
         if timeout <= 0:
             raise GitTimeoutError(f"git {cmd} timed out: the deadline passed before it ran")
-    try:
-        proc = subprocess.Popen(
-            ["git", *args],
-            cwd=str(root),
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            env=_scrubbed_env(),
-            start_new_session=True,  # its own process group, so a timeout kills it all
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise GitError(f"git could not be run in {root}: {exc}") from exc
-    try:
-        out, err_bytes = proc.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired as exc:
-        _kill_tree(proc)
-        raise GitTimeoutError(f"git {cmd} timed out after {timeout:.0f}s in {root}") from exc
+    git = git_executable()
+    with tempfile.TemporaryDirectory(prefix="pi-git-home-") as empty_home:
+        try:
+            proc = subprocess.Popen(
+                [git, *_GIT_OVERRIDES, *args],
+                cwd=str(root),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                env=_scrubbed_env(empty_home),
+                start_new_session=True,  # its own process group, so a timeout kills it all
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise GitError(f"git could not be run in {root}: {exc}") from exc
+        try:
+            out, err_bytes = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired as exc:
+            _kill_tree(proc)
+            raise GitTimeoutError(f"git {cmd} timed out after {timeout:.0f}s in {root}") from exc
     if proc.returncode != 0:
         err = err_bytes.decode("utf-8", "replace").strip()
         if "not a git repository" in err.lower():
@@ -145,10 +201,28 @@ def compute(root: Path, deadline: float | None = None) -> str:
         _git(root, "diff", base, "--binary", "--no-ext-diff", "--no-textconv", deadline=deadline)
     )
 
-    listing = _git(root, "ls-files", "-z", "--others", "--exclude-standard", deadline=deadline)
+    listing = _git(
+        root,
+        "ls-files",
+        "-z",
+        "--others",
+        "--exclude-per-directory=.gitignore",
+        deadline=deadline,
+    )
     for name in sorted(n for n in listing.split(b"\0") if n):
         digest.update(name)
         _hash_path(digest, root / os.fsdecode(name))
+
+    # `git diff` trusts assume-unchanged and skip-worktree and never opens the file,
+    # so an edit under either bit is in no diff. `-v` tags them: lowercase is
+    # assume-unchanged, `S` is skip-worktree. Hash those files as they are on disk.
+    for entry in sorted(
+        e for e in _git(root, "ls-files", "-z", "-v", deadline=deadline).split(b"\0") if e
+    ):
+        tag, name = entry[:1], entry[2:]
+        if tag == b"S" or tag.islower():
+            digest.update(b"<unwatched>" + name)
+            _hash_path(digest, root / os.fsdecode(name))
 
     return digest.hexdigest()
 

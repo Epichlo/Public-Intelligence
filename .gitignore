@@ -68,3 +68,14 @@ scheduler-state.db-*
 .remediation/phase1-out/
 .remediation/adjudication/*-out/
 .remediation/followup-out/
+
+# Kilo Code's local agent state. Kilo writes these rules into .git/info/exclude, which
+# the state fingerprint no longer honours (D14: only committed ignore rules may hide a
+# file from it), so without them here every Kilo worktree -- a full checkout each --
+# was hashed on every Stop (M-9060e5ce8c).
+.kilo/worktrees/
+.kilo/agent-manager.json
+.kilo/setup-script*
+.kilocode/worktrees/
+.kilocode/agent-manager.json
+.kilocode/setup-script*

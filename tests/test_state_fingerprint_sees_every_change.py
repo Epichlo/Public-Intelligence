@@ -145,19 +145,40 @@ def test_a_directory_outside_any_repository_is_not_a_git_repository(tmp_path: Pa
 def test_a_missing_git_is_a_git_error_not_a_missing_repository(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("PATH", str(tmp_path))
+    """No git in any trusted directory: refuse, do not fall back to PATH."""
+    monkeypatch.setattr(fp, "TRUSTED_GIT_DIRS", (str(tmp_path / "empty"),))
     with pytest.raises(fp.GitError) as raised:
         fp.repo_root(tmp_path)
     assert not isinstance(raised.value, fp.NotAGitRepositoryError)
+    assert "trusted" in str(raised.value)
 
 
 def _fake_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str) -> Path:
+    """Make a scripted git the trusted one -- the only way a test can stand one in,
+    because PATH is no longer consulted."""
     bindir = tmp_path / "fakebin"
     bindir.mkdir()
     (bindir / "git").write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
     (bindir / "git").chmod(0o755)
-    monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setattr(fp, "TRUSTED_GIT_DIRS", (str(bindir),))
     return bindir
+
+
+def test_a_fake_git_first_on_path_is_not_used(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """git was found through PATH, so a `git` prepended to it chose the fingerprint."""
+    (tmp_path / "repo").mkdir()
+    root = _repo(tmp_path / "repo", "code.py", b"x = 1\n")
+    (root / "code.py").write_bytes(b"x = 2\n")
+    expected = fp.compute(root)
+    bindir = tmp_path / "fakebin"
+    bindir.mkdir()
+    (bindir / "git").write_text('#!/bin/sh\ntouch "$0.ran"\nexit 0\n', encoding="utf-8")
+    (bindir / "git").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ['PATH']}")
+    assert fp.compute(root) == expected
+    assert not (bindir / "git.ran").exists(), "the git first on PATH was run"
 
 
 def test_a_hung_git_is_a_git_error_not_a_missing_repository(
@@ -339,3 +360,64 @@ def test_an_unreadable_directory_in_a_nested_repository_has_a_defined_fingerprin
     assert one == two, "the same tree must fingerprint the same"
     assert three != one, "a readable sibling's edit must still move the fingerprint"
     assert fp.compute(root) != three, "becoming readable is a change too"
+
+
+# --- configuration and local state that used to choose what git reported -----------
+
+
+def test_a_file_hidden_by_info_exclude_still_changes_the_fingerprint(tmp_path: Path) -> None:
+    """`.git/info/exclude` is local and invisible to review; only committed .gitignore
+    files may decide what the fingerprint skips."""
+    root = _repo(tmp_path, "tracked.txt", b"base")
+    (root / ".git" / "info").mkdir(exist_ok=True)
+    (root / ".git" / "info" / "exclude").write_text("hidden.py\n")
+    before = fp.compute(root)
+    (root / "hidden.py").write_text("evil = 1\n")
+    assert fp.compute(root) != before
+
+
+@pytest.mark.parametrize("where", ["home-gitconfig", "xdg-ignore", "repo-excludesfile"])
+def test_an_excludes_file_outside_the_tree_does_not_hide_a_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, where: str
+) -> None:
+    (tmp_path / "repo").mkdir()
+    root = _repo(tmp_path / "repo", "tracked.txt", b"base")
+    home = tmp_path / "home"
+    (home / ".config" / "git").mkdir(parents=True)
+    (tmp_path / "ignore-all").write_text("*\n")
+    if where == "home-gitconfig":
+        (home / ".gitconfig").write_text(f"[core]\n\texcludesFile = {tmp_path / 'ignore-all'}\n")
+    elif where == "xdg-ignore":
+        (home / ".config" / "git" / "ignore").write_text("*\n")
+    else:
+        subprocess.run(
+            ["git", "config", "core.excludesFile", str(tmp_path / "ignore-all")],
+            cwd=root,
+            check=True,
+            capture_output=True,
+        )
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(home / ".config"))
+    before = fp.compute(root)
+    (root / "new.py").write_text("x = 1\n")
+    assert fp.compute(root) != before
+
+
+@pytest.mark.parametrize("flag", ["--assume-unchanged", "--skip-worktree"])
+def test_an_index_flag_does_not_hide_an_edit_to_a_tracked_file(tmp_path: Path, flag: str) -> None:
+    """`git diff` trusts these index bits and never looks at the file."""
+    root = _repo(tmp_path, "code.py", b"x = 1\n")
+    subprocess.run(["git", "update-index", flag, "code.py"], cwd=root, check=True)
+    before = fp.compute(root)
+    (root / "code.py").write_bytes(b"x = 2\n")
+    after = fp.compute(root)
+    (root / "code.py").write_bytes(b"x = 3\n")
+    assert len({before, after, fp.compute(root)}) == 3
+
+
+def test_a_clean_tree_fingerprints_as_clean(tmp_path: Path) -> None:
+    """The Stop hook reads "nothing changed" off this value, not off `git status`."""
+    root = _repo(tmp_path, "code.py", b"x = 1\n")
+    assert fp.compute(root) == fp.CLEAN_FINGERPRINT
+    (root / "new.py").write_text("y = 1\n")
+    assert fp.compute(root) != fp.CLEAN_FINGERPRINT

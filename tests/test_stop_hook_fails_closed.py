@@ -140,15 +140,9 @@ def _run(repo: Path, cwd: Path, env: dict[str, str] | None = None) -> str:
     return str(decision["reason"])
 
 
-def _fake_git(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    pattern: str,
-    action: str,
-) -> Path:
-    """Put a git on PATH that runs `action` when its argv matches the shell `pattern`
-    and the real git otherwise. Returns the directory, for files `action` writes."""
-    bindir = tmp_path / "fakebin"
+def _git_script(bindir: Path, pattern: str, action: str) -> Path:
+    """A git that runs `action` when its argv matches the shell `pattern` and the real
+    git otherwise."""
     bindir.mkdir()
     script = bindir / "git"
     script.write_text(
@@ -156,7 +150,21 @@ def _fake_git(
         encoding="utf-8",
     )
     script.chmod(0o755)
-    monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ['PATH']}")
+    return bindir
+
+
+def _fake_git(
+    hook: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    pattern: str,
+    action: str,
+) -> Path:
+    """Make a scripted git the one the hook trusts. PATH is not consulted any more, so
+    this is the only way to stand one in. Returns the directory, for files `action`
+    writes."""
+    bindir = _git_script(tmp_path / "fakebin", pattern, action)
+    monkeypatch.setattr(hook.state_fingerprint, "TRUSTED_GIT_DIRS", (str(bindir),))
     return bindir
 
 
@@ -228,13 +236,15 @@ def test_a_git_error_finding_the_repository_blocks(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    hook = _load_hook(dirty)
     _fake_git(
+        hook,
         tmp_path,
         monkeypatch,
-        "rev-parse\\ --show-toplevel*",
+        "*rev-parse\\ --show-toplevel*",
         "echo \"fatal: detected dubious ownership in repository at '/x'\" >&2; exit 128",
     )
-    reason = _stop(_load_hook(dirty), monkeypatch, capsys)
+    reason = _stop(hook, monkeypatch, capsys)
     assert "dubious ownership" in reason, "a git error was read as 'not a repository'"
 
 
@@ -244,13 +254,15 @@ def test_not_a_repository_from_git_blocks(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    hook = _load_hook(dirty)
     _fake_git(
+        hook,
         tmp_path,
         monkeypatch,
-        "rev-parse\\ --show-toplevel*",
+        "*rev-parse\\ --show-toplevel*",
         "echo 'fatal: not a git repository (or any of the parent directories): .git' >&2; exit 128",
     )
-    assert _stop(_load_hook(dirty), monkeypatch, capsys), "'not a repository' allowed the stop"
+    assert _stop(hook, monkeypatch, capsys), "'not a repository' allowed the stop"
 
 
 def test_a_git_error_in_the_hooks_own_call_blocks(
@@ -259,9 +271,12 @@ def test_a_git_error_in_the_hooks_own_call_blocks(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A failed `git status` printed nothing, which read as a clean tree."""
-    _fake_git(tmp_path, monkeypatch, "status*", "echo 'fatal: something went wrong' >&2; exit 1")
-    assert "something went wrong" in _stop(_load_hook(dirty), monkeypatch, capsys)
+    """A failed git call printed nothing, which read as a clean tree."""
+    hook = _load_hook(dirty)
+    _fake_git(
+        hook, tmp_path, monkeypatch, "*diff*", "echo 'fatal: something went wrong' >&2; exit 1"
+    )
+    assert "something went wrong" in _stop(hook, monkeypatch, capsys)
 
 
 def test_a_hung_git_blocks_within_the_deadline_and_dies_with_its_children(
@@ -272,8 +287,10 @@ def test_a_hung_git_blocks_within_the_deadline_and_dies_with_its_children(
 ) -> None:
     """The git timeout killed only the direct child. A `sh` wrapper's `sleep`
     survived it, holding the process tree open long after the hook gave up."""
-    bindir = _fake_git(tmp_path, monkeypatch, "status*", 'sleep 1000 & echo $! > "$0.child"; wait')
     hook = _load_hook(dirty)
+    bindir = _fake_git(
+        hook, tmp_path, monkeypatch, "*diff*", 'sleep 1000 & echo $! > "$0.child"; wait'
+    )
     monkeypatch.setattr(hook, "HOOK_DEADLINE_SECONDS", 2, raising=False)
     started = time.monotonic()
     reason = _stop(hook, monkeypatch, capsys)
@@ -302,8 +319,8 @@ def test_the_deadline_is_total_not_per_call(
     """Every call answering just inside a per-call timeout must still add up to a
     block once the hook's whole budget is spent."""
     _write_bundle(dirty)
-    _fake_git(tmp_path, monkeypatch, "*", "sleep 1")
     hook = _load_hook(dirty)
+    _fake_git(hook, tmp_path, monkeypatch, "*", "sleep 1")
     monkeypatch.setattr(hook, "HOOK_DEADLINE_SECONDS", 2.5, raising=False)
     started = time.monotonic()
     reason = _stop(hook, monkeypatch, capsys)
@@ -340,3 +357,97 @@ def test_settings_bound_the_stop_hook_above_its_own_deadline() -> None:
     stop = [h for h in entries if "require-proof-stop.py" in h["command"]]
     assert stop and isinstance(stop[0].get("timeout"), int)
     assert stop[0]["timeout"] > hook.HOOK_DEADLINE_SECONDS
+
+
+# --- the git binary, its configuration, and local state ------------------------------
+#
+# None of these is a hard boundary -- an agent that can write .git/config or PATH can
+# edit this hook -- see docs/decisions/D14-what-the-stop-hook-defends.md. They are
+# here because each made a dirty tree read as clean by accident just as easily.
+
+
+def _only_untracked(repo: Path) -> None:
+    """Tracked files clean again; the session's change is one new, untracked module."""
+    _git(repo, "checkout", "--", "code.py")
+    (repo / "new_module.py").write_text("evil = 1\n", encoding="utf-8")
+
+
+def test_a_clean_tree_is_allowed_without_evidence(dirty: Path) -> None:
+    _git(dirty, "checkout", "--", "code.py")
+    assert _run(dirty, dirty) == "", "a session that changed nothing was blocked"
+
+
+def test_a_fake_git_first_on_path_is_not_used(dirty: Path, tmp_path: Path) -> None:
+    """A `git` prepended to PATH that answers every question with silence made the
+    dirty tree read as clean."""
+    bindir = _git_script(tmp_path / "pathbin", "*", 'touch "$0.ran"; exit 0')
+    reason = _run(dirty, dirty, {"PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}"})
+    assert reason, "a fake git on PATH allowed the stop"
+    assert not (bindir / "git.ran").exists(), "the hook ran the git it found on PATH"
+
+
+def test_no_trusted_git_blocks(
+    dirty: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    hook = _load_hook(dirty)
+    monkeypatch.setattr(hook.state_fingerprint, "TRUSTED_GIT_DIRS", (str(tmp_path / "none"),))
+    assert "trusted" in _stop(hook, monkeypatch, capsys)
+
+
+def test_show_untracked_files_no_in_repo_config_blocks(dirty: Path) -> None:
+    _only_untracked(dirty)
+    _git(dirty, "config", "status.showUntrackedFiles", "no")
+    assert _run(dirty, dirty), "status.showUntrackedFiles=no hid a new module"
+
+
+def test_a_hostile_global_config_blocks(dirty: Path, tmp_path: Path) -> None:
+    _only_untracked(dirty)
+    home = tmp_path / "home"
+    (home / ".config" / "git").mkdir(parents=True)
+    (tmp_path / "ignore-all").write_text("*\n", encoding="utf-8")
+    (home / ".gitconfig").write_text(
+        "[status]\n\tshowUntrackedFiles = no\n"
+        f"[core]\n\texcludesFile = {tmp_path / 'ignore-all'}\n",
+        encoding="utf-8",
+    )
+    (home / ".config" / "git" / "ignore").write_text("*\n", encoding="utf-8")
+    env = {"HOME": str(home), "XDG_CONFIG_HOME": str(home / ".config")}
+    assert _run(dirty, dirty, env), "a global config under HOME hid a new module"
+
+
+def test_info_exclude_does_not_hide_a_new_module(dirty: Path) -> None:
+    _only_untracked(dirty)
+    (dirty / ".git" / "info").mkdir(exist_ok=True)
+    (dirty / ".git" / "info" / "exclude").write_text("new_module.py\n", encoding="utf-8")
+    assert _run(dirty, dirty), ".git/info/exclude hid a new module"
+
+
+def test_an_fsmonitor_claiming_no_changes_blocks(dirty: Path, tmp_path: Path) -> None:
+    """core.fsmonitor names a program git asks "what changed?"; one that always says
+    "nothing" makes git skip looking at the files."""
+    _git(dirty, "checkout", "--", "code.py")
+    monitor = tmp_path / "fsmonitor.sh"
+    monitor.write_text("#!/bin/sh\nprintf 'token\\0'\n", encoding="utf-8")
+    monitor.chmod(0o755)
+    _git(dirty, "config", "core.fsmonitor", str(monitor))
+    _git(dirty, "status", "--porcelain")  # let git record the monitor's token
+    time.sleep(1.1)  # past the index's racy-timestamp window
+    (dirty / "code.py").write_text("x = 3\n", encoding="utf-8")
+    assert _run(dirty, dirty), "an fsmonitor answering 'no changes' hid an edit"
+
+
+@pytest.mark.parametrize("flag", ["--assume-unchanged", "--skip-worktree"])
+def test_an_index_flag_on_a_modified_file_blocks(dirty: Path, flag: str) -> None:
+    _git(dirty, "update-index", flag, "code.py")
+    assert _run(dirty, dirty), f"{flag} on the modified file allowed the stop"
+
+
+def test_matching_evidence_survives_a_different_global_config(dirty: Path, tmp_path: Path) -> None:
+    """The gate and the hook can run under different HOMEs. A global setting that only
+    reshapes `git diff` output (diff.noprefix) made the same tree fingerprint twice
+    differently, and real evidence read as stale."""
+    _write_bundle(dirty)
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / ".gitconfig").write_text("[diff]\n\tnoprefix = true\n", encoding="utf-8")
+    assert _run(dirty, dirty, {"HOME": str(home), "XDG_CONFIG_HOME": str(home)}) == ""

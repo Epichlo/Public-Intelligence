@@ -42,7 +42,10 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from state_fingerprint import GitError, _git, compute  # noqa: E402
+# Every git call goes through this module's `_git`, so the hook and the gate run the
+# same git (TRUSTED_GIT_DIRS, never PATH) under the same isolated config.
+import state_fingerprint  # noqa: E402
+from state_fingerprint import CLEAN_FINGERPRINT, GitError, compute  # noqa: E402
 
 # Total budget for every git call in one run. settings.json gives the runtime a
 # larger timeout, so the hook's own block lands before the runtime kills it.
@@ -58,7 +61,8 @@ def _block(reason: str) -> int:
 
 def _git_out(root: Path, deadline: float, *args: str) -> str:
     """git's answer, or GitError. A failure used to return "", which read as clean."""
-    return _git(root, *args, deadline=deadline).decode("utf-8", "replace").strip()
+    out = state_fingerprint._git(root, *args, deadline=deadline)
+    return out.decode("utf-8", "replace").strip()
 
 
 def _own_root(deadline: float) -> Path:
@@ -81,15 +85,20 @@ def _own_root(deadline: float) -> Path:
     return root
 
 
-def _session_changed_code(root: Path, session_id: str, deadline: float) -> bool:
+def _session_changed_code(root: Path, session_id: str, current: str, deadline: float) -> bool:
     """Dirty tree, or HEAD moved past this session's SessionStart baseline.
+
+    "Dirty" is the fingerprint, `current`, differing from a clean tree's -- not
+    `git status`, whose answer bends to status.showUntrackedFiles, an fsmonitor, the
+    untracked cache, local excludes and assume-unchanged bits. One definition of
+    changed, shared with the gate, means the two cannot disagree about it.
 
     The baseline is what stops `git commit` laundering the work: commit and the tree
     is clean again, so a dirty-tree test alone would wave it through. A missing
     baseline (hook installed mid-session) falls back to the dirty-tree signal rather
     than blocking, because an enforcement gap is not evidence of wrongdoing.
     """
-    if _git_out(root, deadline, "status", "--porcelain"):
+    if current != CLEAN_FINGERPRINT:
         return True
 
     if not session_id:
@@ -114,7 +123,16 @@ def _unexpected(exc: BaseException) -> int:
 
 
 def _judge(root: Path, payload: dict[str, object], deadline: float) -> int:
-    if not _session_changed_code(root, str(payload.get("session_id") or ""), deadline):
+    try:
+        current = compute(root, deadline)
+    except GitError as exc:
+        return _block(
+            f"The Stop hook could not fingerprint the tree ({exc}), so it cannot tell "
+            "whether this session changed code or match evidence to it. Fix git and "
+            "stop again, or report the work as UNVERIFIED."
+        )
+    session_id = str(payload.get("session_id") or "")
+    if not _session_changed_code(root, session_id, current, deadline):
         return 0
 
     bundle_path = root / BUNDLE
@@ -148,14 +166,6 @@ def _judge(root: Path, payload: dict[str, object], deadline: float) -> int:
             "it. Fix scripts/state_fingerprint.py and re-run ./scripts/verify.sh."
         )
 
-    try:
-        current = compute(root, deadline)
-    except GitError as exc:
-        return _block(
-            f"The Stop hook could not fingerprint the tree ({exc}), so the "
-            "evidence cannot be matched to it. Re-run ./scripts/verify.sh, or "
-            "report the work as UNVERIFIED."
-        )
     head = _git_out(root, deadline, "rev-parse", "HEAD")
     if bundle.get("commit") != head or recorded != current:
         return _block(
