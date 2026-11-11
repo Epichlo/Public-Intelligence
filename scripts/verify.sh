@@ -337,10 +337,17 @@ fi
 # recomputes the fingerprint instead of believing this file.
 #
 # zones/ is gitignored, so writing this does not perturb the fingerprint it records.
-SHA="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
-DIRTY="false"
-[ -n "$(git status --porcelain 2>/dev/null)" ] && DIRTY="true"
-FINGERPRINT="$("$PY" "$REPO_ROOT/scripts/state_fingerprint.py" "$REPO_ROOT" 2>/dev/null || echo unknown)"
+#
+# Commit, fingerprint and dirtiness all come from ONE call to the helper, which runs
+# git from its trusted directories with config scrubbed (D14). A bare `git` here was
+# whatever came first on PATH, so a fake one could record any commit it liked.
+SHA="unknown"
+FINGERPRINT="unknown"
+DIRTY="true"
+RECEIPT_LINE="$("$PY" "$REPO_ROOT/scripts/state_fingerprint.py" --receipt "$REPO_ROOT" 2>/dev/null || true)"
+if [ -n "$RECEIPT_LINE" ]; then
+    read -r SHA FINGERPRINT DIRTY <<<"$RECEIPT_LINE"
+fi
 VERDICT="pass"
 [ ${#FAILED[@]} -gt 0 ] && VERDICT="FAIL"
 

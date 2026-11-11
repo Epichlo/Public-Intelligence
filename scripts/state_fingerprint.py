@@ -280,14 +280,39 @@ def _stat_marker(path: Path) -> bytes:
     return f"{info.st_size}:{info.st_mtime_ns}".encode("ascii")
 
 
+def head_commit(root: Path, deadline: float | None = None) -> str:
+    """HEAD's object id from the trusted git, or "unknown" before the first commit."""
+    try:
+        out = _git(root, "rev-parse", "--verify", "--quiet", "HEAD", deadline=deadline)
+    except (GitTimeoutError, NotAGitRepositoryError):
+        raise  # a hang or a missing repository is not "no commits yet"
+    except GitError:
+        return "unknown"
+    return out.decode("ascii").strip()
+
+
 def main(argv: list[str]) -> int:
-    """`state_fingerprint.py [ROOT]`: ROOT defaults to the repository holding this file."""
+    """`state_fingerprint.py [--receipt] [ROOT]`: ROOT defaults to this file's repository.
+
+    `--receipt` prints `COMMIT FINGERPRINT DIRTY` on one line for verify.sh's evidence
+    bundle, so the commit and dirtiness it records come from the same trusted git as
+    the fingerprint, not from whatever `git` is first on the gate's PATH. DIRTY is read
+    off the fingerprint, as the Stop hook reads it.
+    """
+    receipt = bool(argv) and argv[0] == "--receipt"
+    if receipt:
+        argv = argv[1:]
     if len(argv) > 1:
-        print("usage: state_fingerprint.py [ROOT]", file=sys.stderr)
+        print("usage: state_fingerprint.py [--receipt] [ROOT]", file=sys.stderr)
         return 2
     try:
-        root = Path(argv[0]).resolve() if argv else OWN_ROOT
-        print(compute(repo_root(root)))
+        root = repo_root(Path(argv[0]).resolve() if argv else OWN_ROOT)
+        fingerprint = compute(root)
+        if receipt:
+            dirty = "false" if fingerprint == CLEAN_FINGERPRINT else "true"
+            print(f"{head_commit(root)} {fingerprint} {dirty}")
+        else:
+            print(fingerprint)
     except NotAGitRepositoryError as exc:
         print(f"not a git repository: {exc}", file=sys.stderr)
         return 1

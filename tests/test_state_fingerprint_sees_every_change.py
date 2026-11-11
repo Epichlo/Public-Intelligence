@@ -78,6 +78,32 @@ def test_an_external_diff_driver_cannot_blind_the_fingerprint(
     assert one != two
 
 
+@pytest.mark.parametrize(
+    ("attributes", "config"),
+    [
+        # A textconv filter: git diffs its output, and `true` prints nothing, so
+        # both sides of every edit convert to "" (pinned by --no-textconv).
+        ("code.py diff=hide\n", ("diff.hide.textconv", "true")),
+        # A per-driver external command chosen by .gitattributes (--no-ext-diff).
+        ("code.py diff=hide\n", ("diff.hide.command", "true")),
+        # diff.external in the repository's own config (--no-ext-diff).
+        ("", ("diff.external", "true")),
+    ],
+    ids=["textconv", "driver-command", "diff-external"],
+)
+def test_a_diff_driver_in_repo_config_cannot_blind_the_fingerprint(
+    tmp_path: Path, attributes: str, config: tuple[str, str]
+) -> None:
+    """D14 lists these as pinned. Repository config is not scrubbed (only system and
+    global config are), so the diff flags are what stop it."""
+    root = _repo(tmp_path, "code.py", b"x = 1\n", attributes)
+    subprocess.run(["git", "config", *config], cwd=root, check=True)
+    (root / "code.py").write_bytes(b"x = 2\n")
+    one = fp.compute(root)
+    (root / "code.py").write_bytes(b"x = 3\n")
+    assert fp.compute(root) != one
+
+
 # --- untracked paths the listing used to hash as a constant --------------------------
 
 
@@ -274,6 +300,53 @@ def test_the_cli_fingerprints_the_root_it_is_given(tmp_path: Path) -> None:
     )
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip() == fp.compute(root)
+
+
+def test_the_receipt_takes_commit_and_dirtiness_from_trusted_git(tmp_path: Path) -> None:
+    """verify.sh records `commit` and `working_tree_dirty` from `--receipt`. A fake
+    `git` first on PATH that claims a clean tree at another commit must not be heard."""
+    root = tmp_path / "a"
+    root.mkdir()
+    _repo(root, "code.py", b"x = 1\n")
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    bindir = tmp_path / "fakebin"
+    bindir.mkdir()
+    fake = bindir / "git"
+    fake.write_text("#!/bin/sh\necho 0000000000000000000000000000000000000000\n")
+    fake.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}"}
+
+    def receipt() -> list[str]:
+        out = subprocess.run(
+            [
+                sys.executable,
+                str(REPO / "scripts" / "state_fingerprint.py"),
+                "--receipt",
+                str(root),
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert out.returncode == 0, out.stderr
+        return out.stdout.split()
+
+    assert receipt() == [head, fp.CLEAN_FINGERPRINT, "false"]
+    (root / "code.py").write_bytes(b"x = 2\n")
+    assert receipt() == [head, fp.compute(root), "true"]
+
+
+def test_verify_sh_runs_no_git_of_its_own() -> None:
+    """Every git answer in the evidence bundle comes from the helper's trusted git.
+    A bare `git` in verify.sh is whatever is first on the gate's PATH."""
+    script = (REPO / "scripts" / "verify.sh").read_text(encoding="utf-8")
+    code = [ln for ln in script.splitlines() if not ln.lstrip().startswith("#")]
+    bare = [ln for ln in code if any(t in ln for t in ("$(git ", "`git ", "&& git ", "; git "))]
+    assert not bare, f"verify.sh calls git directly: {bare}"
+    assert 'state_fingerprint.py" --receipt' in script
 
 
 def test_a_repository_with_no_commits_still_has_a_fingerprint(tmp_path: Path) -> None:

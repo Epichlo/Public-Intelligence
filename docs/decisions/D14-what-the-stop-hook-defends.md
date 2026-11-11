@@ -66,15 +66,21 @@ Each one is pinned in `tests/test_stop_hook_fails_closed.py` or
 - `core.fsmonitor` pointing at a program that claims nothing changed
 - `assume-unchanged` and `skip-worktree` on a modified tracked file
 - a new file hidden by `.git/info/exclude` or `core.excludesFile`
-- external diff drivers and textconv; binary and `-diff` files; quoted names,
-  symlinks, nested repositories, and unreadable files
+- external diff drivers (`GIT_EXTERNAL_DIFF`, `diff.external`, a `.gitattributes`
+  driver's `command`) and a `.gitattributes` textconv filter; binary and `-diff`
+  files; quoted names, symlinks, nested repositories, and unreadable files
+- a fake `git` first on PATH answering for the commit and dirtiness that
+  `scripts/verify.sh` records (both now come from `state_fingerprint.py --receipt`)
 
 ## What it costs
 
 - **Other gaps remain open, by decision.** A clean filter or `core.worktree` set in
   `.git/config` can still mislead git. So can an untracked `.gitignore` that also
-  ignores itself, and so can a tracked `.gitignore` edited after the gate ran. All of
-  these are edits to local state or to ignore rules. The backstops above catch them:
+  ignores itself. And a file already ignored by a `.gitignore` when the gate ran can
+  change afterwards without moving the fingerprint; that is by design, because
+  ignored files are not source. (Editing a tracked `.gitignore` is not a gap: the
+  edit is in `git diff HEAD`.) All of these are edits to local state or to ignore
+  rules. The backstops above catch them:
   a fresh clone has none of that local state, and a hidden file was never committed.
 - **git must be in a known place.** That is `/usr/bin`, `/opt/homebrew/bin`,
   `/usr/local/bin`, or Git for Windows under `C:\Program Files\Git`. A git installed
@@ -101,6 +107,9 @@ Each one is pinned in `tests/test_stop_hook_fails_closed.py` or
 - `.claude/hooks/require-proof-stop.py` no longer runs `git status`. A tree is dirty
   when its fingerprint differs from `CLEAN_FINGERPRINT`, so the hook and the gate
   share one definition of "changed".
+- `scripts/verify.sh` runs no git of its own. It takes `commit`, `state_fingerprint`
+  and `working_tree_dirty` from one `state_fingerprint.py --receipt` call, so the
+  bundle's every git answer comes from the trusted git.
 - The spoof list above is pinned by tests. **Stop iterating here.** A new spoof that
   needs write access to `.git/`, the hooks or the settings goes in "What it costs",
   not into another round of hardening.
