@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-11 15:15 UTC
+**Generated:** 2026-11-11 20:53 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 736 | 0 | 0 | 32.97s |
-| Node | PASS | 431 | 0 | 0 | 6.64s |
-| Root E2E | PASS | 605 | 0 | 0 | 123.80s |
-| **Total** | **PASSING** | **1772** | **0** | **0** | |
+| Scheduler | PASS | 751 | 0 | 0 | 32.79s |
+| Node | PASS | 443 | 0 | 0 | 10.19s |
+| Root E2E | PASS | 683 | 0 | 0 | 188.13s |
+| **Total** | **PASSING** | **1877** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,21 +26,23 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `0969675` fix(canary,node): every node sees every canary; honest sentences pass; runtime tasks survive
-- **Author / date:** Atharv Deshpande — 2026-11-11 20:38:19 +0530
+- **Last commit:** `87837bc` fix(verify_install): checks that can fail; no empty scratch dir; bounded --start on a free port
+- **Author / date:** Atharv Deshpande — 2026-11-12 01:12:09 +0530
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 464
+- **Total commits:** 473
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** 1 uncommitted change(s)
+- **Working tree:** 3 uncommitted change(s)
 
 ```
   M .remediation/NEXT.md
+   M .remediation/fixes.jsonl
+   M .remediation/ledger.jsonl
 ```
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (09696755). The most recent run covers a40d99f2, which is 167 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (87837bc0). The most recent run covers a40d99f2, which is 176 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts

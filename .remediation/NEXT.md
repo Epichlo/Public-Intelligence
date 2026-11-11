@@ -475,6 +475,88 @@ Not done, found on the way:
 - The line numbers in the 56 re-evidenced rows are as of f5a6a41; later commits in
   this session moved some (mesh_inference_server.py, runtime.py, zenoh_router.py).
 
+2026-11-12 session (stale-evidence FAIL + open-medium round): commits 054e3b4,
+be30feb, c913d26, ac8222e, 38d8f28, f32d966, 5732654, 87837bc, plus this docs commit; each gated PASS 31.
+Each fix: test red first, red again with its source file reverted
+(PYTHONDONTWRITEBYTECODE=1, `python -B`).
+- 054e3b4 (verifier FAIL, third stale-evidence round): **`.remediation/scripts/
+  recheck_tool_rows.py`** re-runs ruff/bandit/mypy --strict for every closed tool row
+  and checks its claim and cited lines (same function). First run: 53 mismatches over
+  129 rows; 49 appended rows bring it to 0. Relabelled wont_fix -> not_reproduced:
+  T-2bf0979b05, T-f00df3c2fc, T-03199ebbbb, T-c5079ec0f1, T-42b0c3d1a9 (B603),
+  T-8beb1c9708. not_reproduced -> wont_fix: T-63586736d5 (bandit still reports B603),
+  T-3040d8e780 (psutil fallback BLE001 in the same function). 41 line/function
+  corrections. It is NOT in verify.sh (tool versions differ by machine); the rule is
+  at the top of this file. Also: tests for credentials.py's UnsupportedAlgorithm
+  catch, zenoh_router's freshened-before-eviction branch and nodes.py's rollback log;
+  canary advances once per pass over a node's models (4 models used to pin model i to
+  canary i); docs/OPERATING.md "Upgrading" covers the removed bootstrap default and
+  the 503 for an unloadable signing key; mesh tests use ephemeral ports (both the
+  root harness and packages/scheduler/tests/test_zenoh_integration.py, which also
+  held 7453).
+- be30feb scheduler: /infer refuses stream=true (both website trees send
+  stream:false -- checked in packages/website and ../website-PublicIntelligence);
+  OpenAI null/text-part content; uvicorn logs go through the JSON formatter.
+- c913d26 node: liveness evidence needs a router or peer in session.info (a zenoh put
+  into a dead transport returns without error, seen over a real router); completion
+  memo has per-model generations; bracketed non-JSON list settings raise (node and
+  Scheduler); ollama>=0.4.0.
+- ac8222e shared: NonceCache never evicts a live nonce (503 instead); node and
+  Scheduler pin public-intelligence-shared==1.0.0.
+- 38d8f28 scripts: status verdict weighs every run for HEAD, gh --repo, signals
+  sampled before the suites, exit 2 when a suite did not run; economics says
+  single-stream (a saturated batched node DOES break even) and tests its 2x claim per
+  input.
+- f32d966 scripts: mint_token key pair per kid; mint_invite refuses a database no
+  Scheduler made; spoof_ollama 404s unknown models; install-hooks (worktrees, nested
+  hooksPath, foreign hook kept, tag-onto-branch gated); launcher watches the start
+  and rotates node.log at start.
+- 5732654 installers/CI: install.sh value flags, bounded probes, re-run keeps the URL
+  and writes invite/routers, honest dry-run, dashboard token sync (executed);
+  install.ps1 3.10+, .env survives a zip re-download, URL kept (STATIC only, no pwsh);
+  ci.yml concurrency per event and PR number, non-empty .env values, launcher
+  children stopped, curl retry under bash -e (STATIC only, Actions not run here).
+- 87837bc verify_install.sh: mktemp guard (executed, with rsync/tar stubbed), leak check
+  needs the file and greps every key, repeated after upgrade, free port, port silent
+  before start and after stop, stop result checked, --start under a 300 s deadline.
+  Those last checks are static tests plus the gate's own green run.
+
+Step 2 outcomes, 74 ids, each one row: 55 fixed, 8 not_reproduced, 11 wont_fix.
+fixes.jsonl: 127 rows appended, counted with `git diff 69ea7fb..HEAD --
+.remediation/fixes.jsonl`: 49 Step 1 tool-row revisions, 74 Step 2 outcomes, and 4
+end-of-round revisions. recheck_tool_rows.py found 5 mismatches after 87837bc
+(zenoh_heartbeat.py and generate_status.py lines moved by this round's own commits:
+T-4a73260457, T-37931e4f02, T-011d3acddf, T-efcc12e323, T-93270b34b8). 4 rows
+appended; the final run printed `checked 129 closed tool rows: 0 mismatch(es)`.
+
+Measured after (caller's filter: packages/*/src, scripts/, install*, bootstrap.sh,
+Dockerfiles, compose files, workflows; excluding tests/test_compose_env_matches_settings.py):
+open medium 7 rows (was 81).
+
+**Needs owner review -- they change the gate itself, so agents were told to leave
+them:** M-7e00c6d3c0 (fingerprint stamped after the checks), M-fe697e59f6 (only five
+SCHEDULER_* vars unset), M-caa57b01f0 (--quick omits the root E2E without a SKIPPED
+entry), M-1525dbb846 (installer steps skipped without SKIPPED), M-262c7c1bf6 (real
+installer run has no timeout; verify_install.sh now bounds --start, not the first
+install), M-08ba5ac7cc (HEAD read after the tests), M-9f99567d36 (fingerprint
+failure becomes "unknown"). M-c6791e8e03 (.env.example) still skipped.
+
+Not done, found on the way:
+- packages/scheduler/Dockerfile CANNOT BUILD: `docker build packages/scheduler`
+  fails at `pip install .` -- "No matching distribution found for
+  public-intelligence-shared ... (from versions: none)". It never copies
+  packages/shared; packages/node/Dockerfile was fixed to build from the repo root,
+  this one was not. packages/node/docker-compose.yml and
+  packages/scheduler/docker-compose.yml still use `context: .`, which the node
+  Dockerfile's root-relative COPY cannot use either. Not fixed (outside the rows).
+- verify_install.sh's first (non --start) install and verify.sh's installer step
+  still have no deadline (M-262c7c1bf6 is a verify.sh row).
+- The launcher's log cap applies at start only; one long run's output is unbounded.
+- NonceCache: a request captured in the 30 s before a node restart can be replayed
+  once after it (memory-only nonces), documented in NonceCache.claim.
+- Mesh replies/heartbeats carry no sequence number (M-52f5c12c04 wont_fix): replays
+  inside the 30 s window are idempotent re-assertions.
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.
