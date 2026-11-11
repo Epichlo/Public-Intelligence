@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -137,10 +138,27 @@ SEVERITY_BY_CLASS = {
 VULTURE_FP = re.compile(r"unused variable '(exc_type|exc_val|exc_tb|exc_value)'")
 
 
+def _scan_root() -> str:
+    """The directory the Tier 0 sweep ran in, as its own output records it.
+
+    ruff emits absolute paths. Stripping `str(REPO)` -- wherever this build happens
+    to run -- left them absolute in any other checkout, so every ruff id changed with
+    the path and `apply_fixes` raised KeyError. The scan ran at the repo root, so the
+    root is the common directory of the paths it reported, whichever path we are at.
+    """
+    data = json.loads((RAW / "ruff-extended.json").read_text(encoding="utf-8"))
+    absolute = [item["filename"] for item in data if item["filename"].startswith("/")]
+    return os.path.commonpath(absolute) if absolute else ""
+
+
+_SCAN_ROOT = _scan_root()
+
+
 def rel(path: str) -> str:
-    """Repo-relative path, whatever form the tool emitted."""
-    p = path.replace(str(REPO) + "/", "")
-    return p.removeprefix("./")
+    """Repo-relative path, whatever form the tool emitted, at any checkout path."""
+    if _SCAN_ROOT and path.startswith(_SCAN_ROOT + "/"):
+        return path[len(_SCAN_ROOT) + 1 :]
+    return path.removeprefix("./")
 
 
 _BY_SPECIFICITY = sorted(RUFF_DEFECT, key=lambda kv: len(kv[0]), reverse=True)
