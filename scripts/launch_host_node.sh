@@ -114,12 +114,34 @@ ere_quote() {
     printf '%s' "$1" | sed 's/[][\.*^$+?(){}|]/\\&/g'
 }
 
+# A process's working directory, physical, or nothing if it cannot be read.
+cwd_of() {
+    if [[ -e "/proc/$1/cwd" ]]; then
+        readlink "/proc/$1/cwd" 2>/dev/null
+    elif command -v lsof >/dev/null 2>&1; then
+        lsof -a -p "$1" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -n 1
+    fi
+}
+
+# Whether the process runs inside this checkout. `start` always launches from
+# NODE_DIR; a node.main from another checkout has the same command line, and `stop`
+# killed it (the `-m node.main` form names no path at all). An unreadable cwd is not
+# inside: the caller then refuses rather than signals.
+runs_in_this_checkout() {
+    local cwd root
+    cwd=$(cwd_of "$1")
+    root=$(cd "$PROJECT_ROOT" && pwd -P)
+    [[ -n "$cwd" ]] && [[ "$cwd" == "$root" || "$cwd" == "$root"/* ]]
+}
+
 # The command lines `start` launches, matched whole -- never as a substring, so
 # `grep node.main` or an editor on node/main.py is not the node. The interpreter is
 # the venv's own, a space-free path ending in python/Python (a macOS framework Python
-# re-execs as .../Python.app/Contents/MacOS/Python), or a bare `python3`.
+# re-execs as .../Python.app/Contents/MacOS/Python), or a bare `python3`. And the
+# process must be running inside this checkout.
 started_by_older_launcher() {
     local cmd venv interp args re
+    runs_in_this_checkout "$1" || return 1
     cmd=$(ps -ww -p "$1" -o command= 2>/dev/null) || return 1
     cmd="${cmd#"${cmd%%[![:space:]]*}"}"
     venv=$(ere_quote "${NODE_DIR}/.venv/bin")

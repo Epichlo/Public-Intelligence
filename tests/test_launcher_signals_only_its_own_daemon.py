@@ -213,3 +213,32 @@ def test_sigkill_is_not_sent_once_the_pid_is_no_longer_the_node(tmp_path: Path) 
         assert "SIGKILL" not in result.stdout.replace("Not sending SIGKILL", "")
     finally:
         _kill(pid)
+
+
+def test_a_node_main_running_from_another_checkout_survives_stop(tmp_path: Path) -> None:
+    """With no node.identity, a whole-command-line match was enough, and the
+    `python -m node.main` form names no path -- so `stop` killed a node.main started
+    from some other directory. Its cwd must be inside this checkout."""
+    (tmp_path / "this").mkdir()
+    root = _tree(tmp_path / "this")
+    other = tmp_path / "other"
+    (other / "node").mkdir(parents=True)
+    (other / "node" / "__init__.py").write_text("")
+    (other / "node" / "main.py").write_text("import time\ntime.sleep(60)\n")
+    stranger = subprocess.Popen(
+        [sys.executable, "-m", "node.main", "--host", "0.0.0.0", "--port", "8080"],
+        cwd=other,
+        env={**os.environ, "PYTHONPATH": str(other)},
+    )
+    time.sleep(1)  # let a framework Python re-exec before ps is asked
+    pid_file = root / "packages" / "node" / "node.pid"
+    try:
+        pid_file.write_text(f"{stranger.pid}\n")
+        assert "RUNNING" not in _launcher(root, "status").stdout
+        result = _launcher(root, "stop")
+        time.sleep(0.2)
+        assert stranger.poll() is None, f"stop killed another checkout's node: {result.stdout}"
+        assert pid_file.exists(), result.stdout
+    finally:
+        stranger.kill()
+        stranger.wait()
