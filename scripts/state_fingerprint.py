@@ -39,13 +39,27 @@ from pathlib import Path
 GIT_TIMEOUT_SECONDS = 60
 
 
-class NotAGitRepositoryError(RuntimeError):
-    """Raised when there is no git context to fingerprint."""
+class GitError(RuntimeError):
+    """git could not answer: missing, hung, or failed. Says nothing about the tree."""
+
+
+class GitTimeoutError(GitError):
+    """git did not answer within GIT_TIMEOUT_SECONDS."""
+
+
+class NotAGitRepositoryError(GitError):
+    """There is no repository here -- the one failure that means "nothing to check".
+
+    Only this one. A hang or an error used to be raised as this too, and the Stop hook
+    allows on it, so a hung git waved through a session that had changed code.
+    """
 
 
 def _git(root: Path, *args: str) -> bytes:
-    # One documented error for every way git can fail to answer: a missing git or
-    # cwd is FileNotFoundError, a hang is TimeoutExpired (M-acd17fbc9a, M-7bd64d0e06).
+    # A missing cwd is no repository; a missing git, a hang (M-7bd64d0e06) or any
+    # other refusal is a GitError the caller must not read as "nothing to check".
+    if not root.is_dir():
+        raise NotAGitRepositoryError(f"{root} is not a directory")
     try:
         proc = subprocess.run(
             ["git", *args],
@@ -53,11 +67,20 @@ def _git(root: Path, *args: str) -> bytes:
             capture_output=True,
             check=False,
             timeout=GIT_TIMEOUT_SECONDS,
+            # git's messages are translated; the "not a git repository" test reads one.
+            env={**os.environ, "LC_ALL": "C"},
         )
+    except subprocess.TimeoutExpired as exc:
+        raise GitTimeoutError(
+            f"git {' '.join(args)} timed out after {GIT_TIMEOUT_SECONDS}s in {root}"
+        ) from exc
     except (OSError, subprocess.SubprocessError) as exc:
-        raise NotAGitRepositoryError(f"git could not be run in {root}: {exc}") from exc
+        raise GitError(f"git could not be run in {root}: {exc}") from exc
     if proc.returncode != 0:
-        raise NotAGitRepositoryError(proc.stderr.decode("utf-8", "replace").strip())
+        err = proc.stderr.decode("utf-8", "replace").strip()
+        if "not a git repository" in err.lower():
+            raise NotAGitRepositoryError(err)
+        raise GitError(err or f"git {' '.join(args)} exited {proc.returncode} in {root}")
     return proc.stdout
 
 
@@ -96,7 +119,9 @@ def _base(root: Path) -> str:
     (M-09c0e74e6c). Asked of git, so a SHA-256 repository gets its own empty tree."""
     try:
         _git(root, "rev-parse", "--verify", "--quiet", "HEAD")
-    except NotAGitRepositoryError:
+    except GitTimeoutError:
+        raise  # a hang is not "no commits yet"
+    except GitError:
         return _git(root, "hash-object", "-t", "tree", os.devnull).decode("ascii").strip()
     return "HEAD"
 
@@ -106,7 +131,16 @@ def _hash_path(digest: hashlib._Hash, path: Path) -> None:
     if path.is_symlink():
         digest.update(b"<symlink>" + os.fsencode(os.readlink(path)))
     elif path.is_dir():
-        for child in sorted(path.iterdir()):
+        try:
+            children = sorted(path.iterdir())
+        except OSError as exc:
+            # Unlistable to this user (inside an untracked nested repo, which git does
+            # not descend into): hash what can be known, so the fingerprint stays
+            # defined instead of raising.
+            marker = f"{path}:{type(exc).__name__}:".encode("utf-8", "surrogateescape")
+            digest.update(b"<unreadable-dir>" + marker + _stat_marker(path))
+            return
+        for child in children:
             if child.name == ".git":
                 continue  # a nested repository's own store, not its content
             digest.update(b"<entry>" + os.fsencode(child.name))
@@ -137,6 +171,9 @@ def main() -> int:
         print(compute(repo_root()))
     except NotAGitRepositoryError as exc:
         print(f"not a git repository: {exc}", file=sys.stderr)
+        return 1
+    except GitError as exc:
+        print(f"git could not answer: {exc}", file=sys.stderr)
         return 1
     return 0
 

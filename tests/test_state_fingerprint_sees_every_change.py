@@ -130,15 +130,28 @@ def test_a_missing_directory_is_not_a_git_repository(tmp_path: Path) -> None:
         fp.repo_root(tmp_path / "does-not-exist")
 
 
-def test_a_missing_git_is_not_a_git_repository(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("PATH", str(tmp_path))
+def test_a_directory_outside_any_repository_is_not_a_git_repository(tmp_path: Path) -> None:
     with pytest.raises(fp.NotAGitRepositoryError):
         fp.repo_root(tmp_path)
 
 
-def test_a_hung_git_is_not_a_git_repository(monkeypatch: pytest.MonkeyPatch) -> None:
+# Every other failure is a GitError that is NOT NotAGitRepositoryError: the Stop hook
+# allows on "no repository" and must block on everything else. Calling a hung git
+# "not a repository" let a hung git wave a code-changing session through.
+
+
+def test_a_missing_git_is_a_git_error_not_a_missing_repository(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PATH", str(tmp_path))
+    with pytest.raises(fp.GitError) as raised:
+        fp.repo_root(tmp_path)
+    assert not isinstance(raised.value, fp.NotAGitRepositoryError)
+
+
+def test_a_hung_git_is_a_git_error_not_a_missing_repository(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """M-7bd64d0e06: the git call had no timeout, so a hung git hung the Stop hook."""
     seen: dict[str, object] = {}
 
@@ -147,9 +160,23 @@ def test_a_hung_git_is_not_a_git_repository(monkeypatch: pytest.MonkeyPatch) -> 
         raise subprocess.TimeoutExpired(cmd="git", timeout=float(str(kwargs.get("timeout"))))
 
     monkeypatch.setattr(fp.subprocess, "run", hang)
-    with pytest.raises(fp.NotAGitRepositoryError):
+    with pytest.raises(fp.GitError) as raised:
         fp.repo_root(REPO)
+    assert not isinstance(raised.value, fp.NotAGitRepositoryError)
+    assert "timed out" in str(raised.value)
     assert isinstance(seen.get("timeout"), (int, float))
+
+
+def test_a_failing_git_is_a_git_error_not_a_missing_repository(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse(cmd: list[str], *args: object, **kwargs: object) -> object:
+        return subprocess.CompletedProcess(cmd, 128, b"", b"fatal: detected dubious ownership")
+
+    monkeypatch.setattr(fp.subprocess, "run", refuse)
+    with pytest.raises(fp.GitError) as raised:
+        fp.repo_root(REPO)
+    assert not isinstance(raised.value, fp.NotAGitRepositoryError)
 
 
 def test_a_repository_with_no_commits_still_has_a_fingerprint(tmp_path: Path) -> None:
@@ -209,3 +236,30 @@ def test_an_unreadable_untracked_file_still_changes_the_fingerprint(tmp_path: Pa
     finally:
         secret.chmod(0o600)
     assert one != two
+
+
+@pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="root reads all")
+def test_an_unreadable_directory_in_a_nested_repository_has_a_defined_fingerprint(
+    tmp_path: Path,
+) -> None:
+    """iterdir() on a directory this user cannot list raised PermissionError, so the
+    fingerprint -- and the gate's evidence -- was undefined for the whole tree."""
+    root = _repo(tmp_path, "tracked.txt", b"base")
+    nested = root / "nested"
+    nested.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=nested, check=True, capture_output=True)
+    (nested / "module.py").write_text("one = 1\n")
+    locked = nested / "locked"
+    locked.mkdir()
+    (locked / "inside.txt").write_text("x")
+    locked.chmod(0o000)
+    try:
+        one = fp.compute(root)
+        two = fp.compute(root)
+        (nested / "module.py").write_text("two = 2\n")
+        three = fp.compute(root)
+    finally:
+        locked.chmod(0o700)
+    assert one == two, "the same tree must fingerprint the same"
+    assert three != one, "a readable sibling's edit must still move the fingerprint"
+    assert fp.compute(root) != three, "becoming readable is a change too"
