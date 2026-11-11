@@ -76,6 +76,20 @@ class MeshNodeError(Exception):
         self.status = status
 
 
+def _failure_status(reply: dict[str, Any]) -> int:
+    """The status a node's failure reply reports, if it is one a failure can have.
+
+    Signed is not the same as well-formed: `int()` on the field raised ValueError or
+    TypeError out of the client for a non-numeric one, and a "failure" claiming 200
+    was passed on as a success status (M-a47d9bd439). Anything but an int in 400-599
+    is the node misbehaving, which is a 502.
+    """
+    status = reply.get("status", 500)
+    if isinstance(status, int) and not isinstance(status, bool) and 400 <= status <= 599:
+        return status
+    return 502
+
+
 class _QueryBridge:
     """One query's reply queue, its drain worker, and the means to abandon both.
 
@@ -195,7 +209,7 @@ class MeshStream:
                 await self.aclose()
                 raise MeshNodeError(
                     str(item.get("error", "Node reported an error.")),
-                    status=int(item.get("status", 500)),
+                    status=_failure_status(item),
                 )
 
             if item.get("done"):
@@ -277,7 +291,7 @@ class MeshInferenceClient:
             bridge.abandon()
             raise MeshNodeError(
                 str(reply.get("error", "Node reported an error.")),
-                status=int(reply.get("status", 500)),
+                status=_failure_status(reply),
             )
 
         # The one reply a non-streaming query needs has arrived. Abandon now rather
@@ -315,7 +329,7 @@ class MeshInferenceClient:
             bridge.abandon()
             raise MeshNodeError(
                 str(reply.get("error", "Node reported an error.")),
-                status=int(reply.get("status", 500)),
+                status=_failure_status(reply),
             )
 
         if reply.get("done"):

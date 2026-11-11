@@ -189,7 +189,15 @@ async def _http_infer_once(
         if response.status_code != 200:
             raise _node_failed(response.status_code, response.text)
 
-        data = response.json()
+        # A 200 is still the node's word: a proxy page or a JSON list raised
+        # JSONDecodeError / AttributeError here instead of a NodeDispatchError
+        # (M-256d3090f5).
+        try:
+            data = response.json()
+        except ValueError:
+            data = None
+        if not isinstance(data, dict):
+            raise _node_failed(200, response.text)
 
     logger.info("node_dispatch_http", node_id=node_id, model=model)
     return {
@@ -321,6 +329,20 @@ async def _http_tokens(response: httpx.Response) -> AsyncGenerator[str, None]:
     unwrapping used to live in the gateway's SSE generator; it belongs with the transport
     that produces it, so the gateway sees the same clean token strings either way.
     """
+    tokens = _unframe(response)
+    try:
+        async for token in tokens:
+            yield token
+    except httpx.RequestError as e:
+        # A reset or read timeout part-way through escaped as a raw httpx exception,
+        # which no caller handles (M-8910db62c0).
+        logger.error("node_infer_stream_failed", error=str(e))
+        raise NodeDispatchError("The compute node's stream broke off.", status=502) from e
+    finally:
+        await tokens.aclose()  # however this one ends, the inner one is closed too
+
+
+async def _unframe(response: httpx.Response) -> AsyncGenerator[str, None]:
     async for line in response.aiter_lines():
         if not line.strip():
             continue

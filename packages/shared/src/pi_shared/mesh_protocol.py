@@ -105,7 +105,7 @@ MAX_CLOCK_SKEW_SECONDS = 30.0
 # nonce is never evicted while it could still be replayed.
 NONCE_CACHE_SIZE = 4096
 
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 2  # 2: length-prefixed body digest (M-2b51a5239e)
 
 # Largest request or reply either side will parse. Checked BEFORE json.loads, because
 # parsing is work done for an unauthenticated sender: the signature can only be
@@ -176,13 +176,19 @@ def _canonical_timestamp(timestamp: float) -> str:
 def _body_digest(model: str, prompt: str, stream: bool) -> str:
     """Digest the parts of the request the signature must bind to.
 
-    NUL-separated because it cannot occur in any of the fields, so no combination of
-    model and prompt can be re-split into a different request with the same digest.
+    Each field is its UTF-8 bytes behind an 8-byte big-endian length, so no
+    combination of model and prompt can be re-split into a different request with the
+    same digest. The NUL separators this replaced assumed NUL could not occur in a
+    field, and JSON's `\u0000` puts one there (M-2b51a5239e; PROTOCOL_VERSION 2).
     `stream` is rendered as 1/0 rather than Python's `True`/`False` to keep the contract
     language-independent.
     """
-    material = f"{model}\0{prompt}\0{'1' if stream else '0'}"
-    return hashlib.sha256(material.encode("utf-8")).hexdigest()
+    digest = hashlib.sha256()
+    for field in (model, prompt):
+        raw = field.encode("utf-8")
+        digest.update(len(raw).to_bytes(8, "big") + raw)
+    digest.update(b"1" if stream else b"0")
+    return digest.hexdigest()
 
 
 def _signature(

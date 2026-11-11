@@ -80,7 +80,9 @@ can see the link.
 So the mesh request carries a **proof of possession** instead. Both sides compute
 
 ```
-body_digest = SHA256(f"{model}\0{prompt}\0{'1' if stream else '0'}")
+body_digest = SHA256(len8(model) + model + len8(prompt) + prompt + (b"1" if stream else b"0"))
+# len8(x): len(x's UTF-8 bytes) as 8 bytes big-endian. Protocol v2; v1 joined the
+# fields with NUL, which a JSON \u0000 could forge (M-2b51a5239e).
 signature   = HMAC-SHA256(token, f"{node_id}\n{nonce}\n{timestamp:.6f}\n{body_digest}")
 ```
 
