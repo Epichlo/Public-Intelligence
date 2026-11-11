@@ -23,7 +23,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STOP_HOOK = REPO_ROOT / ".claude" / "hooks" / "require-proof-stop.py"
 
-_REAL_RUN = subprocess.run
+_REAL_RUN: Any = subprocess.run
 
 
 def _load_hook() -> ModuleType:

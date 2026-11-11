@@ -26,7 +26,6 @@ import io
 import json
 import sys
 import urllib.error
-import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -368,9 +367,10 @@ class _FakeResponse:
 
 
 def test_http_get_returns_body_on_success(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The transport is the module's no-redirect opener, not urllib.request.urlopen.
     monkeypatch.setattr(
-        urllib.request,
-        "urlopen",
+        generate_status._OPENER,
+        "open",
         lambda request, timeout=None: _FakeResponse(b'{"ok": true}', status=200),
     )
 
@@ -392,7 +392,7 @@ def test_http_get_maps_http_errors_to_their_code_and_body(
             io.BytesIO(b'{"message":"rate limit"}'),
         )
 
-    monkeypatch.setattr(urllib.request, "urlopen", raise_http_error)
+    monkeypatch.setattr(generate_status._OPENER, "open", raise_http_error)
 
     code, body = generate_status._http_get("https://api.github.com/x", {})
 
@@ -406,7 +406,7 @@ def test_http_get_maps_transport_failures_to_status_zero(
     def raise_url_error(request: Any, timeout: Any = None) -> None:
         raise urllib.error.URLError("connection refused")
 
-    monkeypatch.setattr(urllib.request, "urlopen", raise_url_error)
+    monkeypatch.setattr(generate_status._OPENER, "open", raise_url_error)
 
     code, detail = generate_status._http_get("https://api.github.com/x", {})
 
@@ -430,7 +430,52 @@ def test_a_truncated_rest_body_is_a_transport_failure(monkeypatch: pytest.Monkey
         def read(self) -> bytes:
             raise http.client.IncompleteRead(b"{", 10)
 
-    monkeypatch.setattr(generate_status.urllib.request, "urlopen", lambda *_a, **_k: _Truncated())
+    monkeypatch.setattr(generate_status._OPENER, "open", lambda *_a, **_k: _Truncated())
     code, detail = generate_status._http_get("https://api.github.com/x", {})
     assert code == 0
     assert "IncompleteRead" in detail
+
+
+def test_the_bearer_token_does_not_follow_a_redirect() -> None:
+    """urllib's default redirect handler copies Authorization to the new location,
+    cross-origin included, so a redirecting API (or anything posing as one) received
+    GH_TOKEN. The watcher was fixed for the same leak in 8d657ea."""
+    import http.server
+    import threading
+    from typing import ClassVar
+
+    class Target(http.server.BaseHTTPRequestHandler):
+        seen: ClassVar[list[dict[str, str]]] = []
+
+        def do_GET(self) -> None:
+            type(self).seen.append(dict(self.headers.items()))
+            self.send_response(200)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+        def log_message(self, *_args: object) -> None:
+            return None
+
+    target = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Target)
+
+    class Redirector(Target):
+        def do_GET(self) -> None:
+            self.send_response(302)
+            self.send_header("Location", f"http://localhost:{target.server_address[1]}/")
+            self.end_headers()
+
+    redirector = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Redirector)
+    for server in (target, redirector):
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        status, _body = generate_status._http_get(
+            f"http://127.0.0.1:{redirector.server_address[1]}/",
+            {"Authorization": "Bearer gh-secret"},
+        )
+    finally:
+        redirector.shutdown()
+        target.shutdown()
+
+    assert not Target.seen, f"the redirect was followed: {Target.seen}"
+    assert status == 302

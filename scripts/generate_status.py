@@ -359,6 +359,19 @@ def _origin_slug() -> tuple[str, str]:
     return _parse_github_slug(url.strip())
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse every redirect. The default handler copies Authorization to the new
+    location, cross-origin included, so a redirect would hand GH_TOKEN to whoever it
+    pointed at. A redirect surfaces as its own HTTP status instead (same as
+    scripts/watch_scheduler.py)."""
+
+    def redirect_request(self, *_args: object, **_kwargs: object) -> None:
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 def _http_get(url: str, headers: dict[str, str]) -> tuple[int, str]:
     """GET a URL over stdlib urllib. Returns (http_status, body text).
 
@@ -370,7 +383,7 @@ def _http_get(url: str, headers: dict[str, str]) -> tuple[int, str]:
     """
     request = urllib.request.Request(url, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=REST_TIMEOUT_SECONDS) as response:
+        with _OPENER.open(request, timeout=REST_TIMEOUT_SECONDS) as response:
             return response.status, response.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as exc:
         try:
