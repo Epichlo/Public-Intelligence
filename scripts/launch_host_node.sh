@@ -65,14 +65,17 @@ get_pid() {
     fi
 }
 
+# A live PID is not enough: node.pid outlives its process, and once the OS reuses
+# the number this called a stranger the node -- and `stop` sent it SIGTERM, then
+# SIGKILL (M-2588cde215, M-cfded2f215). The PID counts only while its command line
+# is the node's: either launch form below names `node.main` or the node CLI.
 is_running() {
-    local pid
+    local pid cmd
     pid=$(get_pid)
-    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
-        return 0
-    else
-        return 1
-    fi
+    [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+    kill -0 "$pid" 2>/dev/null || return 1
+    cmd=$(ps -p "$pid" -o command= 2>/dev/null) || return 1
+    [[ "$cmd" == *node.main* || "$cmd" == *public-intelligence-node* ]]
 }
 
 start_node() {
