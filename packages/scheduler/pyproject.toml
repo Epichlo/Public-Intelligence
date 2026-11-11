@@ -22,7 +22,9 @@ dependencies = [
     # The shared mesh protocol (ROADMAP C8). Both services must agree on these
     # BYTE FOR BYTE -- if the two former copies drifted, the Scheduler silently
     # stopped accepting envelopes from real nodes, with nothing raised.
-    "public-intelligence-shared",
+    # Exact: both services must run one pi_shared (mesh signing and sealing).
+    # tests/test_shared_version_is_pinned.py keeps this equal to packages/shared.
+    "public-intelligence-shared==1.0.0",
     "pyjwt",
     "httpx>=0.27.0",
 ]

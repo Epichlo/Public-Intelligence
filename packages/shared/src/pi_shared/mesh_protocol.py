@@ -100,9 +100,9 @@ INFER_KEY_TEMPLATE = "public-intelligence/net/{node_id}/infer"
 # `zenoh_router._process_telemetry` so there is one staleness rule to reason about.
 MAX_CLOCK_SKEW_SECONDS = 30.0
 
-# Nonces retained for single-use enforcement. At 4096 entries this holds far more than
-# one skew window's worth of traffic for any plausible single-node request rate, so a
-# nonce is never evicted while it could still be replayed.
+# Nonces retained for single-use enforcement. 4096 covers one skew window at about
+# 68 req/s. Beyond that, NonceCache.claim refuses new requests (503) rather than evict
+# a nonce that could still be replayed.
 NONCE_CACHE_SIZE = 4096
 
 PROTOCOL_VERSION = 2  # 2: length-prefixed body digest (M-2b51a5239e)
@@ -229,13 +229,31 @@ class NonceCache:
 
         Returns:
             True if this is the first time the nonce has been seen.
+
+        Raises:
+            MeshRequestError: 503 when the cache is full of nonces still inside the
+                replay window. The set lives in memory only, so a restart forgets
+                it; a request captured in the last MAX_CLOCK_SKEW_SECONDS before a
+                restart can be replayed once after it. That is accepted.
         """
         with self._lock:
             if nonce in self._seen:
                 return False
             if len(self._seen) >= self._capacity:
-                oldest = min(self._seen, key=lambda key: self._seen[key])
-                del self._seen[oldest]
+                # Only a nonce whose request verify_request would now refuse as stale
+                # may be forgotten. Evicting the oldest regardless made a captured
+                # request replayable inside its window once traffic filled the cache
+                # (M-fb3982bb4d, M-ca56fe7e41).
+                horizon = time.time() - MAX_CLOCK_SKEW_SECONDS
+                for key in [k for k, ts in self._seen.items() if ts < horizon]:
+                    del self._seen[key]
+            if len(self._seen) >= self._capacity:
+                # Full of live nonces: refuse rather than forget one. Fail closed.
+                raise MeshRequestError(
+                    "Too many mesh requests inside the replay window to verify this one "
+                    "is fresh; retry shortly.",
+                    status=503,
+                )
             self._seen[nonce] = timestamp
             return True
 
