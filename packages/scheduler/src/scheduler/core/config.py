@@ -350,11 +350,14 @@ class Settings(BaseSettings):
             if not val:
                 return []
             if val.startswith("[") and val.endswith("]"):
+                # Bracketed means JSON. `[tcp/a:7447,tcp/b:7447]` used to become one
+                # endpoint with the brackets in it (M-868c76fda4).
                 try:
                     parsed = json.loads(val)
-                    raw_items = parsed if isinstance(parsed, list) else [val]
-                except json.JSONDecodeError:
-                    raw_items = [val]
+                except json.JSONDecodeError as exc:
+                    msg = f"Bracketed value is not a JSON list: {exc}"
+                    raise ValueError(msg) from exc
+                raw_items = parsed if isinstance(parsed, list) else [val]
             else:
                 raw_items = val.split(",")
         else:

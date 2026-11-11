@@ -84,6 +84,14 @@ class CompletionCache:
         # entry. Not exact object size -- close enough to bound the thing it is
         # bounding, which is prompt/completion TEXT, the only unbounded part.
         self.bytes_used = 0
+        # Bumped by invalidate_model. A request takes its model's generation when it
+        # misses and inserts with it, so a generation that was running when the tag's
+        # digest changed cannot memoise the old weights' answer (M-d3d6bc4d17).
+        self._generations: dict[str, int] = {}
+
+    def generation(self, model: str) -> int:
+        """The current generation of `model`; pass it to `insert`."""
+        return self._generations.get(model, 0)
 
     def _entry_bytes(self, model: str, prompt: str, completion: str) -> int:
         return len(model) + len(prompt) + len(completion)
@@ -109,7 +117,9 @@ class CompletionCache:
         self.entries.move_to_end(key)
         return entry.completion
 
-    def insert(self, model: str, prompt: str, completion: str) -> None:
+    def insert(
+        self, model: str, prompt: str, completion: str, generation: int | None = None
+    ) -> None:
         """Memoize a completed generation, evicting the oldest entry if over capacity.
 
         An empty or whitespace-only completion is never stored. Ollama maps a
@@ -124,6 +134,8 @@ class CompletionCache:
         if self.ttl_seconds <= 0:
             return
         if not completion.strip():
+            return
+        if generation is not None and generation != self.generation(model):
             return
         key = (model, prompt)
         # A re-insert replaces the entry, so its old bytes leave the count; adding
@@ -144,6 +156,7 @@ class CompletionCache:
 
     def invalidate_model(self, model: str) -> int:
         """Drop every memoized completion for one model tag; return how many."""
+        self._generations[model] = self.generation(model) + 1
         stale = [key for key in self.entries if key[0] == model]
         for key in stale:
             entry = self.entries.pop(key)

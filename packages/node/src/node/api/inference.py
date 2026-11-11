@@ -136,6 +136,7 @@ async def infer(
     # model is served verbatim from the memo, without spending the host's GPU
     # on it again. The model is part of the key: identical prompts to two
     # models are different questions.
+    generation = completion_cache.generation(request.model)
     cached = completion_cache.lookup(request.model, request.prompt)
     if cached is not None:
         return InferenceResponse(model=request.model, response=cached)
@@ -153,7 +154,7 @@ async def infer(
             detail=str(e),
         ) from e
 
-    completion_cache.insert(request.model, request.prompt, response.response)
+    completion_cache.insert(request.model, request.prompt, response.response, generation)
     return response
 
 

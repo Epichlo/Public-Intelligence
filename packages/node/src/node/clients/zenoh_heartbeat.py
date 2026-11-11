@@ -72,9 +72,11 @@ class ZenohHeartbeatClient:
 
             self.session = zenoh.open(config)
             self.publisher = self.session.declare_publisher(self._key_expr)
-            # Opening is the first evidence: Zenoh open fails fast against
-            # endpoints that are not there, so this only lands on a live one.
-            self._last_publish_ok_monotonic = time.monotonic()
+            # Opening is evidence only when it reached someone. In client mode open
+            # fails fast against endpoints that are not there; with no endpoints the
+            # session opens in peer mode and succeeds alone (M-4ac954b684).
+            if self._reaches_anyone():
+                self._last_publish_ok_monotonic = time.monotonic()
 
             # Declare liveliness token
             token_path = f"public-intelligence/net/liveliness/{self.settings.node_id}"
@@ -89,6 +91,17 @@ class ZenohHeartbeatClient:
             # Close what opened before the failure; dropping the reference left the
             # session and its publisher open (M-53e55d02e4).
             self._release()
+
+    def _reaches_anyone(self) -> bool:
+        """Whether the session currently has a router or peer to deliver to."""
+        if self.session is None:
+            return False
+        try:
+            info = self.session.info
+            return bool(list(info.routers_zid()) or list(info.peers_zid()))
+        except Exception as e:
+            logger.debug("Zenoh session info unavailable: %s", e)
+            return False
 
     def is_connected(self) -> bool:
         """Whether the Zenoh path has shown life within the staleness window.
@@ -184,7 +197,11 @@ class ZenohHeartbeatClient:
         logger.debug("Publishing sealed heartbeat via Zenoh for %s", self.settings.node_id)
         self.publisher.put(payload_str)
         # Recorded only after the put returns: a failed publish must leave the
-        # evidence stale so silence ages into is_connected() == False.
+        # evidence stale so silence ages into is_connected() == False. A put also
+        # returns without error into a dead transport, so it counts only while the
+        # session can see a router or peer to deliver to (M-9ecc5cca70).
+        if not self._reaches_anyone():
+            return
         now = time.monotonic()
         self._last_publish_ok_monotonic = now
         self._last_put_ok_monotonic = now

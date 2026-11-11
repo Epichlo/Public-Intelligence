@@ -15,7 +15,8 @@ dependencies = [
     "pydantic>=2.0.0",
     "pydantic-settings>=2.0.0",
     "python-dotenv>=1.0.0",
-    "ollama>=0.2.0",
+    # 0.4 added the typed responses clients/ollama.py reads (M-e8bae2cd13).
+    "ollama>=0.4.0",
     "eclipse-zenoh",
     "cryptography",
     # The shared mesh protocol (ROADMAP C8). Both services must agree on these

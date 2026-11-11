@@ -27,6 +27,18 @@ def settings() -> Settings:
     )
 
 
+def _connected_session() -> MagicMock:
+    """A mock session that can see a router, as a live one can.
+
+    A bare MagicMock's `info.routers_zid()` iterates empty, which the client now reads
+    as reaching nobody (M-9ecc5cca70, M-4ac954b684).
+    """
+    session = MagicMock()
+    session.info.routers_zid.return_value = ["router-zid"]
+    session.info.peers_zid.return_value = []
+    return session
+
+
 def test_zenoh_client_start_stop(settings: Settings) -> None:
     client = ZenohHeartbeatClient(settings)
 
@@ -142,7 +154,7 @@ def test_zenoh_client_is_connected(settings: Settings) -> None:
     assert not client.is_connected()
 
     with patch("zenoh.open") as mock_open:
-        mock_session = MagicMock()
+        mock_session = _connected_session()
         mock_open.return_value = mock_session
 
         client.start()
@@ -171,7 +183,7 @@ def test_publish_failures_flip_is_connected_false_after_the_window(settings: Set
     )
 
     with patch("zenoh.open") as mock_open:
-        mock_session = MagicMock()
+        mock_session = _connected_session()
         mock_publisher = MagicMock()
         mock_session.declare_publisher.return_value = mock_publisher
         mock_open.return_value = mock_session
@@ -276,7 +288,7 @@ def test_a_just_opened_session_reports_no_publish_age(settings: Settings) -> Non
         vram_available_gb=0.0,
     )
     with patch("zenoh.open") as mock_open:
-        mock_open.return_value = MagicMock()
+        mock_open.return_value = _connected_session()
         client = ZenohHeartbeatClient(settings)
         client.start()
         assert client.is_connected()

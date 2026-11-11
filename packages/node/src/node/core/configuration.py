@@ -477,15 +477,22 @@ class Settings(BaseSettings):
             if not val:
                 return []
             if val.startswith("[") and val.endswith("]"):
+                # Bracketed means JSON. `[tcp/a:7447,tcp/b:7447]` used to become one
+                # endpoint with the brackets in it (M-868c76fda4).
                 try:
                     parsed = json.loads(val)
-                    raw_items = parsed if isinstance(parsed, list) else [val]
-                except json.JSONDecodeError:
-                    raw_items = [val]
+                except json.JSONDecodeError as exc:
+                    msg = f"Bracketed value is not a JSON list: {exc}"
+                    raise ValueError(msg) from exc
+                raw_items = parsed if isinstance(parsed, list) else [val]
             else:
                 raw_items = val.split(",")
         else:
-            return []
+            # As the Scheduler's twin (M-8923a73103): a JSON-decoded `7447`, `null` or
+            # object used to become [] and empty the endpoint list without a word
+            # (M-6a3eeacdaa).
+            msg = f"Expected a list or a comma-separated string, got {type(v).__name__}."
+            raise ValueError(msg)
 
         parsed_items: list[str] = []
         for item in raw_items:
