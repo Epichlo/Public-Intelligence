@@ -266,8 +266,10 @@ async def test_telemetry_emitter_lifecycle() -> None:
         assert metrics["node_id"] == "test-node-telemetry"
         assert 0.0 <= metrics["cpu_utilization"] <= 100.0
         assert "ram_usage_bytes" in metrics
-        assert metrics["gpu_utilization"] == 0.0
-        assert metrics["vram_usage_bytes"] == 0
+        # The constants 0.0 / 0 were pinned here; they were fiction beside real
+        # readings and are no longer published (M-10452623bf, M-f77cd30750).
+        assert "gpu_utilization" not in metrics
+        assert "vram_usage_bytes" not in metrics
 
         sub.undeclare()
 

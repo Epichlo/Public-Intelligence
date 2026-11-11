@@ -1,6 +1,7 @@
 """Inference API routes."""
 
 import json
+import logging
 import re
 from collections.abc import AsyncGenerator
 from typing import Annotated, Any, cast
@@ -12,6 +13,8 @@ from node.api.auth import verify_node_auth
 from node.clients import OllamaClient, OllamaError
 from node.core.completion_cache import CompletionCache
 from node.models import InferenceRequest, InferenceResponse, ModelInfo
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -112,6 +115,9 @@ async def infer(
                 except OllamaError as e:
                     yield _sse_error_frame(502, str(e))
                 except Exception as e:
+                    # Logged as well as framed: the frame reaches the caller only,
+                    # and the operator had no trace of it (M-fd97f9c8e7).
+                    logger.exception("Inference stream failed mid-answer: %s", e)
                     yield _sse_error_frame(500, f"stream failed: {e}")
 
             return StreamingResponse(stream_wrapper(), media_type="text/event-stream")

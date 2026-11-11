@@ -133,8 +133,9 @@ class TelemetryEmitter:
                     "timestamp": datetime.now(UTC).isoformat(),
                     "cpu_utilization": get_cpu_utilization(),
                     "ram_usage_bytes": get_ram_usage_bytes(),
-                    "gpu_utilization": 0.0,
-                    "vram_usage_bytes": 0,
+                    # No GPU figures: they were constants (0.0 and 0) beside real
+                    # readings (M-10452623bf, M-f77cd30750). Nothing on the Scheduler
+                    # reads them; measured GPU load travels on the heartbeat.
                 }
                 payload = seal(
                     metrics,

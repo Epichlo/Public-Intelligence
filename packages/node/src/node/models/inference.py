@@ -43,13 +43,25 @@ class InferenceRequest(BaseModel):
         description="Optional branch name to map the query to a clean git worktree.",
     )
 
-    @field_validator("model", "prompt")
+    @field_validator("model")
     @classmethod
-    def validate_non_empty(cls, v: str) -> str:
-        """Validate that the string is not empty or whitespace-only."""
+    def validate_model(cls, v: str) -> str:
+        """A model name is a name: refuse blank, trim the edges."""
         if not v.strip():
             raise ValueError("Value cannot be empty or whitespace-only.")
         return v.strip()
+
+    @field_validator("prompt")
+    @classmethod
+    def validate_non_empty(cls, v: str) -> str:
+        """Refuse a blank prompt, and pass any other one on unchanged.
+
+        It used to return `v.strip()`, editing the user's text: a completion prompt
+        ending in a newline reached the model without it (M-77b5b3dc37).
+        """
+        if not v.strip():
+            raise ValueError("Value cannot be empty or whitespace-only.")
+        return v
 
     @field_validator("worktree_target_branch")
     @classmethod

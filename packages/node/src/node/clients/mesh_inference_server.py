@@ -70,7 +70,12 @@ class ZenohInferenceServer:
         self._inflight_lock = threading.Lock()
 
     def start(self) -> None:
-        """Declare the inference queryable, if there is a session to declare it on."""
+        """Declare the inference queryable, if there is a session to declare it on.
+
+        Must be called on the event loop thread, with that loop running: the Zenoh
+        callback hands each query to the loop captured here. Called anywhere else
+        it raises RuntimeError from `asyncio.get_running_loop()` (M-f20fa25147).
+        """
         if self._session is None or self._queryable is not None:
             return
 
