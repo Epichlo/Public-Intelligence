@@ -380,40 +380,49 @@ class ZenohRouter:
         """Drop the verified-heartbeat clock for a node that left the registry."""
         self._last_verified_heartbeat.pop(node_id, None)
 
+    def _is_stale(self, node_id: str) -> bool:
+        """Whether `node_id` is due for eviction right now. Synchronous, never awaits.
+
+        Stale means no verified heartbeat within the threshold. A node that has
+        never verified a heartbeat gets one threshold-window of grace counted from
+        its most recent REGISTRATION, on the sweep and the deathrattle alike: the
+        departure hook guarantees no STALE timestamp survives an unregister, and
+        the grace guarantees the resulting absent clock is not read as infinitely
+        stale for a node that just came back. A clock that EXISTS but is past the
+        threshold is real evidence and is not covered by the grace.
+        """
+        now = time.monotonic()
+        last_seen = self._last_verified_heartbeat.get(node_id)
+        if last_seen is not None:
+            if now - last_seen < self.node_stale_after_seconds:
+                logger.debug(
+                    "zenoh_node_still_fresh",
+                    node_id=node_id,
+                    seconds_since_heartbeat=now - last_seen,
+                )
+                return False
+            return True
+        registered_at = self.registry.registered_at(node_id)
+        if registered_at is not None and now - registered_at < self.node_stale_after_seconds:
+            logger.debug(
+                "zenoh_node_registration_recent",
+                node_id=node_id,
+                seconds_since_registration=now - registered_at,
+            )
+            return False
+        return True
+
     async def _evict_if_stale(self, node_id: str) -> bool:
         """Remove `node_id` if no verified heartbeat has arrived recently.
 
         Returns True if the node was evicted.
         """
-        last_seen = self._last_verified_heartbeat.get(node_id)
-        age = None if last_seen is None else time.monotonic() - last_seen
-        if age is not None and age < self.node_stale_after_seconds:
-            logger.debug("zenoh_node_still_fresh", node_id=node_id, seconds_since_heartbeat=age)
+        if not self._is_stale(node_id):
             return False
-
         if not await self.registry.exists(node_id):
             return False
-
-        # A node that has never verified a heartbeat gets one threshold-window of
-        # grace counted from its most recent REGISTRATION, on the sweep and the
-        # deathrattle alike. This is the other half of the departure-hook fix above:
-        # the hook guarantees no STALE timestamp survives an unregister, and the
-        # grace guarantees the resulting absent-clock state is not read as
-        # infinitely stale for a node that just came back and has not had the
-        # chance to heartbeat yet. A clock that EXISTS but is past the threshold
-        # is real evidence and is not covered by the grace: such a node has
-        # demonstrably been silent.
-        if age is None:
-            registered_at = self.registry.registered_at(node_id)
-            if registered_at is not None:
-                registration_age = time.monotonic() - registered_at
-                if registration_age < self.node_stale_after_seconds:
-                    logger.debug(
-                        "zenoh_node_registration_recent",
-                        node_id=node_id,
-                        seconds_since_registration=registration_age,
-                    )
-                    return False
+        last_seen = self._last_verified_heartbeat.get(node_id)
+        age = None if last_seen is None else time.monotonic() - last_seen
 
         # `unregister_node` reports whether the node is actually gone. It used to
         # return None, so this logged an eviction on the strength of having asked.
@@ -421,7 +430,14 @@ class ZenohRouter:
         # gone (ROADMAP C2); the gap between the `exists` check above and this call
         # is not, so the distinction is still worth keeping.
         # See specs/eviction-reports-what-it-did.md.
-        removed = await self.registry.unregister_node(node_id)
+        # Judged again under the registry lock, right before removal: a heartbeat
+        # or a re-registration that landed during the awaits above wins.
+        removed = await self.registry.unregister_node(
+            node_id, only_if=lambda: self._is_stale(node_id)
+        )
+        if not removed and not self._is_stale(node_id):
+            logger.debug("zenoh_node_freshened_before_eviction", node_id=node_id)
+            return False
         if not removed:
             logger.warning(
                 "zenoh_node_eviction_had_no_effect",
@@ -459,7 +475,11 @@ class ZenohRouter:
                 del self._last_verified_heartbeat[node_id]
 
         for node in registered_nodes:
-            await self._evict_if_stale(node.node_id)
+            # One node's failure must not cost the rest of the tick (M-d6c8335d14).
+            try:
+                await self._evict_if_stale(node.node_id)
+            except Exception:
+                logger.exception("zenoh_node_eviction_failed", node_id=node.node_id)
 
     async def _stale_sweep_loop(self) -> None:
         """Run the sweep on an interval for the life of the router."""

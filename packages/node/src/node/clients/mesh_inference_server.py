@@ -254,14 +254,25 @@ class ZenohInferenceServer:
             InferenceRequest(model=request.model, prompt=request.prompt, stream=True)
         )
         keys = self._keys(request)
-        async for chunk in generator:
-            self._reply(query, encode_chunk(index, chunk, **keys))
-            index += 1
-        self._reply(query, encode_done(**keys))
+        try:
+            async for chunk in generator:
+                if not self._reply(query, encode_chunk(index, chunk, **keys)):
+                    # Nobody can receive the rest: stop generating it (M-8b244d7dce).
+                    return
+                index += 1
+            self._reply(query, encode_done(**keys))
+        finally:
+            await generator.aclose()
 
-    def _reply(self, query: Any, payload: bytes) -> None:
-        """Send one reply, tolerating a query the querier has already abandoned."""
+    def _reply(self, query: Any, payload: bytes) -> bool:
+        """Send one reply, tolerating a query the querier has already abandoned.
+
+        Returns:
+            Whether the reply was handed to Zenoh. False means the query is gone.
+        """
         try:
             query.reply(self._key_expr, payload)
         except Exception as e:
             logger.warning("Failed to send mesh inference reply: %s", e)
+            return False
+        return True

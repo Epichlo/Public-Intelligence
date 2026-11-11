@@ -122,7 +122,7 @@ async def test_an_eviction_that_removed_nothing_is_not_logged_as_a_success() -> 
         async def exists(self, node_id: str) -> bool:
             return True
 
-        async def unregister_node(self, node_id: str) -> bool:
+        async def unregister_node(self, node_id: str, **_: object) -> bool:
             return False
 
     registry = RemovesNothing()

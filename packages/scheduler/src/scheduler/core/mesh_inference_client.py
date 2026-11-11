@@ -107,10 +107,17 @@ class _QueryBridge:
     whether or not the query ever produced anything.
     """
 
-    def __init__(self, queue: asyncio.Queue[Any], task: asyncio.Task[None], replies: Any) -> None:
+    def __init__(
+        self,
+        queue: asyncio.Queue[Any],
+        task: asyncio.Task[None],
+        replies: Any,
+        cancel: Any = None,
+    ) -> None:
         self.queue = queue
         self._task = task
         self._replies = replies
+        self._cancel = cancel
         self._abandoned = False
 
     def abandon(self) -> None:
@@ -118,6 +125,14 @@ class _QueryBridge:
         if self._abandoned:
             return
         self._abandoned = True
+
+        # The query's CancellationToken ends the reply iterator at once, which is
+        # what releases the worker thread (M-fd32561365).
+        if self._cancel is not None:
+            try:
+                self._cancel.cancel()
+            except Exception as e:
+                logger.debug("mesh_query_cancel_failed", error=str(e))
 
         # Different zenoh versions expose different stop handles on the object
         # returned by `session.get`; try the known closers in order.
@@ -387,6 +402,10 @@ class MeshInferenceClient:
         # Every reply must be signed over this nonce with this node's token (D13).
         nonce: str = envelope["nonce"]
 
+        # What actually stops the query: zenoh 1.x's reply handler has no `close` or
+        # `cancel`, so `abandon()` closing it did nothing and an abandoned stream
+        # kept its worker draining until the node finished (M-fd32561365).
+        cancel = zenoh.CancellationToken()
         try:
             replies = self._session.get(
                 infer_key_expr(node_id),
@@ -396,6 +415,7 @@ class MeshInferenceClient:
                 # expression, and the default AUTO consolidation may drop samples sharing
                 # a key -- which would silently discard tokens.
                 consolidation=zenoh.ConsolidationMode.NONE,
+                cancellation_token=cancel,
             )
         except Exception as e:
             raise MeshUnavailableError(f"Mesh query could not be sent: {e}") from e
@@ -471,7 +491,7 @@ class MeshInferenceClient:
         task = asyncio.ensure_future(_drain_in_pool())
         _drain_tasks.add(task)
         task.add_done_callback(_drain_tasks.discard)
-        return _QueryBridge(queue, task, replies)
+        return _QueryBridge(queue, task, replies, cancel)
 
     async def _first_reply(self, bridge: _QueryBridge, node_id: str) -> dict[str, Any]:
         """Await the first reply, or declare the node unreachable over the mesh."""

@@ -162,6 +162,8 @@ class OllamaClient:
 
         Raises:
             OllamaError: If the model is not found or connection/generation fails.
+                An async generator runs nothing until first iterated, so these are
+                raised by the first `__anext__`, not by the call (M-6cacc6bbdc).
         """
         try:
             stream = await self.client.generate(

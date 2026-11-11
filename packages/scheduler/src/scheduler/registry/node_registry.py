@@ -462,7 +462,9 @@ class NodeRegistry:
             self._dampeners[chosen] = self._dampeners.get(chosen, 0.0) + 0.1
             return best[0]
 
-    async def unregister_node(self, node_id: str) -> bool:
+    async def unregister_node(
+        self, node_id: str, *, only_if: Callable[[], bool] | None = None
+    ) -> bool:
         """Unregister a node and clear its dynamic herd dampeners.
 
         Returns:
@@ -476,14 +478,24 @@ class NodeRegistry:
             so the answer is now simply whether the removal happened. The weaker
             wording is kept in `local_unregister_node` where it is still accurate.
         """
-        return await self.local_unregister_node(node_id)
+        return await self.local_unregister_node(node_id, only_if=only_if)
 
-    async def local_unregister_node(self, node_id: str) -> bool:
+    async def local_unregister_node(
+        self, node_id: str, *, only_if: Callable[[], bool] | None = None
+    ) -> bool:
         """Actually perform local unregistration of the node (safe if not present).
 
         This is the path stale eviction and deathrattles take, so the store write
         matters as much as it does on the explicit `DELETE /nodes/{id}`: without it
         every eviction would be undone by the next restart.
+
+        Args:
+            node_id: The node to remove.
+            only_if: Evaluated under the lock, immediately before removing; False
+                keeps the node. Eviction passes its staleness test here, so a
+                heartbeat or re-registration that arrived while it awaited cannot
+                be overruled by a decision made before it (M-3990390722,
+                M-ab60eddd57). Must not await.
 
         Returns:
             True if the node was present and has been removed. Tolerating an absent
@@ -491,6 +503,8 @@ class NodeRegistry:
             the caller's log untrustworthy.
         """
         async with self._lock:
+            if only_if is not None and not only_if():
+                return False
             was_present = node_id in self._nodes
             # Store first, as in `local_unregister`: a failed delete keeps the node in
             # memory, so the next sweep retries rather than a restart resurrecting it.
