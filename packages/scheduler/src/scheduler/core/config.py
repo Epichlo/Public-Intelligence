@@ -132,6 +132,23 @@ class Settings(BaseSettings):
         ),
     )
 
+    jwt_public_key_path: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("SCHEDULER_JWT_PUBLIC_KEY_PATH", "JWT_PUBLIC_KEY_PATH"),
+        description=(
+            "Path to the PEM public key that verifies requester JWTs, as an "
+            "alternative to putting its contents in SCHEDULER_JWT_PUBLIC_KEY. Set one "
+            "or the other, not both. A path that cannot be read stops startup."
+        ),
+    )
+    jwt_public_key_path_secondary: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "SCHEDULER_JWT_PUBLIC_KEY_PATH_SECONDARY", "JWT_PUBLIC_KEY_PATH_SECONDARY"
+        ),
+        description="Path form of SCHEDULER_JWT_PUBLIC_KEY_SECONDARY.",
+    )
+
     jwt_private_key_path: str | None = Field(
         default=None,
         validation_alias=AliasChoices("SCHEDULER_JWT_PRIVATE_KEY_PATH", "JWT_PRIVATE_KEY_PATH"),

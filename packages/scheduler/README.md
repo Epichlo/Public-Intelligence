@@ -80,15 +80,22 @@ This video demonstrates the end-to-end integration of the Website, Scheduler (sh
 
 ## Running
 
-```bash
-python -m scheduler.main
-```
-
-or
+Configure it once, from the repository root. This writes `packages/scheduler/.env`
+with a fleet token, an operator token, the signing keypair's paths and the database
+path, and prints the next steps:
 
 ```bash
-uvicorn scheduler.main:app --reload
+.venv/bin/python scripts/setup_coordinator.py
 ```
+
+Then start it from this directory, so that file is read:
+
+```bash
+cd packages/scheduler && ../../.venv/bin/python -m scheduler.main
+```
+
+`--host` and `--port` override `SCHEDULER_HOST` and `SCHEDULER_PORT` (default
+`0.0.0.0:8000`). `uvicorn scheduler.main:app` works too.
 
 ---
 

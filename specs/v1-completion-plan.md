@@ -1,0 +1,47 @@
+# v1 completion plan
+
+Branch `dev/v1-completion`, started 2026-11-12 from `3cd117f`. The target is the
+Definition of Done walkthrough in `ROADMAP.md`. This file lists every gap found
+between the code and that walkthrough, in the order they are being closed, and is
+updated as each one lands.
+
+How the gaps were found: by trying to run the walkthrough by hand on one machine
+with a real Ollama, and by reading what each actor (operator, host, developer) has
+to do at each step.
+
+## Gaps, by walkthrough step
+
+| # | Step | Gap | Feature |
+|---|------|-----|---------|
+| G1 | 3, 6 | **The documented way to start the Scheduler does nothing.** `packages/scheduler/README.md` says `python -m scheduler.main`. There is no `__main__` block, so it imports the app and exits 0. `SCHEDULER_HOST` and `SCHEDULER_PORT` are read by nothing. | F1 |
+| G2 | 3 | **Standing up a coordinator is six undocumented manual steps.** Generate a fleet token, an operator token, a keypair; export the public key's *contents* into an environment variable (the only form accepted, against the repo's own "keys by path" rule); point at the private key; pick a database path. Nothing writes that configuration. | F1 |
+| G3 | 5 | **A host cannot see its own requests or credits.** The dashboard's "Contributed" panel reads `/nodes/{id}/usage`, which needs the operator token (D11). A host is not the operator and must not hold that token (D10), and the installer does not write it. So on every installed host the panel says "not authorised". D11 considered a per-node read and left it out because nothing would call it. | F2 |
+| G4 | 5 | The panel shows a request *count*. The walkthrough says the host "sees the request". There is no list. | F2 |
+| G5 | 2–6 | **Nothing runs the walkthrough.** Unit suites mock the transport, the mesh e2e test is one process, `verify_install.sh` stops at `/health`. No check starts a Scheduler process and a Node process and sends a request through both, or restarts the Scheduler. | F3 |
+| G6 | 1–3 | **No document says how to do the walkthrough.** `README.md` describes an archived project; `docs/OPERATING.md` is reference, not a path. The website's Contribute page is one sentence. | F4 |
+| G7 | 2 | After `install.sh --start` the host is told the daemon is running, not whether it registered. A wrong fleet token is a 401 loop visible only in the log. | F5 |
+| G8 | 3 | A developer who sends a model no node serves, or sends a request while no node is registered, should get an OpenAI-shaped error that says so. Not yet checked end to end. | F6 |
+| G9 | 5 | The website's Scheduler-side pages (`/status`) need `SCHEDULER_NETWORK_AUTH_TOKEN` and `SCHEDULER_OPERATOR_TOKEN` in `.env.local`; the coordinator setup does not write them. | F7 |
+
+## Features, in build order
+
+| # | Feature | Spec | Status |
+|---|---------|------|--------|
+| F1 | The coordinator starts with one command | `specs/coordinator-first-run.md` | built; quick gate passed; awaits independent verification |
+| F2 | A host reads its own requests and credits | `specs/host-reads-its-own-contribution.md` | not started |
+| F3 | The walkthrough is a check the gate runs | `specs/walkthrough-is-a-check.md` | not started |
+| F4 | Quickstart for operator, host and developer | `specs/quickstart.md` | not started |
+| F5 | The host is told whether it registered | — | not started |
+| F6 | Developer-facing errors, checked end to end | — | not started |
+| F7 | Coordinator setup configures the operator's dashboard | — | not started |
+
+## What cannot be closed from here
+
+These stay UNVERIFIED whatever lands, because this environment cannot run them:
+
+- A second machine, a real NAT boundary, TLS in front of the Scheduler (ROADMAP 1.5).
+- `install.ps1` and anything on Windows (no PowerShell here).
+- GitHub CI for this branch (nothing is pushed).
+- A real GPU: this machine reports no discrete GPU.
+
+Not built, by ROADMAP's own cut list: split inference, sharding, FP8, Raft, payouts.

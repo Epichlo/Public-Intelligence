@@ -109,9 +109,16 @@ one, you are in invite mode permanently — including after every code is spent,
 is deliberate: an admission check that switched itself off once its last code was used
 would be worse than none.
 
+**Setting one up.** `scripts/setup_coordinator.py` generates the fleet token, the
+operator token and the signing keypair, writes them to `packages/scheduler/.env`
+(mode 600) and prints how to start the Scheduler, add a host and issue a credential.
+It never overwrites that file. [`QUICKSTART.md`](QUICKSTART.md) walks the whole path.
+
 **You decide who calls.** The gateway requires an RS256 JWT, and with no
-`SCHEDULER_JWT_PUBLIC_KEY` configured it refuses **everyone** rather than falling back
-to a default — deliberately (ROADMAP C4). `POST /v1/credentials` issues requester
+`SCHEDULER_JWT_PUBLIC_KEY` (the PEM itself) or `SCHEDULER_JWT_PUBLIC_KEY_PATH` (a file
+holding it) configured it refuses **everyone** rather than falling back
+to a default — deliberately (ROADMAP C4). Set one form, not both. A path that cannot
+be read stops the Scheduler at startup and names the file. `POST /v1/credentials` issues requester
 tokens. It needs `SCHEDULER_OPERATOR_TOKEN` set and sent as `X-Operator-Token`, on top of
 the fleet token: every admitted node holds the fleet token, so on its own it would let
 any node mint credentials for any tenant ([D10](decisions/D10-eviction-needs-identity.md)).
