@@ -43,9 +43,8 @@ from cryptography.hazmat.primitives import serialization
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from scheduler.api.auth import verify_auth_token
+from scheduler.api.auth import _matches, verify_auth_token
 from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER, KID_PRIMARY, KID_SECONDARY
-from scheduler.api.nodes import _matches
 from scheduler.core.config import Settings, get_settings
 
 logger = structlog.stdlib.get_logger()

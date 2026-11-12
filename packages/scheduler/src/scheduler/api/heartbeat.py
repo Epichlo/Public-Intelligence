@@ -4,8 +4,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 
-from scheduler.api.auth import verify_auth_token
-from scheduler.api.nodes import _matches, get_registry
+from scheduler.api.auth import _matches, verify_auth_token
+from scheduler.api.nodes import get_registry
 from scheduler.models.heartbeat import Heartbeat
 from scheduler.registry.node_registry import NodeRegistry
 

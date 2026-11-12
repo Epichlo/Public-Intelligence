@@ -105,7 +105,8 @@ def _resolve_token(registry: Any, node_id: str, settings: Any) -> str | None:
     Prefers the per-node token captured at registration (ROADMAP 0.1), falling back to a
     fleet-wide token for deployments configured that way.
     """
-    return registry.get_node_token(node_id) or settings.network_auth_token
+    token: str | None = registry.get_node_token(node_id) or settings.network_auth_token
+    return token
 
 
 def _use_mesh(registry: Any, node_id: str, settings: Any, mesh_client: Any) -> bool:
@@ -114,7 +115,7 @@ def _use_mesh(registry: Any, node_id: str, settings: Any, mesh_client: Any) -> b
         return False
     if not getattr(settings, "mesh_inference_enabled", True):
         return False
-    return registry.is_mesh_reachable(node_id)
+    return bool(registry.is_mesh_reachable(node_id))
 
 
 async def infer_once(
@@ -142,7 +143,7 @@ async def infer_once(
 
     if _use_mesh(registry, node_id, settings, mesh_client):
         try:
-            result = await mesh_client.infer(
+            result: dict[str, str] = await mesh_client.infer(
                 node_id=node_id, token=token or "", model=model, prompt=prompt
             )
             logger.info("node_dispatch_mesh", node_id=node_id, model=model)

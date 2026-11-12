@@ -528,4 +528,5 @@ class MeshInferenceClient:
         if isinstance(item, BaseException):
             raise MeshUnavailableError(str(item)) from item
 
-        return item
+        result: dict[str, Any] = item
+        return result

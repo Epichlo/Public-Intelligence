@@ -295,17 +295,26 @@ done
 # --- types -----------------------------------------------------------------
 # Both packages set strict = true. This was configured and never run, which is
 # how a `logger.warning(msg, error=...)` TypeError shipped on a startup path.
-run_step "mypy (shared)"     "$PY" -m mypy packages/shared/src
-run_step "mypy (node)"       "$PY"  -m mypy packages/node/src
-run_step "mypy (scheduler)"  "$PY" -m mypy packages/scheduler/src
+#
+# And then it was run WITHOUT the configuration: mypy reads its config from the
+# current directory, which is the repo root, which has none. `mypy -v` said
+# "Config File: Default" -- strict mode had never applied here, and the Scheduler's
+# own file found 6 errors the gate had been passing (M-9f554f3fc5). Each package's own file is
+# named explicitly. packages/shared has no [tool.mypy] block, so it gets --strict.
+NODE_MYPY=(--config-file packages/node/pyproject.toml)
+SCHEDULER_MYPY=(--config-file packages/scheduler/pyproject.toml)
+run_step "mypy (shared)"     "$PY" -m mypy --strict packages/shared/src
+run_step "mypy (node)"       "$PY" -m mypy "${NODE_MYPY[@]}" packages/node/src
+run_step "mypy (scheduler)"  "$PY" -m mypy "${SCHEDULER_MYPY[@]}" packages/scheduler/src
 
 # mypy is platform-aware, so a POSIX-only call is only an error when it checks as
 # Windows. Running this locally rather than discovering it on a Windows runner:
 # the first Windows type-check found `os.getloadavg()` behind a bare `except`
 # whose fallback published a RANDOM cpu figure into the telemetry mesh, and an
 # `os.getgid()` call. There is a Windows installer, so these were reachable.
-run_step "mypy (node, win32)"      "$PY"  -m mypy packages/node/src --platform win32
-run_step "mypy (scheduler, win32)" "$PY" -m mypy packages/scheduler/src --platform win32
+run_step "mypy (node, win32)"      "$PY" -m mypy "${NODE_MYPY[@]}" packages/node/src --platform win32
+run_step "mypy (scheduler, win32)" "$PY" -m mypy "${SCHEDULER_MYPY[@]}" packages/scheduler/src \
+    --platform win32
 
 # The root tests/ directory. 2.9 closed the lint half of this gap and named the type
 # half as a known gap; ROADMAP C7 closes it.

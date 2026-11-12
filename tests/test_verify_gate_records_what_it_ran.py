@@ -325,3 +325,43 @@ def test_every_setting_either_package_reads_is_cleared(tmp_path: Path) -> None:
         leaked = sorted(seen & set(exported))
         assert not leaked, f"{dump.name} received {leaked}"
         assert "PATH" in seen and "HOME" in seen
+
+
+# --- M-9f554f3fc5 ----------------------------------------------------------
+
+UNTYPED = "def double(x):\n    return x * 2\n"
+
+
+def test_the_type_checks_apply_strict_mode(tmp_path: Path) -> None:
+    """mypy ran from the root with no config file, so `strict = true` never applied.
+
+    The stub hands mypy calls to the real interpreter. Each package in the fake tree
+    carries its real pyproject.toml and one untyped function, which only strict mode
+    reports.
+    """
+    root = _tree(tmp_path)
+    stub = root / ".venv" / "bin" / "python"
+    text = stub.read_text(encoding="utf-8")
+    _executable(
+        stub,
+        text.replace(
+            'case "$*" in\n',
+            f'case "$*" in\n    *"-m mypy"*) exec "{sys.executable}" "$@" ;;\n',
+            1,
+        ),
+    )
+    for pkg in ("shared", "node", "scheduler"):
+        src = root / "packages" / pkg / "src" / f"fake_{pkg}"
+        src.mkdir(parents=True)
+        (src / "__init__.py").write_text(UNTYPED, encoding="utf-8")
+        shutil.copy2(REPO_ROOT / "packages" / pkg / "pyproject.toml", root / "packages" / pkg)
+    result = _gate(root, timeout=300)
+    steps = _steps(_bundle(root))
+    for step in (
+        "mypy (shared)",
+        "mypy (node)",
+        "mypy (scheduler)",
+        "mypy (node, win32)",
+        "mypy (scheduler, win32)",
+    ):
+        assert steps[step] == "FAIL", f"{step} passed an untyped function:\n{result.stdout}"

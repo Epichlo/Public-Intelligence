@@ -127,7 +127,10 @@ ignore = ["E501"]
 "tests/**" = ["ARG001", "ARG002", "ARG005"]
 
 [tool.mypy]
-python_version = "3.10"
+# 3.11 is the floor requires-python declares. "3.10" was never in force -- the
+# gate ran without this file -- and under it datetime.UTC and typing.Self do not
+# exist, so applying the file reported code that every supported interpreter runs.
+python_version = "3.11"
 strict = true
 ignore_missing_imports = true
 mypy_path = "src"
