@@ -1,0 +1,191 @@
+"""scripts/verify.sh, run for real inside a fake tree whose tools are stubs.
+
+The gate's real run on every pass proves its green path. Its red paths need a
+broken tool to show, so these copy the byte-identical script into a temporary tree
+where `.venv/bin/python` is a stub: every check exits 0, `state_fingerprint.py
+--receipt` answers from files the test writes, and each pytest call records the
+environment it was given.
+
+- M-9f99567d36: a failed fingerprint helper was written as `unknown` beside
+  `verdict: pass`, its stderr discarded.
+- M-08ba5ac7cc / M-7e00c6d3c0: commit and fingerprint were read once, AFTER the
+  checks, so a tree changed mid-run was stamped with a PASS earned by other code.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="bash script")
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = REPO_ROOT / "scripts" / "verify.sh"
+
+CLEAN = "a" * 40 + " " + "f" * 64 + " false\n"
+EDITED = "a" * 40 + " " + "e" * 64 + " true\n"
+
+STUB_PYTHON = r"""#!/usr/bin/env bash
+case "${1:-}" in
+    -V) echo "Python 3.13.0"; exit 0 ;;
+    -c) echo "3.13"; exit 0 ;;
+esac
+case "$*" in
+    *state_fingerprint.py*)
+        n=$(cat "$FAKE_STATE/calls" 2>/dev/null || echo 0)
+        n=$((n + 1))
+        echo "$n" > "$FAKE_STATE/calls"
+        if [ -f "$FAKE_STATE/receipt.fails" ]; then
+            echo "git could not answer: stub failure" >&2
+            exit 3
+        fi
+        if [ -f "$FAKE_STATE/receipt.$n" ]; then cat "$FAKE_STATE/receipt.$n"; else cat "$FAKE_STATE/receipt"; fi
+        exit 0 ;;
+    *"-m pytest"*)
+        env > "$FAKE_STATE/env.$(echo "$*" | tr -c 'a-z' '_' | cut -c1-40)"
+        exit 0 ;;
+esac
+exit 0
+"""
+
+
+def _executable(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    path.chmod(0o755)
+
+
+def _tree(tmp_path: Path, *, installer: bool = True) -> Path:
+    root = tmp_path / "repo"
+    (root / "scripts").mkdir(parents=True)
+    shutil.copy2(SCRIPT, root / "scripts" / "verify.sh")
+    _executable(root / ".venv" / "bin" / "python", STUB_PYTHON)
+    _executable(root / ".venv" / "bin" / "shellcheck", "#!/bin/sh\nexit 0\n")
+    if installer:
+        _executable(root / "install.sh", "#!/bin/sh\nexit 0\n")
+        _executable(root / "scripts" / "verify_install.sh", "#!/bin/sh\nexit 0\n")
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "receipt").write_text(CLEAN, encoding="utf-8")
+    bin_dir = tmp_path / "bin"
+    # Other CI interpreters a runner may have on PATH: compiling the fake tree's
+    # missing package dirs would fail, which is not what these tests are about.
+    for name in ("python3.11", "python3.12", "python3.14"):
+        _executable(bin_dir / name, "#!/bin/sh\nexit 0\n")
+    return root
+
+
+def _gate(
+    root: Path, *args: str, env: dict[str, str] | None = None, timeout: float = 60
+) -> subprocess.CompletedProcess[str]:
+    tmp = root.parent
+    base = {k: v for k, v in os.environ.items() if not k.startswith("VERIFY_")}
+    return subprocess.run(
+        ["bash", str(root / "scripts" / "verify.sh"), *args],
+        env={
+            **base,
+            "PATH": f"{tmp / 'bin'}{os.pathsep}{os.environ['PATH']}",
+            "FAKE_STATE": str(tmp / "state"),
+            **(env or {}),
+        },
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+
+
+def _bundle(root: Path) -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(
+        (root / "zones" / "verified" / "latest.verified.json").read_text(encoding="utf-8")
+    )
+    return data
+
+
+def _steps(bundle: dict[str, Any]) -> dict[str, str]:
+    return {step["step"]: step["result"] for step in bundle["steps"]}
+
+
+def test_the_harness_passes_when_every_stub_passes(tmp_path: Path) -> None:
+    root = _tree(tmp_path)
+    result = _gate(root)
+    assert result.returncode == 0, result.stdout + result.stderr
+    bundle = _bundle(root)
+    assert bundle["verdict"] == "pass"
+    assert bundle["commit"] == "a" * 40
+    assert bundle["state_fingerprint"] == "f" * 64
+    assert bundle["working_tree_dirty"] is False
+    assert "install.sh (real, throwaway copy)" in _steps(bundle)
+
+
+# --- M-9f99567d36 ----------------------------------------------------------
+
+
+def test_a_failed_fingerprint_helper_fails_the_gate_and_says_why(tmp_path: Path) -> None:
+    root = _tree(tmp_path)
+    (tmp_path / "state" / "receipt.fails").write_text("", encoding="utf-8")
+    result = _gate(root)
+    assert result.returncode == 1, result.stdout
+    bundle = _bundle(root)
+    assert bundle["verdict"] == "FAIL"
+    assert bundle["state_fingerprint"] == "unknown"
+    assert "git could not answer: stub failure" in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["", "abc\n", "a b\n", "a b maybe\n", "a b false extra\n"],
+    ids=["empty", "one-field", "two-fields", "bad-dirty", "four-fields"],
+)
+def test_a_malformed_receipt_fails_the_gate(tmp_path: Path, line: str) -> None:
+    root = _tree(tmp_path)
+    (tmp_path / "state" / "receipt").write_text(line, encoding="utf-8")
+    result = _gate(root)
+    assert result.returncode == 1, result.stdout
+    assert _bundle(root)["verdict"] == "FAIL"
+
+
+# --- M-08ba5ac7cc / M-7e00c6d3c0 ------------------------------------------
+
+
+def test_a_tree_changed_during_the_run_fails_and_records_what_was_checked(
+    tmp_path: Path,
+) -> None:
+    root = _tree(tmp_path)
+    state = tmp_path / "state"
+    (state / "receipt.1").write_text(CLEAN, encoding="utf-8")
+    (state / "receipt.2").write_text(EDITED, encoding="utf-8")
+    result = _gate(root)
+    assert result.returncode == 1, result.stdout
+    bundle = _bundle(root)
+    assert bundle["verdict"] == "FAIL"
+    # The bundle names the tree the checks ran against, never the edited one.
+    assert bundle["state_fingerprint"] == "f" * 64
+    assert bundle["working_tree_dirty"] is False
+    assert "changed while the gate ran" in result.stdout
+
+
+def test_the_tree_is_measured_before_the_first_check(tmp_path: Path) -> None:
+    root = _tree(tmp_path)
+    log = tmp_path / "state" / "order"
+    stub = root / ".venv" / "bin" / "python"
+    text = stub.read_text(encoding="utf-8")
+    _executable(
+        stub,
+        text.replace("#!/usr/bin/env bash\n", f'#!/usr/bin/env bash\necho "$*" >> "{log}"\n', 1),
+    )
+    assert _gate(root).returncode == 0
+    calls = [
+        c
+        for c in log.read_text(encoding="utf-8").splitlines()
+        if c not in ("-V",) and not c.startswith("-c")
+    ]
+    assert "state_fingerprint.py" in calls[0], calls[:3]
+    assert "state_fingerprint.py" in calls[-1], calls[-3:]

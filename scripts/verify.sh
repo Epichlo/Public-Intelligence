@@ -81,6 +81,43 @@ run_step() {
     return 0
 }
 
+# --- the tree being measured -----------------------------------------------
+# Commit, fingerprint and dirtiness come from ONE call to the helper, which runs git
+# from its trusted directories with config scrubbed (D14). A bare `git` here was
+# whatever came first on PATH, so a fake one could record any commit it liked.
+#
+# Read BEFORE the first check and again after the last. They used to be read once,
+# after every check, so an edit made while pytest ran was stamped with a PASS earned
+# by the code before it (M-7e00c6d3c0, M-08ba5ac7cc). The bundle records the BEFORE
+# reading -- the tree the checks started on -- and a tree that changed during the
+# run fails the gate: no single tree passed every check.
+#
+# A helper that fails, or prints something that is not `COMMIT FINGERPRINT DIRTY`,
+# fails the gate too, with its stderr shown. It used to be swallowed into
+# `state_fingerprint: unknown` beside `verdict: pass` (M-9f99567d36).
+RECEIPT_ERRORS=()
+read_receipt() {  # read_receipt LABEL -> sets RECEIPT_SHA RECEIPT_FP RECEIPT_DIRTY
+    local label="$1" out err rc=0 extra=""
+    err="$(mktemp "${TMPDIR:-/tmp}/verify-receipt.XXXXXX")" || err=/dev/null
+    out="$("$PY" "$REPO_ROOT/scripts/state_fingerprint.py" --receipt "$REPO_ROOT" 2>"$err")" || rc=$?
+    RECEIPT_SHA=""; RECEIPT_FP=""; RECEIPT_DIRTY=""
+    read -r RECEIPT_SHA RECEIPT_FP RECEIPT_DIRTY extra <<<"$out"
+    if [ "$rc" -ne 0 ] || [ -z "$RECEIPT_SHA" ] || [ -z "$RECEIPT_FP" ] || [ -n "$extra" ] \
+            || { [ "$RECEIPT_DIRTY" != "true" ] && [ "$RECEIPT_DIRTY" != "false" ]; }; then
+        RECEIPT_ERRORS+=("$label: state_fingerprint.py --receipt exited $rc and printed '$out'")
+        printf '\033[31mstate fingerprint (%s) failed:\033[0m exit %s, output %q\n' "$label" "$rc" "$out"
+        [ "$err" != /dev/null ] && sed 's/^/    /' "$err"
+        RECEIPT_SHA="unknown"; RECEIPT_FP="unknown"; RECEIPT_DIRTY="true"
+    fi
+    [ "$err" != /dev/null ] && rm -f "$err"
+    return 0
+}
+
+read_receipt "before the checks"
+SHA="$RECEIPT_SHA"
+FINGERPRINT="$RECEIPT_FP"
+DIRTY="$RECEIPT_DIRTY"
+
 printf '\033[1mverify\033[0m  mode=%s  python=%s\n' "$MODE" "$("$PY" -V 2>&1)"
 
 # --- lint ------------------------------------------------------------------
@@ -338,15 +375,19 @@ fi
 #
 # zones/ is gitignored, so writing this does not perturb the fingerprint it records.
 #
-# Commit, fingerprint and dirtiness all come from ONE call to the helper, which runs
-# git from its trusted directories with config scrubbed (D14). A bare `git` here was
-# whatever came first on PATH, so a fake one could record any commit it liked.
-SHA="unknown"
-FINGERPRINT="unknown"
-DIRTY="true"
-RECEIPT_LINE="$("$PY" "$REPO_ROOT/scripts/state_fingerprint.py" --receipt "$REPO_ROOT" 2>/dev/null || true)"
-if [ -n "$RECEIPT_LINE" ]; then
-    read -r SHA FINGERPRINT DIRTY <<<"$RECEIPT_LINE"
+# The tree was read before the first check (see "the tree being measured" above).
+# Read it again now: if it moved, the checks ran against more than one tree.
+read_receipt "after the checks"
+if [ ${#RECEIPT_ERRORS[@]} -eq 0 ] \
+        && { [ "$RECEIPT_SHA" != "$SHA" ] || [ "$RECEIPT_FP" != "$FINGERPRINT" ]; }; then
+    RECEIPT_ERRORS+=("the tree changed while the gate ran")
+    printf '\n\033[31mthe tree changed while the gate ran:\033[0m commit %s -> %s, fingerprint %s -> %s\n' \
+        "$SHA" "$RECEIPT_SHA" "$FINGERPRINT" "$RECEIPT_FP"
+    printf '   no single tree passed every check; re-run without editing during the run\n'
+fi
+if [ ${#RECEIPT_ERRORS[@]} -gt 0 ]; then
+    FAILED+=("state fingerprint")
+    RECEIPT_STEPS+=("{\"step\":\"state fingerprint\",\"result\":\"FAIL\"}")
 fi
 VERDICT="pass"
 [ ${#FAILED[@]} -gt 0 ] && VERDICT="FAIL"
