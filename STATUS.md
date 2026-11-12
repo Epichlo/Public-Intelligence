@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-11 20:53 UTC
+**Generated:** 2026-11-12 12:31 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 751 | 0 | 0 | 32.79s |
-| Node | PASS | 443 | 0 | 0 | 10.19s |
-| Root E2E | PASS | 683 | 0 | 0 | 188.13s |
-| **Total** | **PASSING** | **1877** | **0** | **0** | |
+| Scheduler | PASS | 751 | 0 | 0 | 39.28s |
+| Node | PASS | 443 | 0 | 0 | 8.38s |
+| Root E2E | PASS | 697 | 0 | 0 | 190.11s |
+| **Total** | **PASSING** | **1891** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,23 +26,21 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `87837bc` fix(verify_install): checks that can fail; no empty scratch dir; bounded --start on a free port
-- **Author / date:** Atharv Deshpande — 2026-11-12 01:12:09 +0530
+- **Last commit:** `f3e3d2f` docs(rotation,operating): the secondary key slot holds the INCOMING key; document 2026-11-12 behaviour changes
+- **Author / date:** Atharv Deshpande — 2026-11-12 17:57:28 +0530
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 473
+- **Total commits:** 476
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** 3 uncommitted change(s)
+- **Working tree:** 1 uncommitted change(s)
 
 ```
   M .remediation/NEXT.md
-   M .remediation/fixes.jsonl
-   M .remediation/ledger.jsonl
 ```
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (87837bc0). The most recent run covers a40d99f2, which is 176 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (f3e3d2fe). The most recent run covers a40d99f2, which is 179 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts

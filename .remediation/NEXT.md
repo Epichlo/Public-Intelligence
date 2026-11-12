@@ -557,6 +557,45 @@ Not done, found on the way:
 - Mesh replies/heartbeats carry no sequence number (M-52f5c12c04 wont_fix): replays
   inside the 30 s window are idempotent re-assertions.
 
+2026-11-12 session (verifier FAIL on 3b2b210): commits 1eae98f and f3e3d2f, plus this
+docs commit. Each code fix was red first and red again with the fix removed
+(PYTHONDONTWRITEBYTECODE=1, `python -B`). The pinning tests were red under a
+mutation of the line they pin.
+- mint_token: a CLI-level `--generate-keypair --kid secondary` test. Red with
+  `kid=args.kid` dropped from main().
+- generate_status: the two ruff guards had masked each other. Each now has its own
+  test. A real interpreter that prints an error is red without `ruff_code == 0`. A
+  missing interpreter is red without `node_py.exists()`.
+- Key rotation: **the secondary slot holds the INCOMING key.** config.py said
+  OUTGOING and was wrong. The verifier accepts either key, so it does not decide this.
+  The signing side does: `--kid secondary`, `..._PRIVATE_KEY_PATH_SECONDARY` and
+  /v1/credentials' kid only have a use for the incoming key. The docs, the comments
+  and mint_token's help text now agree. tests/test_jwt_rotation_walk.py walks
+  generate -> overlap -> promote: the old token verifies during the overlap and gets
+  401 after promotion.
+- mint_invite opens the database read-only and needs `schema_meta.schema_version`.
+  Before this, any SQLite file was accepted and written into.
+- docs/OPERATING.md "Upgrading" covers /infer's 422, the mint_invite refusal,
+  installer re-runs, the nonce-cache 503 (a 502 at the Scheduler) and the shared pin.
+- verify_install.sh is 755 again. Its tests run the real script in a fake tree; one
+  text check remains (`with_deadline 300` wraps --start). The ci.yml tests parse the
+  YAML, evaluate the concurrency group per event and run the retry step under
+  `bash -eo pipefail`. The two pwsh steps stay text checks because pwsh is absent.
+- pyyaml==6.0.3 is in both dev extras. It used to arrive only through bandit.
+- fixes.jsonl: 13 evidence revisions (outcomes unchanged). recheck_tool_rows.py
+  after f3e3d2f printed `checked 129 closed tool rows: 0 mismatch(es)`.
+
+Measured after (ledger.jsonl, state open, packages/*/src, scripts/, install.sh,
+install.ps1, bootstrap.sh, Dockerfiles, compose files, workflows; test files
+excluded): **open high 0, open medium 7**. All 7 are scripts/verify.sh rows that need
+owner review (M-7e00c6d3c0, M-fe697e59f6, M-caa57b01f0, M-1525dbb846, M-262c7c1bf6,
+M-08ba5ac7cc, M-9f99567d36). M-c6791e8e03 (packages/scheduler/.env.example) is outside
+that filter and still skipped.
+
+Not done, found on the way:
+- The Scheduler Dockerfile still cannot build (see the previous session).
+- install.ps1 is still checked only by reading it; there is no pwsh here.
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.
