@@ -26,8 +26,9 @@ router = APIRouter(prefix="/api/v1/tasks")
 
 # Key identifiers carried in the `kid` JWT header. Two keys are accepted at once so
 # that rotation is a sequence rather than an outage: add the new key as secondary,
-# start signing with it, and retire the old one once the last token minted under it
-# has expired. Before this, replacing the key invalidated every live token at once.
+# start signing with it, and once the last token minted under the old one has expired,
+# promote the new key to primary and clear the secondary (docs/OPERATING.md). Before
+# this, replacing the key invalidated every live token at once.
 KID_PRIMARY = "primary"
 KID_SECONDARY = "secondary"
 

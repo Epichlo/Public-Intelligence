@@ -18,6 +18,14 @@ Mint a token for a tenant:
 
 Deploy: set JWT_PUBLIC_KEY on the Scheduler to the contents of the public key
 file. Keep the private key off the server -- it only signs tokens.
+
+Rotate (docs/OPERATING.md): the secondary slot holds the INCOMING key.
+
+    python3 scripts/mint_token.py --generate-keypair --kid secondary
+    # deploy it as SCHEDULER_JWT_PUBLIC_KEY_SECONDARY, then sign new tokens with:
+    python3 scripts/mint_token.py --kid secondary --tenant tenant-a
+    # once the last old token has expired, promote: move the secondary pair over
+    # the primary files and the key into SCHEDULER_JWT_PUBLIC_KEY; clear _SECONDARY.
 """
 
 from __future__ import annotations
@@ -138,8 +146,9 @@ def mint(tenant: str, subject: str, hours: int, kid: str = "primary") -> str:
         private_key,  # type: ignore[arg-type]
         algorithm="RS256",
         # `kid` tells the Scheduler which of its two active keys to try first
-        # (ROADMAP C4). During a rotation, mint under "secondary" while the old key
-        # is still the one deployments verify with, then swap. It is a HINT only:
+        # (ROADMAP C4). During a rotation the incoming key is "secondary": mint under
+        # it while the outgoing primary still verifies old tokens, then promote it to
+        # primary once they have expired. It is a HINT only:
         # the gateway verifies the signature against every active key regardless, so
         # a wrong or unknown kid costs a little work and grants nothing.
         headers={"kid": kid},
@@ -160,7 +169,10 @@ def main() -> int:
         "--kid",
         default="primary",
         choices=["primary", "secondary"],
-        help="which active Scheduler key this token is signed for (see ROADMAP C4)",
+        help=(
+            "key slot to generate into or sign with. During a rotation 'secondary' "
+            "holds the INCOMING key (docs/OPERATING.md)"
+        ),
     )
     args = parser.parse_args()
 

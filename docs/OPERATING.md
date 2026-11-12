@@ -145,12 +145,31 @@ before 2026-11-03 carry neither and must be re-issued.
 **There is no revocation.** JWTs are stateless: the gateway checks a signature and asks
 nothing else, so an issued token is valid until it expires. Issue short ones —
 `SCHEDULER_CREDENTIAL_MAX_TTL_HOURS` caps this server-side, default 30 days — and
-rotate the signing key if you need to invalidate everything at once. Rotation is a
-sequence, not an outage: set the old key as `SCHEDULER_JWT_PUBLIC_KEY_SECONDARY`, sign
-new tokens with the new one, and drop the secondary once the last old token has
-expired. `scripts/mint_token.py --generate-keypair --kid secondary` writes a second
-pair (`.secrets/jwt_*_key_secondary.pem`) beside the first without touching it, and
-`--kid secondary` signs with that pair.
+rotate the signing key if you need to invalidate everything at once.
+
+**Rotating the signing key.** Rotation is a sequence, not an outage. The secondary
+slot holds the **incoming** key; the primary keeps the outgoing one until it retires.
+The Scheduler accepts a token signed by either. The `kid` header only says which key
+to try first, so a token keeps verifying when its key changes slot.
+
+1. `scripts/mint_token.py --generate-keypair --kid secondary` writes the new pair to
+   `.secrets/jwt_*_key_secondary.pem` beside the old one, without touching it.
+2. Set `SCHEDULER_JWT_PUBLIC_KEY_SECONDARY` to the new public key and restart the
+   Scheduler. Leave `SCHEDULER_JWT_PUBLIC_KEY` as it is. If the Scheduler issues tokens
+   (`POST /v1/credentials`), set `SCHEDULER_JWT_PRIVATE_KEY_PATH_SECONDARY` to the new
+   private key too. Old and new tokens both verify from here on.
+3. Sign every new token with the new key: `scripts/mint_token.py --kid secondary`, or
+   `"kid": "secondary"` in the `/v1/credentials` body.
+4. When the last token signed with the old key has expired (at most
+   `SCHEDULER_CREDENTIAL_MAX_TTL_HOURS` after step 3), promote the new key. Move
+   `.secrets/jwt_private_key_secondary.pem` over `jwt_private_key.pem` and
+   `jwt_public_key_secondary.pem` over `jwt_public_key.pem`. Then set
+   `SCHEDULER_JWT_PUBLIC_KEY` (and `SCHEDULER_JWT_PRIVATE_KEY_PATH`) to the new key,
+   unset both `_SECONDARY` variables, and restart. Tokens signed with the old key are
+   now refused (401). Tokens minted under `kid: secondary` still verify, and new ones
+   are minted without `--kid`.
+
+`tests/test_jwt_rotation_walk.py` walks these steps against the real gateway.
 
 ## Upgrading
 
@@ -202,6 +221,51 @@ is never logged. To fix it, look at the file that log line names:
 
 Issuance only reads the key when a request arrives, so the first sign of a bad key
 is that 503, not a startup error.
+
+**Changes on 2026-11-12:**
+
+- **`POST /infer` answers 422 to `"stream": true`.** It returns one JSON object and
+  never a stream. It used to accept the flag and ignore it. For a stream, use
+  `/v1/chat/completions` with `"stream": true`. Both website trees send
+  `stream: false`. Omitting the field is fine.
+- **`scripts/mint_invite.py` refuses a database a Scheduler did not make.** The file
+  at `SCHEDULER_DATABASE_PATH` must exist and hold the `schema_meta.schema_version`
+  row the Scheduler writes on its first start. If the file is missing, the script
+  exits 1 with `No Scheduler database at <path>`. If it is not SQLite, or has no such
+  row, the script exits 1 with `<path> is not a Scheduler database`. It used to create
+  a missing file or write into any SQLite file. A code it printed then had been stored
+  somewhere no Scheduler reads. Run the script with the same `SCHEDULER_DATABASE_PATH`
+  as the Scheduler, and the same working directory if that path is relative, after
+  the Scheduler has started once. It names the file it used on stderr.
+- **Installer re-runs keep the settings you did not ask to change.** Without
+  `--force` (`-Force`), `install.sh` and `install.ps1` keep an existing
+  `packages/node/.env`. They keep its `NODE_SCHEDULER_URL` unless you pass
+  `--scheduler-url` (or set `SCHEDULER_URL`), and they keep its own
+  `NODE_NETWORK_AUTH_TOKEN`. They change only what you pass. A re-run without
+  `--scheduler-url` used to point a remote node back at `http://localhost:8000`.
+  `install.sh` also writes `--invite-code` and `--bootstrap-router` on a re-run, where
+  it used to drop them. If its re-run adds a missing node credential, the dashboard's
+  existing `.env.local` gets the same `NODE_AUTH_TOKEN`. Its `--dry-run` on an
+  existing install lists only these changes. `--force` still rewrites the file from
+  scratch. The `install.sh` behaviour is tested by running it; the `install.ps1` half
+  is checked only by reading the script, because there is no PowerShell here.
+- **A node under mesh load can refuse requests with 503.** A node keeps every
+  request nonce from the last 30 s (`MAX_CLOCK_SKEW_SECONDS`), up to 4,096
+  (`NONCE_CACHE_SIZE`), which is about 68 requests a second. Past that it no longer
+  forgets a nonce still inside its window, because doing so made a captured request
+  replayable. It refuses the new request instead. The node logs `Rejected mesh
+  inference query: Too many mesh requests inside the replay window ...` and sends an
+  unsigned 503. The Scheduler cannot trust an unsigned reply, so the caller gets
+  **502** (`mesh_reply_rejected`). It clears as the window moves on, so retry. If
+  you see it routinely, spread the load over more nodes.
+- **Node and Scheduler pin `public-intelligence-shared==1.0.0`.** Both packages
+  require exactly the `pi_shared` version in `packages/shared/` from the same
+  checkout, because the two sides disagreeing about the mesh protocol fails silently.
+  Install it first, as the README and the installers do:
+  `pip install -e packages/shared -e packages/node` (or `packages/scheduler`). Any
+  other version makes `pip install` fail with `No matching distribution found for
+  public-intelligence-shared`. Do not upgrade it on its own. A release that changes
+  `pi_shared` bumps its version and both pins together.
 
 ## Things that are true about the network path
 

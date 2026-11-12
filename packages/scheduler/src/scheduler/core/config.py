@@ -124,9 +124,11 @@ class Settings(BaseSettings):
         ),
         description=(
             "Second PEM public key accepted during rotation, addressed as kid "
-            "'secondary'. Set this to the OUTGOING key while tokens minted under it "
-            "are still live, then clear it. Rotation without this is an outage: "
-            "replacing the single key invalidates every issued token at once."
+            "'secondary'. Set this to the INCOMING key and sign new tokens with it "
+            "while the primary (outgoing) key still verifies the old ones. Once the "
+            "last old token has expired, move the new key to SCHEDULER_JWT_PUBLIC_KEY "
+            "and clear this. Rotation without this is an outage: replacing the single "
+            "key invalidates every issued token at once. See docs/OPERATING.md."
         ),
     )
 
@@ -145,7 +147,10 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices(
             "SCHEDULER_JWT_PRIVATE_KEY_PATH_SECONDARY", "JWT_PRIVATE_KEY_PATH_SECONDARY"
         ),
-        description="Path to the second signing key, for issuing under kid 'secondary' during rotation.",
+        description=(
+            "Path to the INCOMING signing key, for issuing under kid 'secondary' "
+            "during rotation. Promoted to SCHEDULER_JWT_PRIVATE_KEY_PATH at the end."
+        ),
     )
     credential_max_ttl_hours: int = Field(
         default=720,
