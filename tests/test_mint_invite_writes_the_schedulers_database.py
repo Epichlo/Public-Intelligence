@@ -17,6 +17,7 @@ import os
 import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -84,3 +85,51 @@ def test_an_existing_database_is_used_and_named(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Invite code" in result.stdout
     assert f"Using Scheduler database {db.resolve()}" in result.stderr
+
+
+def _wal_database_left_by_a_crash(db: Path, statements: list[str]) -> None:
+    """A WAL-mode file whose last commits are still only in `-wal`, as after a crash.
+
+    The files are copied while the writer is still open, so nothing has been
+    checkpointed. A read-write connection that is the last to close checkpoints the
+    log into the main file and deletes `-wal`; a read-only one cannot.
+    """
+    src = db.with_name("writer.db")
+    conn = sqlite3.connect(src)
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA wal_autocheckpoint=0")
+        for statement in statements:
+            conn.execute(statement)
+        conn.commit()
+        for suffix in ("", "-wal", "-shm"):
+            Path(f"{db}{suffix}").write_bytes(Path(f"{src}{suffix}").read_bytes())
+    finally:
+        conn.close()
+
+
+def test_the_probe_does_not_checkpoint_a_refused_file(tmp_path: Path) -> None:
+    """The probe opens read-only, so a refused WAL database keeps its log untouched."""
+    db = tmp_path / "someone-elses.db"
+    _wal_database_left_by_a_crash(db, ["CREATE TABLE other (x)", "INSERT INTO other VALUES (1)"])
+    wal = Path(f"{db}-wal")
+    before = (db.read_bytes(), wal.read_bytes())
+    result = _mint(tmp_path, db, "--list")
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "not a Scheduler database" in result.stderr
+    assert wal.exists(), "the probe checkpointed and deleted the refused file's -wal"
+    assert (db.read_bytes(), wal.read_bytes()) == before, "the refused file was written to"
+
+
+def test_a_schema_meta_table_without_the_version_row_is_refused(tmp_path: Path) -> None:
+    """The table alone is not enough: the Scheduler always records schema_version."""
+    db = tmp_path / "half-made.db"
+    with closing(sqlite3.connect(db)) as conn:
+        conn.execute("CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT)")
+        conn.execute("INSERT INTO schema_meta VALUES ('something_else', '1')")
+        conn.commit()
+    result = _mint(tmp_path, db, "--issue", "--label", "x")
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "Invite code" not in result.stdout
+    assert "not a Scheduler database" in result.stderr
+    assert _tables(db) == ["schema_meta", "sqlite_autoindex_schema_meta_1"]
