@@ -52,8 +52,47 @@ fi
 # their dotenv under pytest themselves (scheduler core/config.py mirrors node
 # core/configuration.py); this clears the ambient-export path too. Listed
 # explicitly rather than `env -i` so PATH/HOME and toolchain discovery survive.
-unset SCHEDULER_NETWORK_AUTH_TOKEN NETWORK_AUTH_TOKEN \
-    SCHEDULER_DATABASE_PATH SCHEDULER_ZENOH_LISTEN_ENDPOINTS JWT_PUBLIC_KEY
+#
+# EVERY name either package's Settings reads, not five of them (M-fe697e59f6):
+# FLEET_TOKEN, DATABASE_PATH, HOST, NODE_SCHEDULER_URL and the rest reached the
+# suites. Both Settings classes match names case-insensitively, so the comparison
+# is too. tests/test_verify_gate_records_what_it_ran.py derives the list from the
+# Settings classes and fails when a field is added here without its name. Every
+# SCHEDULER_* name is cleared whatever it is; NODE_* is NOT swept by prefix, because
+# NODE_OPTIONS, NODE_PATH and NODE_EXTRA_CA_CERTS belong to the website's toolchain.
+#
+# The installer's own environment overrides go too (M-1e180432b3): the real-install
+# step runs install.sh, which reads SCHEDULER_URL, INVITE_CODE, NETWORK_AUTH_TOKEN,
+# NODE_HOST/NODE_PORT and the PI_* knobs from the caller.
+GATE_CLEARS=" BOOTSTRAP_ROUTERS CANARY_CHECK_INTERVAL CORS_ALLOW_ORIGINS
+    CREDENTIAL_MAX_TTL_HOURS DATABASE_PATH FLEET_TOKEN HOST INVITE_CODE
+    JWT_PRIVATE_KEY_PATH JWT_PRIVATE_KEY_PATH_SECONDARY JWT_PUBLIC_KEY
+    JWT_PUBLIC_KEY_SECONDARY MESH_INFERENCE_ENABLED MESH_INFERENCE_FIRST_REPLY_TIMEOUT
+    MESH_INFERENCE_TIMEOUT NETWORK_AUTH_TOKEN NODE_API_PORT NODE_STALE_AFTER
+    OLLAMA_HEALTH_TIMEOUT_SECONDS OLLAMA_REQUEST_TIMEOUT_SECONDS OPERATOR_TOKEN PORT
+    RATE_LIMIT_CAPACITY RATE_LIMIT_REFILL_PER_SECOND SPLIT_INFERENCE_TIMEOUT
+    STALE_SWEEP_INTERVAL ZENOH_GOSSIP_SCOUTING ZENOH_LISTEN_ENDPOINTS
+    ZENOH_PEER_ENDPOINTS ZENOH_ROUTER_URL
+    NODE_BOOTSTRAP_ROUTERS NODE_COMPLETION_CACHE_MAX_BYTES NODE_COMPLETION_CACHE_TTL_SECONDS
+    NODE_CORS_ALLOW_ORIGINS NODE_DEBUG NODE_FLEET_TOKEN NODE_HEARTBEAT_INTERVAL_SECONDS
+    NODE_HOST NODE_HOSTNAME NODE_ID NODE_INVITE_CODE NODE_LOG_LEVEL
+    NODE_MODEL_REFRESH_INTERVAL_SECONDS NODE_NETWORK_AUTH_TOKEN NODE_NODE_ID
+    NODE_OLLAMA_HEALTH_TIMEOUT_SECONDS NODE_OLLAMA_HOST NODE_OLLAMA_REQUEST_TIMEOUT_SECONDS
+    NODE_PORT NODE_REGION NODE_REGISTRATION_RETRY_MAX_SECONDS NODE_SCHEDULER_URL
+    NODE_ZENOH_CONNECT_TIMEOUT_SECONDS NODE_ZENOH_GOSSIP_SCOUTING
+    NODE_ZENOH_MAX_RETRY_INTERVAL_SECONDS NODE_ZENOH_MULTICAST_SCOUTING
+    NODE_ZENOH_PEER_ENDPOINTS NODE_ZENOH_ROUTER_URL
+    NODE_LOG_MAX_BYTES NODE_START_WAIT_SECONDS PI_PROBE_TIMEOUT_SECONDS
+    PI_REPO PI_BRANCH PI_DIR "
+GATE_CLEARS="$(printf '%s' "$GATE_CLEARS" | tr -s ' \n' '  ')"
+while IFS= read -r name; do
+    upper="$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')"
+    case "$upper" in
+        SCHEDULER_*) unset "$name" ;;
+        *) case "$GATE_CLEARS" in *" $upper "*) unset "$name" ;; esac ;;
+    esac
+done < <(compgen -e)
+unset name upper
 
 # --- result tracking -------------------------------------------------------
 # Every step runs even after one fails, mirroring CI's `fail-fast: false`. One
@@ -298,6 +337,10 @@ if [ "$QUICK" -eq 0 ]; then
     # ratchets. Kept as a separate suite because they assert relationships BETWEEN
     # the packages rather than the behaviour of either one.
     run_step "pytest (root e2e)" "$PY" -m pytest tests -q
+else
+    # Listed, not only flagged by quick_mode: a reader of `verdict` and `skipped`
+    # alone read a --quick PASS as complete (M-caa57b01f0).
+    SKIPPED+=("pytest (root e2e) (--quick)")
 fi
 
 # --- website ---------------------------------------------------------------
@@ -342,8 +385,57 @@ run_step "bandit" "$PY" -m bandit -r ./packages/node/src ./packages/scheduler/sr
 IS_WINDOWS=0
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) IS_WINDOWS=1 ;; esac
 
-if [ "$QUICK" -eq 0 ] && [ "$IS_WINDOWS" -eq 0 ] && [ -f ./install.sh ]; then
-    run_step "install.sh --dry-run" bash ./install.sh --dry-run
+# Each check left out says so, and why (M-1525dbb846): --quick, a Windows runner and
+# a tree without install.sh all used to drop both steps with an empty `skipped`.
+INSTALL_SKIP=""
+if [ "$QUICK" -eq 1 ]; then
+    INSTALL_SKIP="--quick"
+elif [ "$IS_WINDOWS" -eq 1 ]; then
+    INSTALL_SKIP="windows"
+elif [ ! -f ./install.sh ]; then
+    INSTALL_SKIP="install.sh absent"
+fi
+if [ -n "$INSTALL_SKIP" ]; then
+    printf '\n\033[33m── installer checks (skipped: %s)\033[0m\n' "$INSTALL_SKIP"
+    SKIPPED+=("install.sh --dry-run ($INSTALL_SKIP)" "install.sh (real, throwaway copy) ($INSTALL_SKIP)")
+fi
+
+# The real install does network installs, and had no bound: a stalled pip hung the
+# gate before any receipt was written (M-262c7c1bf6). It now fails after
+# VERIFY_INSTALL_DEADLINE seconds (default 1800, several times a normal run), and
+# the whole process group goes -- pip is the installer's child, not the step itself.
+# A value that is not a positive integer fails the step rather than unbounding it.
+VERIFY_INSTALL_DEADLINE="${VERIFY_INSTALL_DEADLINE-1800}"
+# shellcheck disable=SC2329  # invoked through run_step
+with_deadline() {  # with_deadline SECONDS CMD... -> CMD's status, or 124 on timeout
+    local secs="$1" waited=0 pid
+    shift
+    case "$secs" in
+        ''|*[!0-9]*|0) printf 'deadline %q is not a positive whole number of seconds\n' "$secs"; return 2 ;;
+    esac
+    # Job control gives the command its own process group, so the group can be
+    # killed whole. Its stdin is /dev/null, as for any background job without it.
+    set -m
+    "$@" < /dev/null &
+    pid=$!
+    set +m
+    while kill -0 "$pid" 2>/dev/null; do
+        if [ "$waited" -ge "$secs" ]; then
+            printf '\n\033[31mtimed out after %ss:\033[0m %s\n' "$secs" "$*"
+            kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null
+            sleep 2
+            kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null
+            wait "$pid" 2>/dev/null
+            return 124
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+    wait "$pid"
+}
+
+if [ -z "$INSTALL_SKIP" ]; then
+    run_step "install.sh --dry-run" with_deadline "$VERIFY_INSTALL_DEADLINE" bash ./install.sh --dry-run
 
     # The dry-run above proves almost nothing on its own, and for two days it
     # proved nothing at all: EVERY step of install.sh returns early in dry-run
@@ -356,7 +448,8 @@ if [ "$QUICK" -eq 0 ] && [ "$IS_WINDOWS" -eq 0 ] && [ -f ./install.sh ]; then
     # and checks the result imports. Its first real run found a second bug the
     # dry-run could never have caught: the node package did not declare structlog.
     # See specs/installer-actually-installs.md.
-    run_step "install.sh (real, throwaway copy)" bash ./scripts/verify_install.sh
+    run_step "install.sh (real, throwaway copy)" \
+        with_deadline "$VERIFY_INSTALL_DEADLINE" bash ./scripts/verify_install.sh
 fi
 
 # --- evidence bundle -------------------------------------------------------

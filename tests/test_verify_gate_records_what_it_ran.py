@@ -10,6 +10,12 @@ environment it was given.
   `verdict: pass`, its stderr discarded.
 - M-08ba5ac7cc / M-7e00c6d3c0: commit and fingerprint were read once, AFTER the
   checks, so a tree changed mid-run was stamped with a PASS earned by other code.
+- M-caa57b01f0 / M-1525dbb846: --quick, Windows and a missing install.sh left
+  checks out without a SKIPPED entry, so the receipt read as complete.
+- M-262c7c1bf6: the real installer run had no time bound; a stalled install hung
+  the gate before any receipt was written.
+- M-fe697e59f6: only five settings variables were cleared, so any other exported
+  setting either package reads reached the suites.
 """
 
 from __future__ import annotations
@@ -17,12 +23,18 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
 import pytest
+from node.core.configuration import Settings as NodeSettings
+from pydantic import AliasChoices
+from pydantic_settings import BaseSettings
+from scheduler.core.config import Settings as SchedulerSettings
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="bash script")
 
@@ -189,3 +201,127 @@ def test_the_tree_is_measured_before_the_first_check(tmp_path: Path) -> None:
     ]
     assert "state_fingerprint.py" in calls[0], calls[:3]
     assert "state_fingerprint.py" in calls[-1], calls[-3:]
+
+
+# --- M-caa57b01f0 / M-1525dbb846 ------------------------------------------
+
+
+def test_quick_mode_lists_every_check_it_leaves_out(tmp_path: Path) -> None:
+    root = _tree(tmp_path)
+    result = _gate(root, "--quick")
+    assert result.returncode == 0, result.stdout + result.stderr
+    bundle = _bundle(root)
+    skipped = " ".join(bundle["skipped"])
+    assert "pytest (root e2e)" in skipped
+    assert "install.sh --dry-run" in skipped
+    assert "install.sh (real, throwaway copy)" in skipped
+    assert "DID NOT RUN" in result.stdout
+
+
+def test_windows_lists_the_installer_checks_it_leaves_out(tmp_path: Path) -> None:
+    root = _tree(tmp_path)
+    _executable(tmp_path / "bin" / "uname", "#!/bin/sh\necho MINGW64_NT-10.0\n")
+    result = _gate(root)
+    assert result.returncode == 0, result.stdout + result.stderr
+    skipped = " ".join(_bundle(root)["skipped"])
+    assert "install.sh --dry-run" in skipped
+    assert "install.sh (real, throwaway copy)" in skipped
+    assert "pytest (root e2e)" not in skipped
+
+
+def test_a_missing_installer_is_listed_as_not_run(tmp_path: Path) -> None:
+    root = _tree(tmp_path, installer=False)
+    result = _gate(root)
+    assert result.returncode == 0, result.stdout + result.stderr
+    skipped = " ".join(_bundle(root)["skipped"])
+    assert "install.sh (real, throwaway copy)" in skipped
+
+
+# --- M-262c7c1bf6 ----------------------------------------------------------
+
+
+def test_a_stalled_installer_run_is_killed_and_fails(tmp_path: Path) -> None:
+    root = _tree(tmp_path)
+    child_pid = tmp_path / "state" / "child.pid"
+    # A grandchild too: a stalled pip is a child of the installer, not the step itself.
+    _executable(
+        root / "scripts" / "verify_install.sh",
+        f'#!/usr/bin/env bash\nsleep 120 &\necho $! > "{child_pid}"\nwait\n',
+    )
+    started = time.monotonic()
+    try:
+        result = _gate(root, env={"VERIFY_INSTALL_DEADLINE": "2"}, timeout=60)
+    finally:
+        if child_pid.exists():
+            pid = int(child_pid.read_text(encoding="utf-8"))
+            alive = _alive(pid)
+            if alive:
+                os.kill(pid, signal.SIGKILL)
+    assert time.monotonic() - started < 45
+    assert result.returncode == 1, result.stdout
+    bundle = _bundle(root)
+    assert bundle["verdict"] == "FAIL"
+    assert _steps(bundle)["install.sh (real, throwaway copy)"] == "FAIL"
+    assert "timed out after 2s" in result.stdout + result.stderr
+    assert not alive, "the stalled installer's child outlived the gate"
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    # A zombie still answers kill(0); ps says whether it has exited.
+    state = subprocess.run(
+        ["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, check=False
+    ).stdout.strip()
+    return bool(state) and not state.startswith("Z")
+
+
+@pytest.mark.parametrize("value", ["0", "-5", "soon", ""])
+def test_a_bad_installer_deadline_fails_the_step(tmp_path: Path, value: str) -> None:
+    root = _tree(tmp_path)
+    result = _gate(root, env={"VERIFY_INSTALL_DEADLINE": value})
+    assert result.returncode == 1, result.stdout
+    assert _steps(_bundle(root))["install.sh (real, throwaway copy)"] == "FAIL"
+
+
+# --- M-fe697e59f6 ----------------------------------------------------------
+
+
+def _env_names(cls: type[BaseSettings]) -> set[str]:
+    """Every environment variable name `cls` reads, upper-cased."""
+    prefix = str(cls.model_config.get("env_prefix", ""))
+    names: set[str] = set()
+    for field_name, field in cls.model_fields.items():
+        alias = field.validation_alias
+        if isinstance(alias, AliasChoices):
+            names |= {choice for choice in alias.choices if isinstance(choice, str)}
+        elif isinstance(alias, str):
+            names.add(alias)
+        else:
+            names.add(prefix + field_name)
+    return {name.upper() for name in names}
+
+
+def test_every_setting_either_package_reads_is_cleared(tmp_path: Path) -> None:
+    names = _env_names(NodeSettings) | _env_names(SchedulerSettings)
+    assert len(names) > 50, names  # the derivation found the fields
+    # Both classes match names case-insensitively, so a lower-case export counts too.
+    exported = dict.fromkeys(names, "from-the-operator")
+    exported["fleet_token"] = "lower-case"
+    exported["SCHEDULER_NOT_YET_A_FIELD"] = "future"
+    root = _tree(tmp_path)
+    result = _gate(root, env=exported)
+    assert result.returncode == 0, result.stdout + result.stderr
+    dumps = sorted((tmp_path / "state").glob("env.*"))
+    assert len(dumps) == 4, dumps  # experimental collect, node, scheduler, root
+    for dump in dumps:
+        seen = {
+            line.split("=", 1)[0]
+            for line in dump.read_text(encoding="utf-8").splitlines()
+            if "=" in line
+        }
+        leaked = sorted(seen & set(exported))
+        assert not leaked, f"{dump.name} received {leaked}"
+        assert "PATH" in seen and "HOME" in seen
