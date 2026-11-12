@@ -112,6 +112,54 @@ def test_ruff_is_not_reported_from_a_missing_interpreter(
     assert "command not found" not in facts
 
 
+def _ruff_lines(facts: list[str]) -> list[str]:
+    return [line for line in facts if line.startswith("- **ruff:**")]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a shell script stands in for python")
+def test_an_interpreter_that_prints_an_error_is_not_a_ruff_version(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The interpreter EXISTS and answers, with an error and a non-zero exit.
+
+    Run through the real `run()`, so only the exit-code check can keep the error text
+    out of STATUS.md. The test above cannot see that check: its interpreter is missing,
+    so the existence check already stops it.
+    """
+    bin_dir = tmp_path / ".venv" / "bin"
+    bin_dir.mkdir(parents=True)
+    python = bin_dir / "python"
+    python.write_text(
+        '#!/bin/sh\necho "/x/python: No module named ruff" >&2\nexit 1\n', encoding="utf-8"
+    )
+    python.chmod(0o755)
+    monkeypatch.setattr(gs, "ROOT", tmp_path)
+    assert _ruff_lines(gs.repo_facts_section()) == []
+
+
+def test_a_missing_interpreter_is_never_asked_for_a_ruff_version(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """No `.venv/bin/python`, and a `run()` that would answer with a clean version.
+
+    Something else on the machine answering (a stub, a different python) must not be
+    reported as this venv's pinned ruff. Only the existence check stops it here; the
+    exit-code check sees 0 and cannot.
+    """
+    asked: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **_: Any) -> tuple[int, str]:
+        if "ruff" in cmd:
+            asked.append(cmd)
+            return 0, "ruff 0.0.0-from-somewhere-else"
+        return 0, ""
+
+    monkeypatch.setattr(gs, "run", fake_run)
+    monkeypatch.setattr(gs, "ROOT", tmp_path)  # no .venv here
+    assert _ruff_lines(gs.repo_facts_section()) == []
+    assert asked == []
+
+
 def test_signals_are_sampled_before_the_suites_run(monkeypatch: pytest.MonkeyPatch) -> None:
     order: list[str] = []
 

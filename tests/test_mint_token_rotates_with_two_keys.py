@@ -82,3 +82,18 @@ def test_minting_for_a_kid_with_no_key_refuses(secrets: Path) -> None:
     mint.generate_keypair()
     with pytest.raises(SystemExit):
         mint.mint("t", "s", 1, kid="secondary")
+
+
+def test_the_cli_generates_into_the_slot_kid_names(
+    secrets: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`--generate-keypair --kid secondary` from the command line, not the function.
+
+    The tests above call generate_keypair() directly, so main() could drop `--kid`
+    on the floor and they would all pass while the CLI wrote the primary slot.
+    """
+    monkeypatch.setattr(sys, "argv", ["mint_token.py", "--generate-keypair", "--kid", "secondary"])
+    assert mint.main() == 0
+    assert (secrets / "jwt_private_key_secondary.pem").exists()
+    assert (secrets / "jwt_public_key_secondary.pem").exists()
+    assert not (secrets / "jwt_private_key.pem").exists(), "the CLI wrote the primary slot"

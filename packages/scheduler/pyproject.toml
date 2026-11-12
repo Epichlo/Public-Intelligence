@@ -50,6 +50,9 @@ dev = [
     # does not exist. The first run after installing it found the scripts clean;
     # that is now a measurement rather than an assumption.
     "shellcheck-py==0.11.0.1",
+    # tests/test_ci_workflow_hazards.py parses ci.yml. Declared rather than left to
+    # arrive through bandit's dependencies.
+    "pyyaml==6.0.3",
     "pytest==9.1.1",
     "pytest-asyncio==1.4.0",
     "pytest-cov==7.0.0",
