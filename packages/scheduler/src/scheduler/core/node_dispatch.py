@@ -256,6 +256,44 @@ async def open_inference_stream(
     )
 
 
+def _mesh_chunk_tokens(chunk: str) -> list[str]:
+    """The text carried by one mesh reply chunk.
+
+    The node's mesh server forwards `OllamaClient.generate_stream` chunks as they
+    are, and those are SSE frames: `data: {"model": ..., "response": "Hi", ...}`.
+    The HTTP path has always unwrapped them (`_unframe`); this path did not, so over
+    the mesh every `delta.content` a requester received was a frame of JSON rather
+    than the model's words. See specs/mesh-streams-deliver-tokens.md.
+
+    Unwrapped here, not on the node, so nodes already installed are served
+    correctly without both ends upgrading together. A chunk that is not a `data:`
+    frame is passed through untouched: it is already text, and guessing at JSON
+    inside it would mangle a model that happens to be writing JSON.
+    """
+    if not chunk.startswith("data: "):
+        return [chunk]
+
+    tokens: list[str] = []
+    for line in chunk.split("\n"):
+        if not line.strip():
+            continue
+        clean = line[6:] if line.startswith("data: ") else line
+        if clean.strip() == "[DONE]":
+            continue
+        try:
+            parsed = json.loads(clean)
+        except json.JSONDecodeError:
+            tokens.append(clean)
+            continue
+        if isinstance(parsed, dict):
+            value = parsed.get("response", parsed.get("text", clean))
+            if value:  # the closing `done` frame carries an empty response
+                tokens.append(str(value))
+        else:
+            tokens.append(clean)
+    return tokens
+
+
 async def _iterate_mesh_stream(stream: Any) -> AsyncGenerator[str, None]:
     """Adapt a `MeshStream` to a plain token iterator.
 
@@ -269,7 +307,8 @@ async def _iterate_mesh_stream(stream: Any) -> AsyncGenerator[str, None]:
     """
     try:
         async for chunk in stream:
-            yield chunk
+            for token in _mesh_chunk_tokens(chunk):
+                yield token
     except MeshNodeError as e:
         raise NodeDispatchError(str(e), status=e.status) from e
     finally:
