@@ -596,6 +596,70 @@ Not done, found on the way:
 - The Scheduler Dockerfile still cannot build (see the previous session).
 - install.ps1 is still checked only by reading it; there is no pwsh here.
 
+2026-11-12..13 session (owner-delegated round: mint_invite gaps, the verify.sh rows,
+the unresolved medium rows in shipped code). Commits 31df3e5, 34d78f7, 516e02f,
+b45f5be, 452ad88, 16050a7, 9d6e892, plus this docs commit; gates listed below.
+Each fix: test red first, red again with the fix removed (PYTHONDONTWRITEBYTECODE=1,
+`python -B`).
+- 31df3e5 mint_invite: tests for the read-only probe (a refused WAL file keeps its
+  -wal; red with mode=rw) and the schema_version row (red with `return True`).
+- **The gate itself (owner decision: stricter or more correct only).**
+  tests/test_verify_gate_records_what_it_ran.py runs the real verify.sh in a fake
+  tree with a stub interpreter.
+  - 34d78f7: the receipt is read before the first check and after the last; a
+    failed/malformed helper or a tree that moved mid-run FAILs (step "state
+    fingerprint"). Fixed M-9f99567d36, M-7e00c6d3c0, M-08ba5ac7cc, M-015fd33f11.
+    **Editing the tree during a gate run now fails the gate** instead of stamping
+    "(dirty tree)".
+  - 516e02f: --quick / Windows / no install.sh list the checks they leave out
+    (M-caa57b01f0, M-1525dbb846); installer steps run under VERIFY_INSTALL_DEADLINE
+    (default 1800 s, process group killed; M-262c7c1bf6); every env name either
+    Settings class reads, every SCHEDULER_*, and the installer's overrides are
+    cleared (M-fe697e59f6, M-1e180432b3).
+  - b45f5be: **mypy had never run strict here** -- from the root it found no config
+    ("Config File: Default"). verify.sh now passes each package's pyproject.toml
+    (shared: --strict); 6 Scheduler errors fixed; node python_version 3.10 -> 3.11
+    (M-9f554f3fc5). M-5bcd749cdf not_reproduced.
+- 452ad88: 127 unresolved medium rows settled: 125 not_reproduced (facts from
+  .remediation/scripts/probe_unresolved_contracts.py, output committed in
+  .remediation/evidence/unresolved-medium-probe.txt, plus file:line, greps and gate
+  tests), 2 wont_fix (M-82364445cf Zenoh TLS, D13's open half; M-9187abab14 /health
+  is liveness by design). apply_fixes needed no change.
+- 16050a7 node: streamed unknown model is 404 again, primed stream closed however
+  the response ends (M-cc161b8fcb, M-89da34fc5e); /infer bounds (model 256, prompt
+  1,000,000; M-ab2a0f01bb); `mistral` == `mistral:latest` in the memo
+  (M-e4cf10bf52); a test reaching the log stream's live loop (M-1cd5f8dc5e).
+- 9d6e892 scheduler declares pyjwt>=2.8,<3 (M-fab53a6d8e).
+
+The 7 verify.sh rows: all 7 fixed, none wont_fix (none would have weakened the gate).
+The 137 unresolved medium rows in shipped code: 9 fixed, 126 not_reproduced,
+2 wont_fix (= 137). recheck_tool_rows.py after 9d6e892 found 7 mismatches (3 lines
+moved by b45f5be; 4 mypy no-any-return wont_fix rows that b45f5be fixed); 7 rows
+appended; the re-run printed `checked 129 closed tool rows: 0 mismatch(es)`.
+
+Gates: PASS 31 on 31df3e5, 34d78f7, 516e02f, b45f5be, 16050a7. 452ad88 (evidence
+only) and 9d6e892 were not gated on their own; the final gate covers them.
+
+Measured after (ledger.jsonl; shipped = packages/*/src, scripts/, install.sh,
+install.ps1, bootstrap.sh, Dockerfiles, compose files, workflows, test files
+excluded; tests = test files anywhere; docs = .md):
+- shipped: high 0 open (22 fixed, 21 not_reproduced, 20 wont_fix); medium **0 open,
+  0 unresolved**, 32 disputed (286 fixed, 193 not_reproduced, 149 wont_fix);
+  low 1,040 open, 70 disputed, 3 fixed.
+- tests: high 89 open; medium 651 open, 149 unresolved, 27 disputed; low 1,013 open,
+  81 disputed.
+- docs: high 63 open; medium 433 open, 168 unresolved, 38 disputed; low 1,084 open,
+  139 disputed.
+- everything else (experimental/, .agents/, notes, config): high 55 open, 10
+  deferred; medium 288 open, 39 unresolved, 8 disputed, 3 deferred; low 389 open,
+  27 disputed.
+
+Not done, found on the way:
+- `mypy (tests)` still runs with the default config: 58 errors in 15 files under
+  packages/scheduler/pyproject.toml. Making it strict is the next gate change.
+- The Scheduler Dockerfile still cannot build; install.ps1 is still static-only.
+- M-c6791e8e03 still skipped (.env.example).
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.

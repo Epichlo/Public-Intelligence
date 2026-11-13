@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-12 12:31 UTC
+**Generated:** 2026-11-13 05:45 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 751 | 0 | 0 | 39.28s |
-| Node | PASS | 443 | 0 | 0 | 8.38s |
-| Root E2E | PASS | 697 | 0 | 0 | 190.11s |
-| **Total** | **PASSING** | **1891** | **0** | **0** | |
+| Scheduler | PASS | 751 | 0 | 0 | 33.02s |
+| Node | PASS | 455 | 0 | 0 | 8.10s |
+| Root E2E | PASS | 720 | 0 | 0 | 231.11s |
+| **Total** | **PASSING** | **1926** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,21 +26,23 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `f3e3d2f` docs(rotation,operating): the secondary key slot holds the INCOMING key; document 2026-11-12 behaviour changes
-- **Author / date:** Atharv Deshpande — 2026-11-12 17:57:28 +0530
+- **Last commit:** `9d6e892` fix(scheduler): declare the PyJWT major version the code is written for
+- **Author / date:** Atharv Deshpande — 2026-11-13 11:09:57 +0530
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 476
+- **Total commits:** 484
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** 1 uncommitted change(s)
+- **Working tree:** 3 uncommitted change(s)
 
 ```
   M .remediation/NEXT.md
+   M .remediation/fixes.jsonl
+   M .remediation/ledger.jsonl
 ```
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (f3e3d2fe). The most recent run covers a40d99f2, which is 179 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (9d6e8923). The most recent run covers a40d99f2, which is 187 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts
