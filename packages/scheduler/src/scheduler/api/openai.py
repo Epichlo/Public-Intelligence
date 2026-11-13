@@ -10,13 +10,13 @@ if TYPE_CHECKING:
     from scheduler.registry.node_registry import NodeRegistry
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 
 from scheduler.api.auth import verify_auth_token
 from scheduler.api.ingress import verify_jwt
 from scheduler.api.nodes import get_mesh_client
-from scheduler.core.config import get_settings
+from scheduler.core.config import Settings, get_settings
 from scheduler.core.credit_ledger import CreditLedger
 from scheduler.core.metering import UsageMeter, UsageRecord
 from scheduler.core.node_dispatch import (
@@ -51,6 +51,30 @@ from scheduler.models.openai import (
 logger = structlog.stdlib.get_logger()
 
 router = APIRouter(tags=["openai"])
+
+
+async def verify_requester_or_fleet(
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
+    authorization: Annotated[str | None, Header()] = None,
+    x_network_auth_token: Annotated[str | None, Header(alias="X-Network-Auth-Token")] = None,
+) -> None:
+    """Guard for the model catalogue: a requester's JWT, or the fleet token.
+
+    `/v1/models` took only the fleet token, so a developer's OpenAI client could
+    chat with its key and got 401 listing models with the same key. The developer
+    holds a JWT and must not hold the fleet token, which admits nodes.
+
+    A presented `Authorization` header is always judged by `verify_jwt` and is never
+    skipped in favour of the other header: a bad bearer token is 401 even beside a
+    good fleet token. Only a request with no `Authorization` at all is checked
+    against the fleet token, which is what the website's server-side proxy sends.
+    Both checks fail closed when unconfigured.
+    """
+    if authorization is not None:
+        verify_jwt(request, authorization)
+        return
+    await verify_auth_token(x_network_auth_token, settings)
 
 
 def messages_to_prompt(messages: list[ChatMessage]) -> str:
@@ -671,7 +695,7 @@ async def _meter(
     "/v1/models",
     response_model=ModelListResponse,
     summary="List available models",
-    dependencies=[Depends(verify_auth_token)],
+    dependencies=[Depends(verify_requester_or_fleet)],
 )
 async def list_models(request: Request) -> ModelListResponse:
     """List all available models registered across active nodes."""
@@ -694,7 +718,7 @@ async def list_models(request: Request) -> ModelListResponse:
     "/v1/models/{model_id}",
     response_model=ModelObject,
     summary="Retrieve model details",
-    dependencies=[Depends(verify_auth_token)],
+    dependencies=[Depends(verify_requester_or_fleet)],
 )
 async def get_model(request: Request, model_id: str) -> ModelObject:
     """Retrieve details for a specific model ID."""

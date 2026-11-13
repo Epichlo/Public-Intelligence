@@ -228,7 +228,13 @@ def _guards_of(dependant: object) -> set[str]:
     guards: set[str] = set()
     for sub in getattr(dependant, "dependencies", []):
         name = getattr(getattr(sub, "call", None), "__name__", "")
-        if name in {"verify_auth_token", "verify_jwt"} | OPERATOR_GUARDS:
+        # `verify_requester_or_fleet` is a guard in its own right: it requires a valid
+        # requester JWT or the fleet token and has no open branch. Its behaviour is
+        # pinned by test_models_accept_requester_credential.py.
+        if (
+            name
+            in {"verify_auth_token", "verify_jwt", "verify_requester_or_fleet"} | OPERATOR_GUARDS
+        ):
             guards.add(name)
         guards |= _guards_of(sub)
     return guards
