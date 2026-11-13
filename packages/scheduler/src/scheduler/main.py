@@ -15,6 +15,7 @@ from scheduler import __version__
 from scheduler.api.auth import warn_if_auth_disabled
 from scheduler.api.batch import router as batch_router
 from scheduler.api.credentials import router as credentials_router
+from scheduler.api.errors import install_openai_error_handlers
 from scheduler.api.health import router as health_router
 from scheduler.api.heartbeat import router as heartbeat_router
 from scheduler.api.ingress import router as ingress_router
@@ -247,6 +248,8 @@ def create_app(
 
     strategy = CapabilityMatchmaker(app.state.registry, canary=app.state.canary)
     app.state.scheduling_engine = SchedulingEngine(app.state.registry, strategy)
+
+    install_openai_error_handlers(app)
 
     app.include_router(health_router)
     app.include_router(telemetry_router)

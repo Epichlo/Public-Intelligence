@@ -34,7 +34,7 @@ to do at each step.
 | F3 | The walkthrough is a check the gate runs | `specs/walkthrough-is-a-check.md` | built; awaits independent verification |
 | F4 | Quickstart for operator, host and developer | `specs/quickstart.md` | built; awaits independent verification |
 | F5 | The host is told whether it registered, and why not | `specs/host-is-told-whether-it-registered.md` | built (node side); launcher and installers do not print it yet |
-| F6 | Developer-facing errors, checked end to end | — | not started |
+| F6 | Chat and model errors have the shape OpenAI clients read | `specs/openai-shaped-errors.md` | built; awaits independent verification. An unknown model still answers 503 where OpenAI answers 404; changing a status is a separate decision |
 | F7 | Coordinator setup configures the operator's dashboard | — | not started |
 
 F8 and F9 were not in the first version of this plan. The walkthrough script found

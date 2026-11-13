@@ -380,7 +380,22 @@ class Walkthrough:
             raise StepFailedError(
                 f"/v1/models answered {status} with no credential; expected a refusal"
             )
-        return f"credential issued for tenant walkthrough-dev; /v1/models lists {listed}"
+
+        # A model nobody serves is refused before anything is dispatched, in the
+        # shape an OpenAI client reads (`error.message`), not only FastAPI's `detail`.
+        status, text = http(
+            "POST",
+            f"{self.scheduler_url}/v1/chat/completions",
+            headers={"Authorization": f"Bearer {self.requester_token}"},
+            body={"model": "no-such-model", "messages": [{"role": "user", "content": "hi"}]},
+        )
+        refusal = json.loads(text)
+        if status != 503 or not (refusal.get("error") or {}).get("message"):
+            raise StepFailedError(f"an unknown model answered {status}: {text[:300]}")
+        return (
+            f"credential issued for tenant walkthrough-dev; /v1/models lists {listed}; "
+            f"an unknown model is refused with error.message ({status})"
+        )
 
     def step_4_tokens_stream_back(self, prompt: str = "Say hello in five words.") -> str:
         text, saw_done, chunks = read_stream(

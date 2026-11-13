@@ -50,6 +50,7 @@ verification. Status below is "built", not "done".
 | F9 | **Streamed completions over the mesh delivered JSON frames, not text** (step 4). The HTTP path unwrapped Ollama's frames; the mesh path, which is the one a node behind NAT uses, passed each to the requester as `delta.content`. No test saw it because the mesh e2e test's fake Ollama yields bare words. Found by running the walkthrough against a real Ollama. | **built** |
 | F3 | **Nothing ran the walkthrough.** `scripts/verify_walkthrough.py` starts a real Scheduler and a real Node on loopback and walks steps 2–6, with a stand-in or a real Ollama; `tests/test_v1_walkthrough.py` runs it in the root suite. It found F1, F8 and F9. | **built** |
 | F5 | **A refused node did not say why** (step 2). A wrong fleet token was logged as "Scheduler unreachable" and `/health/ready` gave no reason. It now reports `registration_error` and `registration_hint`. The launcher and installers do not print it yet. | **built** |
+| F6 | **Gateway errors had no `error.message`** (step 3). Chat and model routes answered with FastAPI's `detail` only, which OpenAI clients do not read. They now carry `error.{message,type,code,param}` as well; `detail`, status codes and headers are unchanged, and `/v1/batch` is untouched. An unknown model still answers 503 where OpenAI answers 404. | **built** |
 | F4 | **No document walked the path.** `docs/QUICKSTART.md`, with a test that every script, flag, route and field it names exists. | **built** |
 
 **What the walkthrough run does and does not show.** Steps 2–6 passed on one
