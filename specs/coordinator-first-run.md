@@ -10,7 +10,7 @@ JWT keypair, and writes them to an environment file the Scheduler reads.
 ## Done looks like
 
 - [x] `python -m scheduler.main --host 127.0.0.1 --port <p>` serves `/health` on that
-      port. Covered by `tests/test_coordinator_first_run.py`, which starts the process.
+      port. Covered by `tests/test_setup_coordinator.py`, which starts the process.
 - [x] With no flags it binds `SCHEDULER_HOST` / `SCHEDULER_PORT`. Covered by a
       Scheduler unit test of the argument defaults.
 - [x] `SCHEDULER_JWT_PUBLIC_KEY_PATH` (and `_SECONDARY`) name a PEM file; the gateway
@@ -21,8 +21,10 @@ JWT keypair, and writes them to an environment file the Scheduler reads.
 - [x] `scripts/setup_coordinator.py --dir <d>` writes `<d>/.env` at mode 0600 with the
       five settings, creates the keypair if missing, and prints no secret. A second run
       changes nothing and exits 1 saying the file exists.
-- [x] A Scheduler started from that directory answers a request signed by
-      `scripts/mint_token.py`. Covered by `tests/test_coordinator_first_run.py`.
+- [x] A Scheduler started from that directory issues a credential on
+      `POST /v1/credentials` and honours it on `/v1/chat/completions`, and refuses a
+      bad one. Covered by `tests/test_setup_coordinator.py`. (Signing with
+      `scripts/mint_token.py` against the same key files is not run by a test.)
 
 ## Out of scope
 

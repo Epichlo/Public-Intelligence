@@ -27,6 +27,7 @@ TOKEN = "test-node-secret-token"
 # (method, path, json body). Every one of these must require the credential.
 PROTECTED_ROUTES: list[tuple[str, str, dict[str, Any] | None]] = [
     ("GET", "/api/v1/node/telemetry", None),
+    ("GET", "/api/v1/node/contribution", None),
     ("POST", "/api/v1/node/control", {"action": "stop"}),
     ("GET", "/api/v1/sandbox/logs", None),
     ("GET", "/api/v1/sandbox/logs/stream?max_events=1", None),

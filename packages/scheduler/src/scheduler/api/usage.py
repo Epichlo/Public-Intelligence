@@ -18,17 +18,21 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request
+import structlog
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 
-from scheduler.api.auth import verify_auth_token, verify_operator_read
+from scheduler.api.auth import _matches, verify_auth_token, verify_operator_read
 
 # Runtime imports, not TYPE_CHECKING. FastAPI and pydantic resolve annotations at
 # runtime, and on Python 3.11/3.12 they are evaluated at definition time regardless.
 # A TYPE_CHECKING-only name here is a NameError waiting for the right interpreter --
 # see tests/test_runtime_annotations_resolve.py and the CI failure of 2026-08-09.
 from scheduler.core.canary import CanaryVerifier
+from scheduler.core.config import Settings, get_settings
 from scheduler.core.credit_ledger import CreditLedger
 from scheduler.core.metering import UsageMeter
+
+logger = structlog.get_logger(__name__)
 
 router = APIRouter(tags=["usage"], dependencies=[Depends(verify_auth_token)])
 
@@ -96,6 +100,56 @@ async def node_usage(node_id: str, meter: MeterDep, ledger: LedgerDep) -> dict[s
         "totals_window_size": meter.MAX_RECENT,
         "totals": totals,
         "recent": [r.model_dump() for r in meter.recent(node_id=node_id, limit=25)],
+    }
+
+
+@router.get("/nodes/{node_id}/contribution")
+async def node_contribution(
+    node_id: str,
+    request: Request,
+    meter: MeterDep,
+    ledger: LedgerDep,
+    settings: Annotated[Settings, Depends(get_settings)],
+    x_node_credential: Annotated[str | None, Header(alias="X-Node-Credential")] = None,
+) -> dict[str, Any]:
+    """A host's own figures, read with that host's own credential (decision D15).
+
+    `/nodes/{node_id}/usage` above needs the operator token, which no host holds
+    (D10), so a host's dashboard could never show what the host's machine had done.
+    This is the narrow path D11 left room for: the caller's own record, keyed on
+    `X-Node-Credential`. The router's fleet-token check still applies.
+
+    An unknown node, a missing credential and a wrong one get the same 403, so the
+    answer does not say which node ids exist. A node whose stored credential is the
+    fleet token registered without one of its own (D9's legacy path); every node
+    holds that value, so it proves nothing here and is refused.
+    """
+    stored = request.app.state.registry.get_node_token(node_id)
+    is_own_credential = not _matches(stored, settings.network_auth_token)
+    if not (is_own_credential and _matches(x_node_credential, stored)):
+        logger.warning("contribution_read_refused", node_id=node_id)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Reading a node's contribution needs that node's own X-Node-Credential. "
+                "A node registered without one must re-register with "
+                "NODE_NETWORK_AUTH_TOKEN set."
+            ),
+        )
+
+    account = ledger.peek_account(node_id)
+    return {
+        "node_id": node_id,
+        "credits_contributed": account.earned_credits,
+        "credits_are_redeemable": False,
+        "totals_window": "recent",
+        "totals_window_size": meter.MAX_RECENT,
+        "totals": meter.totals_for_node(node_id),
+        # Without the tenant: who sent a request is the operator's data, not the
+        # host's. Everything else in a record is a count the host's machine produced.
+        "recent": [
+            r.model_dump(exclude={"tenant_id"}) for r in meter.recent(node_id=node_id, limit=25)
+        ],
     }
 
 

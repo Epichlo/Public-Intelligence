@@ -33,6 +33,35 @@ export interface NodeUsage {
     completion_tokens: number;
     failed_requests: number;
   };
+  /** Newest first. Empty when the Scheduler sent no list. Never names a tenant. */
+  recent: RecentRequest[];
+}
+
+/** One request this host's machine served, in counts only. */
+export interface RecentRequest {
+  request_id: string;
+  model: string;
+  prompt_tokens: number;
+  completion_tokens: number;
+  duration_seconds: number;
+  succeeded: boolean;
+  /** Unix seconds, as the Scheduler recorded it. */
+  recorded_at: number;
+}
+
+/**
+ * How long ago a request was recorded, from Unix seconds.
+ *
+ * `nowMs` is a parameter so the arithmetic is testable. A record from "the future"
+ * (the Scheduler's clock is ahead of this machine's) is "just now", never negative.
+ */
+export function formatAge(recordedAtSeconds: number, nowMs: number): string {
+  const seconds = Math.floor(nowMs / 1000 - recordedAtSeconds);
+  if (!Number.isFinite(seconds) || seconds < 1) return "just now";
+  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h ago`;
+  return `${Math.floor(seconds / 86_400)}d ago`;
 }
 
 /** Credits, rendered. Never with a currency symbol — they are not money. */
@@ -83,7 +112,29 @@ export function parseNodeUsage(value: unknown): NodeUsage | null {
   if (!finite(t.requests) || !finite(t.prompt_tokens)) return null;
   if (!finite(t.completion_tokens) || !finite(t.failed_requests)) return null;
 
+  // Field by field, so nothing the interface does not name (a tenant, say) rides
+  // through. A malformed record is dropped; it does not take the panel down.
+  const recent: RecentRequest[] = [];
+  for (const item of Array.isArray(v.recent) ? v.recent : []) {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) continue;
+    const r = item as Record<string, unknown>;
+    if (typeof r.request_id !== "string" || typeof r.model !== "string") continue;
+    if (typeof r.succeeded !== "boolean") continue;
+    if (!finite(r.prompt_tokens) || !finite(r.completion_tokens)) continue;
+    if (!finite(r.duration_seconds) || !finite(r.recorded_at)) continue;
+    recent.push({
+      request_id: r.request_id,
+      model: r.model,
+      prompt_tokens: r.prompt_tokens,
+      completion_tokens: r.completion_tokens,
+      duration_seconds: r.duration_seconds,
+      succeeded: r.succeeded,
+      recorded_at: r.recorded_at,
+    });
+  }
+
   return {
+    recent,
     node_id: v.node_id,
     credits_contributed: v.credits_contributed,
     credits_are_redeemable: v.credits_are_redeemable,
@@ -101,6 +152,8 @@ export function parseNodeUsage(value: unknown): NodeUsage | null {
 export function ContributionSummary({ nodeId }: { nodeId: string }) {
   const [usage, setUsage] = useState<NodeUsage | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Refreshed with each load rather than read during render, which must stay pure.
+  const [now, setNow] = useState(0);
 
   useEffect(() => {
     if (!nodeId) return;
@@ -108,15 +161,21 @@ export function ContributionSummary({ nodeId }: { nodeId: string }) {
 
     const load = async () => {
       try {
-        const res = await fetch(`/api/usage?node=${encodeURIComponent(nodeId)}`, {
-          cache: "no-store",
-        });
+        // The host's own node, not the Scheduler: the Scheduler's usage reads need
+        // the operator token, which a host does not hold (decisions D11, D15).
+        const res = await fetch("/api/node/contribution", { cache: "no-store" });
         if (!mounted) return;
         if (!res.ok) {
           // Distinguished from "zero contributed": a dashboard that renders an
           // unreachable Scheduler as 0 is telling the host their machine did
           // nothing, which is a different and wrong statement.
-          setError(res.status === 401 ? "not authorised" : `unavailable (${res.status})`);
+          setError(
+            res.status === 401
+              ? "not authorised (the dashboard's NODE_AUTH_TOKEN does not match the node)"
+              : res.status === 502
+                ? "unavailable (the node could not read it from the Scheduler)"
+                : `unavailable (${res.status})`
+          );
           return;
         }
         // The proxy can answer 200 with a body this panel cannot read (an upstream
@@ -130,6 +189,7 @@ export function ContributionSummary({ nodeId }: { nodeId: string }) {
           return;
         }
         setUsage(parsed);
+        setNow(Date.now());
         setError(null);
       } catch {
         if (mounted) setError("unavailable");
@@ -189,6 +249,40 @@ export function ContributionSummary({ nodeId }: { nodeId: string }) {
             all time. Credits are an accounting unit and are{" "}
             <strong>not redeemable</strong>.
           </p>
+
+          <h3 className="mt-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Recent requests
+          </h3>
+          {usage.recent.length === 0 ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Nothing served yet. A request shows here within ten seconds of finishing.
+            </p>
+          ) : (
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="text-xs text-muted-foreground">
+                  <tr>
+                    <th className="py-1 pr-4 font-normal">When</th>
+                    <th className="py-1 pr-4 font-normal">Model</th>
+                    <th className="py-1 pr-4 font-normal">Tokens out</th>
+                    <th className="py-1 pr-4 font-normal">Took</th>
+                    <th className="py-1 font-normal">Result</th>
+                  </tr>
+                </thead>
+                <tbody className="font-mono">
+                  {usage.recent.slice(0, 10).map((r) => (
+                    <tr key={r.request_id} className="border-t border-border/40">
+                      <td className="py-1 pr-4">{formatAge(r.recorded_at, now)}</td>
+                      <td className="py-1 pr-4">{r.model}</td>
+                      <td className="py-1 pr-4">{r.completion_tokens}</td>
+                      <td className="py-1 pr-4">{r.duration_seconds.toFixed(1)}s</td>
+                      <td className="py-1">{r.succeeded ? "served" : "failed"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </>
       )}
     </section>

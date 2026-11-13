@@ -100,8 +100,8 @@ class SchedulerClient:
         method: str,
         path: str,
         json_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Send an HTTP request to the Scheduler.
+    ) -> httpx.Response:
+        """Send an HTTP request to the Scheduler and return its 2xx response.
 
         Args:
             method: HTTP method (POST, DELETE, etc.).
@@ -151,6 +151,7 @@ class SchedulerClient:
         except httpx.RequestError as e:
             # No status code: the request never reached a responding Scheduler.
             raise SchedulerError(f"Scheduler request {method} {path} failed: {e}") from e
+        return response
 
     async def register(self, node_info: NodeInfo) -> bool:
         """Register the Node with the Scheduler.
@@ -215,3 +216,23 @@ class SchedulerClient:
             SchedulerError: If unregistration fails.
         """
         await self._send_request("DELETE", f"/nodes/{node_id}")
+
+    async def contribution(self, node_id: str) -> dict[str, Any]:
+        """Fetch what this node served and contributed, as the Scheduler recorded it.
+
+        Authorised by this node's own credential (decision D15), which
+        `_send_request` already sends on every request. No operator secret is
+        involved, so a host that is not the operator can read its own figures.
+
+        Raises:
+            SchedulerError: If the request fails or the reply is not a JSON object.
+        """
+        path = f"/nodes/{node_id}/contribution"
+        response = await self._send_request("GET", path)
+        try:
+            figures = response.json()
+        except ValueError as e:
+            raise SchedulerError(f"Scheduler reply to GET {path} was not JSON: {e}") from e
+        if not isinstance(figures, dict):
+            raise SchedulerError(f"Scheduler reply to GET {path} was not a JSON object.")
+        return figures

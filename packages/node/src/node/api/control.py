@@ -10,6 +10,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from node.api.auth import verify_node_auth
+from node.clients.scheduler import SchedulerClient, SchedulerError
 from node.core.runtime import sandbox_log_buffer
 from node.telemetry.collector import TelemetryCollector
 
@@ -86,6 +87,44 @@ async def get_node_telemetry(fastapi_request: Request) -> NodeTelemetryResponse:
         wan_connected=wan_connected,
         status=status_str,
     )
+
+
+@router.get(
+    "/api/v1/node/contribution",
+    summary="What this node served and contributed, as the Scheduler recorded it",
+)
+async def get_node_contribution(fastapi_request: Request) -> dict[str, Any]:
+    """Relay this node's own usage and credit figures from the Scheduler (D15).
+
+    The host's dashboard reads this instead of asking the Scheduler itself, because
+    the Scheduler's usage reads need the operator token and a host does not hold it.
+    The node asks with its own credential and can only be told about itself.
+
+    Every Scheduler-side failure is a 502 here, including a refusal. Relaying a 401
+    or 403 would read to the dashboard as this node rejecting the dashboard's own
+    token, which is a different problem with a different fix. The Scheduler's reply
+    text is not relayed; its status is.
+    """
+    from node.core.configuration import get_settings
+
+    runtime = getattr(fastapi_request.app.state, "runtime", None)
+    settings = getattr(runtime, "settings", None) or get_settings()
+    client = getattr(fastapi_request.app.state, "scheduler_client", None) or SchedulerClient(
+        settings
+    )
+    try:
+        figures: dict[str, Any] = await client.contribution(settings.node_id)
+    except SchedulerError as error:
+        if error.status_code is None:
+            detail = "The Scheduler could not be reached, so this node's figures are unknown."
+        else:
+            detail = (
+                f"The Scheduler refused this node's request for its own figures "
+                f"(HTTP {error.status_code}). Check that the node is registered and that "
+                "NODE_FLEET_TOKEN matches the Scheduler's fleet token."
+            )
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=detail) from error
+    return figures
 
 
 @router.post(
