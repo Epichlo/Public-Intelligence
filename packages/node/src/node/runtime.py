@@ -85,6 +85,7 @@ class Runtime:
         self.is_running = False
 
         self.registration_status = "not_started"
+        self.last_registration_error: str | None = None
         self.last_heartbeat_at: datetime | None = None
         self.last_heartbeat_ok = False
         self.last_heartbeat_error: str | None = None
@@ -150,9 +151,15 @@ class Runtime:
             try:
                 await self._attempt_registration(node_info)
             except SchedulerError as e:
-                logger.warning(
-                    "Scheduler unreachable at startup, starting degraded and retrying: %s", e
+                # "Unreachable" only when nothing answered. A Scheduler that answered
+                # 401 is reachable, and calling it unreachable sent hosts to check
+                # their network when the fleet token was wrong.
+                reason = (
+                    "Scheduler unreachable"
+                    if e.status_code is None
+                    else f"Scheduler refused registration (HTTP {e.status_code})"
                 )
+                logger.warning("%s at startup, starting degraded and retrying: %s", reason, e)
                 self.registration_status = "pending"
                 self._arm_registration_retry()
 
@@ -336,7 +343,15 @@ class Runtime:
         the same state as an on-time one -- in particular so a node that registers
         after an outage still corrects a catalogue an earlier process left behind.
         """
-        created = await self.scheduler_client.register(node_info)
+        try:
+            created = await self.scheduler_client.register(node_info)
+        except SchedulerError as e:
+            # Kept so /health/ready can say why the node is not registered. Before
+            # this a refused node showed `scheduler_registered: false` and nothing
+            # else, and the reason was only in the log.
+            self.last_registration_error = str(e)
+            raise
+        self.last_registration_error = None
         self.registration_status = "registered"
 
         if created:

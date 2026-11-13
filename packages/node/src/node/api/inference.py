@@ -207,6 +207,47 @@ def _public_heartbeat_error(error: str | None) -> str | None:
     return f"Scheduler HTTP {status_match.group(1)}" if status_match else "Scheduler unreachable"
 
 
+_REGISTRATION_HINTS = {
+    "401": (
+        "The Scheduler did not accept the fleet token. Set NODE_FLEET_TOKEN in "
+        "packages/node/.env to the operator's SCHEDULER_NETWORK_AUTH_TOKEN and restart."
+    ),
+    "403": (
+        "The Scheduler refused admission. It probably requires an invite code: ask the "
+        "operator for one and set NODE_INVITE_CODE in packages/node/.env."
+    ),
+    "422": (
+        "The Scheduler rejected what this node reported about itself. Check NODE_ID is a "
+        "plain name (letters, digits, '.', '_', '-') and see the node's log."
+    ),
+}
+
+
+def registration_problem(error: str | None) -> dict[str, str] | None:
+    """Why registration is outstanding, as a kind and a next step.
+
+    Built from the KIND of failure only. /health/ready is unauthenticated, so the
+    Scheduler's reply text and its address never leave through here, for the same
+    reason `_public_heartbeat_error` strips them.
+    """
+    kind = _public_heartbeat_error(error)
+    if kind is None:
+        return None
+    status_match = _SCHEDULER_STATUS.search(error or "")
+    if status_match is None:
+        hint = (
+            "Nothing answered at the Scheduler's address. Check NODE_SCHEDULER_URL in "
+            "packages/node/.env and that the Scheduler is running. The node keeps retrying."
+        )
+    else:
+        hint = _REGISTRATION_HINTS.get(
+            status_match.group(1),
+            "The Scheduler answered with an error. See the Scheduler's log; "
+            "the node keeps retrying.",
+        )
+    return {"kind": kind, "hint": hint}
+
+
 @router.get(
     "/health/ready",
     summary="Get Node readiness and network state",
@@ -239,6 +280,12 @@ async def readiness(
         seconds_since_publish() if callable(seconds_since_publish) else None
     )
     inference_ready = runtime_ready and ollama_ready and scheduler_registered
+    last_error = getattr(runtime, "last_registration_error", None)
+    problem = (
+        registration_problem(last_error)
+        if not scheduler_registered and isinstance(last_error, str)
+        else None
+    )
     is_ready = inference_ready
     response.status_code = status.HTTP_200_OK if is_ready else status.HTTP_503_SERVICE_UNAVAILABLE
 
@@ -247,6 +294,10 @@ async def readiness(
         "runtime": runtime_ready,
         "ollama": ollama_ready,
         "scheduler_registered": scheduler_registered,
+        # Why not, when it is not: the kind of failure and what to change. Null once
+        # registered, and null while the first attempt is still in flight.
+        "registration_error": problem["kind"] if problem else None,
+        "registration_hint": problem["hint"] if problem else None,
         "wan_connected": wan_connected,
         "wan_last_publish_age_seconds": wan_last_publish_age_seconds,
         "inference_ready": inference_ready,
