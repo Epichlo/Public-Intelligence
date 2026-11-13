@@ -28,12 +28,19 @@ to do at each step.
 | # | Feature | Spec | Status |
 |---|---------|------|--------|
 | F1 | The coordinator starts with one command | `specs/coordinator-first-run.md` | built; quick gate passed; awaits independent verification |
-| F2 | A host reads its own requests and credits | `specs/host-reads-its-own-contribution.md` | not started |
-| F3 | The walkthrough is a check the gate runs | `specs/walkthrough-is-a-check.md` | not started |
+| F2 | A host reads its own requests and credits (D15) | `specs/host-reads-its-own-contribution.md` | built; awaits independent verification |
+| F8 | An OpenAI client can list models with its own credential | `specs/openai-clients-can-list-models.md` | built; awaits independent verification |
+| F9 | A completion streamed over the mesh delivers text, not frames | `specs/mesh-streams-deliver-tokens.md` | built; awaits independent verification |
+| F3 | The walkthrough is a check the gate runs | `specs/walkthrough-is-a-check.md` | built; awaits independent verification |
 | F4 | Quickstart for operator, host and developer | `specs/quickstart.md` | not started |
 | F5 | The host is told whether it registered | — | not started |
 | F6 | Developer-facing errors, checked end to end | — | not started |
 | F7 | Coordinator setup configures the operator's dashboard | — | not started |
+
+F8 and F9 were not in the first version of this plan. The walkthrough script found
+them: G10, `/v1/models` accepted only the fleet token, so an OpenAI client's
+`models.list()` answered 401 with a key that could chat; G11, over the mesh every
+streamed `delta.content` was a raw Ollama frame.
 
 ## What cannot be closed from here
 
