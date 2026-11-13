@@ -13,7 +13,10 @@ from node.core.runtime import WorktreeManager
 @pytest.mark.anyio
 async def test_worktree_manager_create_and_cleanup() -> None:
     """Verify that WorktreeManager can create and clean up a git worktree."""
-    branch_name = "tmp-test-worktree-branch"
+    # Unique per run. Branch names are shared by every worktree of a repository, so
+    # a fixed name collided when two checkouts ran this suite at once: "a branch
+    # named 'tmp-test-worktree-branch' already exists" (seen 2026-11-13).
+    branch_name = f"tmp-test-worktree-{uuid.uuid4().hex[:12]}"
     manager = WorktreeManager()
 
     # Pre-clean the branch and worktree if it already exists from a crashed run
@@ -98,7 +101,7 @@ async def test_execute_in_sandbox_integration() -> None:
     if not await _is_docker_available():
         pytest.skip("Docker is not available in the test environment")
 
-    branch_name = "tmp-test-sandbox-branch"
+    branch_name = f"tmp-test-sandbox-{uuid.uuid4().hex[:12]}"  # unique, as above
     manager = WorktreeManager()
 
     # Pre-clean the branch and worktree if it already exists from a crashed run
