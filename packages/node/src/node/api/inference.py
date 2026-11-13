@@ -3,7 +3,7 @@
 import json
 import logging
 import re
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -27,6 +27,31 @@ def _sse_error_frame(status_code: int, message: str) -> str:
     can distinguish this frame from every legitimate end-of-stream.
     """
     return f"data: {json.dumps({'ok': False, 'status': status_code, 'error': message})}\n\n"
+
+
+class _ClosingStreamingResponse(StreamingResponse):
+    """A StreamingResponse that runs `on_close` however the ASGI call ends.
+
+    Starlette neither starts nor closes the body iterator when the client is gone
+    before the first send, so a stream opened before answering would be left to GC.
+    The Scheduler's gateway carries the same small class; the node may not import it.
+    """
+
+    def __init__(
+        self,
+        content: AsyncGenerator[str, None],
+        *,
+        on_close: Callable[[], Awaitable[None]],
+        media_type: str,
+    ) -> None:
+        super().__init__(content, media_type=media_type)
+        self._on_close = on_close
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            await self._on_close()
 
 
 def get_ollama_client(request: Request) -> OllamaClient:
@@ -71,57 +96,18 @@ async def infer(
     # `request.prompt` down to the unmatched tail -- sending an EMPTY prompt on
     # an exact repeat. See node/core/completion_cache.py.)
     if request.stream:
+        generator = ollama_client.generate_stream(request)
+        # An async generator runs nothing until it is first iterated, so calling
+        # generate_stream raised nothing and the 404 mapping below never ran: a missing
+        # model came back as 200 plus an in-band 502 frame (M-cc161b8fcb). Take the
+        # first chunk BEFORE answering, while an HTTP status is still possible.
+        first: str | None
         try:
-            generator = ollama_client.generate_stream(request)
-
-            async def stream_wrapper() -> AsyncGenerator[str, None]:
-                # This used to build a `BackpressuredStreamRouter` whenever the node
-                # had a live Zenoh session, and republish every generated chunk to
-                # `public-intelligence/net/transport/stream/{id}`. Two defects, both
-                # live, neither caught by any test because no test ever handed this
-                # route a session that was not a mock:
-                #
-                # 1. PLAINTEXT LEAK. Completion text went onto the shared mesh in the
-                #    clear, on a key any peer can subscribe to with a `**` wildcard,
-                #    with no subscriber anywhere in this codebase. ROADMAP 2.7 spent
-                #    a whole protocol change AES-256-GCM enveloping *telemetry* on
-                #    that same mesh; the actual generated text was travelling beside
-                #    it unprotected. The route also yielded `session_id: <id>` as the
-                #    first line of the SSE body -- not a valid SSE field, and it
-                #    handed the caller the topic to subscribe to.
-                #
-                # 2. DEADLOCK. `send_chunk` blocks once `sent - acked >= window_size`
-                #    (default 4) and nothing in this repository ever sends an ACK, so
-                #    any response longer than four chunks hung forever. Streaming was
-                #    broken on precisely the deployment this project is built for: a
-                #    node attached to the mesh.
-                #
-                # It was split-inference plumbing. Split inference is cut from v1 and
-                # the gateway answers 501 for it (ROADMAP N1), so this served a
-                # feature the product does not have. Removed rather than guarded --
-                # dead code behind a disabled flag is how N1 happened.
-                #
-                # Pinned by tests/test_streaming_does_not_publish_to_the_mesh.py.
-                #
-                # A failure after the headers are sent cannot become an HTTP
-                # error status -- the status line is already on the wire. With no
-                # framing, uvicorn just closes the body and a truncated completion
-                # is indistinguishable from a finished one: Ollama dying mid-answer
-                # read as a normal end of stream. One explicit terminal frame makes
-                # that machine-detectable.
-                try:
-                    async for chunk in generator:
-                        yield chunk
-                except OllamaError as e:
-                    yield _sse_error_frame(502, str(e))
-                except Exception as e:
-                    # Logged as well as framed: the frame reaches the caller only,
-                    # and the operator had no trace of it (M-fd97f9c8e7).
-                    logger.exception("Inference stream failed mid-answer: %s", e)
-                    yield _sse_error_frame(500, f"stream failed: {e}")
-
-            return StreamingResponse(stream_wrapper(), media_type="text/event-stream")
+            first = await anext(generator)
+        except StopAsyncIteration:
+            first = None
         except OllamaError as e:
+            await generator.aclose()
             if "not found" in str(e).lower():
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
@@ -131,6 +117,60 @@ async def infer(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=str(e),
             ) from e
+
+        async def stream_wrapper() -> AsyncGenerator[str, None]:
+            # This used to build a `BackpressuredStreamRouter` whenever the node
+            # had a live Zenoh session, and republish every generated chunk to
+            # `public-intelligence/net/transport/stream/{id}`. Two defects, both
+            # live, neither caught by any test because no test ever handed this
+            # route a session that was not a mock:
+            #
+            # 1. PLAINTEXT LEAK. Completion text went onto the shared mesh in the
+            #    clear, on a key any peer can subscribe to with a `**` wildcard,
+            #    with no subscriber anywhere in this codebase. ROADMAP 2.7 spent
+            #    a whole protocol change AES-256-GCM enveloping *telemetry* on
+            #    that same mesh; the actual generated text was travelling beside
+            #    it unprotected. The route also yielded `session_id: <id>` as the
+            #    first line of the SSE body -- not a valid SSE field, and it
+            #    handed the caller the topic to subscribe to.
+            #
+            # 2. DEADLOCK. `send_chunk` blocks once `sent - acked >= window_size`
+            #    (default 4) and nothing in this repository ever sends an ACK, so
+            #    any response longer than four chunks hung forever. Streaming was
+            #    broken on precisely the deployment this project is built for: a
+            #    node attached to the mesh.
+            #
+            # It was split-inference plumbing. Split inference is cut from v1 and
+            # the gateway answers 501 for it (ROADMAP N1), so this served a
+            # feature the product does not have. Removed rather than guarded --
+            # dead code behind a disabled flag is how N1 happened.
+            #
+            # Pinned by tests/test_streaming_does_not_publish_to_the_mesh.py.
+            #
+            # A failure after the headers are sent cannot become an HTTP
+            # error status -- the status line is already on the wire. With no
+            # framing, uvicorn just closes the body and a truncated completion
+            # is indistinguishable from a finished one: Ollama dying mid-answer
+            # read as a normal end of stream. One explicit terminal frame makes
+            # that machine-detectable.
+            try:
+                if first is not None:
+                    yield first
+                async for chunk in generator:
+                    yield chunk
+            except OllamaError as e:
+                yield _sse_error_frame(502, str(e))
+            except Exception as e:
+                # Logged as well as framed: the frame reaches the caller only,
+                # and the operator had no trace of it (M-fd97f9c8e7).
+                logger.exception("Inference stream failed mid-answer: %s", e)
+                yield _sse_error_frame(500, f"stream failed: {e}")
+
+        # Ollama's stream is open now, so it is closed however the response ends,
+        # including one that is never sent (M-89da34fc5e).
+        return _ClosingStreamingResponse(
+            stream_wrapper(), on_close=generator.aclose, media_type="text/event-stream"
+        )
 
     # An exact repeat of a prompt this node has already answered with THIS
     # model is served verbatim from the memo, without spending the host's GPU

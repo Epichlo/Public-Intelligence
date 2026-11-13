@@ -37,6 +37,18 @@ class _Entry(NamedTuple):
     inserted_at: float
 
 
+def _tag(model: str) -> str:
+    """The name Ollama resolves `model` to: a name with no tag means `:latest`.
+
+    /infer keys on the name the caller sent, and the catalogue refresh invalidates
+    the name Ollama lists. `mistral` and `mistral:latest` are one model, so an entry
+    stored as `mistral` survived the invalidation of `mistral:latest` and kept
+    serving the old weights' answer after the digest changed (M-e4cf10bf52).
+    """
+    name = model.rsplit("/", 1)[-1]
+    return model if ":" in name else f"{model}:latest"
+
+
 class CompletionCache:
     """Bounded LRU map of (model tag, full prompt) to final completion text.
 
@@ -91,7 +103,7 @@ class CompletionCache:
 
     def generation(self, model: str) -> int:
         """The current generation of `model`; pass it to `insert`."""
-        return self._generations.get(model, 0)
+        return self._generations.get(_tag(model), 0)
 
     def _entry_bytes(self, model: str, prompt: str, completion: str) -> int:
         return len(model) + len(prompt) + len(completion)
@@ -104,6 +116,7 @@ class CompletionCache:
         if self.ttl_seconds <= 0:
             return None
 
+        model = _tag(model)
         key = (model, prompt)
         entry = self.entries.get(key)
         if entry is None:
@@ -135,6 +148,7 @@ class CompletionCache:
             return
         if not completion.strip():
             return
+        model = _tag(model)
         if generation is not None and generation != self.generation(model):
             return
         key = (model, prompt)
@@ -156,6 +170,7 @@ class CompletionCache:
 
     def invalidate_model(self, model: str) -> int:
         """Drop every memoized completion for one model tag; return how many."""
+        model = _tag(model)
         self._generations[model] = self.generation(model) + 1
         stale = [key for key in self.entries if key[0] == model]
         for key in stale:

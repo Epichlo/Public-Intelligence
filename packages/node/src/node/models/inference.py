@@ -14,6 +14,16 @@ _BRANCH = re.compile(
 )
 MAX_BRANCH_CHARS = 200
 
+# /infer spends the host's GPU on whatever it is handed, and had no bound at all
+# (M-ab2a0f01bb). The Scheduler bounds what it relays at 200,000 characters of
+# message content and 256 of model name (scheduler/models/inference.py,
+# scheduler/models/openai.py); its chat flattening adds role prefixes on top. These
+# sit well above that, so nothing the Scheduler sends is refused, and far below a
+# body meant to exhaust memory. Kept as the node's own numbers: it may not import
+# the Scheduler's.
+MAX_PROMPT_CHARS = 1_000_000
+MAX_MODEL_NAME_CHARS = 256
+
 
 def check_branch_name(name: str) -> str:
     """Return `name` if it is a plain branch name, else raise ValueError."""
@@ -28,10 +38,12 @@ class InferenceRequest(BaseModel):
 
     model: str = Field(
         ...,
+        max_length=MAX_MODEL_NAME_CHARS,
         description="The target model name (e.g. 'llama3-8b').",
     )
     prompt: str = Field(
         ...,
+        max_length=MAX_PROMPT_CHARS,
         description="The prompt input text to send to the model.",
     )
     stream: bool = Field(
