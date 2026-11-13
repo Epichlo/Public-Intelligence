@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-12 12:31 UTC
+**Generated:** 2026-11-13 06:02 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 751 | 0 | 0 | 39.28s |
-| Node | PASS | 443 | 0 | 0 | 8.38s |
-| Root E2E | PASS | 697 | 0 | 0 | 190.11s |
-| **Total** | **PASSING** | **1891** | **0** | **0** | |
+| Scheduler | PASS | 822 | 0 | 0 | 32.49s |
+| Node | PASS | 462 | 0 | 0 | 7.93s |
+| Root E2E | PASS | 749 | 0 | 0 | 174.04s |
+| **Total** | **PASSING** | **2033** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,21 +26,17 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `f3e3d2f` docs(rotation,operating): the secondary key slot holds the INCOMING key; document 2026-11-12 behaviour changes
-- **Author / date:** Atharv Deshpande — 2026-11-12 17:57:28 +0530
-- **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 476
+- **Last commit:** `69e7c04` fix(gateway): import the base HTTP exception through FastAPI, not starlette
+- **Author / date:** Atharv Deshpande — 2026-11-13 11:29:17 +0530
+- **Branch:** dev/v1-completion
+- **Total commits:** 488
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** 1 uncommitted change(s)
-
-```
-  M .remediation/NEXT.md
-```
+- **Working tree:** clean
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (f3e3d2fe). The most recent run covers a40d99f2, which is 179 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (69e7c04d). The most recent run covers a40d99f2, which is 191 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts
@@ -49,7 +45,7 @@ _Measured, not asserted. Re-run to refresh._
 
 | Repo | Remote | Branch | Tracking |
 | --- | --- | --- | --- |
-| root | `https://github.com/Epichlo/Public-Intelligence.git` | claude/autonomous-architecture-decision-sqtiuy | origin/claude/autonomous-architecture-decision-sqtiuy |
+| root | `https://github.com/Epichlo/Public-Intelligence.git` | dev/v1-completion | **none** |
 
 - **`.gitmodules`:** absent, which is correct — `packages/` are ordinary directories since the 2026-08-04 monorepo migration, and CI's fresh-clone job asserts this file does not come back.
 - **root venv interpreter:** Python 3.14.7
