@@ -259,7 +259,9 @@ fleet."* Every green test exercised this system talking to itself.
 
 ## Running it anyway
 
-The code still runs. One venv for everything:
+The code still runs. [`docs/QUICKSTART.md`](docs/QUICKSTART.md) walks one coordinator,
+one host and one developer through it, and says which parts of that have been run
+and which have not. One venv for everything:
 
 ```bash
 python3 -m venv .venv

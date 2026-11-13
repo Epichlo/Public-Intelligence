@@ -32,8 +32,8 @@ to do at each step.
 | F8 | An OpenAI client can list models with its own credential | `specs/openai-clients-can-list-models.md` | built; awaits independent verification |
 | F9 | A completion streamed over the mesh delivers text, not frames | `specs/mesh-streams-deliver-tokens.md` | built; awaits independent verification |
 | F3 | The walkthrough is a check the gate runs | `specs/walkthrough-is-a-check.md` | built; awaits independent verification |
-| F4 | Quickstart for operator, host and developer | `specs/quickstart.md` | not started |
-| F5 | The host is told whether it registered | — | not started |
+| F4 | Quickstart for operator, host and developer | `specs/quickstart.md` | built; awaits independent verification |
+| F5 | The host is told whether it registered, and why not | `specs/host-is-told-whether-it-registered.md` | built (node side); launcher and installers do not print it yet |
 | F6 | Developer-facing errors, checked end to end | — | not started |
 | F7 | Coordinator setup configures the operator's dashboard | — | not started |
 

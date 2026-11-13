@@ -30,6 +30,37 @@
 >   different class. `test_end_to_end_pipeline` feeds the queue by hand — an end-to-end
 >   test of a path production never takes.
 
+## v1 completion work — 2026-11-12 onward (branch `dev/v1-completion`)
+
+Work resumed at the owner's direction, aimed only at the Definition of Done
+walkthrough at the bottom of this file. The reasons for closure above are unchanged;
+nothing here answers D2 or D7. The plan and gap list are
+[`specs/v1-completion-plan.md`](specs/v1-completion-plan.md), and
+[`docs/QUICKSTART.md`](docs/QUICKSTART.md) is the walkthrough as commands.
+
+**None of this is independently verified.** The gate passed on these commits, run by
+the session that wrote them, which `.claude/rules/verification.md` says is not
+verification. Status below is "built", not "done".
+
+| # | What was wrong | Status |
+|---|----------------|--------|
+| F1 | **The Scheduler's documented run command did nothing.** `python -m scheduler.main` imported the app and exited 0; nothing read `SCHEDULER_HOST`/`SCHEDULER_PORT`. Standing one up meant generating two tokens and a keypair by hand and exporting a PEM's contents. Now `scripts/setup_coordinator.py` writes the configuration, `SCHEDULER_JWT_PUBLIC_KEY_PATH` takes the key by path, and the command serves. | **built** |
+| F2 | **A host could not see its own requests or credits** (walkthrough step 5). The panel read an operator-only route (D11) and no host holds that token (D10). [D15](docs/decisions/D15-a-host-reads-its-own-contribution.md): a node reads its own figures with its own credential, relayed by its control API. The panel now lists recent requests. The rendered page is untested (no jsdom); its route and parsing are. | **built** |
+| F8 | **`/v1/models` refused the developer's credential** (step 3). It took only the fleet token, so an OpenAI client could chat and could not list models. It now takes a valid requester JWT or the fleet token. | **built** |
+| F9 | **Streamed completions over the mesh delivered JSON frames, not text** (step 4). The HTTP path unwrapped Ollama's frames; the mesh path, which is the one a node behind NAT uses, passed each to the requester as `delta.content`. No test saw it because the mesh e2e test's fake Ollama yields bare words. Found by running the walkthrough against a real Ollama. | **built** |
+| F3 | **Nothing ran the walkthrough.** `scripts/verify_walkthrough.py` starts a real Scheduler and a real Node on loopback and walks steps 2–6, with a stand-in or a real Ollama; `tests/test_v1_walkthrough.py` runs it in the root suite. It found F1, F8 and F9. | **built** |
+| F5 | **A refused node did not say why** (step 2). A wrong fleet token was logged as "Scheduler unreachable" and `/health/ready` gave no reason. It now reports `registration_error` and `registration_hint`. The launcher and installers do not print it yet. | **built** |
+| F4 | **No document walked the path.** `docs/QUICKSTART.md`, with a test that every script, flag, route and field it names exists. | **built** |
+
+**What the walkthrough run does and does not show.** Steps 2–6 passed on one
+machine over loopback, with the stand-in Ollama and with a real Ollama
+(`llama3.2:1b` on an Apple M5). Step 1 is `scripts/verify_install.sh`, unchanged.
+**UNVERIFIED, because nothing here can run them:** a second machine; a NAT boundary
+(1.5 is still partial and is still the differentiator D8 names); TLS in front of the
+Scheduler; `install.ps1` or anything on Windows; GitHub CI for this branch, which is
+not pushed; a discrete GPU; the `openai` Python package against the gateway; the
+dashboard's pages in a browser.
+
 Status: **Stages 0–4, C and D are complete. Released as `v1.0.1` on 2026-08-17, with
 CI green on all ten jobs (Linux/macOS/Windows × Python 3.11, 3.12 and 3.14, plus a
 fresh-clone job) at `25fe60c` — 3.13 is not in the matrix, and the range notation used
