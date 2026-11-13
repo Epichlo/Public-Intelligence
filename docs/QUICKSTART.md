@@ -117,9 +117,11 @@ for chunk in stream:
     print(chunk.choices[0].delta.content or "", end="")
 ```
 
-The `openai` package itself has not been run against this from this checkout; the
-same two requests have, with plain HTTP, including the streamed one. A model no
-registered node has answers 503.
+This snippet's calls were run by hand on 2026-11-13 with `openai` 3.50.0 against a
+real Scheduler, node and Ollama on one machine: `models.list()`, a streamed and a
+non-streamed completion, and a refused request, which the SDK raises with the
+Scheduler's message. No test runs the SDK, so a later change could break it unseen.
+A model no registered node has answers 503.
 
 There is no revocation. A token is valid until it expires, so issue short ones.
 

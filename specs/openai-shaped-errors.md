@@ -44,4 +44,6 @@ website and anything else already reading it.
 
 ## Notes / open questions
 
-- The `openai` Python package has not been run against this. UNVERIFIED.
+- Run by hand on 2026-11-13 with `openai` 3.50.0 against real processes: a refused
+  request raised `InternalServerError` (503) carrying the Scheduler's message, and a
+  bad key raised `AuthenticationError`. No test runs the SDK.

@@ -59,8 +59,12 @@ machine over loopback, with the stand-in Ollama and with a real Ollama
 **UNVERIFIED, because nothing here can run them:** a second machine; a NAT boundary
 (1.5 is still partial and is still the differentiator D8 names); TLS in front of the
 Scheduler; `install.ps1` or anything on Windows; GitHub CI for this branch, which is
-not pushed; a discrete GPU; the `openai` Python package against the gateway; the
-dashboard's pages in a browser.
+not pushed; a discrete GPU; the dashboard's pages in a browser.
+
+**Run by hand, once, and in no test:** the `openai` Python SDK (3.50.0) against a
+real Scheduler, node and Ollama — `models.list()`, streamed and non-streamed chat, and
+a refused request; the built website's `/api/node/contribution` proxy against a real
+node; a node started with a wrong fleet token reporting `Scheduler HTTP 401`.
 
 Status: **Stages 0–4, C and D are complete. Released as `v1.0.1` on 2026-08-17, with
 CI green on all ten jobs (Linux/macOS/Windows × Python 3.11, 3.12 and 3.14, plus a

@@ -35,7 +35,31 @@ to do at each step.
 | F4 | Quickstart for operator, host and developer | `specs/quickstart.md` | built; awaits independent verification |
 | F5 | The host is told whether it registered, and why not | `specs/host-is-told-whether-it-registered.md` | built (node side); launcher and installers do not print it yet |
 | F6 | Chat and model errors have the shape OpenAI clients read | `specs/openai-shaped-errors.md` | built; awaits independent verification. An unknown model still answers 503 where OpenAI answers 404; changing a status is a separate decision |
-| F7 | Coordinator setup configures the operator's dashboard | — | not started |
+| F7 | Coordinator setup configures the operator's dashboard | — | **next** |
+
+## Next, in order
+
+1. **F7.** `setup_coordinator.py` should also write `packages/website/.env.local`
+   (`SCHEDULER_URL`, the fleet token, the operator token) when none exists, so the
+   operator's `/status` page works without hand-editing. Spec first; check it does not
+   fight `install.sh`, which writes the same file for a host on the same machine.
+2. **F5, second half.** `scripts/launch_host_node.sh status` and the end of
+   `install.sh --start` should print `registration_error` / `registration_hint` from
+   `/health/ready`. Held back because the audit branch is editing both files; do it
+   after the merge. `install.ps1` needs the same and cannot be run here.
+3. **Unknown model: 503 or 404?** OpenAI answers 404 `model_not_found`. Today a model
+   no node advertises answers 503, the same as "nodes exist but none is free". Needs a
+   decision record, then the matchmaker has to tell the two apart.
+4. **A test that runs the `openai` SDK.** It was run by hand only. Adding it means a
+   dev dependency; decide whether the gate should carry it.
+5. **A dashboard page test.** The panel's parsing is tested; its rendering is not
+   (no jsdom). ROADMAP 4.1 already names this.
+6. **In-stream errors.** A failure after the stream opens is sent as text content
+   (`[Error: ...]`), which a client renders as the model's words. OpenAI sends an
+   `error` event. Not touched here.
+7. **Past `completion_tokens` for streamed mesh requests are inflated** (F9). Not
+   rewritten. Decide whether to mark or correct them.
+8. **ROADMAP 1.5.** A host on a second network. Cannot be done from this machine.
 
 F8 and F9 were not in the first version of this plan. The walkthrough script found
 them: G10, `/v1/models` accepted only the fleet token, so an OpenAI client's

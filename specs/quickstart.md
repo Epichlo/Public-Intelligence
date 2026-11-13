@@ -16,7 +16,8 @@ one sentence.
 - [x] Every script, flag, route, setting and response field it names exists.
       `tests/test_quickstart_names_real_things.py` checks each against the code.
 - [x] It states what was run (one machine, loopback) and what was not (second
-      machine, NAT, TLS, `install.ps1`, the `openai` package, the browser pages).
+      machine, NAT, TLS, `install.ps1`, the browser pages), and that the `openai`
+      snippet was run by hand only.
 - [x] `README.md` and `docs/OPERATING.md` link to it.
 - [x] The Contribute page shows the host's steps and says credits are not redeemable.
 
@@ -37,4 +38,4 @@ one sentence.
 
 - The test checks that names exist, not that the prose is right. The commands
   themselves are exercised by `scripts/verify_walkthrough.py` and
-  `scripts/verify_install.sh`, except the `openai` snippet, which nothing runs.
+  `scripts/verify_install.sh`, except the `openai` snippet, which no test runs.
