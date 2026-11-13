@@ -25,7 +25,8 @@ dependencies = [
     # Exact: both services must run one pi_shared (mesh signing and sealing).
     # tests/test_shared_version_is_pinned.py keeps this equal to packages/shared.
     "public-intelligence-shared==1.0.0",
-    "pyjwt",
+    # 2.x: 1.x jwt.encode returns bytes, so mint_token printed b'eyJ...' (M-fab53a6d8e).
+    "pyjwt>=2.8,<3",
     "httpx>=0.27.0",
 ]
 
