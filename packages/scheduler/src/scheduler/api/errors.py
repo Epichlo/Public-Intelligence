@@ -23,9 +23,11 @@ from fastapi.exception_handlers import (
     http_exception_handler,
     request_validation_exception_handler,
 )
-from fastapi.exceptions import RequestValidationError
+
+# Starlette's base class, through FastAPI's own re-export: the Scheduler declares
+# fastapi and not starlette, and tests/test_declared_dependencies.py holds it to that.
+from fastapi.exceptions import RequestValidationError, StarletteHTTPException
 from fastapi.responses import JSONResponse, Response
-from starlette.exceptions import HTTPException as StarletteHTTPException
 
 GATEWAY_PREFIXES = ("/v1/chat/", "/v1/models")
 
