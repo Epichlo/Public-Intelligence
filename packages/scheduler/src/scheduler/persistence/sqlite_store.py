@@ -314,13 +314,20 @@ class SQLiteStore:
         return invites
 
     async def save_invite(self, invite: InviteCode) -> None:
-        """Insert or replace an invite, keyed on its hash."""
+        """Insert or replace an invite, keyed on its hash. A revocation is never undone.
+
+        The Scheduler and scripts/mint_invite.py write this table from two processes,
+        each under only its own lock. A reserve that read the row before the script's
+        revoke committed wrote `revoked = 0` back, and the code admitted nodes again
+        (M-30734c0000). Nothing un-revokes a stored code, so MAX keeps it revoked. A
+        stale `uses` can still land, but only on a code that is then revoked.
+        """
         with self._conn as conn:  # commit, or roll back on error (M-ac39ca532f)
             conn.execute(
                 "INSERT INTO invites (code_hash, label, max_uses, uses, revoked, created_at) "
                 "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(code_hash) DO UPDATE SET "
                 "label=excluded.label, max_uses=excluded.max_uses, uses=excluded.uses, "
-                "revoked=excluded.revoked",
+                "revoked=MAX(invites.revoked, excluded.revoked)",
                 (
                     invite.code_hash,
                     invite.label,
