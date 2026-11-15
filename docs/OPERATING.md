@@ -287,6 +287,16 @@ is that 503, not a startup error.
   content chunk reading `[Error: ...]` and `finish_reason: "error"`. It is now
   `data: {"error": {"message", "type", "code", "param"}}`, as OpenAI sends, still with
   no `[DONE]`. A client that searched the text for `[Error:` will not find it.
+- **Token counts recorded before 2026-11-13 are overstated for streamed mesh
+  requests, and are not corrected.** A Scheduler older than `dbce566` metered a
+  completion streamed over the mesh by the length of Ollama's JSON frames, so its
+  `completion_tokens` is several times too high. New records are right. The old
+  rows in `usage_records` are left as recorded: the table has no column saying
+  whether a request was streamed or which transport carried it, so the affected
+  rows cannot be told from the rest, and a rewrite would be a guess. **Credits and
+  balances are unaffected**: a credit is machine-time and never used the token
+  count. Every figure the API and the dashboard show covers the most recent 500
+  requests, so the overstated rows leave those figures as new requests arrive.
 
 ## Things that are true about the network path
 
