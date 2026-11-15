@@ -69,3 +69,24 @@ def test_scheduler_image_healthcheck_probes_readiness() -> None:
     probe = [ln for ln in text.splitlines() if "urlopen(" in ln]
     assert probe, "the Scheduler image has no stdlib HEALTHCHECK probe"
     assert all("http://localhost:8000/health/ready'" in ln for ln in probe), probe
+
+
+NODE_COMPOSE = REPO / "packages" / "node" / "docker-compose.yml"
+
+
+def test_the_node_compose_points_ollama_off_the_container() -> None:
+    """In a container, the default http://localhost:11434 is the container itself.
+
+    packages/node/docker-compose.yml set no NODE_OLLAMA_HOST, so the node's Ollama
+    health was False forever and it served nothing (M-00b868778b). It now defaults
+    to the Docker host, the way docker-compose.test.yml does, and maps the name on
+    Linux with host-gateway.
+    """
+    import yaml  # type: ignore[import-untyped]  # no stubs in the venv
+
+    service = yaml.safe_load(NODE_COMPOSE.read_text(encoding="utf-8"))["services"]["node"]
+    env = [str(item) for item in service["environment"]]
+    assert any(
+        item.startswith("NODE_OLLAMA_HOST=") and "host.docker.internal" in item for item in env
+    ), env
+    assert "host.docker.internal:host-gateway" in service.get("extra_hosts", [])
