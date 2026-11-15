@@ -122,6 +122,10 @@ def test_the_refusal_is_the_same_for_an_unknown_node_and_a_wrong_credential(
     known = client.get("/nodes/node-1/contribution", headers=headers)
     unknown = client.get("/nodes/no-such-node/contribution", headers=headers)
 
+    # The exact status, on both. Without it this passed with no route at all: two
+    # 404s carry the same body (independent verifier, e6eb4b3).
+    assert known.status_code == 403
+    assert unknown.status_code == 403
     assert known.json() == unknown.json()
 
 
