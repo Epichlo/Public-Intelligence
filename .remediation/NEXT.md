@@ -660,6 +660,53 @@ Not done, found on the way:
 - The Scheduler Dockerfile still cannot build; install.ps1 is still static-only.
 - M-c6791e8e03 still skipped (.env.example).
 
+2026-11-15 session (verifier FAIL on the 452ad88 labels: about 10% of the sampled
+not_reproduced rows were wrong). Commits dcae944, 7f85d57, 2fe8b8b, 49b3a8a, 6c209b9,
+084af08, plus this docs commit. Each fix had a test that was red first. Mutation runs
+used PYTHONDONTWRITEBYTECODE=1 and `python -B`.
+- dcae944 **readiness**: `/health` is liveness. `/health/ready` is 503 `not_ready`
+  when the Zenoh router has no session or SQLite fails a one-row read. The body
+  carries `mesh` and `store`. A failed zenoh.open was only logged, so both probes
+  answered 200 with no mesh listener. The Scheduler image HEALTHCHECK and the compose
+  healthcheck now probe `/health/ready`. docs/OPERATING.md "Health and readiness".
+  Rows fixed: M-b855b27c8b and M-0d89839013 (their evidence was wrong), M-9187abab14
+  (its wont_fix reason was false), M-685aa2a62d and M-723842c2e4 (decision reversed).
+  The tests went red under three mutations (mesh forced up, store read removed, 503
+  removed). Compose and the image were not run here.
+- 7f85d57: the worktree tests use a uuid branch name. Before: 15 runs in groups of 3
+  concurrent gave 10 failures ("branch already exists"). After: 15/15 passed, and the
+  file with its Docker sandbox test passed 3x concurrently. This is independent of
+  dev/v1-completion's 7311117.
+- 2fe8b8b **gate**: verify.sh unsets PYTHONPATH (red test first). `mypy (tests)` runs
+  with tests/mypy.ini: full strict, with scripts/ on mypy_path. 53 strict errors were
+  fixed. T-bdab33faf8 and T-873e0291b1 are fixed as a side effect.
+- 49b3a8a: M-30734c0000 was real. A mint_invite revoke committed between the
+  Scheduler's reserve reload and its save was overwritten. Now
+  `revoked=MAX(stored, new)`.
+- 6c209b9: M-00b868778b was real. packages/node/docker-compose.yml had no
+  NODE_OLLAMA_HOST.
+- 084af08 **re-audit of all 126 not_reproduced rows** (125 from 452ad88 plus
+  M-5bcd749cdf from b45f5be): 119 kept, 3 relabelled wont_fix (M-e17920bfaa,
+  M-4f7cb7ffc7, M-38fbf37b5f), 4 fixed (above). 45 kept rows got tightened evidence
+  (lines, this-session runs, AST scan of the shim imports). fixes.jsonl: 57 rows
+  appended (`git diff e00a519..HEAD --numstat`): 5 readiness, 1 invite, 1 compose,
+  48 re-audit (3 wont_fix + 45 evidence-only), 2 tool rows.
+  recheck_tool_rows.py after the last code commit: 2 mismatches (the spoof_ollama
+  rows above), 2 rows appended, re-run `checked 129 closed tool rows: 0
+  mismatch(es)`.
+
+Not done, found on the way:
+- The completion cache returns `model=request.model` on a hit, while a live answer
+  carries Ollama's resolved name. Not a reported row; not changed.
+- `/health/ready` does not probe a store write, only a read. A read-only or full
+  disk shows as ready.
+- M-80480f9339 stays not_reproduced: the bind address is never advertised. But
+  compose nodes advertise 127.0.0.1 (NODE_HOSTNAME unset). That is the open
+  M-6990a0c7d5 HTTP-fallback row.
+- test_installer_paths::test_there_is_exactly_one_windows_installer fails while
+  another agent's checkout sits in .claude/worktrees/ (it holds a second
+  install.ps1). The test excludes only .kilo/.
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.

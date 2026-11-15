@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-13 05:45 UTC
+**Generated:** 2026-11-15 05:22 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 751 | 0 | 0 | 33.02s |
-| Node | PASS | 455 | 0 | 0 | 8.10s |
-| Root E2E | PASS | 720 | 0 | 0 | 231.11s |
-| **Total** | **PASSING** | **1926** | **0** | **0** | |
+| Scheduler | PASS | 756 | 0 | 0 | 33.69s |
+| Node | PASS | 455 | 0 | 0 | 7.98s |
+| Root E2E | PASS | 723 | 0 | 0 | 235.15s |
+| **Total** | **PASSING** | **1934** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,23 +26,21 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `9d6e892` fix(scheduler): declare the PyJWT major version the code is written for
-- **Author / date:** Atharv Deshpande — 2026-11-13 11:09:57 +0530
+- **Last commit:** `084af08` audit(reaudit): the 126 not_reproduced rows from 452ad88/b45f5be, rechecked
+- **Author / date:** Atharv Deshpande — 2026-11-15 10:47:45 +0530
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 484
+- **Total commits:** 491
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** 3 uncommitted change(s)
+- **Working tree:** 1 uncommitted change(s)
 
 ```
   M .remediation/NEXT.md
-   M .remediation/fixes.jsonl
-   M .remediation/ledger.jsonl
 ```
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (9d6e8923). The most recent run covers a40d99f2, which is 187 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (084af086). The most recent run covers a40d99f2, which is 194 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts
