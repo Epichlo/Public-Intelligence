@@ -204,6 +204,25 @@ export function ContributionSummary({ nodeId }: { nodeId: string }) {
     };
   }, [nodeId]);
 
+  return <ContributionView usage={usage} error={error} now={now} />;
+}
+
+/**
+ * What the panel puts on the page, as a function of what was read.
+ *
+ * No fetch and no state, so a test can render it to a string with
+ * `react-dom/server` and read the result (specs/dashboard-panel-is-rendered-in-a-test.md).
+ * The markup is unchanged from when it lived inside `ContributionSummary`.
+ */
+export function ContributionView({
+  usage,
+  error,
+  now,
+}: {
+  usage: NodeUsage | null;
+  error: string | null;
+  now: number;
+}) {
   const ratio = failureRatio(usage?.totals);
 
   return (
