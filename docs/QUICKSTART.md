@@ -28,6 +28,17 @@ cd packages/scheduler && ../../.venv/bin/python -m scheduler.main
 token, an operator token, the signing keypair's paths and the database path. It
 prints no secret and never overwrites that file.
 
+It also writes `packages/website/.env.local` (mode 600) with the Scheduler's address
+and the same two tokens, so the dashboard's Scheduler pages work on the operator's
+machine without copying anything by hand. If that file is already there it keeps
+every line and gains only what it lacks. Two things it does not do: it does not put
+a requester credential in it for the playground (mint one and set
+`SCHEDULER_PLAYGROUND_JWT`), and if you later run `./install.sh` on this same
+machine to host a node, the installer leaves an existing `.env.local` alone, so add
+`NODE_URL` and `NODE_AUTH_TOKEN` yourself (the token is `NODE_NETWORK_AUTH_TOKEN` in
+`packages/node/.env`). `./install.sh --force` rewrites the file and drops the
+Scheduler lines. The dashboard in a browser is UNVERIFIED.
+
 The Scheduler listens on `0.0.0.0:8000` for HTTP and `0.0.0.0:7447` for the Zenoh
 mesh that nodes dial. Check it:
 
@@ -119,11 +130,16 @@ for chunk in stream:
     print(chunk.choices[0].delta.content or "", end="")
 ```
 
-This snippet's calls were run by hand on 2026-11-13 with `openai` 3.50.0 against a
-real Scheduler, node and Ollama on one machine: `models.list()`, a streamed and a
-non-streamed completion, and a refused request, which the SDK raises with the
-Scheduler's message. No test runs the SDK, so a later change could break it unseen.
-A model no registered node has answers 503.
+`tests/test_openai_sdk.py` runs these calls in the gate with `openai` 3.50.0 against
+a real Scheduler process and a real node, on one machine with a stand-in for Ollama:
+`models.list()`, a streamed and a non-streamed completion, and the refusals. With a
+real Ollama they were run by hand once, on 2026-11-13, and no test repeats that.
+
+A model no registered node lists answers 404 `model_not_found`, which the SDK raises
+as `NotFoundError` and does not retry. A model that is listed but cannot be served
+right now, and a coordinator with no nodes at all, answer 503
+([D16](decisions/D16-unknown-model-is-404.md)). A stream that fails after it has
+started ends with an `error` event, which the SDK raises as `APIError`.
 
 There is no revocation. A token is valid until it expires, so issue short ones.
 

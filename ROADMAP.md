@@ -49,9 +49,10 @@ verification. Status below is "built", not "done".
 | F8 | **`/v1/models` refused the developer's credential** (step 3). It took only the fleet token, so an OpenAI client could chat and could not list models. It now takes a valid requester JWT or the fleet token. | **built** |
 | F9 | **Streamed completions over the mesh delivered JSON frames, not text** (step 4). The HTTP path unwrapped Ollama's frames; the mesh path, which is the one a node behind NAT uses, passed each to the requester as `delta.content`. No test saw it because the mesh e2e test's fake Ollama yields bare words. Found by running the walkthrough against a real Ollama. | **built** |
 | F3 | **Nothing ran the walkthrough.** `scripts/verify_walkthrough.py` starts a real Scheduler and a real Node on loopback and walks steps 2–6, with a stand-in or a real Ollama; `tests/test_v1_walkthrough.py` runs it in the root suite. It found F1, F8 and F9. | **built** |
-| F5 | **A refused node did not say why** (step 2). A wrong fleet token was logged as "Scheduler unreachable" and `/health/ready` gave no reason. It now reports `registration_error` and `registration_hint`. The launcher and installers do not print it yet. | **built** |
-| F6 | **Gateway errors had no `error.message`** (step 3). Chat and model routes answered with FastAPI's `detail` only, which OpenAI clients do not read. They now carry `error.{message,type,code,param}` as well; `detail`, status codes and headers are unchanged, and `/v1/batch` is untouched. An unknown model still answers 503 where OpenAI answers 404. | **built** |
+| F5 | **A refused node did not say why** (step 2). A wrong fleet token was logged as "Scheduler unreachable" and `/health/ready` gave no reason. It now reports `registration_error` and `registration_hint`, and `scripts/launch_host_node.sh start` and `status` print them, so `install.sh --start` ends by saying whether the node registered. `install.ps1` does not: there is no PowerShell here to run a change, so on Windows it is not built and UNVERIFIED. | **built** (POSIX) |
+| F6 | **Gateway errors had no `error.message`** (step 3). Chat and model routes answered with FastAPI's `detail` only, which OpenAI clients do not read. They now carry `error.{message,type,code,param}` as well; `detail`, status codes and headers are unchanged, and `/v1/batch` is untouched. An unknown model answered 503 where OpenAI answers 404; [D16](docs/decisions/D16-unknown-model-is-404.md) makes it 404 `model_not_found` when nodes are registered and none lists it, and keeps 503 for an empty fleet and for a listed model nobody can serve now. | **built** |
 | F4 | **No document walked the path.** `docs/QUICKSTART.md`, with a test that every script, flag, route and field it names exists. | **built** |
+| F7 | **The operator's dashboard needed two tokens copied by hand.** `setup_coordinator.py` generated the fleet and operator tokens and the website read them from a file nothing wrote. It now writes `packages/website/.env.local`, additively: a file `install.sh` left keeps every line. Not handled, and written in the quickstart: a host installed afterwards on the same machine does not get `NODE_AUTH_TOKEN` added, and `install.sh --force` drops the Scheduler lines; both wait for the merge with the audit branch, which is editing `install.sh`. | **built** |
 | F10 | **A stream that failed part-way told the developer in the model's voice, or not at all.** The gateway sent a mid-stream failure as `delta.content` (`[Error: ...]`). Worse, a failure the node or Ollama reported as a frame inside the stream (`{"error": ...}`) was not recognised: the JSON went to the developer as content, the stream ended with `[DONE]`, and the node was credited. The Scheduler now reads such a frame as a failure over both transports, and the gateway ends the stream with an OpenAI-style `error` event and no `[DONE]`. The playground shows it as an error. `specs/in-stream-errors.md`. | **built** |
 | V-e6eb4b3 | **The independent verifier failed `e6eb4b3` on four points.** (1) The Contribute page and the quickstart said "nothing needs forwarding" with no qualifier; they, both package READMEs, the root README and `docs/OPERATING.md` now say it is untested across a real NAT, and `tests/test_nat_claims_are_qualified.py` holds that per paragraph. Two website pages still said "realized distributed infrastructure" and the architecture page drew split inference and latency routing as if built; reworded and tested. (2) A D15 test asserted no status and passed with no route; it now asserts 403. (3) The Ollama error frame: F10. (4) The hand-run SDK claim: see below. | **built** |
 
@@ -63,10 +64,15 @@ machine over loopback, with the stand-in Ollama and with a real Ollama
 Scheduler; `install.ps1` or anything on Windows; GitHub CI for this branch, which is
 not pushed; a discrete GPU; the dashboard's pages in a browser.
 
-**Run by hand, once, and in no test:** the `openai` Python SDK (3.50.0) against a
-real Scheduler, node and Ollama — `models.list()`, streamed and non-streamed chat, and
-a refused request; the built website's `/api/node/contribution` proxy against a real
-node; a node started with a wrong fleet token reporting `Scheduler HTTP 401`.
+**The `openai` SDK is now in the gate.** `tests/test_openai_sdk.py` runs the pinned
+SDK (3.50.0, in the dev extras) against a real Scheduler process, a real Node process
+and the stand-in Ollama: `models.list()`, streamed and non-streamed chat, an unknown
+model (`NotFoundError`), a bad key (`AuthenticationError`), and a stream that fails
+part-way (`APIError`; that one in process). The earlier claim here rested on a hand
+run, which the verifier refused. **Still by hand only, once, and so UNVERIFIED as a
+standing claim:** the SDK against a *real* Ollama; the built website's
+`/api/node/contribution` proxy against a real node; a node started with a wrong fleet
+token reporting `Scheduler HTTP 401`.
 
 Status: **Stages 0–4, C and D are complete. Released as `v1.0.1` on 2026-08-17, with
 CI green on all ten jobs (Linux/macOS/Windows × Python 3.11, 3.12 and 3.14, plus a
