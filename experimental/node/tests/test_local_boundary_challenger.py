@@ -170,10 +170,26 @@ async def test_unembed_logits_rejects_non_split_payload_or_invalid_bytes() -> No
         target_stage_index=3,
         is_split_inference=False,
         tensor_type="raw_text",
-        data=b"Raw text prompt",
+        # 16 bytes: four aligned floats. A 15-byte body failed the length check
+        # whether or not the non-split payload was refused, so the test could not
+        # tell the two apart (M-0179bcfb24).
+        data=b"Raw text prompt!",
         shape=[],
         dtype="string",
     )
 
-    with pytest.raises((ValueError, struct.error)):
+    with pytest.raises(ValueError, match="is_split_inference=True"):
         engine.unembed_logits(non_split_payload)
+
+    unaligned = TensorPayload(
+        task_id="task_unaligned",
+        stage_index=2,
+        target_stage_index=3,
+        is_split_inference=True,
+        tensor_type="activation",
+        data=b"\x00" * 15,
+        shape=[1, 1, 4],
+        dtype="float32",
+    )
+    with pytest.raises(ValueError, match="bytes length is invalid"):
+        engine.unembed_logits(unaligned)
