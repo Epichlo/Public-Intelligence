@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 
 from scheduler.api.auth import verify_auth_token
+from scheduler.api.errors import stream_error_event
 from scheduler.api.ingress import verify_jwt
 from scheduler.api.nodes import get_mesh_client
 from scheduler.core.config import Settings, get_settings
@@ -420,44 +421,19 @@ async def create_chat_completion(
                 # to switch transports, so the requester is told inside the stream.
                 logger.error("openai_stream_node_error", error=e.detail, status=e.status)
                 stream_outcome["failed"] = True
-                err_chunk = ChatCompletionChunk(
-                    id=task_id,
-                    object="chat.completion.chunk",
-                    created=int(time.time()),
-                    model=req_data.model,
-                    choices=[
-                        ChatCompletionChunkChoice(
-                            index=0,
-                            delta=ChatCompletionChunkDelta(content=f"\n[Error: {e.detail}]"),
-                            finish_reason="error",
-                        )
-                    ],
-                )
-                yield f"data: {err_chunk.model_dump_json()}\n\n"
+                # An `error` event, as OpenAI sends one, so a client raises. It used
+                # to be `delta.content`, which a client renders as the model's words
+                # (specs/in-stream-errors.md).
+                yield stream_error_event(e.status, e.detail)
                 # No [DONE]: a stream that ends the way a complete one does is
                 # indistinguishable from a complete answer (roadmap N1).
                 return
             except Exception as e:
                 logger.error("openai_stream_error", error=str(e))
                 stream_outcome["failed"] = True
-                err_chunk = ChatCompletionChunk(
-                    id=task_id,
-                    object="chat.completion.chunk",
-                    created=int(time.time()),
-                    model=req_data.model,
-                    choices=[
-                        ChatCompletionChunkChoice(
-                            index=0,
-                            # The exception text goes to the log above, never to the requester:
-                            # it can hold paths, hosts or tokens (M-16f2614909).
-                            delta=ChatCompletionChunkDelta(
-                                content="\n[Stream Error: internal error]"
-                            ),
-                            finish_reason="error",
-                        )
-                    ],
-                )
-                yield f"data: {err_chunk.model_dump_json()}\n\n"
+                # The exception text goes to the log above, never to the requester:
+                # it can hold paths, hosts or tokens (M-16f2614909).
+                yield stream_error_event(500, "The stream failed with an internal error.")
                 # No [DONE]: a stream that ends the way a complete one does is
                 # indistinguishable from a complete answer (roadmap N1).
                 return

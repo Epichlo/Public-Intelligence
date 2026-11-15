@@ -47,6 +47,16 @@ def _envelope(status_code: int, message: str, param: str | None = None) -> dict[
     return {"message": message, "type": error_type(status_code), "code": None, "param": param}
 
 
+def stream_error_event(status_code: int, message: str) -> str:
+    """One SSE event telling a requester their stream failed after it opened.
+
+    The same `error` object as a refused request, on its own in the event, which is
+    what OpenAI sends and what its SDKs raise on. The status is only used to pick
+    `type`; the response's own status went out with the headers.
+    """
+    return f"data: {json.dumps({'error': _envelope(status_code, message)})}\n\n"
+
+
 async def _http_error(request: Request, exc: StarletteHTTPException) -> Response:
     if not request.url.path.startswith(GATEWAY_PREFIXES):
         return await http_exception_handler(request, exc)

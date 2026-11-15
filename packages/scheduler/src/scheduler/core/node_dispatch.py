@@ -99,6 +99,25 @@ def _node_failed(node_status: int, body: str) -> NodeDispatchError:
     return NodeDispatchError(f"The compute node failed (HTTP {node_status}).", status=502)
 
 
+def _raise_if_error_frame(parsed: dict[str, Any]) -> None:
+    """Refuse a frame in which the node reports a failure instead of text.
+
+    Ollama ends a stream that broke with `{"error": ...}`, and the node's HTTP
+    `/infer` ends one with `{"ok": false, "status": ..., "error": ...}`. Neither
+    carries `response`, so both fell through to "pass the frame along as text":
+    the requester received the JSON as the model's words, then `[DONE]`, and the
+    node was credited. See specs/in-stream-errors.md.
+
+    A frame that has text is never read this way, whatever the text says.
+    """
+    if not parsed.get("error") or "response" in parsed or "text" in parsed:
+        return
+    # As with `_node_failed`: the node is untrusted, so what it said is logged and
+    # not relayed.
+    logger.warning("node_infer_stream_error_frame", error=str(parsed["error"])[:2000])
+    raise NodeDispatchError("The compute node reported a failure while generating.", status=502)
+
+
 def _resolve_token(registry: Any, node_id: str, settings: Any) -> str | None:
     """Return the credential to present to a node.
 
@@ -286,6 +305,7 @@ def _mesh_chunk_tokens(chunk: str) -> list[str]:
             tokens.append(clean)
             continue
         if isinstance(parsed, dict):
+            _raise_if_error_frame(parsed)
             value = parsed.get("response", parsed.get("text", clean))
             if value:  # the closing `done` frame carries an empty response
                 tokens.append(str(value))
@@ -400,6 +420,7 @@ async def _unframe(response: httpx.Response) -> AsyncGenerator[str, None]:
             continue
 
         if isinstance(parsed, dict):
+            _raise_if_error_frame(parsed)
             value = parsed.get("response", parsed.get("text", clean))
             yield "" if value is None else str(value)
         else:

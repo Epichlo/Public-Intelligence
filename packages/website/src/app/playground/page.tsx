@@ -201,7 +201,10 @@ export default function PlaygroundPage() {
         buffer = rest;
 
         for (const line of lines) {
-          const { delta: deltaContent, done: streamDone } = parseSseLine(line);
+          const { delta: deltaContent, done: streamDone, error: streamError } = parseSseLine(line);
+          // The stream failed after it opened. Shown as an error by the catch
+          // below; what was already generated stays in the transcript.
+          if (streamError) throw new Error(streamError);
           if (streamDone) break;
           if (!deltaContent) continue;
 
