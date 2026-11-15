@@ -707,6 +707,63 @@ Not done, found on the way:
   another agent's checkout sits in .claude/worktrees/ (it holds a second
   install.ps1). The test excludes only .kilo/.
 
+2026-11-15 session (next tier: high docs, high tests, disputed medium shipped, user
+docs). Commits 1ef6859, b6ee95e, b36d0a3, de1ca76, plus this docs commit.
+fixes.jsonl: 211 rows appended (`git diff d303f07..de1ca76 --numstat`), one per id:
+37 fixed, 40 not_reproduced, 134 wont_fix.
+- 1ef6859 STEP 0 + high docs (63 = 25 fixed + 38 wont_fix). OPERATING no longer says
+  a restart policy uses /health; M-275b87947d cites api/health.py:35/80/126. Fixed
+  stale or false docs against the code: SECURITY.md, scheduler docs/API.md and
+  ARCHITECTURE.md, node docs/API.md (auth exists), D9, AUTOMATION_WORKFLOW.md (unbuilt,
+  unsafe as written), CLAUDE_CODE_ARCHITECTURE.md (sketch defects named under the
+  header), independent-verifier.md (a diff touching the gate is reviewed as code),
+  and 11 spec rows ("closed later" notes). New `.agents/README.md` marks the
+  transcripts historical; their 37 rows are wont_fix with current-code evidence.
+- b6ee95e high tests (89 = 1 fixed + 88 wont_fix). M-0179bcfb24: an experimental test
+  passed with the check it guards replaced by `pass`; now red under that mutation.
+  83 ruff/bandit rows cite the current hit as `file:N in func()`.
+- b36d0a3 the 32 disputed medium rows in shipped code: 2 fixed, 28 not_reproduced,
+  2 wont_fix. **Fixed M-7777c2f041 / M-ea9b0143ad:** a node record with no credential
+  on file took the re-registering caller's credential, so any fleet-token holder could
+  claim it. The 409 path is now 403 unless the stored credential is proven. Test red
+  first, red again with nodes.py reverted.
+- de1ca76 medium rows in README, OPERATING and the package READMEs (26 = 9 fixed,
+  11 not_reproduced, 6 wont_fix). OPERATING said the node writes completions to disk
+  (that store was deleted 2026-08-23); the scheduler README's `python -m
+  scheduler.main` starts nothing.
+
+Gates: PASS 31 on 1ef6859, b6ee95e, b36d0a3. de1ca76 was not gated on its own; the
+final gate covers it. **b6ee95e's gate is weaker than it looks:** a test file was
+edited during that run and restored to identical content within seconds. The
+end-of-run fingerprint matched, but the scheduler suite may have read the edited copy.
+b36d0a3's gate re-ran everything on a tree that contains b6ee95e.
+recheck_tool_rows.py after de1ca76: `checked 212 closed tool rows: 0 mismatch(es)`.
+
+Measured after (ledger.jsonl; shipped = packages/*/src, scripts/, install.sh,
+install.ps1, bootstrap.sh, Dockerfiles, compose files, workflows, test files
+excluded; tests = test files anywhere, experimental/ tests included; docs = .md and
+docs/, .agents/ notes included):
+- shipped: high 0 open; medium **0 open, 0 unresolved, 0 disputed** (297 fixed,
+  214 not_reproduced, 149 wont_fix); low 1,040 open, 70 disputed, 3 fixed.
+- tests: high **0 open** (24 fixed, 3 not_reproduced, 88 wont_fix); medium 651 open,
+  149 unresolved, 27 disputed, 3 fixed; low 1,013 open, 81 disputed, 3 fixed.
+- docs: high **0 open** (25 fixed, 38 wont_fix); medium 419 open, 158 unresolved,
+  36 disputed (10 fixed, 11 not_reproduced, 6 wont_fix); low 1,084 open, 139
+  disputed, 1 fixed.
+- everything else (experimental/ source, .agents/ code, config): high 55 open, 10
+  deferred; medium 288 open, 39 unresolved, 8 disputed, 3 deferred; low 389 open,
+  27 disputed.
+
+Not done, found on the way:
+- `CLAUDE.md` and `.claude/rules/node.md` still say runtime.py "never assigns
+  `self.inference_backend` anything but `EchoBackend`". `inference_backend` no longer
+  exists in packages/node/src (deleted with the worker loop in 059358c). Not edited:
+  agent config, outside this round's permission.
+- Root `AGENTS.md:110` still describes telemetry signed with `TELEMETRY_SECRET_KEY`.
+- README.md:166-170 repeats the gh-only CI point in the present tense (only :81 was
+  in a row).
+- M-c6791e8e03 still skipped (.env.example).
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.
