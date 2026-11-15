@@ -174,9 +174,13 @@ def test_the_scheduler_healthcheck_needs_nothing_the_image_lacks() -> None:
     text = COMPOSE.read_text(encoding="utf-8")
 
     # The stdlib probe the runtime image is guaranteed to serve: it has python.
-    assert "urllib.request.urlopen('http://localhost:8000/health')" in text, (
-        "the scheduler healthcheck no longer probes /health with python's stdlib; "
-        "whatever replaced it must exist inside the runtime image."
+    # /health/ready, not /health: the nodes wait on this to dial tcp/scheduler:7447,
+    # and only readiness is 503 when the Zenoh listener failed to open
+    # (M-0d89839013, M-b855b27c8b). /health is 200 whenever the process is up.
+    assert "urllib.request.urlopen('http://localhost:8000/health/ready')" in text, (
+        "the scheduler healthcheck no longer probes /health/ready with python's "
+        "stdlib; whatever replaced it must exist inside the runtime image and must "
+        "fail when the mesh listener is down."
     )
 
     probing = [

@@ -10,7 +10,10 @@ Returns scheduler liveness.
 
 GET /health/ready
 
-Returns scheduler readiness.
+Returns scheduler readiness: 200 when the Zenoh mesh router has a session and the
+SQLite store answers a read, 503 (`"status": "not_ready"`) otherwise. The `mesh`
+(`up`/`down`) and `store` (`ok`/`error`/`disabled`) fields name the cause. See
+docs/OPERATING.md "Health and readiness".
 
 ---
 

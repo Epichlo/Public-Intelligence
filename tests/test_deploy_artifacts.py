@@ -54,3 +54,18 @@ def test_unit_paths_are_placeholders_to_fill_in() -> None:
     for key in ("WorkingDirectory", "ExecStart"):
         value = re.search(rf"^{key}=(.*)$", text, re.M)
         assert value and "@PI_DIR@" in value.group(1), key
+
+
+SCHEDULER_DOCKERFILE = REPO / "packages" / "scheduler" / "Dockerfile"
+
+
+def test_scheduler_image_healthcheck_probes_readiness() -> None:
+    """HEALTHCHECK is what `depends_on: service_healthy` reads (M-9187abab14).
+
+    /health is liveness and answers 200 with no Zenoh listener and a broken store;
+    /health/ready is 503 in both cases (docs/OPERATING.md "Health and readiness").
+    """
+    text = SCHEDULER_DOCKERFILE.read_text(encoding="utf-8")
+    probe = [ln for ln in text.splitlines() if "urlopen(" in ln]
+    assert probe, "the Scheduler image has no stdlib HEALTHCHECK probe"
+    assert all("http://localhost:8000/health/ready'" in ln for ln in probe), probe

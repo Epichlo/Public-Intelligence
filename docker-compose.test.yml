@@ -133,7 +133,7 @@ services:
     healthcheck:
       # python, not curl: the runtime image has no curl, so a curl probe never
       # succeeds -- see fault 6 in the header.
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready')"]
       interval: 5s
       timeout: 3s
       retries: 12

@@ -171,6 +171,25 @@ to try first, so a token keeps verifying when its key changes slot.
 
 `tests/test_jwt_rotation_walk.py` walks these steps against the real gateway.
 
+**Health and readiness.** Both probes are public.
+
+- `GET /health` is **liveness**: 200 whenever the process is serving. It checks
+  nothing else. Point a restart policy at it.
+- `GET /health/ready` is **readiness**: 200 only when the Zenoh mesh router has a
+  session **and** the SQLite store answers a one-row read. Otherwise it is 503 with
+  `"status": "not_ready"`. The body's `mesh` field (`up`/`down`) and `store` field
+  (`ok`/`error`/`disabled`) name the cause. `disabled` means
+  `SCHEDULER_DATABASE_PATH=""`; that counts as ready, because you chose it. Nodes
+  are not checked, so a Scheduler with no nodes is ready.
+
+  A failed `zenoh.open` (for example, port 7447 already taken) is only logged at
+  startup (`zenoh_router_open_failed`). After that, HTTP keeps working and
+  `/health` stays 200, but nodes cannot reach the mesh. Readiness is the probe that
+  shows it. The Scheduler image's `HEALTHCHECK` and the `docker-compose.test.yml`
+  healthcheck that the nodes' `service_healthy` waits on both probe
+  `/health/ready`. **Upgrading:** an external monitor that used `/health` to mean
+  "mesh is up" never meant that. Switch it to `/health/ready`.
+
 ## Upgrading
 
 **Upgrade every node and the Scheduler together when the mesh protocol version

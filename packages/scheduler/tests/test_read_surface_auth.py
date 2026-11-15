@@ -12,6 +12,7 @@ See specs/authenticate-the-read-surface.md.
 """
 
 import importlib
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -184,7 +185,12 @@ def test_the_autonomous_orchestrator_and_its_webhook_are_gone() -> None:
 
 @pytest.mark.parametrize("path", ["/health", "/health/ready"])
 def test_probes_still_answer_without_a_credential(client: TestClient, path: str) -> None:
-    """Deliberate. A probe that needs a secret reports unhealthy when it is wrong."""
+    """Deliberate. A probe that needs a secret reports unhealthy when it is wrong.
+
+    Readiness also needs a mesh session, which only the lifespan opens; one is
+    stood in here so the 200 is about the credential and nothing else.
+    """
+    client.app.state.zenoh_router = SimpleNamespace(session=object())
     assert client.get(path).status_code == 200
 
 

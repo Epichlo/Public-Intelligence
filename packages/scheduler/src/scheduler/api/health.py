@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING, Annotated
 if TYPE_CHECKING:
     from scheduler.registry.node_registry import NodeRegistry
 
-from fastapi import APIRouter, Depends, Request
+import structlog
+from fastapi import APIRouter, Depends, Request, Response
 
 from scheduler import __version__
 from scheduler.api.auth import verify_auth_token, verify_operator_read
@@ -15,6 +16,8 @@ from scheduler.core.config import Settings, get_settings
 from scheduler.models.health import HealthResponse, ReadinessResponse
 from scheduler.models.node import NodeStatus
 from scheduler.models.status import NetworkStatus, NodeStatusSnapshot, SchedulerStatusResponse
+
+logger = structlog.stdlib.get_logger()
 
 router = APIRouter(tags=["health"])
 
@@ -33,20 +36,46 @@ async def health(
     )
 
 
-@router.get("/health/ready", response_model=ReadinessResponse)
+@router.get(
+    "/health/ready",
+    response_model=ReadinessResponse,
+    responses={503: {"model": ReadinessResponse}},
+)
 async def readiness(
+    request: Request,
+    response: Response,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ReadinessResponse:
-    """Readiness probe: 200 once startup has completed.
+    """Readiness probe: 200 when the mesh router and the store work, else 503.
 
-    uvicorn serves no request until the lifespan startup has finished: the registry,
-    ledger and invites are loaded from the store, and startup raises if that fails.
-    So answering at all means startup succeeded. Nothing is probed after that. This
-    does not check SQLite, a Zenoh session (optional; HTTP dispatch works without it)
-    or any node (M-685aa2a62d).
+    `ZenohRouter.start` only logs a failed `zenoh.open`, so answering at all does not
+    mean the mesh listener is up (M-0d89839013, M-b855b27c8b). Not ready when:
+    - the router has no Zenoh session (or the lifespan never created one), or
+    - the store cannot answer a one-row read (a broken file, a dropped schema).
+    A store of `None` is persistence switched off by the operator, not an outage.
+    Nodes are not checked: a Scheduler with no nodes is ready to admit them.
     """
+    router = getattr(request.app.state, "zenoh_router", None)
+    mesh = "up" if router is not None and router.session is not None else "down"
+
+    store = getattr(request.app.state, "store", None)
+    store_state = "disabled"
+    if store is not None:
+        try:
+            await store.load_usage(limit=1)
+        except Exception:  # any failure means not ready; logged with its traceback
+            logger.warning("readiness_store_check_failed", exc_info=True)
+            store_state = "error"
+        else:
+            store_state = "ok"
+
+    ready = mesh == "up" and store_state != "error"
+    if not ready:
+        response.status_code = 503
     return ReadinessResponse(
-        status="ready",
+        status="ready" if ready else "not_ready",
+        mesh=mesh,
+        store=store_state,
         version=__version__,
         environment=settings.environment.value,
         uptime_seconds=time.monotonic() - _start_time,
