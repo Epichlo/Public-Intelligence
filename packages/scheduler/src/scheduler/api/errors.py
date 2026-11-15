@@ -43,8 +43,26 @@ def error_type(status_code: int) -> str:
     return "invalid_request_error"
 
 
-def _envelope(status_code: int, message: str, param: str | None = None) -> dict[str, Any]:
-    return {"message": message, "type": error_type(status_code), "code": None, "param": param}
+def _envelope(
+    status_code: int, message: str, param: str | None = None, code: str | None = None
+) -> dict[str, Any]:
+    return {"message": message, "type": error_type(status_code), "code": code, "param": param}
+
+
+class GatewayError(StarletteHTTPException):
+    """An HTTP error that also names OpenAI's `code` and `param`.
+
+    For the refusals a client branches on rather than reads, such as
+    `model_not_found` (decision D16). `detail` and the status behave as on any
+    other HTTPException.
+    """
+
+    def __init__(
+        self, status_code: int, detail: str, *, code: str, param: str | None = None
+    ) -> None:
+        super().__init__(status_code=status_code, detail=detail)
+        self.code = code
+        self.param = param
 
 
 def stream_error_event(status_code: int, message: str) -> str:
@@ -65,7 +83,15 @@ async def _http_error(request: Request, exc: StarletteHTTPException) -> Response
     message = exc.detail if isinstance(exc.detail, str) else json.dumps(exc.detail)
     return JSONResponse(
         status_code=exc.status_code,
-        content={"error": _envelope(exc.status_code, message), "detail": exc.detail},
+        content={
+            "error": _envelope(
+                exc.status_code,
+                message,
+                param=getattr(exc, "param", None),
+                code=getattr(exc, "code", None),
+            ),
+            "detail": exc.detail,
+        },
         headers=exc.headers,
     )
 

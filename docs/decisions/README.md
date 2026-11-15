@@ -25,6 +25,7 @@ decision with no consequence in the tree is a decision that was not really made.
 | D13 | Does the Scheduler believe whatever answers a mesh query? | No: nodes sign every reply; unsigned or invalid is a 502 | [D13](D13-signed-mesh-replies.md) |
 | D14 | What does the Stop hook defend against? | Honest or lazy sessions, stale bundles, accidental env differences -- not an agent that edits `.git/`, the hooks or settings | [D14](D14-what-the-stop-hook-defends.md) |
 | D15 | May a host read its own usage? | Yes, its own only: the fleet token plus its `X-Node-Credential`, relayed by the node's control API | [D15](D15-a-host-reads-its-own-contribution.md) |
+| D16 | What does the gateway answer for a model no node serves? | 404 `model_not_found` when nodes are registered and none lists it; 503 when it is listed but unservable, or the fleet is empty | [D16](D16-unknown-model-is-404.md) |
 
 ## How to read these
 

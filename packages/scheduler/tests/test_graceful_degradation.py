@@ -107,17 +107,20 @@ def test_an_empty_fleet_answers_503_not_an_empty_completion(
     assert "choices" not in response.json()
 
 
-def test_a_model_no_node_has_answers_503_rather_than_silently_substituting(
+def test_a_model_no_node_has_is_refused_rather_than_silently_substituted(
     key_pair: tuple[rsa.RSAPrivateKey, str], auth: dict[str, str]
 ) -> None:
     """Serving a different model than asked for is the worst available failure.
 
     The caller gets a plausible answer from the wrong weights and has no way to
     tell. Everything else here is recoverable; this one is silent.
+
+    The refusal was a 503 until decision D16 made it 404 `model_not_found`; what
+    this test is for, no completion and no substitute named, is unchanged.
     """
     response = _complete(_app(key_pair), auth, model="a-model-nobody-hosts")
 
-    assert response.status_code == 503
+    assert response.status_code == 404
     body = response.json()
     assert "choices" not in body
     assert "llama3" not in json.dumps(body), "the refusal must not name a substitute"

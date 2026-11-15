@@ -390,7 +390,9 @@ class Walkthrough:
             body={"model": "no-such-model", "messages": [{"role": "user", "content": "hi"}]},
         )
         refusal = json.loads(text)
-        if status != 503 or not (refusal.get("error") or {}).get("message"):
+        # 404 `model_not_found`, not 503: a node is registered and does not list it (D16).
+        refused = refusal.get("error") or {}
+        if status != 404 or refused.get("code") != "model_not_found" or not refused.get("message"):
             raise StepFailedError(f"an unknown model answered {status}: {text[:300]}")
         return (
             f"credential issued for tenant walkthrough-dev; /v1/models lists {listed}; "

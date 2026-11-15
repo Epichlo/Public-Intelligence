@@ -275,6 +275,19 @@ is that 503, not a startup error.
   public-intelligence-shared`. Do not upgrade it on its own. A release that changes
   `pi_shared` bumps its version and both pins together.
 
+**Changes on 2026-11-15:**
+
+- **A model no node lists is a 404, not a 503**
+  ([D16](decisions/D16-unknown-model-is-404.md)). `POST /v1/chat/completions` answers
+  404 with `error.code: "model_not_found"` when nodes are registered and none
+  advertises the model. A model that is advertised but cannot be served now, and an
+  empty fleet, still answer 503. A client that matched 503 to detect a wrong model
+  name must match 404.
+- **A stream that fails part-way ends with an `error` event.** It used to end with a
+  content chunk reading `[Error: ...]` and `finish_reason: "error"`. It is now
+  `data: {"error": {"message", "type", "code", "param"}}`, as OpenAI sends, still with
+  no `[DONE]`. A client that searched the text for `[Error:` will not find it.
+
 ## Things that are true about the network path
 
 **Zenoh links are plaintext by default.** Messages that change registry state —

@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 
 from scheduler.api.auth import verify_auth_token
-from scheduler.api.errors import stream_error_event
+from scheduler.api.errors import GatewayError, stream_error_event
 from scheduler.api.ingress import verify_jwt
 from scheduler.api.nodes import get_mesh_client
 from scheduler.core.config import Settings, get_settings
@@ -213,6 +213,7 @@ async def create_chat_completion(
             engine_assigned = True
         except ValueError as e:
             logger.warning("openai_scheduling_failed", error=str(e))
+            await _refuse_if_model_is_unknown(registry, req_data.model)
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail=f"No suitable compute node available for model '{req_data.model}': {e}",
@@ -225,6 +226,7 @@ async def create_chat_completion(
                 target_node_id = n.node_id
                 break
         if target_node_id is None:
+            await _refuse_if_model_is_unknown(registry, req_data.model)
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail=f"No node available serving model '{req_data.model}'",
@@ -541,6 +543,28 @@ async def create_chat_completion(
     except BaseException:
         _release()
         raise
+
+
+async def _refuse_if_model_is_unknown(registry: Any, model: str) -> None:
+    """Raise 404 `model_not_found` when nodes are registered and none lists `model`.
+
+    Decision D16. Called only once matchmaking has found nobody. Returning means
+    the caller's 503 stands: either no node is registered at all, which is an
+    outage and not the requester's mistake, or a node does list the model and
+    cannot take the request now. The set consulted is the one `/v1/models` lists.
+
+    `registry` is typed loosely because `NodeRegistry` is a TYPE_CHECKING-only name
+    here and a signature annotation has to resolve at runtime
+    (tests/test_runtime_annotations_resolve.py).
+    """
+    nodes = await registry.list()
+    if nodes and not any(model in node.available_models for node in nodes):
+        raise GatewayError(
+            status.HTTP_404_NOT_FOUND,
+            f"The model '{model}' is not served by any node. GET /v1/models lists what is.",
+            code="model_not_found",
+            param="model",
+        )
 
 
 class _ClosingStreamingResponse(StreamingResponse):
