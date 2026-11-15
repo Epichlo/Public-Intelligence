@@ -49,11 +49,12 @@ Request body: Node
 
 Returns: Node (HTTP 201 Created)
 
-Duplicate node_id returns HTTP 409 Conflict, and the stored credential is left alone
-unless the caller presents the credential already on file (`hmac.compare_digest`) or
-the record has none. Recording it before that check let any fleet-token holder
-replace another host's credential. A node whose secret rotated must be removed
-(`DELETE /nodes/{id}` with `X-Operator-Token`) and register again.
+Duplicate node_id returns HTTP 409 Conflict only when the caller presents the
+credential already on file (`hmac.compare_digest`); otherwise, including when the
+record has no credential, it is 403 and nothing is stored. Recording it before that
+check let any fleet-token holder replace another host's credential. A node whose
+secret rotated must be removed (`DELETE /nodes/{id}` with `X-Operator-Token`) and
+register again.
 
 ---
 

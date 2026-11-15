@@ -76,15 +76,18 @@ async def register_node(
     It is stored outside the `Node` model and so is never echoed back in this
     response or listed by `GET /nodes`.
 
-    **A credential is recorded only for a node that proved identity**, with one
-    exception: a legacy record that has no credential on file takes the one the
-    re-registering caller presents, as a first registration would. On a first
+    **A credential is recorded only for a node that proved identity.** On a first
     registration that proof is the successful admission itself: the id was free,
     this caller claimed it, what they present is what gets stored. On
     re-registration (the 409 path) the record already belongs to someone, so the
     presented credential must match the one on file (`hmac.compare_digest` --
     possession of the stored secret is the only identity proof this protocol has)
-    before anything is refreshed. Writing the credential BEFORE registration was
+    before anything is refreshed. A record with NO credential on file (written
+    before credentials were persisted, or a crash between the two rows) has nothing
+    to prove against, so it is refused the same way: it used to take whatever the
+    re-registering caller presented, which let any fleet-token holder claim that
+    node's credential and seal mesh envelopes as it (M-7777c2f041, M-ea9b0143ad).
+    Writing the credential BEFORE registration was
     attempted -- the old behaviour, which existed so a rotated token would refresh
     on the 409 path -- let any fleet-token holder replace or clear another host's
     dispatch credential by re-registering its id and eating the conflict.
@@ -161,7 +164,7 @@ async def register_node(
                 and candidate is not None
                 and hmac.compare_digest(candidate.encode("utf-8"), stored.encode("utf-8"))
             )
-            if stored is not None and not proven:
+            if not proven:
                 logger.warning("registration_credential_rejected", node_id=node.node_id)
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
@@ -171,11 +174,8 @@ async def register_node(
                         "file is not replaced or cleared without that proof."
                     ),
                 ) from None
-            # Nothing on file (a legacy record with no credential): recording what
-            # was presented restores parity with a first registration. This is the
-            # one exception to "recorded only for a node that proved identity"
-            # (see the docstring): there is nothing on file to prove against.
-            await registry.set_node_token(node.node_id, candidate)
+            # Proven: the presented credential IS the stored one, so there is
+            # nothing to write.
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"Node already registered: {node.node_id}",

@@ -417,6 +417,45 @@ def test_a_credential_cannot_be_stripped_by_a_headerless_re_registration(
     assert client.app.state.registry.get_node_token("node-strip") == "real-secret"
 
 
+def test_a_record_with_no_credential_cannot_be_claimed_by_re_registering(
+    client: TestClient,
+) -> None:
+    """No credential on file is not a licence to install one (M-7777c2f041, M-ea9b0143ad).
+
+    A record can exist with no credential: one written before credentials were
+    persisted, or a crash between the node row and the credential row. Re-registering
+    such an id used to store whatever the caller presented, so any fleet-token holder
+    could claim the node's dispatch credential and then seal mesh envelopes the
+    Scheduler would accept as that node's. Nothing on file means nothing to prove
+    against, so the answer is the same as for an unproven credential: refuse, and
+    let the operator remove the record.
+    """
+    registry = client.app.state.registry
+    orphan = Node(
+        node_id="node-orphan",
+        hostname="h",
+        ip_address="10.0.0.15",
+        region="r",
+        gpu=GPUInfo(name="RTX 4090", vram_total_gb=24.0, vram_available_gb=20.0),
+        cpu_cores=8,
+        ram_total_gb=32.0,
+        available_models=["llama3"],
+    )
+    asyncio.run(registry.register(orphan))
+    assert registry.get_node_token("node-orphan") is None
+
+    claim = client.post(
+        "/nodes/register",
+        json=orphan.model_dump(mode="json"),
+        headers={"X-Network-Auth-Token": FLEET_TOKEN, "X-Node-Credential": "claimant-secret"},
+    )
+
+    assert claim.status_code == 403, claim.text
+    assert registry.get_node_token("node-orphan") is None, (
+        "a caller with only the fleet token installed a credential for a node it never proved"
+    )
+
+
 def test_proxy_falls_back_to_the_fleet_wide_token(
     client: TestClient, key_pair: tuple[rsa.RSAPrivateKey, str]
 ) -> None:
