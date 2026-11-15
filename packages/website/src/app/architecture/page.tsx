@@ -53,6 +53,8 @@ export default function ArchitecturePage() {
             <p className="text-muted-foreground max-w-3xl">
               Latency-based node selection across global regions. The scheduler evaluates candidate nodes
               and routes to the minimum-latency target (EU-West at 12ms in this example).
+              This is a design sketch: the Scheduler does not measure latency, and no
+              deployment has run across regions.
             </p>
           </header>
           <GeographicSchedulingDiagram />
@@ -66,6 +68,8 @@ export default function ArchitecturePage() {
             <p className="text-muted-foreground max-w-3xl">
               Model layer partitioning across multiple compute shards for large-scale inference.
               Each shard processes a contiguous layer range with pipelined tensor passing.
+              This is a design sketch and is not implemented: v1 runs each request whole on
+              one node, and the gateway refuses a split request with a 501.
             </p>
           </header>
           <DistributedInferenceDiagram />

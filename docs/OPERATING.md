@@ -27,7 +27,8 @@ service" is a judgement your ISP makes, not you.
 **Your node dials out; nothing dials in.** Inference arrives over the Zenoh session
 your node opened (ROADMAP 1.1), so no port forwarding is required and no inbound
 firewall hole is opened. This is a real safety property and it is why the design is
-shaped this way.
+shaped this way. It has been run on one machine and between two machines on one
+network; it has not been tested across a real home NAT (ROADMAP 1.5).
 
 **Your node's control API fails closed.** `NODE_NETWORK_AUTH_TOKEN` is generated per
 install and required by `/infer`. A node without it serves nothing rather than serving

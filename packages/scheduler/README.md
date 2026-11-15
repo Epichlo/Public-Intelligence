@@ -6,7 +6,8 @@
 The Scheduler is the control plane. It maintains a registry of compute nodes, receives
 heartbeats over an authenticated Zenoh mesh, matchmakes requests to a node that has the
 requested model, dispatches over the mesh (which is how a node behind NAT is reachable),
-and exposes an OpenAI-compatible gateway.
+and exposes an OpenAI-compatible gateway. The mesh path has not been tested across a
+real NAT; see "A proven real-NAT path" below.
 
 It does not run inference itself — model execution belongs to the Node. It matches,
 dispatches, meters, and accounts.

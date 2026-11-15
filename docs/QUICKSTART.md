@@ -60,8 +60,10 @@ On the coordinator's own machine, `--scheduler-url http://localhost:8000
 (`scripts/mint_invite.py --issue`), also `export INVITE_CODE=...` first.
 
 The installer measures the machine, generates the node's own credential, writes
-`packages/node/.env`, and `--start` leaves the node running. The node dials out;
-nothing needs to be forwarded to it.
+`packages/node/.env`, and `--start` leaves the node running. By design the node
+dials out and is served over that session, so nothing should need to be forwarded to
+it. That has not been tested across a real home NAT (ROADMAP 1.5): it has been run on
+one machine, and once between two machines on the same network.
 
 Check that it registered, not only that it is running:
 

@@ -63,7 +63,7 @@ export default function RoadmapPage() {
                 <h2 className="text-xl font-semibold text-foreground">Phase 4.5 — Visual Control Plane</h2>
               </div>
               <p className="text-sm leading-relaxed text-muted-foreground max-w-2xl">
-                Turning the realized distributed infrastructure into an observable,
+                Turning the single-coordinator control plane into an observable,
                 understandable experience for contributors and requesters.
               </p>
               

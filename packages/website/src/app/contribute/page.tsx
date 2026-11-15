@@ -19,8 +19,11 @@ export default function ContributePage() {
             </h2>
             <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
               There is no public network to join. Public Intelligence is software you run:
-              someone you know operates a coordinator, and you add your machine to it. Your
-              node dials out, so nothing needs forwarding on your router.
+              someone you know operates a coordinator, and you add your machine to it. By
+              design your node dials out to the coordinator and is served over that
+              connection, so nothing should need forwarding on your router. That has not
+              yet been tested across a real home NAT: it has only been run on one machine
+              and between two machines on the same network.
             </p>
           </div>
 

@@ -6,8 +6,8 @@ product.**
 It was an OpenAI-compatible control plane for hardware you already own: point it at
 machines you or people you trust control, and get one authenticated
 `/v1/chat/completions` endpoint that routes across all of them. Nodes dial *out* to a
-coordinator and answer over that connection, so a node behind NAT needs no inbound port
-forwarding.
+coordinator and answer over that connection, so by design a node behind NAT needs no
+inbound port forwarding. That has not been tested across a real NAT; see below.
 
 The code works, within the limits set out below. Nobody ever used it. Both of those are
 findings, and this file exists to state them plainly rather than leave a green test
