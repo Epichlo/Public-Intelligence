@@ -35,9 +35,41 @@ to do at each step.
 | F4 | Quickstart for operator, host and developer | `specs/quickstart.md` | built; awaits independent verification |
 | F5 | The host is told whether it registered, and why not | `specs/host-is-told-whether-it-registered.md` | built (node side); launcher and installers do not print it yet |
 | F6 | Chat and model errors have the shape OpenAI clients read | `specs/openai-shaped-errors.md` | built; awaits independent verification. An unknown model still answers 503 where OpenAI answers 404; changing a status is a separate decision |
-| F7 | Coordinator setup configures the operator's dashboard | — | **next** |
+| F7 | Coordinator setup configures the operator's dashboard | `specs/coordinator-configures-the-dashboard.md` | built; awaits independent verification |
+| F5b | The launcher prints whether the node registered | `specs/launcher-says-whether-the-node-registered.md` | built (POSIX); `install.ps1` not changed, UNVERIFIED |
+| D16 | A model no node lists is 404 `model_not_found` | `specs/unknown-model-is-404.md` | built; awaits independent verification |
+| F13 | The gate runs the pinned `openai` SDK | `specs/openai-sdk-in-the-gate.md` | built; awaits independent verification |
+| F11 | The host's panel is rendered in a test | `specs/dashboard-panel-is-rendered-in-a-test.md` | built; a browser is still UNVERIFIED |
+| F10 | A failure after a stream opens is an error event | `specs/in-stream-errors.md` | built; awaits independent verification |
+| F12 | Past streamed token counts | `specs/past-streamed-token-counts.md` | marked in `docs/OPERATING.md`, not corrected; credits unaffected |
 
-## Next, in order
+## Verifier FAIL on `e6eb4b3`, closed 2026-11-15
+
+1. Unqualified NAT claims: qualified in the Contribute page, the quickstart, three
+   READMEs and `docs/OPERATING.md`; `tests/test_nat_claims_are_qualified.py`.
+2. The D15 test that passed with no route now asserts 403.
+3. The Ollama error frame: F10. The node's own `{"ok": false}` frame had the same hole.
+4. The hand-run SDK claim: F13.
+
+## Next, in order (as of 2026-11-15)
+
+1. **After the merge with the audit branch**, which edits `install.sh`,
+   `install.ps1`, the launcher, `scripts/spoof_ollama.py` and several root tests:
+   re-check `ls docs/decisions` for a second D16; make `install.sh` add
+   `NODE_URL`/`NODE_AUTH_TOKEN` to a `.env.local` that setup wrote first, and stop
+   `--force` dropping the Scheduler lines; print the registration line from
+   `install.ps1` (cannot be run here).
+2. **A stand-in Ollama that can fail part-way**, so the in-stream error is tested
+   through real processes and not only in process.
+3. **A token-count marker per database** (`schema_meta`), if anyone needs the
+   overstated period labelled in the dashboard rather than in a document.
+4. **The playground credential.** Setup does not write `SCHEDULER_PLAYGROUND_JWT`;
+   the operator mints and pastes one.
+5. **The rest of the dashboard page** (gauges, log viewer, toggle) is unrendered in
+   any test, and nothing here is a browser.
+6. **ROADMAP 1.5.** A host on a second network. Cannot be done from this machine.
+
+## The list as it stood on 2026-11-13 (items 1-7 are done or decided above)
 
 1. **F7.** `setup_coordinator.py` should also write `packages/website/.env.local`
    (`SCHEDULER_URL`, the fleet token, the operator token) when none exists, so the
