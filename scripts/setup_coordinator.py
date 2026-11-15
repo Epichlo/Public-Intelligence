@@ -16,7 +16,12 @@ It never overwrites. The tokens it wrote are held by every admitted host and eve
 issued credential depends on the key, so a second run that regenerated them would
 strand the fleet. To start over, delete the file yourself.
 
-It prints no secret. The tokens are in the file it names, mode 0600.
+It also gives the operator's dashboard what it needs to read this Scheduler: the
+address and the two tokens, in `packages/website/.env.local`. A file already there
+(install.sh writes one for a host on the same machine) keeps every line it has and
+gains only the settings it lacks.
+
+It prints no secret. The tokens are in the files it names, mode 0600.
 
 See specs/coordinator-first-run.md.
 """
@@ -34,6 +39,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DIR = ROOT / "packages" / "scheduler"
+DEFAULT_WEBSITE_DIR = ROOT / "packages" / "website"
 # The same files scripts/mint_token.py signs with, so a credential minted there
 # verifies against the Scheduler configured here.
 DEFAULT_KEY_DIR = ROOT / ".secrets"
@@ -78,6 +84,56 @@ def ensure_keypair(key_dir: Path) -> tuple[Path, Path, bool]:
     return private, public, True
 
 
+def existing_keys(path: Path) -> set[str]:
+    """The setting names an env file already assigns."""
+    keys = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if stripped and not stripped.startswith("#") and "=" in stripped:
+            keys.add(stripped.split("=", 1)[0].strip())
+    return keys
+
+
+def configure_dashboard(website_dir: Path, settings: dict[str, str], source: Path) -> list[str]:
+    """Put `settings` in the website's `.env.local`. Returns lines to print; no values.
+
+    Additive only. install.sh writes this file for a host on the same machine, with
+    the node's credential in it, so a line already there is never changed or
+    repeated: a second `SCHEDULER_URL=` would win or lose by parse order. A setting
+    that is already present is left as it is and named, because the dashboard is
+    then reading something other than what this run generated.
+    """
+    target = website_dir / ".env.local"
+    if not website_dir.is_dir():
+        return [f"Dashboard not configured: {website_dir} is not a directory."]
+
+    if not target.exists():
+        body = "# Written by scripts/setup_coordinator.py. Holds secrets: keep it mode 600.\n"
+        body += "".join(f"{key}={value}\n" for key, value in settings.items())
+        write_private(target, body.encode("utf-8"))
+        return [f"Dashboard configured: {target} (mode 600)."]
+
+    present = existing_keys(target)
+    missing = {key: value for key, value in settings.items() if key not in present}
+    kept = [key for key in settings if key in present]
+    if missing:
+        current = target.read_text(encoding="utf-8")
+        addition = "" if current.endswith("\n") or not current else "\n"
+        addition += "# Added by scripts/setup_coordinator.py.\n"
+        addition += "".join(f"{key}={value}\n" for key, value in missing.items())
+        # It is about to hold the operator token, whatever mode it had.
+        target.chmod(0o600)
+        with target.open("a", encoding="utf-8") as handle:
+            handle.write(addition)
+    lines = [f"Dashboard: {target} already existed; added {', '.join(missing) or 'nothing'}."]
+    if kept:
+        lines.append(
+            f"   Left as they were: {', '.join(kept)}. If the dashboard should read this\n"
+            f"   Scheduler, make them match {source} by hand."
+        )
+    return lines
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument(
@@ -91,6 +147,21 @@ def main() -> int:
         type=Path,
         default=DEFAULT_KEY_DIR,
         help="where the JWT keypair lives (default: .secrets/, shared with mint_token.py)",
+    )
+    parser.add_argument(
+        "--website-dir",
+        type=Path,
+        default=None,
+        help=(
+            "the website checkout whose .env.local the dashboard reads "
+            "(default: packages/website, unless --dir is given)"
+        ),
+    )
+    parser.add_argument("--no-website", action="store_true", help="do not configure the dashboard")
+    parser.add_argument(
+        "--scheduler-url",
+        default="http://localhost:8000",
+        help="the address the dashboard reaches this Scheduler at (default: %(default)s)",
     )
     args = parser.parse_args()
 
@@ -123,10 +194,34 @@ def main() -> int:
     body += "".join(f"{key}={value}\n" for key, value in settings.items())
     write_private(env_file, body.encode("utf-8"))
 
+    # A custom --dir is a custom layout: this checkout's website is not assumed to
+    # belong to it, so it is configured only when asked for by path.
+    website_dir: Path | None = args.website_dir
+    if website_dir is None and directory == DEFAULT_DIR.resolve():
+        website_dir = DEFAULT_WEBSITE_DIR
+    if args.no_website:
+        dashboard_notes = ["Dashboard not configured (--no-website)."]
+    elif website_dir is None:
+        dashboard_notes = [
+            "Dashboard not configured: with --dir, pass --website-dir <path> to configure one."
+        ]
+    else:
+        dashboard_notes = configure_dashboard(
+            website_dir.resolve(),
+            {
+                "SCHEDULER_URL": args.scheduler_url,
+                "SCHEDULER_NETWORK_AUTH_TOKEN": settings["SCHEDULER_NETWORK_AUTH_TOKEN"],
+                "SCHEDULER_OPERATOR_TOKEN": settings["SCHEDULER_OPERATOR_TOKEN"],
+            },
+            env_file,
+        )
+
     python = sys.executable
     key_note = "created" if created else "kept (already there)"
     print(f"Coordinator configured: {env_file} (mode 600). No secret is printed here.")
     print(f"Signing keypair {key_note}: {key_dir}")
+    for note in dashboard_notes:
+        print(note)
     print()
     print("1. Start it (binds 0.0.0.0:8000; nodes dial its Zenoh router on 7447):")
     print(f"     cd {directory} && {python} -m scheduler.main")
