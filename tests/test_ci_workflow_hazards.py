@@ -42,7 +42,8 @@ def _step(name: str) -> dict[str, Any]:
         if step.get("name") == name
     ]
     assert len(found) == 1, f"{len(found)} steps named {name!r}"
-    return found[0]
+    step: dict[str, Any] = found[0]
+    return step
 
 
 def _lookup(context: dict[str, Any], dotted: str) -> Any:

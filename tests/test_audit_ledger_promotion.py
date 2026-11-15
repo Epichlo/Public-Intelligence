@@ -186,7 +186,8 @@ def _shared_id_ledger(bl: ModuleType) -> ModuleType:
             tool_code=code,
             **{"class": "security"},
         )
-    return led
+    ledger: ModuleType = led
+    return ledger
 
 
 def test_a_fix_naming_a_tool_code_closes_only_that_row(

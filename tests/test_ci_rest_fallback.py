@@ -26,6 +26,7 @@ import io
 import json
 import sys
 import urllib.error
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -58,7 +59,7 @@ def _fake_run(
     behind: str = "9",
     gh_output: tuple[int, str] | None = None,
     remote_listing: str | None = None,
-):
+) -> Callable[..., tuple[int, str]]:
     """Stand in for the module's `run()` shell helper."""
 
     def _run(cmd: list[str], **kwargs: Any) -> tuple[int, str]:
@@ -90,8 +91,8 @@ def _rest_body(conclusion: str, sha: str = HEAD) -> str:
     )
 
 
-def _patch_rest(monkeypatch: pytest.MonkeyPatch, status: int, body: str) -> list[tuple]:
-    calls: list[tuple] = []
+def _patch_rest(monkeypatch: pytest.MonkeyPatch, status: int, body: str) -> list[tuple[Any, ...]]:
+    calls: list[tuple[Any, ...]] = []
 
     def fake_http_get(url: str, headers: dict[str, str]) -> tuple[int, str]:
         calls.append((url, headers))

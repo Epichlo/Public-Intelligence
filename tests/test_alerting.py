@@ -54,7 +54,7 @@ def test_the_watcher_exists() -> None:
 
 
 def test_a_healthy_window_is_ok() -> None:
-    from watch_scheduler import Thresholds, evaluate  # type: ignore[import-not-found]
+    from watch_scheduler import Thresholds, evaluate
 
     result = evaluate(_metrics(), Thresholds(), breaches={})
     assert result.state == "ok", result
@@ -67,7 +67,7 @@ def test_an_empty_window_is_idle_not_ok() -> None:
     A network that has served nothing is not healthy and is not broken. Calling it
     `ok` is the specific lie this watcher must not tell; `idle` is a third answer.
     """
-    from watch_scheduler import Thresholds, evaluate  # type: ignore[import-not-found]
+    from watch_scheduler import Thresholds, evaluate
 
     result = evaluate(
         _metrics(requests_in_window=0, requests_failed_in_window=0, failure_ratio_in_window=0.0),
@@ -80,7 +80,7 @@ def test_an_empty_window_is_idle_not_ok() -> None:
 
 def test_no_registered_nodes_fires() -> None:
     """Nothing can be served. This is true even when the window is empty."""
-    from watch_scheduler import Thresholds, evaluate  # type: ignore[import-not-found]
+    from watch_scheduler import Thresholds, evaluate
 
     result = evaluate(
         _metrics(nodes_registered=0, requests_in_window=0, failure_ratio_in_window=0.0),
@@ -91,7 +91,7 @@ def test_no_registered_nodes_fires() -> None:
 
 
 def test_a_high_failure_ratio_fires_once_debounced() -> None:
-    from watch_scheduler import Thresholds, evaluate  # type: ignore[import-not-found]
+    from watch_scheduler import Thresholds, evaluate
 
     payload = _metrics(requests_failed_in_window=60, failure_ratio_in_window=0.6)
     thresholds = Thresholds(failure_ratio=0.25, min_sample=5, consecutive=2)
@@ -106,7 +106,7 @@ def test_a_high_failure_ratio_fires_once_debounced() -> None:
 
 def test_a_recovery_resets_the_breach_counter() -> None:
     """One bad poll then a good one is not an incident."""
-    from watch_scheduler import Thresholds, evaluate  # type: ignore[import-not-found]
+    from watch_scheduler import Thresholds, evaluate
 
     thresholds = Thresholds(failure_ratio=0.25, min_sample=5, consecutive=2)
     bad = evaluate(
@@ -124,7 +124,7 @@ def test_a_recovery_resets_the_breach_counter() -> None:
 
 def test_a_tiny_sample_cannot_fire_the_ratio_rule() -> None:
     """One failure out of one request is a 100% failure ratio and means nothing."""
-    from watch_scheduler import Thresholds, evaluate  # type: ignore[import-not-found]
+    from watch_scheduler import Thresholds, evaluate
 
     thresholds = Thresholds(failure_ratio=0.25, min_sample=5, consecutive=1)
     result = evaluate(
@@ -176,13 +176,13 @@ def test_a_rejected_token_is_not_reported_as_an_outage(status_code: int) -> None
 
     Collapsing them sends an operator to restart a service that was never down.
     """
-    from watch_scheduler import classify_http_error  # type: ignore[import-not-found]
+    from watch_scheduler import classify_http_error
 
     assert classify_http_error(status_code) == "unauthorised"
 
 
 def test_a_server_error_is_not_reported_as_unauthorised() -> None:
-    from watch_scheduler import classify_http_error  # type: ignore[import-not-found]
+    from watch_scheduler import classify_http_error
 
     assert classify_http_error(500) == "unreachable"
 
@@ -211,7 +211,7 @@ def test_a_non_object_payload_is_unreachable_not_a_crash(
     monkeypatch: pytest.MonkeyPatch, body: bytes
 ) -> None:
     """M-6f2aa74c69: a list/string/null body reached `metrics.get` and crashed."""
-    import watch_scheduler  # type: ignore[import-not-found]
+    import watch_scheduler
 
     monkeypatch.setattr(watch_scheduler._OPENER, "open", lambda *_a, **_k: _Response(body))
     result = watch_scheduler.poll("http://s", "t", 1.0, watch_scheduler.Thresholds(), {})
@@ -222,7 +222,7 @@ def test_a_truncated_body_is_unreachable_not_a_crash(monkeypatch: pytest.MonkeyP
     """M-e128d4a5d9: IncompleteRead is an HTTPException, not an OSError."""
     import http.client
 
-    import watch_scheduler  # type: ignore[import-not-found]
+    import watch_scheduler
 
     truncated = _Response(raises=http.client.IncompleteRead(b"{", 10))
     monkeypatch.setattr(watch_scheduler._OPENER, "open", lambda *_a, **_k: truncated)
@@ -236,7 +236,7 @@ def test_a_truncated_body_is_unreachable_not_a_crash(monkeypatch: pytest.MonkeyP
 
 
 def _capture_requests(monkeypatch: pytest.MonkeyPatch) -> list[object]:
-    import watch_scheduler  # type: ignore[import-not-found]
+    import watch_scheduler
 
     sent: list[object] = []
 
@@ -255,7 +255,7 @@ def test_the_watcher_sends_the_operator_token_from_the_environment(
 
     The environment is the primary source: a flag's value shows in a process listing.
     """
-    import watch_scheduler  # type: ignore[import-not-found]
+    import watch_scheduler
 
     sent = _capture_requests(monkeypatch)
     monkeypatch.setenv("SCHEDULER_OPERATOR_TOKEN", "op-from-env")
@@ -268,7 +268,7 @@ def test_the_watcher_sends_the_operator_token_from_the_environment(
 def test_the_operator_token_flag_overrides_the_environment(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import watch_scheduler  # type: ignore[import-not-found]
+    import watch_scheduler
 
     sent = _capture_requests(monkeypatch)
     monkeypatch.setenv("SCHEDULER_OPERATOR_TOKEN", "op-from-env")
@@ -280,7 +280,7 @@ def test_the_operator_token_flag_overrides_the_environment(
 
 def test_no_operator_token_is_invented(monkeypatch: pytest.MonkeyPatch) -> None:
     """Unset means no header -- the Scheduler then refuses, and that is `unauthorised`."""
-    import watch_scheduler  # type: ignore[import-not-found]
+    import watch_scheduler
 
     sent = _capture_requests(monkeypatch)
     monkeypatch.delenv("SCHEDULER_OPERATOR_TOKEN", raising=False)
@@ -300,7 +300,7 @@ def test_a_file_url_is_refused_not_read(tmp_path: Path) -> None:
     A `--url file:///dir` read `dir/metrics` off the local disk and reported it as the
     Scheduler's answer -- an alerter that says `ok` about a file nobody updates.
     """
-    import watch_scheduler  # type: ignore[import-not-found]
+    import watch_scheduler
 
     (tmp_path / "metrics").write_text(json.dumps(_metrics()))
     metrics, error = watch_scheduler.fetch(tmp_path.as_uri(), "t", 1.0)
@@ -311,7 +311,7 @@ def test_a_file_url_is_refused_not_read(tmp_path: Path) -> None:
 def test_a_url_that_is_not_http_is_unreachable_not_a_crash(url: str) -> None:
     """M-00b0b8c526: the Request was built outside the try, so a scheme-less `--url`
     raised ValueError out of `fetch` and ended a `--watch` loop for good."""
-    import watch_scheduler  # type: ignore[import-not-found]
+    import watch_scheduler
 
     assert watch_scheduler.fetch(url, "t", 1.0) == (None, "unreachable")
 
@@ -346,7 +346,7 @@ def _serve(handler: type[http.server.BaseHTTPRequestHandler]) -> http.server.HTT
 def test_a_redirect_does_not_carry_the_credentials_elsewhere() -> None:
     """M-76e12ccdb3: urllib's redirect handler copies every non-content header to the
     new location, cross-origin included -- the fleet AND operator tokens."""
-    import watch_scheduler  # type: ignore[import-not-found]
+    import watch_scheduler
 
     class Target(_Recorder):
         seen: ClassVar[list[dict[str, str]]] = []
@@ -374,7 +374,7 @@ def test_the_fleet_token_can_come_from_the_environment(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """M-d36248aee5: `--token "$TOKEN"` puts the fleet secret in the process listing."""
-    import watch_scheduler  # type: ignore[import-not-found]
+    import watch_scheduler
 
     sent = _capture_requests(monkeypatch)
     monkeypatch.setenv("SCHEDULER_NETWORK_AUTH_TOKEN", "fleet-from-env")
@@ -400,7 +400,7 @@ def test_the_fleet_token_can_come_from_the_environment(
 def test_a_non_numeric_figure_is_malformed_not_a_crash(overrides: dict[str, object]) -> None:
     """M-ee30cfb1a5 (and mypy T-3716825331/T-0224697bd9/T-0258c1f60e): `int()` and
     `float()` on untyped payload values raised, or took NaN as a ratio."""
-    from watch_scheduler import Thresholds, evaluate  # type: ignore[import-not-found]
+    from watch_scheduler import Thresholds, evaluate
 
     assert evaluate(_metrics(**overrides), Thresholds(), breaches={}).state == "malformed"
 
@@ -411,7 +411,7 @@ def test_a_non_numeric_figure_is_malformed_not_a_crash(overrides: dict[str, obje
 def test_a_missing_figure_is_malformed_not_idle(field: str) -> None:
     """M-d99fac7744: a renamed or missing `requests_in_window` defaulted to 0 and read
     as `idle` -- a server the watcher cannot understand reported as quiet."""
-    from watch_scheduler import Thresholds, evaluate  # type: ignore[import-not-found]
+    from watch_scheduler import Thresholds, evaluate
 
     payload = _metrics()
     del payload[field]
@@ -423,7 +423,7 @@ def test_a_missing_figure_is_malformed_not_idle(field: str) -> None:
 def test_a_malformed_payload_exits_like_an_unreachable_one(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import watch_scheduler  # type: ignore[import-not-found]
+    import watch_scheduler
 
     monkeypatch.setattr(
         watch_scheduler._OPENER,
@@ -441,7 +441,7 @@ def test_one_failed_poll_does_not_end_the_watch_loop(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """M-d7300b06a9: an unexpected error in one poll ended `--watch` for good."""
-    import watch_scheduler  # type: ignore[import-not-found]
+    import watch_scheduler
 
     polls: list[int] = []
 
@@ -456,7 +456,7 @@ def test_one_failed_poll_does_not_end_the_watch_loop(
             raise _StopWatching
 
     monkeypatch.setattr(watch_scheduler, "poll", poll)
-    monkeypatch.setattr(watch_scheduler.time, "sleep", sleep)
+    monkeypatch.setattr("watch_scheduler.time.sleep", sleep)
     with pytest.raises(_StopWatching):
         watch_scheduler.main(["--watch", "--url", "http://s", "--interval", "0"])
     states = [json.loads(line)["state"] for line in capsys.readouterr().out.splitlines()]

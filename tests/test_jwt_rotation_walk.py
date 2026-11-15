@@ -55,11 +55,12 @@ def _cli(monkeypatch: pytest.MonkeyPatch, *args: str) -> None:
 
 def _status(primary: str, secondary: str | None, token: str) -> int:
     client = TestClient(create_app(jwt_public_key=primary, jwt_public_key_secondary=secondary))
-    return client.post(
+    response = client.post(
         "/v1/chat/completions",
         json={"model": "llama3", "messages": [{"role": "user", "content": "hi"}]},
         headers={"Authorization": f"Bearer {token}"},
-    ).status_code
+    )
+    return int(response.status_code)
 
 
 def test_the_documented_rotation_has_no_outage_and_retires_the_old_key(

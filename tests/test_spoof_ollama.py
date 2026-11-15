@@ -18,7 +18,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-import spoof_ollama  # type: ignore[import-not-found]
+import spoof_ollama
 
 
 @pytest.fixture

@@ -373,7 +373,7 @@ def _stop_hook(repo: Path) -> Path:
 def _blocked(stdout: str) -> bool:
     if not stdout.strip():
         return False
-    return json.loads(stdout).get("decision") == "block"
+    return bool(json.loads(stdout).get("decision") == "block")
 
 
 def test_a_clean_tree_with_no_changes_is_allowed_to_stop(sandbox: Path) -> None:

@@ -16,13 +16,14 @@ import importlib.util
 import sys
 from dataclasses import replace
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
-def _load_economics():
+def _load_economics() -> ModuleType:
     """Import scripts/economics.py, which is not an installed package."""
     path = REPO_ROOT / "scripts" / "economics.py"
     spec = importlib.util.spec_from_file_location("economics", path)
@@ -36,12 +37,12 @@ def _load_economics():
 economics = _load_economics()
 
 
-def test_default_verdict_is_donation_network():
+def test_default_verdict_is_donation_network() -> None:
     """The load-bearing claim of D2. If this fails, D2 is wrong, not this test."""
     assert economics.verdict(economics.Assumptions()) == "donation-network"
 
 
-def test_fully_loaded_cost_loses_to_commodity_pricing_by_an_order_of_magnitude():
+def test_fully_loaded_cost_loses_to_commodity_pricing_by_an_order_of_magnitude() -> None:
     """D2 rests on the loss being large, not marginal.
 
     A 20% loss would be inside the error bars of these estimates and would not
@@ -52,7 +53,7 @@ def test_fully_loaded_cost_loses_to_commodity_pricing_by_an_order_of_magnitude()
     assert cost > 10 * a.commodity_api_usd_per_1m_tokens
 
 
-def test_hardware_amortisation_is_the_dominant_term():
+def test_hardware_amortisation_is_the_dominant_term() -> None:
     """D2 claims amortisation dominates -- which is why throughput estimates don't matter.
 
     Doubling every power and throughput input must move the fully loaded figure by
@@ -71,7 +72,7 @@ def test_hardware_amortisation_is_the_dominant_term():
     assert abs(perturbed - base) / base < 0.5
 
 
-def test_conclusion_survives_the_most_favourable_plausible_inputs():
+def test_conclusion_survives_the_most_favourable_plausible_inputs() -> None:
     """Cheap power, a cheap card, and 3x the utilisation still lose.
 
     This is the test that stops D2 from being an artefact of pessimistic assumptions.
@@ -86,7 +87,7 @@ def test_conclusion_survives_the_most_favourable_plausible_inputs():
     assert economics.verdict(generous) == "donation-network"
 
 
-def test_saturated_marginal_cost_is_the_only_scenario_that_wins():
+def test_saturated_marginal_cost_is_the_only_scenario_that_wins() -> None:
     """D2's table says exactly one row closes, and names why it is unavailable."""
     a = economics.Assumptions()
     winners = [
@@ -95,12 +96,12 @@ def test_saturated_marginal_cost_is_the_only_scenario_that_wins():
     assert [s.name for s in winners] == ["Marginal, saturated with batching (hardware sunk)"]
 
 
-def test_breakeven_is_unreachable_at_default_assumptions():
+def test_breakeven_is_unreachable_at_default_assumptions() -> None:
     """`None` means no utilisation whatsoever amortises the card at commodity prices."""
     assert economics.breakeven_utilisation(economics.Assumptions()) is None
 
 
-def test_breakeven_is_computed_when_it_exists():
+def test_breakeven_is_computed_when_it_exists() -> None:
     """The bisection must actually work, not only ever return None.
 
     Without this, `breakeven_utilisation` returning None unconditionally would pass
@@ -114,7 +115,7 @@ def test_breakeven_is_computed_when_it_exists():
     assert economics.fully_loaded_cost(replace(a, utilisation=be)) == pytest.approx(50.0, rel=0.01)
 
 
-def test_verdict_flips_to_marketplace_when_the_arithmetic_says_so():
+def test_verdict_flips_to_marketplace_when_the_arithmetic_says_so() -> None:
     """The verdict function must be capable of both answers.
 
     A function hardcoded to return "donation-network" would satisfy every other test
@@ -124,12 +125,12 @@ def test_verdict_flips_to_marketplace_when_the_arithmetic_says_so():
     assert economics.verdict(a) == "marketplace"
 
 
-def test_script_runs_and_prints_the_verdict():
+def test_script_runs_and_prints_the_verdict() -> None:
     """D2 tells a reader to run the script. It must run."""
     assert economics.main([]) == 0
 
 
-def test_the_fully_loaded_label_states_the_utilisation_it_used():
+def test_the_fully_loaded_label_states_the_utilisation_it_used() -> None:
     """M-0e51eefd7f: the label said 10% whatever --utilisation was."""
     labels = [
         s.name for s in economics.scenarios(replace(economics.Assumptions(), utilisation=0.35))

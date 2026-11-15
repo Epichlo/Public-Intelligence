@@ -84,7 +84,7 @@ def _register(client: TestClient, node_id: str, credential: str | None) -> int:
     if credential is not None:
         headers["X-Node-Credential"] = credential
     response = client.post("/nodes/register", json=_node_payload(node_id), headers=headers)
-    return response.status_code
+    return int(response.status_code)
 
 
 def test_two_nodes_do_not_share_one_credential(client: TestClient) -> None:

@@ -93,6 +93,10 @@ while IFS= read -r name; do
     esac
 done < <(compgen -e)
 unset name upper
+# PYTHONPATH puts modules ahead of the installed packages, so an ambient one (another
+# checkout's src/, say) made the suites import code that is not this tree's. The
+# gate installs everything it tests; nothing here needs it.
+unset PYTHONPATH
 
 # --- result tracking -------------------------------------------------------
 # Every step runs even after one fails, mirroring CI's `fail-fast: false`. One
@@ -325,7 +329,11 @@ run_step "mypy (scheduler, win32)" "$PY" -m mypy "${SCHEDULER_MYPY[@]}" packages
 # here would have verified the test files' own local variables and NOTHING about
 # the contract they assert. Adding the step without the marker would have been a
 # check that reports success for doing nothing, which is worse than no check.
-run_step "mypy (tests)" "$PY" -m mypy tests
+#
+# With its own config: it used to run with none ("Config File: Default"), which
+# reports almost nothing. tests/mypy.ini is full strict and puts scripts/ on the
+# mypy path; the file says why.
+run_step "mypy (tests)" "$PY" -m mypy --config-file tests/mypy.ini tests
 
 # --- tests -----------------------------------------------------------------
 # Branch coverage, reported not gated: the point is seeing which branches a

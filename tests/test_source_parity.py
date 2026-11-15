@@ -19,6 +19,7 @@ import json
 import re
 import tomllib
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -189,8 +190,9 @@ def test_gpu_info_pair_has_the_same_fields() -> None:
 # --------------------------------------------------------------------------
 
 
-def _ruff_block(pyproject: Path) -> dict:
-    return tomllib.loads(pyproject.read_text(encoding="utf-8"))["tool"]["ruff"]
+def _ruff_block(pyproject: Path) -> dict[str, Any]:
+    block: dict[str, Any] = tomllib.loads(pyproject.read_text(encoding="utf-8"))["tool"]["ruff"]
+    return block
 
 
 def test_both_packages_lint_under_identical_rules() -> None:
@@ -346,7 +348,7 @@ def test_every_python_directory_is_linted_by_the_gate() -> None:
     )
 
 
-def test_experimental_is_linted_but_its_tests_do_not_run():
+def test_experimental_is_linted_but_its_tests_do_not_run() -> None:
     """ROADMAP C2's real goal: the reported test count must mean something.
 
     Excluding `experimental/` from the gate entirely would let ~2,000 lines rot, and
@@ -381,9 +383,12 @@ def test_the_gate_type_checks_the_root_test_suite() -> None:
     about the contract these tests assert. Both facts are checked together, because
     either one alone is a check that reports success for doing no work.
     """
-    assert "-m mypy tests" in _verify_script(), (
-        "scripts/verify.sh no longer type-checks tests/ (ROADMAP C7)."
+    assert "-m mypy --config-file tests/mypy.ini tests" in _verify_script(), (
+        "scripts/verify.sh no longer type-checks tests/ with tests/mypy.ini (ROADMAP C7); "
+        "without a config it ran as 'Config File: Default' and checked almost nothing."
     )
+    config = (REPO_ROOT / "tests" / "mypy.ini").read_text(encoding="utf-8")
+    assert "strict = True" in config, "tests/mypy.ini is no longer strict"
 
     for package in ("node", "scheduler"):
         marker = REPO_ROOT / "packages" / package / "src" / package / "py.typed"

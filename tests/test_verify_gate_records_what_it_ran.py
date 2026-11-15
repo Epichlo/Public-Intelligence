@@ -15,7 +15,7 @@ environment it was given.
 - M-262c7c1bf6: the real installer run had no time bound; a stalled install hung
   the gate before any receipt was written.
 - M-fe697e59f6: only five settings variables were cleared, so any other exported
-  setting either package reads reached the suites.
+  setting either package reads reached the suites. An ambient PYTHONPATH did too.
 """
 
 from __future__ import annotations
@@ -327,6 +327,22 @@ def test_every_setting_either_package_reads_is_cleared(tmp_path: Path) -> None:
         assert "PATH" in seen and "HOME" in seen
 
 
+def test_an_ambient_pythonpath_does_not_reach_the_suites(tmp_path: Path) -> None:
+    """PYTHONPATH puts modules ahead of the installed packages.
+
+    An operator's PYTHONPATH (another checkout's src/, say) made the suites import
+    code that is not this tree's, and the gate measured that code instead.
+    """
+    root = _tree(tmp_path)
+    result = _gate(root, env={"PYTHONPATH": str(tmp_path / "elsewhere" / "src")})
+    assert result.returncode == 0, result.stdout + result.stderr
+    dumps = sorted((tmp_path / "state").glob("env.*"))
+    assert len(dumps) == 4, dumps
+    for dump in dumps:
+        names = {ln.split("=", 1)[0] for ln in dump.read_text(encoding="utf-8").splitlines()}
+        assert "PYTHONPATH" not in names, f"{dump.name} received PYTHONPATH"
+
+
 # --- M-9f554f3fc5 ----------------------------------------------------------
 
 UNTYPED = "def double(x):\n    return x * 2\n"
@@ -355,6 +371,10 @@ def test_the_type_checks_apply_strict_mode(tmp_path: Path) -> None:
         src.mkdir(parents=True)
         (src / "__init__.py").write_text(UNTYPED, encoding="utf-8")
         shutil.copy2(REPO_ROOT / "packages" / pkg / "pyproject.toml", root / "packages" / pkg)
+    # The root tests/ directory, with its real config (it once ran with none).
+    (root / "tests").mkdir()
+    (root / "tests" / "test_fake.py").write_text(UNTYPED, encoding="utf-8")
+    shutil.copy2(REPO_ROOT / "tests" / "mypy.ini", root / "tests" / "mypy.ini")
     result = _gate(root, timeout=300)
     steps = _steps(_bundle(root))
     for step in (
@@ -363,5 +383,6 @@ def test_the_type_checks_apply_strict_mode(tmp_path: Path) -> None:
         "mypy (scheduler)",
         "mypy (node, win32)",
         "mypy (scheduler, win32)",
+        "mypy (tests)",
     ):
         assert steps[step] == "FAIL", f"{step} passed an untyped function:\n{result.stdout}"

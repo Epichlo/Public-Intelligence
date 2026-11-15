@@ -22,6 +22,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -46,7 +47,7 @@ HEAD = "a" * 40
 OLDER = "b" * 40
 
 
-def _fake_run(runs: list[dict[str, str]], behind: str = "9"):
+def _fake_run(runs: list[dict[str, str]], behind: str = "9") -> Callable[..., tuple[int, str]]:
     """Stand in for the module's `run()` shell helper."""
 
     def _run(cmd: list[str], **kwargs: Any) -> tuple[int, str]:

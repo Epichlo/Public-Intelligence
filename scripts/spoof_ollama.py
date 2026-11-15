@@ -25,6 +25,7 @@ import argparse
 import hashlib
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
 
 # The one model this server hosts. docker-compose.test.yml's end-to-end job
 # requests it by name; the matchmaker filters nodes on advertised model names, so
@@ -52,7 +53,7 @@ class Handler(BaseHTTPRequestHandler):
 
     server_version = "spoof-ollama/1.0"
 
-    def _send_json(self, payload: dict, status: int = 200) -> None:
+    def _send_json(self, payload: dict[str, Any], status: int = 200) -> None:
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
@@ -60,7 +61,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _read_json(self) -> dict:
+    def _read_json(self) -> dict[str, Any]:
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0:
             return {}

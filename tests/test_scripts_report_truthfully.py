@@ -150,7 +150,8 @@ def test_a_pipe_in_the_subject_keeps_author_and_date(monkeypatch: pytest.MonkeyP
         if cmd[:2] == ["git", "log"]:
             sep = "\x1f" if "%x1f" in cmd[3] else "|"
             return 0, sep.join(["abc1234", "fix: a | b", "Ada", "2026-11-08 10:00:00 +0000"])
-        return real_run(cmd, *args, **kwargs)
+        result: tuple[int, str] = real_run(cmd, *args, **kwargs)
+        return result
 
     monkeypatch.setattr(gen, "run", fake_run)
     signals = gen.git_signals()

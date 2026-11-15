@@ -16,6 +16,7 @@ import importlib.util
 import json
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -37,7 +38,7 @@ def adj() -> ModuleType:
     return _load("adjudicate")
 
 
-def _cand(line: int, claim: str = "x is None here", lens: str = "contract") -> dict:
+def _cand(line: int, claim: str = "x is None here", lens: str = "contract") -> dict[str, Any]:
     return {
         "unit_id": "U-0001",
         "lens": lens,
@@ -75,7 +76,7 @@ def test_not_stale_ignores_surrounding_whitespace(adj: ModuleType) -> None:
     assert not adj.is_stale(_cand(1), src)
 
 
-def _reply(verdicts: list[dict]) -> str:
+def _reply(verdicts: list[dict[str, Any]]) -> str:
     return json.dumps({"verdicts": verdicts})
 
 
@@ -197,7 +198,7 @@ def test_disputed_ledger_row_is_marked_not_dropped(adj: ModuleType) -> None:
     assert row["state"] == "disputed" and row["confidence"] == "disputed"
 
 
-def _plan_of(*batches: dict) -> dict:
+def _plan_of(*batches: dict[str, Any]) -> dict[str, Any]:
     return {"batches": list(batches)}
 
 
@@ -357,15 +358,15 @@ def test_a_settled_candidate_is_never_retried(adj: ModuleType) -> None:
     assert not retry and not needs and not unresolved
 
 
-def _v(cid: str, verdict: str, pass_: str = "primary", **kw: object) -> dict:
+def _v(cid: str, verdict: str, pass_: str = "primary", **kw: object) -> dict[str, Any]:
     return {"id": cid, "verdict": verdict, "pass": pass_, "batch": "B", **kw}
 
 
-def _cands(*ids: str) -> dict:
+def _cands(*ids: str) -> dict[str, Any]:
     return {cid: dict(_cand(i + 1), id=cid) for i, cid in enumerate(ids)}
 
 
-def _states(rows: list) -> dict:
+def _states(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return {r["candidate_id"]: r["state"] for r in rows}
 
 
