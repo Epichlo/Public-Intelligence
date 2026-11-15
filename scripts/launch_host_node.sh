@@ -249,11 +249,43 @@ start_node() {
         local pid
         pid=$(get_pid)
         echo "Host node daemon started successfully (PID: ${pid})."
+        report_registration
     else
         echo "Failed to start host node daemon. Check ${LOG_FILE} for error logs."
         rm -f "$PID_FILE" "$ID_FILE"
         exit 1
     fi
+}
+
+# Whether the node registered with the Scheduler, and if it was refused, why.
+# The daemon running says nothing about that: a wrong fleet token is a 401 loop
+# that only the log showed. The node reports the reason on /health/ready; this
+# prints it. It reports and never changes an exit status.
+# See specs/launcher-says-whether-the-node-registered.md.
+report_registration() {
+    local probe_host="$HOST" ready="" kind hint
+    [[ "$probe_host" == "0.0.0.0" ]] && probe_host="127.0.0.1"
+    if command -v curl >/dev/null 2>&1; then
+        ready=$(curl -fsS -m 3 "http://${probe_host}:${PORT}/health/ready" 2>/dev/null || true)
+    fi
+    if [[ "$ready" != *'"scheduler_registered"'* ]]; then
+        echo "Registration: unknown (could not read http://${probe_host}:${PORT}/health/ready)."
+        return 0
+    fi
+    if [[ "$ready" =~ \"scheduler_registered\":[[:space:]]*true ]]; then
+        echo "Registration: registered with the Scheduler."
+        return 0
+    fi
+    kind=$(printf '%s' "$ready" | sed -n 's/.*"registration_error":[[:space:]]*"\([^"]*\)".*/\1/p')
+    hint=$(printf '%s' "$ready" | sed -n 's/.*"registration_hint":[[:space:]]*"\([^"]*\)".*/\1/p')
+    if [[ -n "$kind" ]]; then
+        echo "Registration: NOT registered with the Scheduler (${kind})."
+        [[ -n "$hint" ]] && echo "  ${hint}"
+    else
+        echo "Registration: not registered yet. The node registers in the background;"
+        echo "  check again with: $0 status"
+    fi
+    return 0
 }
 
 stop_node() {
@@ -309,6 +341,7 @@ status_node() {
         echo "Host node daemon is RUNNING (PID: ${pid})."
         echo "Log file: ${LOG_FILE}"
         echo "Endpoint: http://${HOST}:${PORT}"
+        report_registration
     else
         echo "Host node daemon is STOPPED."
         if [[ -f "$PID_FILE" ]]; then
