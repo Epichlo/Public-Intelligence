@@ -84,6 +84,10 @@ new header is the *added* one precisely so absence is backwards compatible.
 
 - `register_node` accepts `X-Node-Credential` and stores it in preference to
   `X-Network-Auth-Token`, falling back when absent.
+  *Added later:* only on a first registration. On re-registration (409) a credential
+  is stored only if the caller presents the one already on file, or the record has
+  none, so a fleet-token holder cannot re-register another node's id with their own
+  key (`packages/scheduler/src/scheduler/api/nodes.py`, `register_node`).
 - The node's `SchedulerClient` sends both headers.
 - `Settings` gains `fleet_token`, and `network_auth_token` is documented as the
   node's own secret again.

@@ -47,8 +47,9 @@ supposed to be unreachable.
 
 This project keeps its known weaknesses in the open rather than in a private tracker.
 `VERIFY.md` step 3 lists the auth bypasses and default credentials present in the
-tree, with `file:line`. They are pre-existing, tracked in `ROADMAP.md`, and **not**
-things you need to report.
+tree, with `file:line`. That table has been empty since 2026-08-07: every entry it
+once held is fixed, and the fixes are recorded under it. A new entry there is known
+and tracked in `ROADMAP.md`, and is **not** something you need to report.
 
 Anything *not* on that list is worth reporting.
 

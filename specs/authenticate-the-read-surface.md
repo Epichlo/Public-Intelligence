@@ -81,6 +81,8 @@ proper fix is recorded as a follow-up rather than half-built here.
 no headers. `api/status/route.ts` already sends `X-Network-Auth-Token` from
 `SCHEDULER_NETWORK_AUTH_TOKEN`, so the pattern exists and the telemetry proxy is
 simply the one that never got it.
+The proxy route does not authenticate its own caller. That is done in front of every
+`/api` route by `packages/website/src/middleware.ts`, which admits loopback only.
 
 ## Done looks like
 

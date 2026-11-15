@@ -17,6 +17,11 @@ When invoked:
    criteria. Do not read the implementing session's account of what it did.
 2. Run the gate yourself: `./scripts/verify.sh`. Never trust reported output;
    generate it. Prior output does not carry over, including output from minutes ago.
+   The gate you run is the one in the diff, so the diff can change what it checks.
+   If the diff touches `scripts/verify.sh`, anything it calls, `tests/mypy.ini`, a
+   `pyproject.toml` tool section, or `.claude/hooks/`, review that part as code
+   first. A check removed, skipped or loosened there is a FAIL unless the spec asks
+   for it.
 3. Check each "Done looks like" box in `specs/<feature>.md` against machine-checkable
    evidence. A box ticked with prose is not ticked.
 4. Check that new tests were **observed failing before the fix**. An assertion that

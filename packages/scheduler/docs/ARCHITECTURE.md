@@ -104,7 +104,10 @@ Thin API layer translating HTTP requests to NodeRegistry operations.
 
 Endpoints: POST /nodes/register, GET /nodes, GET /nodes/{node_id}.
 
-Every route takes `X-Network-Auth-Token`. `GET /nodes` and `GET /nodes/{node_id}`
+Every route takes `X-Network-Auth-Token`. Registration also takes the node's own
+`X-Node-Credential` and an `X-Invite-Code` when invites exist; see `docs/API.md`.
+The caller-supplied `ip_address` and `hostname` are validated (a hostname is a name,
+IPv6 scope ids are refused) but are not proof of identity. `GET /nodes` and `GET /nodes/{node_id}`
 expose hostnames, addresses and hardware, so they also need the operator's
 `X-Operator-Token` (decision D11): every node holds the fleet token.
 

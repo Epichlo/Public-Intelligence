@@ -240,13 +240,18 @@ Responses should be deterministic and human-readable.
 
 # Security
 
+Authentication is implemented. `POST /infer`, `GET /models` and every control
+route require `X-Network-Auth-Token` equal to `NODE_NETWORK_AUTH_TOKEN`
+(`src/node/api/auth.py`, `verify_node_auth`, compared with `hmac.compare_digest`).
+A node with no token configured refuses them all with 401. `/health` and
+`/health/ready` are public probes. Calls to the Scheduler carry the fleet's
+`X-Network-Auth-Token` and the node's own `X-Node-Credential`.
+
 Version 1.0 does not implement:
 
-- Authentication
-- Authorization
-- TLS
-- Rate limiting
+- Authorization beyond that one token (any holder may call every route)
+- TLS: the HTTP API is plaintext, so prompts and responses cross the network in
+  the clear. Bind it to a trusted network or put a TLS reverse proxy in front.
+- Rate limiting on the node
 
 These capabilities belong to future versions of Public Intelligence.
-
-The initial focus is functional correctness and simplicity.

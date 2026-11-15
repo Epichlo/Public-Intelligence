@@ -157,6 +157,8 @@ also fixes `/v1/chat/completions` and `/ingress`, which had the same behaviour.
   same as a quota.
 - **The fallback RSA public key** in `ingress.py:16`, which `verify_jwt` uses when
   no key is configured. Pre-existing, listed in `VERIFY.md`, untouched.
+  *Closed later (2026-08-07, ROADMAP C4):* the literal is gone and an unconfigured
+  verifier refuses every token (`test_no_public_key_literal_survives_in_the_source`).
 
 ## Verification
 

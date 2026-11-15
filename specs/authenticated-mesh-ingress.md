@@ -116,6 +116,8 @@ a drift budget of 0, which is stronger than a shared module would need to be.
 services, `install.sh`, `install.ps1` and `docker-compose.test.yml`. A setting that
 no longer does anything is worse than no setting: an operator who sets it would
 believe they had configured something.
+There is no compatibility window: a Scheduler upgraded before its nodes rejects their
+old envelopes. Upgrade nodes and Scheduler together (`docs/OPERATING.md`, Upgrading).
 
 ## Done looks like
 

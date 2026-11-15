@@ -27,6 +27,11 @@ and an unauthenticated request fails instead of silently succeeding.
 
 ## Out of scope
 
+*Every item below was closed later; see `VERIFY.md` step 3's list of removed rows.
+`TELEMETRY_SECRET_KEY` is gone (ROADMAP 2.7), CORS is an explicit allowlist that
+refuses `*` (2.3), the fallback key is gone (C4), and `/v1/batch` requires a JWT
+(`api/batch.py`, `Depends(verify_jwt)`).*
+
 - **`TELEMETRY_SECRET_KEY`** hardcoded default in `Node/src/node/core/telemetry.py:175`
   and `Scheduler/src/scheduler/core/zenoh_router.py:255` — explicitly excluded.
 - **CORS wildcard** (`allow_origins=["*"]` with `allow_credentials=True`) in both

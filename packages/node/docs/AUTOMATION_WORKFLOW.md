@@ -1,5 +1,13 @@
 # Automation Workflow Specification
 
+> **Status: unbuilt blueprint. Do not import the JSON below as written.** No n8n
+> workflow ships in this repository. As written it is unsafe: the webhook trigger
+> takes unauthenticated POSTs (no `X-Hub-Signature-256` check), and `issue.title`
+> and `issue.body`, which any GitHub user can write, are pasted unescaped into the
+> `jsonBody` template, so a crafted issue can inject JSON fields into the request.
+> Issue text is untrusted input: verify the signature, build the body as an object
+> rather than a string template, and keep a human between an issue and a run.
+
 This document defines the n8n webhook orchestration blueprint to closed-loop incoming GitHub issue events directly down to the compute Node execution plane.
 
 ---

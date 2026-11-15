@@ -174,7 +174,9 @@ to try first, so a token keeps verifying when its key changes slot.
 **Health and readiness.** Both probes are public.
 
 - `GET /health` is **liveness**: 200 whenever the process is serving. It checks
-  nothing else. Point a restart policy at it.
+  nothing else. Point a liveness probe at it (for example a Kubernetes
+  `livenessProbe`). A Docker restart policy does not use it: `restart:` acts only
+  when the process exits and ignores `HEALTHCHECK` status.
 - `GET /health/ready` is **readiness**: 200 only when the Zenoh mesh router has a
   session **and** the SQLite store answers a one-row read. Otherwise it is 503 with
   `"status": "not_ready"`. The body's `mesh` field (`up`/`down`) and `store` field

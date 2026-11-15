@@ -63,6 +63,8 @@ A machine with no GPU says so — 0 GB VRAM — instead of claiming 16.
   Matchmaker prefers the heartbeat value over the registration value
   (`matchmaker.py:44`), so 1.2 alone does not make live VRAM filtering correct — it
   makes the *static* advertisement correct. Known gap, not a deliberate exclusion.
+  *Closed later by `specs/real-heartbeat-metrics.md`:* the heartbeat now reports
+  measured figures (`runtime._collect_heartbeat_metrics`).
 - **Model catalogue** — advertising what Ollama actually has pulled is roadmap 1.4.
 - **`ip_address` stays a `str` and stays the HTTP-fallback dial target.** It is correct
   for same-host and containerised deployments, which is the only thing that path serves.

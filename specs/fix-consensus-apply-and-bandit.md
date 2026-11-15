@@ -30,6 +30,9 @@ replacing a hardcoded `/tmp` path with the OS temp directory.
   (start/stop) and the telemetry and sandbox-log endpoints are unauthenticated
   while bound to `0.0.0.0` on contributor machines. This is the real risk the
   B104 finding sits next to. Recorded here, deliberately not fixed.
+  *Closed later by `specs/node-control-api-auth.md`:* every control route requires
+  `X-Network-Auth-Token` (`api/control.py`, router `dependencies`), so the `0.0.0.0`
+  default no longer exposes an unauthenticated API.
 - **The 21 remaining Low-severity Bandit findings** (B404/B603/B607 subprocess
   use, B110 try/except/pass around optional hardware probes). Reported by CI but
   not gating.

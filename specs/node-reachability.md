@@ -52,7 +52,9 @@ Key expression: `public-intelligence/net/{node_id}/infer`
 }
 ```
 
-**Replies** (JSON, one or more, on the queryable's own key expression):
+**Replies** (JSON, one or more, on the queryable's own key expression).
+*Unsigned as specified here; `specs/signed-mesh-replies.md` later bound each reply to
+the node's token and the request nonce (`pi_shared.mesh_protocol.verify_reply`).*
 
 - non-streaming: `{"ok": true, "model": "llama3", "response": "..."}`
 - streaming: `{"ok": true, "i": 0, "chunk": "Hel"}` … then `{"ok": true, "done": true}`
