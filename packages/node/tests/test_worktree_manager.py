@@ -13,7 +13,9 @@ from node.core.runtime import WorktreeManager
 @pytest.mark.anyio
 async def test_worktree_manager_create_and_cleanup() -> None:
     """Verify that WorktreeManager can create and clean up a git worktree."""
-    branch_name = "tmp-test-worktree-branch"
+    # Unique per run: the worktree path derives from the name, and a fixed name made
+    # concurrent gates delete each other's branch and worktree.
+    branch_name = f"tmp-test-worktree-{uuid.uuid4().hex}"
     manager = WorktreeManager()
 
     # Pre-clean the branch and worktree if it already exists from a crashed run
@@ -98,7 +100,7 @@ async def test_execute_in_sandbox_integration() -> None:
     if not await _is_docker_available():
         pytest.skip("Docker is not available in the test environment")
 
-    branch_name = "tmp-test-sandbox-branch"
+    branch_name = f"tmp-test-sandbox-{uuid.uuid4().hex}"  # unique per run, as above
     manager = WorktreeManager()
 
     # Pre-clean the branch and worktree if it already exists from a crashed run
