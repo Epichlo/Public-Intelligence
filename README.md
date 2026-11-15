@@ -83,7 +83,8 @@ CLI, and reports `UNVERIFIABLE` wherever `gh` is absent — which is the honest 
 "I did not look", and is also the word that reads like "probably fine". The run above
 was read straight from the GitHub API instead. That gap is listed under what failed
 below; it is the mechanism by which a red build sat under a published release for eight
-days, and it was never fixed.
+days. *Fixed later: `scripts/generate_status.py` now falls back to the GitHub REST API
+when `gh` cannot look.*
 
 **Persistence does what it says.** SQLite backs the registry, node credentials, the
 credit ledger, the usage meter and invites. Observations — heartbeats, telemetry, mesh
@@ -153,7 +154,8 @@ outside a test file. The real serving path is the FastAPI route
 `packages/node/src/node/api/inference.py`, which uses a *different* class
 (`clients/ollama.py`). So the backend abstraction has one implementation, zero production
 callers, and a test named `test_end_to_end_pipeline` that feeds the queue by hand — an
-end-to-end test of a path production never takes.
+end-to-end test of a path production never takes. *Deleted since, with that test, in
+`059358c` (2026-08-23).*
 
 **The gate's failures arrived by absence, never by a red test.** Every falsification of
 "the gate is the definition of does this pass" was something the gate did not look at:
@@ -277,8 +279,9 @@ on a conftest path collision:
 .venv/bin/python -m pytest tests -q
 ```
 
-Hosting a node needs Ollama running with at least one model pulled, and — against a
-Scheduler that sets them — a fleet token and an invite code:
+Hosting a node needs Ollama running with at least one model pulled, the Scheduler's
+fleet token (a Scheduler with none configured refuses every node), and an invite code
+once the Scheduler has issued any:
 
 ```bash
 ./install.sh --start        # or scripts/bootstrap.sh for the one-line path

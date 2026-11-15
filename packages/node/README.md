@@ -124,7 +124,8 @@ There is no future work — the project is archived. What did not get done:
   subnets of one network, so **no NAT boundary was ever crossed** — and NAT traversal was
   the differentiator the whole project rested on.
 - **Split / distributed inference.** Cut from v1; the node runs whole models, never
-  shards. The gateway answers `501` rather than fabricating a completion.
+  shards. The Scheduler's `/v1/chat/completions` answers `501` to a request with
+  `split_inference` or `x-split-inference: true` rather than fabricating a completion.
 - **A second inference backend.** `backends/base.py` existed to make one survivable
   and never got one, so the abstraction was untested against reality; it was deleted
   with the dead worker loop it served (2026-08-23). A future second backend starts

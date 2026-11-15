@@ -37,11 +37,11 @@ everyone. Do not blank it to "make it work".
 in full. That is inherent to running inference, and it is why the coordinator sends
 you nothing it does not have to.
 
-**Your node writes generated completions to disk.** `node/storage/local.py` saves each
-task's output under your temp directory, with **no retention policy and no
-configuration to turn it off**. That is a known gap, not a feature — if you serve
-other people's prompts, their outputs accumulate on your machine until you delete
-them.
+**Your node keeps recent completions in memory, not on disk.** The artifact store
+that saved each task's output under your temp directory was deleted on 2026-08-23.
+What remains is an in-memory memo of `/infer` answers, lost on restart, bounded by
+`NODE_COMPLETION_CACHE_TTL_SECONDS` (default 600; `0` turns it off) and
+`NODE_COMPLETION_CACHE_MAX_BYTES` (default 32 MiB).
 
 **Your node id must be a plain name.** It is spliced into Zenoh key expressions,
 where `*`, `**` and `/` are wildcards and separators, so the Scheduler accepts only
@@ -315,7 +315,8 @@ Stated so you do not discover it by needing it:
   (ROADMAP C5). It absorbs an accident; it does not stop an attacker.
 - **No audit log of who read what.**
 - **No backups.** Persistence is SQLite at `SCHEDULER_DATABASE_PATH` (default
-  `scheduler-state.db`, on by default since ROADMAP C3). On an ephemeral filesystem it
+  `scheduler-state.db`, relative to the working directory, so `/home/scheduler` in
+  the image; on by default since ROADMAP C3). On an ephemeral filesystem it
   survives a process restart and is wiped by every redeploy — durability that looks
   like it works. Put it on real disk and back it up yourself.
 - **No high availability.** One process.

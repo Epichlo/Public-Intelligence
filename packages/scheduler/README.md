@@ -81,14 +81,11 @@ This video demonstrates the end-to-end integration of the Website, Scheduler (sh
 ## Running
 
 ```bash
-python -m scheduler.main
+uvicorn scheduler.main:app --host 127.0.0.1 --port 8000
 ```
 
-or
-
-```bash
-uvicorn scheduler.main:app --reload
-```
+`scheduler.main` has no `__main__` block, so `python -m scheduler.main` builds the app
+and exits. The image runs the same command with `--host 0.0.0.0` (`Dockerfile`).
 
 ---
 
