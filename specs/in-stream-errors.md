@@ -24,6 +24,11 @@ and credited the node.
 - [ ] An unexpected exception gives the same event with a fixed message; its text
       is not in the body — same file, and the existing M-16f2614909 test still holds.
 - [ ] Such a request is metered `succeeded=False` and credits nobody — same file.
+- [x] A node's failure text never reaches the requester, on any path: mesh and
+      HTTP, streamed (before and after the first token) and not, the gateway and
+      `/infer`. Each case sends a marker through the real route —
+      `packages/scheduler/tests/test_node_text_is_not_relayed.py`. Red first on the
+      five mesh cases; red again with the fix removed.
 - [ ] The website's `parseSseLine` returns the error message for an error event and
       the playground shows it as an error, not in the transcript —
       `packages/website/src/lib/sse.test.ts`.
@@ -53,6 +58,19 @@ npm --prefix packages/website test
 ## Notes / open questions
 
 - The event carries `detail` from `NodeDispatchError`, which this module already
-  treats as safe to return. Nothing the node said is relayed.
+  treats as safe to return.
+- **"Nothing the node said is relayed" was written here and was false** (independent
+  verifier, 92302ee). It held for an error *frame inside a chunk*. It did not hold for
+  the node's own signed mesh reply `{"ok": false, "error": ...}`: that string became
+  `MeshNodeError(str(error))`, then `NodeDispatchError(str(e))`, then the requester's
+  `detail` or `error` event, before the first token and after it, on
+  `/v1/chat/completions` and on `/infer`. A node sends
+  `f"Node inference failed: {e}"`, so a host's exception text reached requesters.
+  Fixed 2026-11-16: `node_dispatch._mesh_node_failed` logs the text and returns
+  `The compute node failed (status N).` The HTTP path already did this.
+- The mesh path keeps the status the node signed (a 404 for an unpulled model stays
+  404); the HTTP path turns every node status into 502 (M-83f6e7c911). That
+  difference is older than this spec and is not changed here. A node that signs a
+  401 or a 429 over the mesh is still reported with that status.
 - A client that ignored `finish_reason: "error"` and looked for `[Error:` in the
   text will no longer find it. `scripts/verify_walkthrough.py` checks for both.

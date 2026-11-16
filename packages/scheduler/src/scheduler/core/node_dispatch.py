@@ -99,6 +99,18 @@ def _node_failed(node_status: int, body: str) -> NodeDispatchError:
     return NodeDispatchError(f"The compute node failed (HTTP {node_status}).", status=502)
 
 
+def _mesh_node_failed(error: MeshNodeError) -> NodeDispatchError:
+    """The error a requester sees when a node fails over the mesh.
+
+    As with `_node_failed`: the text is the node's -- its `error` field, which is
+    `f"Node inference failed: {e}"` on a real node -- so it is logged and never
+    relayed. The status is kept: it is signed by the node (D13) and bounded to
+    400-599 by the mesh client, and an unpulled model is the node's 404.
+    """
+    logger.warning("node_mesh_infer_failed", node_status=error.status, error=str(error)[:2000])
+    return NodeDispatchError(f"The compute node failed (status {error.status}).", error.status)
+
+
 def _raise_if_error_frame(parsed: dict[str, Any]) -> None:
     """Refuse a frame in which the node reports a failure instead of text.
 
@@ -169,7 +181,7 @@ async def infer_once(
         except MeshNodeError as e:
             # The node answered. Retrying over HTTP would fail the same way and would
             # replace a precise status with a vague one.
-            raise NodeDispatchError(str(e), status=e.status) from e
+            raise _mesh_node_failed(e) from e
         except MeshUnavailableError as e:
             logger.info("node_dispatch_mesh_unavailable", node_id=node_id, error=str(e))
 
@@ -261,7 +273,7 @@ async def open_inference_stream(
             logger.info("node_dispatch_mesh_stream", node_id=node_id, model=model)
             return TokenStream(_iterate_mesh_stream(stream), stream.aclose)
         except MeshNodeError as e:
-            raise NodeDispatchError(str(e), status=e.status) from e
+            raise _mesh_node_failed(e) from e
         except MeshUnavailableError as e:
             logger.info("node_dispatch_mesh_unavailable", node_id=node_id, error=str(e))
 
@@ -330,7 +342,7 @@ async def _iterate_mesh_stream(stream: Any) -> AsyncGenerator[str, None]:
             for token in _mesh_chunk_tokens(chunk):
                 yield token
     except MeshNodeError as e:
-        raise NodeDispatchError(str(e), status=e.status) from e
+        raise _mesh_node_failed(e) from e
     finally:
         await stream.aclose()
 
