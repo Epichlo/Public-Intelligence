@@ -9,6 +9,7 @@ See specs/launcher-says-whether-the-node-registered.md.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import json
 import os
@@ -32,6 +33,7 @@ import json, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 READY = {ready!r}
+STATUS = {status!r}
 PORT = int(sys.argv[sys.argv.index("--port") + 1])
 
 class Handler(BaseHTTPRequestHandler):
@@ -43,7 +45,7 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send_error(404)
             return
-        self.send_response(200)
+        self.send_response(STATUS if self.path == "/health/ready" else 200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -71,7 +73,7 @@ def _free_port() -> int:
 
 
 class Launcher:
-    def __init__(self, root: Path, ready: dict[str, object] | None) -> None:
+    def __init__(self, root: Path, ready: dict[str, object] | None, status: int = 200) -> None:
         self.root = root
         self.port = _free_port()
         (root / "scripts").mkdir()
@@ -82,7 +84,8 @@ class Launcher:
         cli.parent.mkdir(parents=True)
         payload = json.dumps(ready) if ready is not None else None
         cli.write_text(
-            f"#!{sys.executable}\n{NODE_STAND_IN.format(ready=payload)}", encoding="utf-8"
+            f"#!{sys.executable}\n{NODE_STAND_IN.format(ready=payload, status=status)}",
+            encoding="utf-8",
         )
         cli.chmod(0o755)
 
@@ -173,3 +176,115 @@ def test_an_unreadable_readiness_answer_is_unknown_not_registered(launcher: Laun
     assert lines[0].startswith("Registration: unknown")
     assert started.returncode == 0
     assert "started successfully" in started.stdout
+
+
+# --- The node's real answer -------------------------------------------------
+#
+# Everything above feeds the launcher a readiness body written for the test, served
+# with a 200. A real node that has not registered answers 503, and its hints are
+# the node's own sentences. These tests take the body and the status from the
+# node's real `/health/ready`, after its real Scheduler client was really refused.
+
+
+async def _real_readiness(scheduler_answer: int | None) -> tuple[int, dict[str, object]]:
+    """What a real node answers on /health/ready after the Scheduler said this."""
+    from unittest.mock import AsyncMock, MagicMock
+
+    import httpx
+    from fastapi.testclient import TestClient
+    from node.clients.scheduler import SchedulerClient, SchedulerError
+    from node.core.configuration import Settings
+    from node.main import app
+    from node.models import NodeInfo
+    from node.models.gpu_info import cpu_only_gpu
+    from node.runtime import Runtime
+
+    def scheduler(request: httpx.Request) -> httpx.Response:
+        if scheduler_answer is None:
+            raise httpx.ConnectError("connection refused", request=request)
+        return httpx.Response(scheduler_answer, json={"detail": "the Scheduler's own words"})
+
+    settings = Settings(node_id="test-node", hostname="localhost", region="local")
+    ollama = AsyncMock()
+    ollama.health.return_value = True
+    async with httpx.AsyncClient(transport=httpx.MockTransport(scheduler)) as http:
+        runtime = Runtime(
+            settings=settings,
+            scheduler_client=SchedulerClient(settings, client=http),
+            ollama_client=ollama,
+            zenoh_client=MagicMock(),
+        )
+        info = NodeInfo(
+            node_id="test-node",
+            hostname="localhost",
+            region="local",
+            ip_address="127.0.0.1",
+            cpu_cores=4,
+            ram_total_gb=8.0,
+            gpu=cpu_only_gpu(),
+            available_models=[],
+        )
+        with pytest.raises(SchedulerError):
+            await runtime._attempt_registration(info)
+    runtime.is_running = True
+
+    saved = {k: getattr(app.state, k, None) for k in ("runtime", "ollama_client")}
+    app.state.runtime = runtime
+    app.state.ollama_client = ollama
+    try:
+        response = TestClient(app).get("/health/ready")
+    finally:
+        for key, value in saved.items():
+            setattr(app.state, key, value)
+    body: dict[str, object] = response.json()
+    return response.status_code, body
+
+
+@pytest.mark.parametrize(
+    ("scheduler_answer", "kind"),
+    [
+        (401, "Scheduler HTTP 401"),
+        (403, "Scheduler HTTP 403"),
+        (422, "Scheduler HTTP 422"),
+        (500, "Scheduler HTTP 500"),
+        (None, "Scheduler unreachable"),
+    ],
+)
+def test_the_launcher_prints_what_a_real_refused_node_answers(
+    tmp_path: Path, scheduler_answer: int | None, kind: str
+) -> None:
+    from node.api.inference import registration_problem
+
+    status_code, body = asyncio.run(_real_readiness(scheduler_answer))
+    # The premise: this is the node's own answer, and it is not a 200.
+    assert status_code == 503
+    assert body["scheduler_registered"] is False
+    assert body["registration_error"] == kind
+    hint = body["registration_hint"]
+    assert isinstance(hint, str) and hint
+    assert hint in {
+        problem["hint"]
+        for problem in (
+            registration_problem(f"failed with status {scheduler_answer}: x"),
+            registration_problem("connection refused"),
+        )
+        if problem
+    }
+
+    launcher = Launcher(tmp_path, body, status=status_code)
+    try:
+        started = launcher.run("start")
+        status = launcher.run("status")
+    finally:
+        launcher.kill()
+
+    for result in (started, status):
+        lines = _registration_lines(result.stdout)
+        assert lines == [f"Registration: NOT registered with the Scheduler ({kind})."], (
+            result.stdout + result.stderr
+        )
+        # The whole hint, as the node wrote it: quotes, brackets and all.
+        assert f"  {hint}" in result.stdout.splitlines(), result.stdout
+    assert "the Scheduler's own words" not in started.stdout + status.stdout
+    assert started.returncode == 0
+    assert status.returncode == 0

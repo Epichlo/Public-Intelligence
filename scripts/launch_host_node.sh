@@ -266,7 +266,9 @@ report_registration() {
     local probe_host="$HOST" ready="" kind hint
     [[ "$probe_host" == "0.0.0.0" ]] && probe_host="127.0.0.1"
     if command -v curl >/dev/null 2>&1; then
-        ready=$(curl -fsS -m 3 "http://${probe_host}:${PORT}/health/ready" 2>/dev/null || true)
+        # No -f: a node that has not registered answers 503, and that body is the
+        # one that says why. With -f curl discarded it and this printed "unknown".
+        ready=$(curl -sS -m 3 "http://${probe_host}:${PORT}/health/ready" 2>/dev/null || true)
     fi
     if [[ "$ready" != *'"scheduler_registered"'* ]]; then
         echo "Registration: unknown (could not read http://${probe_host}:${PORT}/health/ready)."

@@ -22,8 +22,21 @@ loop visible in the log. The node already reports the reason on `/health/ready`
       this reports, it does not gate.
 - [ ] `install.sh` is not edited; it gets the line through the launcher.
 
+- [x] The lines above hold for what a real node answers, not only for a body the
+      test wrote: `test_the_launcher_prints_what_a_real_refused_node_answers`
+      has the node's real Scheduler client refused (401, 403, 422, 500, no
+      answer), takes the status and body of the node's real `/health/ready`, and
+      serves exactly that to the launcher.
+
 All in `tests/test_launcher_reports_registration.py`, run against a copy of the
 launcher and a small HTTP server standing in for the node.
+
+**This was broken until 2026-11-16 and the first tests could not see it.** They
+served a made-up body with a 200. A node that has not registered answers **503**,
+and the launcher read it with `curl -f`, which discards the body of a 503. So on a
+real refused node the launcher printed `Registration: unknown`, never the reason:
+the feature did not work in the one case it was written for. The test above was
+red on all five cases; the fix is dropping `-f`.
 
 ## Out of scope
 
