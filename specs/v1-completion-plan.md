@@ -42,6 +42,7 @@ to do at each step.
 | F11 | The host's panel is rendered in a test | `specs/dashboard-panel-is-rendered-in-a-test.md` | built; a browser is still UNVERIFIED |
 | F10 | A failure after a stream opens is an error event | `specs/in-stream-errors.md` | built; awaits independent verification |
 | F12 | Past streamed token counts | `specs/past-streamed-token-counts.md` | marked in `docs/OPERATING.md`, not corrected; credits unaffected |
+| F14 | A stand-in Ollama that can fail part-way | `specs/stand-in-ollama-fails-midway.md` | built; the walkthrough runs it through real processes |
 
 ## Verifier FAIL on `e6eb4b3`, closed 2026-11-15
 
@@ -51,7 +52,21 @@ to do at each step.
 3. The Ollama error frame: F10. The node's own `{"ok": false}` frame had the same hole.
 4. The hand-run SDK claim: F13.
 
-## Next, in order (as of 2026-11-15)
+## Verifier FAIL on `92302ee`, closed 2026-11-16
+
+1. Split inference described as done: the website Roadmap page, the architecture
+   diagram's title, the Research page, the per-package `docs/STATUS.md` and
+   `docs/ROADMAP.md`, and a notice on the three `AGENTS.md` logs.
+   `tests/test_cut_features_are_not_claimed.py` discovers its documents.
+2. Node text relayed on the mesh path: `node_dispatch._mesh_node_failed`;
+   `packages/scheduler/tests/test_node_text_is_not_relayed.py`. The mesh path
+   still keeps the status the node signed, where HTTP makes every one a 502. Not
+   decided here; written in `specs/in-stream-errors.md`.
+3. The launcher test fed a made-up body. Feeding it the node's real answer found
+   that the launcher had never reported a real refusal (`curl -f` on a 503). Fixed.
+4. The untested spec box has a test.
+
+## Next, in order (as of 2026-11-16)
 
 1. **After the merge with the audit branch**, which edits `install.sh`,
    `install.ps1`, the launcher, `scripts/spoof_ollama.py` and several root tests:
@@ -59,8 +74,10 @@ to do at each step.
    `NODE_URL`/`NODE_AUTH_TOKEN` to a `.env.local` that setup wrote first, and stop
    `--force` dropping the Scheduler lines; print the registration line from
    `install.ps1` (cannot be run here).
-2. **A stand-in Ollama that can fail part-way**, so the in-stream error is tested
-   through real processes and not only in process.
+2. ~~A stand-in Ollama that can fail part-way.~~ Done: F14. Left over: a
+   *dropped* connection needs chunked encoding in the stand-in, and the node does
+   not require a final `done: true` line, so a truncated real reply being
+   reported as a failure is UNVERIFIED.
 3. **A token-count marker per database** (`schema_meta`), if anyone needs the
    overstated period labelled in the dashboard rather than in a document.
 4. **The playground credential.** Setup does not write `SCHEDULER_PLAYGROUND_JWT`;

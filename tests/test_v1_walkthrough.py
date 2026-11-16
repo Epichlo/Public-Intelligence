@@ -25,6 +25,7 @@ STEPS = [
     "3. developer obtains a credential",
     "4. request reaches the node, tokens stream back",
     "5. host sees the request and credits",
+    "+  a reply that breaks part-way is an error, and credits nobody",
     "6. restart preserves hosts and balances",
 ]
 
@@ -78,3 +79,59 @@ def test_step_4_accepts_the_stand_ins_answer() -> None:
 def test_step_4_refuses_what_is_not_a_completion(text: str, saw_done: bool, model: str) -> None:
     with pytest.raises(walkthrough.StepFailedError):
         walkthrough.check_streamed_text(text, saw_done, model)
+
+
+# --- a reply that breaks part-way (specs/stand-in-ollama-fails-midway.md) --------
+
+_ERROR = {"message": "The compute node failed (status 500).", "type": "server_error"}
+
+
+def _broken(**over: object) -> dict[str, object]:
+    stream = {
+        "status": 200,
+        "text": "[spoof-ollama:ci-test-model:abc] echo",
+        "error": _ERROR,
+        "saw_done": False,
+        "raw": 'data: {"choices": []}\n\ndata: {"error": {}}\n\n',
+    }
+    return {**stream, **over}
+
+
+def test_the_broken_reply_check_accepts_text_then_an_error_event() -> None:
+    walkthrough.check_broken_stream(**_broken())
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"status": 502},
+        {"text": ""},
+        {"error": None},
+        {"error": {"message": ""}},
+        {"saw_done": True},
+        {"raw": f"data: x {walkthrough.SPOOF_FAILURE_MARKER}"},
+        {"error": {"message": f"boom {walkthrough.SPOOF_FAILURE_MARKER}"}},
+        {"text": "partial\n[Error: the node failed]"},
+    ],
+    ids=[
+        "not-200",
+        "no-text-first",
+        "no-error-event",
+        "empty-error",
+        "done-after-failure",
+        "node-text-in-body",
+        "node-text-in-error",
+        "in-band-error",
+    ],
+)
+def test_the_broken_reply_check_refuses_everything_else(over: dict[str, object]) -> None:
+    with pytest.raises(walkthrough.StepFailedError):
+        walkthrough.check_broken_stream(**_broken(**over))
+
+
+def test_the_walkthrough_and_the_stand_in_agree_on_the_trigger_and_the_marker() -> None:
+    sys.path.insert(0, str(REPO_ROOT / "scripts"))
+    import spoof_ollama  # type: ignore[import-not-found]
+
+    assert walkthrough.SPOOF_FAIL_MIDWAY == spoof_ollama.FAIL_MIDWAY
+    assert walkthrough.SPOOF_FAILURE_MARKER in spoof_ollama.FAIL_MIDWAY_ERROR

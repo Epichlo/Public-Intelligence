@@ -48,6 +48,10 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 SPOOF_MODEL = "ci-test-model"
 NODE_ID = "walkthrough-node"
+# The stand-in breaks a reply half-way when the prompt carries this, and its error
+# line carries the marker. tests/test_v1_walkthrough.py holds both to spoof_ollama.py.
+SPOOF_FAIL_MIDWAY = "[spoof-ollama:fail-midway]"
+SPOOF_FAILURE_MARKER = "/spoof/models/blob-7f3a"
 
 
 class StepFailedError(Exception):
@@ -155,6 +159,69 @@ def check_streamed_text(text: str, saw_done: bool, model: str) -> None:
         raise StepFailedError(f"the stream carried an in-band error: {text[:200]!r}")
     if model == SPOOF_MODEL and not text.startswith(f"[spoof-ollama:{SPOOF_MODEL}:"):
         raise StepFailedError(f"not the stand-in's deterministic answer: {text[:120]!r}")
+
+
+def read_broken_stream(url: str, token: str, model: str, prompt: str) -> dict[str, Any]:
+    """Send one streaming chat completion that is expected to fail part-way.
+
+    Returns everything the developer received: `status`, the content `text`, the
+    `error` object if an error event arrived, `saw_done`, and the `raw` body.
+    """
+    payload = {"model": model, "stream": True, "messages": [{"role": "user", "content": prompt}]}
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        method="POST",
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+    )
+    seen: dict[str, Any] = {"status": 0, "text": "", "error": None, "saw_done": False, "raw": ""}
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:  # nosec B310
+            seen["status"] = response.status
+            seen["raw"] = response.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as error:
+        seen["status"] = error.code
+        seen["raw"] = error.read().decode("utf-8", errors="replace")
+        return seen
+    for line in seen["raw"].splitlines():
+        if not line.startswith("data:"):
+            continue
+        data = line[len("data:") :].strip()
+        if data == "[DONE]":
+            seen["saw_done"] = True
+            continue
+        try:
+            frame = json.loads(data)
+        except json.JSONDecodeError:
+            continue
+        if "error" in frame:
+            seen["error"] = frame["error"]
+            continue
+        for choice in frame.get("choices", []):
+            seen["text"] += (choice.get("delta") or {}).get("content") or ""
+    return seen
+
+
+def check_broken_stream(*, status: int, text: str, error: Any, saw_done: bool, raw: str) -> None:
+    """Judge what a developer received when the node's model died mid-reply.
+
+    Separate from the step, like `check_streamed_text`, so tests can show it
+    refusing each thing it exists to refuse.
+    """
+    if status != 200:
+        raise StepFailedError(f"the stream answered {status}, not 200: {raw[:200]!r}")
+    if not text.strip():
+        raise StepFailedError("no text arrived before the failure; this is not a mid-reply break")
+    if "[Error:" in text:
+        raise StepFailedError(f"the failure was sent as the model's words: {text[:200]!r}")
+    if not isinstance(error, dict) or not error.get("message"):
+        raise StepFailedError(f"the stream did not end with an error event: {raw[-300:]!r}")
+    if saw_done:
+        raise StepFailedError("a broken reply ended with [DONE], as a complete one does")
+    # What the model daemon said is the host's business. It is logged on the node
+    # and the Scheduler and must not reach the developer.
+    if SPOOF_FAILURE_MARKER in raw or SPOOF_FAILURE_MARKER in json.dumps(error):
+        raise StepFailedError(f"the node's error text reached the developer: {raw[-300:]!r}")
 
 
 class Walkthrough:
@@ -443,6 +510,36 @@ class Walkthrough:
             f"{seen['credits_contributed']:.6f} credits, read with the node's own credential"
         )
 
+    def step_a_broken_reply_is_an_error_and_credits_nobody(self) -> str:
+        """Not one of the six: the same path as step 4, with the model dying half-way."""
+        before = self.operator_get("/usage")["records"]
+        credits_before = float(self.host_contribution()["credits_contributed"])
+
+        seen = read_broken_stream(
+            f"{self.scheduler_url}/v1/chat/completions",
+            self.requester_token,
+            self.model,
+            f"Tell me a story. {SPOOF_FAIL_MIDWAY}",
+        )
+        check_broken_stream(**seen)
+
+        def metered() -> dict[str, Any] | None:
+            records = self.operator_get("/usage")["records"]
+            return records[0] if len(records) > len(before) else None
+
+        record = wait_for("a usage record for the broken request", metered, timeout=10)
+        if record["node_id"] != NODE_ID or record["succeeded"]:
+            raise StepFailedError(f"the broken request was not metered as a failure: {record}")
+        credits_after = float(self.host_contribution()["credits_contributed"])
+        if credits_after != credits_before:
+            raise StepFailedError(
+                f"a failed request moved the host's credits: {credits_before} -> {credits_after}"
+            )
+        return (
+            f"{len(seen['text'])} chars, then an error event ({seen['error']['message']!r}), "
+            f"no [DONE]; metered as failed; credits unchanged at {credits_after:.6f}"
+        )
+
     def step_6_restart_preserves_hosts_and_balances(self) -> str:
         self._stop("scheduler")
         self.start_scheduler()
@@ -505,6 +602,10 @@ def main() -> int:
         ("4. request reaches the node, tokens stream back", walk.step_4_tokens_stream_back),
         ("5. host sees the request and credits", walk.step_5_host_sees_request_and_credits),
         (
+            "+  a reply that breaks part-way is an error, and credits nobody",
+            walk.step_a_broken_reply_is_an_error_and_credits_nobody,
+        ),
+        (
             "6. restart preserves hosts and balances",
             walk.step_6_restart_preserves_hosts_and_balances,
         ),
@@ -517,6 +618,10 @@ def main() -> int:
         walk.start_scheduler()
         walk.start_node()
         for title, step in steps:
+            if title.startswith("+") and args.ollama_url:
+                # Only the stand-in can be told to break a reply half-way.
+                print(f"SKIP  {title}\n      needs the stand-in Ollama; not run against a real one")
+                continue
             try:
                 print(f"PASS  {title}\n      {step()}")
             except StepFailedError as error:

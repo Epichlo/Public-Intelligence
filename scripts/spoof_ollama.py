@@ -35,6 +35,14 @@ MODEL_NAME = "ci-test-model"
 # cache in node/clients/ollama.py. Content never changes, so the digest never does.
 MODEL_DIGEST = "sha256:" + hashlib.sha256(MODEL_NAME.encode("utf-8")).hexdigest()
 
+# A prompt containing this is answered with the first half of the text and then an
+# error line, which is what real Ollama sends when its runner dies mid-reply. It is
+# in the prompt rather than a second model name so the catalogue stays one model.
+# The error names a path so a test can show it never reaches a requester.
+# See specs/stand-in-ollama-fails-midway.md.
+FAIL_MIDWAY = "[spoof-ollama:fail-midway]"
+FAIL_MIDWAY_ERROR = "llama runner process has terminated (simulated) /spoof/models/blob-7f3a"
+
 
 def generated_text(model: str, prompt: str) -> str:
     """Deterministic completion body.
@@ -105,6 +113,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             prompt = str(body.get("prompt") or "")
             text = generated_text(model, prompt)
+            fail_midway = FAIL_MIDWAY in prompt
             # Real /api/generate streams unless told `"stream": false`; reading an
             # omitted field as false served one body where NDJSON was due (M-710a0cd190).
             if body.get("stream", True):
@@ -115,15 +124,22 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Content-Type", "application/x-ndjson")
                 self.end_headers()
                 halves = (text[: len(text) // 2], text[len(text) // 2 :])
-                for chunk in halves:
+                for chunk in halves[:1] if fail_midway else halves:
                     line = json.dumps({"model": model, "response": chunk, "done": False}).encode(
                         "utf-8"
                     )
                     self.wfile.write(line + b"\n")
                     self.wfile.flush()
+                if fail_midway:
+                    # No `done` line: real Ollama ends a broken stream on the error.
+                    self.wfile.write(json.dumps({"error": FAIL_MIDWAY_ERROR}).encode() + b"\n")
+                    self.wfile.flush()
+                    return
                 final = json.dumps({"model": model, "response": "", "done": True})
                 self.wfile.write(final.encode("utf-8") + b"\n")
                 self.wfile.flush()
+            elif fail_midway:
+                self._send_json({"error": FAIL_MIDWAY_ERROR}, status=500)
             else:
                 self._send_json({"model": model, "response": text, "done": True})
         else:
