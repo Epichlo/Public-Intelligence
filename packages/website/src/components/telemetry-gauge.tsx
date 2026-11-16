@@ -194,7 +194,7 @@ export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
         <div className="rounded-xl border border-border/40 bg-card p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              AEAD Telemetry Guard
+              Telemetry Envelope
             </span>
             <span className="inline-flex items-center rounded-full bg-emerald-950/60 px-2 py-0.5 text-[11px] font-medium text-emerald-400 border border-emerald-500/30">
               AES-256-GCM
@@ -202,8 +202,8 @@ export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
           </div>
           <div className="mt-3 space-y-2 text-xs">
             <div className="flex justify-between font-mono">
-              <span className="text-muted-foreground">HMAC Signature:</span>
-              <span className="text-emerald-400 font-semibold">SHA-256 VERIFIED</span>
+              <span className="text-muted-foreground">Checked by this page:</span>
+              <span className="text-foreground">no</span>
             </div>
             <div className="flex justify-between font-mono">
               <span className="text-muted-foreground">Staleness Boundary:</span>
@@ -238,8 +238,8 @@ export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
               <span className="text-muted-foreground">15.0s Max Idle</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Dynamic Herd:</span>
-              <span className="text-emerald-400">Dampener Active</span>
+              <span className="text-muted-foreground">Registered with Scheduler:</span>
+              <span className="text-muted-foreground">not reported here</span>
             </div>
           </div>
         </div>
@@ -263,15 +263,15 @@ export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
           <div className="mt-3 space-y-2 text-xs font-mono">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Transport Protocol:</span>
-              <span className="text-foreground">Zenoh / SharedMem IPC</span>
+              <span className="text-foreground">Zenoh</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Gossip Scouting:</span>
-              <span className="text-emerald-400">ENABLED</span>
+              <span className="text-muted-foreground">not reported here</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Flow Control:</span>
-              <span className="text-foreground">Sliding Window WAN</span>
+              <span className="text-muted-foreground">not reported here</span>
             </div>
           </div>
         </div>

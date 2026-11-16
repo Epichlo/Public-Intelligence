@@ -44,6 +44,7 @@ to do at each step.
 | F12 | Past streamed token counts | `specs/past-streamed-token-counts.md` | marked in `docs/OPERATING.md`, not corrected; credits unaffected |
 | F14 | A stand-in Ollama that can fail part-way | `specs/stand-in-ollama-fails-midway.md` | built; the walkthrough runs it through real processes |
 | F15 | Each database says from when its token counts are exact | `specs/token-count-marker.md` | built; the panel's note is rendered in a test, not in a browser |
+| F16 | The rest of the host dashboard is rendered in a test | `specs/dashboard-page-is-rendered-in-a-test.md` | built; six unmeasured claims removed from the page; effects and a browser UNVERIFIED |
 
 ## Verifier FAIL on `e6eb4b3`, closed 2026-11-15
 
@@ -82,8 +83,9 @@ to do at each step.
 3. ~~A token-count marker per database.~~ Done: F15.
 4. **The playground credential.** Setup does not write `SCHEDULER_PLAYGROUND_JWT`;
    the operator mints and pastes one.
-5. **The rest of the dashboard page** (gauges, log viewer, toggle) is unrendered in
-   any test, and nothing here is a browser.
+5. ~~The rest of the dashboard page.~~ Done as a first render: F16. What happens
+   after an effect runs (polling, the control POST, the log stream) is still
+   untested, and nothing here is a browser.
 6. **ROADMAP 1.5.** A host on a second network. Cannot be done from this machine.
 
 ## The list as it stood on 2026-11-13 (items 1-7 are done or decided above)
