@@ -123,7 +123,9 @@ def test_start_is_opt_in_so_a_plain_install_does_not_spawn_a_daemon() -> None:
 def test_the_launcher_start_command_still_exists() -> None:
     """The thing --start leans on. If the launcher loses `start`, --start is a no-op."""
     text = _read(LAUNCH)
-    assert "start)" in text and "start_node" in text, (
+    # A `start)` case arm that calls start_node -- not `restart)`, and not the name
+    # merely appearing somewhere (M-21506b8112).
+    assert re.search(r"^\s*start\)\s*\n\s*start_node\b", text, re.MULTILINE), (
         "launch_host_node.sh no longer implements `start`, so install.sh --start has "
         "nothing to call"
     )

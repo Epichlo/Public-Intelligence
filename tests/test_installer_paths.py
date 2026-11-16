@@ -87,7 +87,10 @@ def test_every_path_an_installer_references_exists(script: str) -> None:
     The migration renamed `Node/` to `packages/node/` and left four scripts behind.
     A host on macOS or Linux got `No such file or directory` and exit 1.
     """
-    missing = sorted(p for p in referenced_paths(script) if not (REPO_ROOT / p).exists())
+    referenced = referenced_paths(script)
+    # No match at all would leave `missing` empty and pass (M-2360bbd0d2).
+    assert referenced, f"no repo path pattern matched {script}; nothing was checked"
+    missing = sorted(p for p in referenced if not (REPO_ROOT / p).exists())
 
     assert not missing, f"{script} references paths that do not exist: {missing}"
 

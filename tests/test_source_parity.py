@@ -132,8 +132,12 @@ def test_duplicate_pair_has_not_drifted_further(name: str) -> None:
     left, right, budget = ALL_PAIRS[name]
     a, b = REPO_ROOT / left, REPO_ROOT / right
 
-    if not a.exists() or not b.exists():
-        pytest.skip(f"{name}: one copy is absent, nothing to compare")
+    # A FAIL, not a skip (M-7418d22c16): a typo or a deletion used to turn the
+    # ratchet into a SKIP that reads as fine. A converged pair is removed from the
+    # table in the same change that deletes its second copy.
+    assert a.exists() and b.exists(), (
+        f"{name}: a listed copy is absent ({left} / {right}); fix the path or drop the pair"
+    )
 
     actual = _drift(a, b)
 
@@ -155,8 +159,9 @@ def test_duplicate_pair_budget_is_not_stale(name: str) -> None:
     left, right, budget = ALL_PAIRS[name]
     a, b = REPO_ROOT / left, REPO_ROOT / right
 
-    if not a.exists() or not b.exists():
-        pytest.skip(f"{name}: one copy is absent")
+    assert a.exists() and b.exists(), (
+        f"{name}: a listed copy is absent ({left} / {right}); fix the path or drop the pair"
+    )
 
     actual = _drift(a, b)
 

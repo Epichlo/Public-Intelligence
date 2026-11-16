@@ -167,7 +167,9 @@ def test_the_verifier_cannot_edit_what_it_verifies() -> None:
     assert "isolation: worktree" in frontmatter, "independent-verifier must run in its own worktree"
     disallowed = [line for line in frontmatter.splitlines() if "disallowedTools" in line]
     assert disallowed, "independent-verifier does not declare disallowedTools"
-    assert "Write" in disallowed[0] and "Edit" in disallowed[0], (
+    # Tool names, not substrings: "Edit" is inside "NotebookEdit" (M-c402cd4997).
+    denied = {t.strip() for t in disallowed[0].split(":", 1)[1].split(",")}
+    assert {"Write", "Edit"} <= denied, (
         f"independent-verifier must deny Write and Edit, got: {disallowed[0]!r}"
     )
 

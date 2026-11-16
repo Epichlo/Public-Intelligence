@@ -91,9 +91,12 @@ def test_every_compose_env_var_is_read_by_its_service(
     accepted = accepted_env_names(settings_cls)
 
     unread: dict[str, list[str]] = {}
-    for service, names in _compose_env().items():
-        if not service.startswith(service_prefix):
-            continue
+    matched = {s: n for s, n in _compose_env().items() if s.startswith(service_prefix)}
+    # A parser that extracts nothing would leave `unread` empty (M-6b8b2113ad).
+    assert matched and all(matched.values()), (
+        f"no {service_prefix} service with environment names was parsed: {matched}"
+    )
+    for service, names in matched.items():
         missed = [n for n in names if n not in accepted and n not in NOT_SETTINGS_FIELDS]
         if missed:
             unread[service] = missed

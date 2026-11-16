@@ -33,11 +33,14 @@ QUARANTINED_MODULE_NAMES = {
 
 
 def _shipping_python_files() -> list[Path]:
-    return [
+    files = [
         p
         for p in (REPO_ROOT / "packages").rglob("*.py")
         if "node_modules" not in p.parts and "egg-info" not in str(p)
     ]
+    # An empty scan makes every scan-based test here pass (M-c73ed473f1).
+    assert files, "no Python files under packages/; the quarantine scans checked nothing"
+    return files
 
 
 def _string_literals_in(path: Path) -> list[str]:

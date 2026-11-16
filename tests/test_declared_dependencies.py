@@ -67,7 +67,11 @@ def imported_modules(package: str) -> dict[str, str]:
     a function-level import still fails at call time on a host that lacks it.
     """
     found: dict[str, str] = {}
-    for path in (REPO_ROOT / "packages" / package / "src").rglob("*.py"):
+    # A moved or missing src/ would yield no files and an empty result, which the
+    # caller's `not undeclared` reads as a pass (M-7f05a67557).
+    sources = sorted((REPO_ROOT / "packages" / package / "src").rglob("*.py"))
+    assert sources, f"no Python files under packages/{package}/src; nothing was checked"
+    for path in sources:
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             names: list[str] = []
             # `lineno` is read inside the isinstance branches rather than after them:

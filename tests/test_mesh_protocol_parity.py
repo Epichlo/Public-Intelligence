@@ -138,22 +138,38 @@ def test_reply_encoders_agree_across_packages() -> None:
     assert opened(encode_error("nope", status=404, **keys))["status"] == 404
 
 
+def _shadowed(shim: object, shared: object) -> list[str]:
+    """Names in `shared.__all__` the shim does not re-export as the same object.
+
+    Both shims re-export `pi_shared`, so comparing one shim's value with the other's
+    compares a module with itself and cannot fail (M-88e182845b, M-c29d0e2423,
+    M-c1db3d4f04). What can still go wrong is a shim growing its own definition of a
+    name, which shadows the shared one on one side only. Identity catches that.
+    """
+    names: list[str] = list(getattr(shared, "__all__", []))
+    assert names, f"{shared!r} exports nothing; the check would be vacuous"
+    return [n for n in names if getattr(shim, n, None) is not getattr(shared, n)]
+
+
 def test_key_expressions_agree_across_packages() -> None:
     """A mismatch here means the Scheduler queries a key nothing is serving."""
+    import pi_shared.mesh_protocol as shared
     from node.core.mesh_protocol import infer_key_expr as node_key
     from scheduler.core.mesh_protocol import infer_key_expr as scheduler_key
 
+    assert node_key is shared.infer_key_expr
+    assert scheduler_key is shared.infer_key_expr
     assert node_key(NODE_ID) == scheduler_key(NODE_ID)
 
 
 def test_protocol_constants_agree_across_packages() -> None:
     """Version and freshness window must match, or one side rejects everything."""
+    import pi_shared.mesh_protocol as shared
     from node.core import mesh_protocol as node_proto
     from scheduler.core import mesh_protocol as scheduler_proto
 
-    assert node_proto.PROTOCOL_VERSION == scheduler_proto.PROTOCOL_VERSION
-    assert node_proto.MAX_CLOCK_SKEW_SECONDS == scheduler_proto.MAX_CLOCK_SKEW_SECONDS
-    assert node_proto.INFER_KEY_TEMPLATE == scheduler_proto.INFER_KEY_TEMPLATE
+    assert _shadowed(node_proto, shared) == []
+    assert _shadowed(scheduler_proto, shared) == []
 
 
 # --- mesh_auth.py: the second byte-identical pair (ROADMAP 2.7) ---------------
@@ -202,9 +218,9 @@ def test_the_scheduler_rejects_an_envelope_sealed_with_another_nodes_token() -> 
 
 def test_mesh_auth_constants_agree_across_packages() -> None:
     """A version or purpose-string skew makes one side reject everything."""
+    import pi_shared.mesh_auth as shared
     from node.core import mesh_auth as node_auth
     from scheduler.core import mesh_auth as scheduler_auth
 
-    assert node_auth.ENVELOPE_VERSION == scheduler_auth.ENVELOPE_VERSION
-    assert node_auth.PURPOSE_TELEMETRY == scheduler_auth.PURPOSE_TELEMETRY
-    assert node_auth.PURPOSE_HEARTBEAT == scheduler_auth.PURPOSE_HEARTBEAT
+    assert _shadowed(node_auth, shared) == []
+    assert _shadowed(scheduler_auth, shared) == []

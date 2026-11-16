@@ -259,13 +259,14 @@ def test_unparseable_remote_url_is_its_own_honest_state(
     monkeypatch.setattr(
         generate_status, "run", _fake_run(remote_url="https://gitlab.example.com/team/project.git")
     )
-    _patch_rest(monkeypatch, 200, _rest_body("success"))  # must never be reached
+    calls = _patch_rest(monkeypatch, 200, _rest_body("success"))  # must never be reached
 
     status, reason = generate_status.ci_signal()
 
     assert status == "UNVERIFIABLE"
     assert "gitlab.example.com" in reason
     assert "not github.com" in reason
+    assert calls == [], f"the REST API was called for a non-GitHub remote: {calls}"
 
 
 def test_garbage_remote_url_is_reported_verbatim(monkeypatch: pytest.MonkeyPatch) -> None:

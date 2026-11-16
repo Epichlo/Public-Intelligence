@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -119,7 +120,15 @@ def test_the_status_file_does_not_claim_ci_passed_for_an_unbuilt_head() -> None:
     status_md = (REPO_ROOT / "STATUS.md").read_text(encoding="utf-8")
     ci_block = status_md.split("## CI", 1)[1].split("##", 1)[0]
 
-    if "**Status:** PASS" in ci_block:
-        assert "run for HEAD" in ci_block, (
-            "STATUS.md claims CI passed without naming the commit that run covered."
-        )
+    # Unconditional (M-b391928345): the old check sat inside an `if` on the exact
+    # PASS string, so any other rendering of the block asserted nothing.
+    m = re.search(r"^- \*\*Status:\*\* (\w+)$", ci_block, re.MULTILINE)
+    assert m, f"STATUS.md's CI block has no status line: {ci_block!r}"
+    assert m.group(1) in {"PASS", "FAIL", "UNVERIFIED", "UNVERIFIABLE", "NONE"}, m.group(1)
+    if m.group(1) == "PASS":
+        # The PASS reason itself, not "run for HEAD", which is a substring of the
+        # UNVERIFIED reason "never run for HEAD" (M-55f611a583).
+        assert re.search(
+            r"every finished run for HEAD \([0-9a-f]{8}\) concluded success", ci_block
+        ), "STATUS.md claims CI passed without naming the commit that run covered."
+        assert "never run for HEAD" not in ci_block

@@ -56,8 +56,11 @@ def test_fully_loaded_cost_loses_to_commodity_pricing_by_an_order_of_magnitude()
 def test_hardware_amortisation_is_the_dominant_term() -> None:
     """D2 claims amortisation dominates -- which is why throughput estimates don't matter.
 
-    Doubling every power and throughput input must move the fully loaded figure by
-    less than half, or the conclusion really is sensitive to numbers nobody measured.
+    Doubling every power input (the three wattage fields) must move the fully loaded
+    figure by less than half, or the conclusion really is sensitive to numbers nobody
+    measured. Throughput is not perturbed: cost per token scales as 1/throughput in
+    every term, amortisation included, so doubling it halves the whole figure and
+    says nothing about which term dominates (M-7caac7154d: the docstring claimed it).
     """
     a = economics.Assumptions()
     base = economics.fully_loaded_cost(a)
@@ -125,9 +128,12 @@ def test_verdict_flips_to_marketplace_when_the_arithmetic_says_so() -> None:
     assert economics.verdict(a) == "marketplace"
 
 
-def test_script_runs_and_prints_the_verdict() -> None:
-    """D2 tells a reader to run the script. It must run."""
+def test_script_runs_and_prints_the_verdict(capsys: pytest.CaptureFixture[str]) -> None:
+    """D2 tells a reader to run the script. It must run, and say what it concluded."""
     assert economics.main([]) == 0
+    out = capsys.readouterr().out
+    # M-4db7f9f3c7: the name promised the verdict is printed; only the exit was checked.
+    assert f"VERDICT: {economics.verdict(economics.Assumptions())}" in out, out[-400:]
 
 
 def test_the_fully_loaded_label_states_the_utilisation_it_used() -> None:
