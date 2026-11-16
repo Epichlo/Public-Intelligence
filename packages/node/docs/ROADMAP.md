@@ -221,7 +221,7 @@ Status:
 - Early CI/CD Agent Code Auditors (lint/type check agents validating MyPy strict typing, ruff layout compliance, and pytest regression suites on every PR).
 
 ## Version 0.3 (Realized — Phase 4)
-- P2P Model Parallelism across consumer GPUs (tensor layer sharding & sequential streaming).
+- P2P Model Parallelism across consumer GPUs (tensor layer sharding & sequential streaming): **not implemented**, whatever the heading says. Cut from v1.
 - Global WAN node join, bootstrap relay fallback, and dynamic gossip scouting.
 
 ## Version 0.35 (Next Priority — Phase 4.5)

@@ -63,7 +63,7 @@ export default function ArchitecturePage() {
         <section className="space-y-16">
           <header className="space-y-4">
             <h2 className="text-2xl font-semibold tracking-tight text-foreground">
-              Distributed Inference
+              Distributed Inference (not implemented)
             </h2>
             <p className="text-muted-foreground max-w-3xl">
               Model layer partitioning across multiple compute shards for large-scale inference.

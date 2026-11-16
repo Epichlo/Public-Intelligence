@@ -93,8 +93,10 @@ export default function RoadmapPage() {
               </div>
               <p className="text-sm leading-relaxed text-muted-foreground max-w-2xl">
                 Established the organization, documentation, Website, Scheduler,
-                Node runtime, WAN networking, telemetry, consensus, and pipeline
-                model-layer sharding.
+                Node runtime, WAN networking, and telemetry. Raft consensus and
+                pipeline model-layer sharding were listed here as completed and are
+                not: both are cut from v1. Sharding is not implemented, and the
+                consensus code is quarantined and unexercised.
               </p>
               
               <div className="pt-2">

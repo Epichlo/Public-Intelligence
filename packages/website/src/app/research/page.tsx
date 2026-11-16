@@ -22,7 +22,7 @@ const categories = [
     name: "AI Infrastructure",
     description:
       "Research on the systems required to host, serve, and operate frontier open-source AI models across shared infrastructure.",
-    areas: ["AI infrastructure fundamentals", "Distributed inference", "Resource utilization"],
+    areas: ["AI infrastructure fundamentals", "Distributed inference (research only, not in v1)", "Resource utilization"],
     icon: (
       <svg className="w-5 h-5 text-[#D9F99D]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
         <path d="M12 4L4 8L12 12L20 8L12 4Z" stroke="currentColor" />

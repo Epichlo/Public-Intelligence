@@ -30,7 +30,7 @@ Repository State:
 - [x] Antigravity Sub-Agent Execution Governance (`AGENTS.md`)
 - [x] Global P2P WAN Node Join & WAN Endpoints Configuration (Phase 4)
 - [x] NAT Traversal, Bootstrap Relays & Dynamic Gossip Scouting (Phase 4)
-- [x] Pipeline Parallelism & Model Layer Sharding (Phase 4)
+- [ ] Pipeline Parallelism & Model Layer Sharding (Phase 4): not implemented; cut from v1. This box was ticked until 2026-11-16.
 - [x] Host Installer `install.sh`, `scripts/launch_host_node.sh` daemon launcher, `public-intelligence-node` CLI entry point, sandbox SSE log streamer, and local control APIs (Phase 4.5)
 - [x] Phase 4.9 Apple Silicon Hardware Profiling (`detect_apple_silicon_hardware` sysctl Unified Memory and Metal capability discovery).
 
@@ -38,7 +38,7 @@ Repository State:
 
 ## Current State
 
-Phase 4.9 is fully realized on Node. The Node currently supports automated GPU/VRAM hardware discovery, Apple Silicon Metal profiler, daemon process management, `GET /api/v1/node/telemetry`, `POST /api/v1/node/control`, Docker sandbox SSE log streaming (`GET /api/v1/sandbox/logs/stream`), CLI execution, local split-inference Layer 0 / LM Head boundary execution, activation-only remote split-stage validation, dynamic Zenoh split stage subscriber processing, FP8 speculative WAN execution, and async KV-cache snapshot checkpointing with 158 passing unit and integration test assertions (157 passed, 1 skipped).
+The Node supports automated GPU/VRAM hardware discovery, Apple Silicon Metal profiler, daemon process management, `GET /api/v1/node/telemetry`, `POST /api/v1/node/control`, Docker sandbox SSE log streaming (`GET /api/v1/sandbox/logs/stream`), CLI execution and Ollama-backed inference. This paragraph said until 2026-11-16 that split-inference boundary execution, remote split-stage validation, FP8 speculative WAN execution and KV-cache checkpointing were supported. They are not implemented: all are cut from v1. For what is built and for test counts, read the root `ROADMAP.md` and the generated root `STATUS.md`.
 
 ---
 

@@ -123,7 +123,7 @@ Shows realistic distributed scenarios (e.g. A100 vs 4090 vs 3090) and step-by-st
 
 No Tensor Parallelism.
 
-No Distributed KV Cache.
+No Distributed KV Cache (not in v1).
 
 No Adaptive Scheduling.
 

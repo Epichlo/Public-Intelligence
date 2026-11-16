@@ -8,7 +8,7 @@ It receives inference requests, determines the most appropriate compute node, fo
 
 The Scheduler does NOT execute AI models.
 
-The Scheduler does NOT perform distributed inference.
+The Scheduler does NOT perform distributed inference. It is not implemented anywhere in v1.
 
 Its only responsibility is intelligent request routing.
 
@@ -192,10 +192,10 @@ Defined in src/scheduler/api/schedule.py. Mounted in src/scheduler/main.py.
 - Authentication
 - Persistent Database
 - Metrics Dashboard
-- Distributed KV Cache
+- Distributed KV Cache (not in v1)
 
 ---
 
 ## Future
 
-Future versions will introduce adaptive scheduling, intelligent model placement, distributed inference, and geographically aware routing.
+Future versions will introduce adaptive scheduling, intelligent model placement, distributed inference (not in v1), and geographically aware routing.

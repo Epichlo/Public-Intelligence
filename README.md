@@ -99,7 +99,7 @@ live paths rather than by a scanner:
 - The same router deadlocked after four chunks, because nothing in the repository has ever
   sent an ACK. Streaming was broken on precisely the deployment this was built for.
 - Every Scheduler boot started an **unauthenticated Raft consensus plane** on a wildcard
-  key. A crafted `AppendEntries` could evict any host or inject one — and an injected node
+  key (the code is now quarantined in `experimental/`, unexercised). A crafted `AppendEntries` could evict any host or inject one — and an injected node
   receives other people's prompts.
 - Every node opened an unauthenticated wildcard subscriber that deserialised
   attacker-controlled bytes and, for a `shm://` payload, unlinked host shared memory by
