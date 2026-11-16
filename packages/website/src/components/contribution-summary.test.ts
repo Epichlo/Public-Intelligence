@@ -88,6 +88,28 @@ describe("parseNodeUsage", () => {
     expect(parseNodeUsage(VALID)).toEqual({ ...VALID, recent: [] });
   });
 
+  it("carries the count of requests that predate exact token counts", () => {
+    const parsed = parseNodeUsage({
+      ...VALID,
+      token_counts_exact_from: 1_800_000_000.5,
+      requests_before_exact_token_counts: 3,
+    });
+
+    expect(parsed?.requests_before_exact_token_counts).toBe(3);
+  });
+
+  it.each([
+    ["absent (an older Scheduler)", {}],
+    ["a string", { requests_before_exact_token_counts: "3" }],
+    ["negative", { requests_before_exact_token_counts: -1 }],
+    ["NaN", { requests_before_exact_token_counts: Number.NaN }],
+  ])("still parses, with no count, when that field is %s", (_label, extra) => {
+    const parsed = parseNodeUsage({ ...VALID, ...extra });
+
+    expect(parsed).not.toBeNull();
+    expect(parsed?.requests_before_exact_token_counts).toBeUndefined();
+  });
+
   it("rejects an error-shaped 200 instead of casting it", () => {
     expect(parseNodeUsage({ detail: "Unauthorized" })).toBeNull();
   });

@@ -43,6 +43,7 @@ to do at each step.
 | F10 | A failure after a stream opens is an error event | `specs/in-stream-errors.md` | built; awaits independent verification |
 | F12 | Past streamed token counts | `specs/past-streamed-token-counts.md` | marked in `docs/OPERATING.md`, not corrected; credits unaffected |
 | F14 | A stand-in Ollama that can fail part-way | `specs/stand-in-ollama-fails-midway.md` | built; the walkthrough runs it through real processes |
+| F15 | Each database says from when its token counts are exact | `specs/token-count-marker.md` | built; the panel's note is rendered in a test, not in a browser |
 
 ## Verifier FAIL on `e6eb4b3`, closed 2026-11-15
 
@@ -78,8 +79,7 @@ to do at each step.
    *dropped* connection needs chunked encoding in the stand-in, and the node does
    not require a final `done: true` line, so a truncated real reply being
    reported as a failure is UNVERIFIED.
-3. **A token-count marker per database** (`schema_meta`), if anyone needs the
-   overstated period labelled in the dashboard rather than in a document.
+3. ~~A token-count marker per database.~~ Done: F15.
 4. **The playground credential.** Setup does not write `SCHEDULER_PLAYGROUND_JWT`;
    the operator mints and pastes one.
 5. **The rest of the dashboard page** (gauges, log viewer, toggle) is unrendered in

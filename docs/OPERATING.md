@@ -297,6 +297,14 @@ is that 503, not a startup error.
   balances are unaffected**: a credit is machine-time and never used the token
   count. Every figure the API and the dashboard show covers the most recent 500
   requests, so the overstated rows leave those figures as new requests arrive.
+  Each database records when a Scheduler that counts exactly first opened it
+  (`schema_meta.token_counts_exact_from`). `/usage`, `/nodes/{id}/usage`,
+  `/nodes/{id}/contribution` and `/metrics` report that time and
+  `requests_before_exact_token_counts`, the number of requests in their window
+  recorded before it, and the host's panel shows a note while that number is above
+  zero. It counts requests that *may* be affected, not ones known to be: a
+  database upgraded between 2026-11-13 and this marker's introduction is marked
+  later than the fix, so the note errs towards warning.
 
 ## Things that are true about the network path
 

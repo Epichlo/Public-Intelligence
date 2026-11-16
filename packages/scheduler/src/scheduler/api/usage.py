@@ -76,6 +76,7 @@ async def list_recent_usage(meter: MeterDep, limit: int = 50) -> dict[str, Any]:
         "window_size": meter.MAX_RECENT,
         "count": len(records),
         "records": [r.model_dump() for r in records],
+        **meter.token_count_marker(),
     }
 
 
@@ -99,6 +100,7 @@ async def node_usage(node_id: str, meter: MeterDep, ledger: LedgerDep) -> dict[s
         "totals_window": "recent",
         "totals_window_size": meter.MAX_RECENT,
         "totals": totals,
+        **meter.token_count_marker(node_id),
         "recent": [r.model_dump() for r in meter.recent(node_id=node_id, limit=25)],
     }
 
@@ -145,6 +147,7 @@ async def node_contribution(
         "totals_window": "recent",
         "totals_window_size": meter.MAX_RECENT,
         "totals": meter.totals_for_node(node_id),
+        **meter.token_count_marker(node_id),
         # Without the tenant: who sent a request is the operator's data, not the
         # host's. Everything else in a record is a count the host's machine produced.
         "recent": [
@@ -222,6 +225,7 @@ async def metrics(request: Request, meter: MeterDep) -> dict[str, Any]:
         "prompt_tokens_in_window": sum(r.prompt_tokens for r in records),
         "completion_tokens_in_window": sum(r.completion_tokens for r in records),
         "requests_by_node_in_window": by_node,
+        **meter.token_count_marker(),
         # Named so nobody reads the block above as lifetime totals.
         "note": (
             "All counters are over the most recent window_size requests held in "

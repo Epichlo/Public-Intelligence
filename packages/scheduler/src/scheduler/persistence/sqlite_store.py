@@ -20,6 +20,7 @@ from __future__ import annotations
 import logging
 import os
 import sqlite3
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -154,6 +155,15 @@ class SQLiteStore:
             conn.executescript(_SCHEMA)
             self._connection = conn
             self._check_schema_version()
+            # Written once, by the first Scheduler that counts streamed mesh replies
+            # exactly to open this file. Usage rows older than it may carry the
+            # overstated `completion_tokens` of specs/past-streamed-token-counts.md;
+            # this lets a read say how many, without touching a row.
+            conn.execute(
+                "INSERT OR IGNORE INTO schema_meta (key, value) "
+                "VALUES ('token_counts_exact_from', ?)",
+                (repr(time.time()),),
+            )
             conn.commit()
         return self._connection
 
@@ -385,6 +395,17 @@ class SQLiteStore:
                     usage.recorded_at,
                 ),
             )
+
+    async def token_counts_exact_from(self) -> float | None:
+        """When this database was first opened by a Scheduler that counts exactly."""
+        row = self._conn.execute(
+            "SELECT value FROM schema_meta WHERE key = 'token_counts_exact_from'"
+        ).fetchone()
+        try:
+            return float(row["value"]) if row is not None else None
+        except ValueError:
+            logger.error("persistence_unreadable_token_count_marker: file=%s", self.path)
+            return None
 
     async def close(self) -> None:
         """Close the connection. Safe to call more than once.

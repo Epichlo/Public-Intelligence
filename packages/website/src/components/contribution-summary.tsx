@@ -35,6 +35,13 @@ export interface NodeUsage {
   };
   /** Newest first. Empty when the Scheduler sent no list. Never names a tenant. */
   recent: RecentRequest[];
+  /**
+   * How many requests in the window were recorded before this Scheduler's database
+   * counted streamed tokens exactly; their `completion_tokens` may be overstated.
+   * Absent from an older Scheduler, and absent when it is not a positive count.
+   * See specs/token-count-marker.md.
+   */
+  requests_before_exact_token_counts?: number;
 }
 
 /** One request this host's machine served, in counts only. */
@@ -133,8 +140,11 @@ export function parseNodeUsage(value: unknown): NodeUsage | null {
     });
   }
 
+  const older = v.requests_before_exact_token_counts;
+
   return {
     recent,
+    ...(finite(older) && older > 0 ? { requests_before_exact_token_counts: older } : {}),
     node_id: v.node_id,
     credits_contributed: v.credits_contributed,
     credits_are_redeemable: v.credits_are_redeemable,
@@ -268,6 +278,13 @@ export function ContributionView({
             all time. Credits are an accounting unit and are{" "}
             <strong>not redeemable</strong>.
           </p>
+          {usage.requests_before_exact_token_counts ? (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {usage.requests_before_exact_token_counts} of these requests were recorded before
+              this Scheduler counted streamed tokens exactly, so &ldquo;Tokens out&rdquo; may be
+              overstated. Credits are unaffected.
+            </p>
+          ) : null}
 
           <h3 className="mt-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Recent requests

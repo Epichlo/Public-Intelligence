@@ -100,6 +100,8 @@ class UsageMeter:
     def __init__(self, store: SchedulerStore | None = None) -> None:
         self._recent: list[UsageRecord] = []
         self._store = store
+        # None without a database: there are no older rows to label then.
+        self.token_counts_exact_from: float | None = None
 
     async def load(self) -> None:
         """Refill the recent tail from the store. Call once, at startup."""
@@ -107,6 +109,7 @@ class UsageMeter:
             return
         records = await self._store.load_usage(limit=self.MAX_RECENT)
         self._recent = list(records)[-self.MAX_RECENT :]
+        self.token_counts_exact_from = await self._store.token_counts_exact_from()
         logger.info("usage_meter_loaded: records=%d", len(self._recent))
 
     async def record(self, usage: UsageRecord) -> UsageRecord:
@@ -143,6 +146,26 @@ class UsageMeter:
         if node_id is not None:
             records = [r for r in records if r.node_id == node_id]
         return list(reversed(records[-limit:]))
+
+    def token_count_marker(self, node_id: str | None = None) -> dict[str, float | int | None]:
+        """The marker, and how many requests in the window were recorded before it.
+
+        Those may carry an overstated `completion_tokens` (streamed over the mesh by
+        an older Scheduler). They are counted, never changed, and never singled out:
+        which of them were affected is not recorded.
+        """
+        marker = self.token_counts_exact_from
+        older = 0
+        if marker is not None:
+            older = sum(
+                1
+                for r in self._recent
+                if r.recorded_at < marker and (node_id is None or r.node_id == node_id)
+            )
+        return {
+            "token_counts_exact_from": marker,
+            "requests_before_exact_token_counts": older,
+        }
 
     def totals_for_node(self, node_id: str) -> dict[str, float]:
         """What one host's machine has done, for their dashboard.

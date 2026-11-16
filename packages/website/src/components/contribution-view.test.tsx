@@ -122,6 +122,27 @@ describe("ContributionView", () => {
     expect(html).toContain("not the same as zero");
   });
 
+  it("says how many requests predate exact token counts, and that credits are unaffected", () => {
+    // specs/token-count-marker.md: an older Scheduler overstated streamed counts.
+    const html = render({
+      usage: usage({ requests_before_exact_token_counts: 3 }),
+      error: null,
+    });
+
+    expect(html).toMatch(/>3(<!-- -->)? of these requests were recorded before/);
+    expect(html).toContain("may be overstated");
+    expect(html).toContain("Credits are unaffected");
+  });
+
+  it.each([[undefined], [0]])("says nothing about old token counts when none predate (%s)", (n) => {
+    const html = render({
+      usage: usage({ requests_before_exact_token_counts: n }),
+      error: null,
+    });
+
+    expect(html).not.toContain("overstated");
+  });
+
   it("shows at most ten requests", () => {
     const many = Array.from({ length: 25 }, (_, i) => ({
       ...usage().recent[0],

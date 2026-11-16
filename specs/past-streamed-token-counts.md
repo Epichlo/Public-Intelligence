@@ -33,7 +33,7 @@ them safe, which is that credits never depended on them.
   `schema_meta`, shown by `/usage` and the panel). It would let the dashboard
   label the period instead of the operator reading a document. Not built: nothing
   shows more than the last 500 requests, so the label would disappear on its own.
-  Listed in the plan.
+  Listed in the plan. **Built 2026-11-16**: specs/token-count-marker.md.
 - Existing credit balances. Not touched; nothing about them was wrong.
 
 ## Verification
