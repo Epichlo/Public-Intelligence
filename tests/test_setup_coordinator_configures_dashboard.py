@@ -185,3 +185,47 @@ def test_the_website_reads_every_name_it_writes(name: str) -> None:
             read.update(re.findall(r"process\.env\.([A-Z_]+)", source.read_text(encoding="utf-8")))
 
     assert name in read, f"the website does not read {name}"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="install.sh is bash")
+def test_install_sh_run_afterwards_keeps_the_scheduler_settings(tmp_path: Path) -> None:
+    """The real setup, then the real `install.sh` twice, in a copy of the tree.
+
+    The spec ticked this from reading `install.sh`. It is the collision the two
+    scripts were designed around, so it is run: a first install and a re-run must
+    both leave every line setup wrote exactly as it was.
+    """
+    import os
+    import shutil
+
+    work = tmp_path / "repo"
+    shutil.copytree(
+        REPO_ROOT,
+        work,
+        ignore=shutil.ignore_patterns(
+            ".git", ".venv", "node_modules", "__pycache__", "*.db", ".next", ".env", ".env.local"
+        ),
+        symlinks=True,
+    )
+    dashboard_file = work / "packages" / "website" / ".env.local"
+    setup = run_setup(tmp_path, "--website-dir", str(work / "packages" / "website"))
+    assert setup.returncode == 0, setup.stdout + setup.stderr
+    written = dashboard_file.read_text(encoding="utf-8").splitlines()
+    assert {line.partition("=")[0] for line in written} >= set(WEBSITE_KEYS)
+
+    base = {k: v for k, v in os.environ.items() if k not in ("SCHEDULER_URL", "INVITE_CODE")}
+    for run in ("first install", "re-run"):
+        result = subprocess.run(
+            ["bash", str(work / "install.sh"), "--skip-venv", "--skip-docker"],
+            capture_output=True,
+            text=True,
+            timeout=300,
+            cwd=work,
+            env=base,
+            check=False,
+        )
+        assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-2000:]
+        after = dashboard_file.read_text(encoding="utf-8").splitlines()
+        missing = [line.partition("=")[0] for line in written if line not in after]
+        assert not missing, f"install.sh ({run}) changed or dropped: {missing}"
+        assert stat.S_IMODE(dashboard_file.stat().st_mode) == 0o600

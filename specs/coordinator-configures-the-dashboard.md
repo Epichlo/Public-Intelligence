@@ -29,7 +29,11 @@ operator token; it now also puts them, and the Scheduler's address, in
       `packages/website/src`).
 - [ ] `install.sh`, run afterwards on the same machine, leaves the file's
       Scheduler lines alone (it already leaves an existing file alone unless
-      `--force`). Recorded in `docs/QUICKSTART.md`; not changed here.
+      `--force`). Recorded in `docs/QUICKSTART.md`; not changed here. This box had
+      no test until 2026-11-16 (independent verifier, 92302ee). Now
+      `test_install_sh_run_afterwards_keeps_the_scheduler_settings` runs the real
+      setup and then the real `install.sh` twice in a copy of the tree. It fails
+      when `install.sh` is made to rewrite an existing file.
 
 All in `tests/test_setup_coordinator_configures_dashboard.py`.
 
