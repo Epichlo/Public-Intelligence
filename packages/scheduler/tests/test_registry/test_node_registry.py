@@ -246,6 +246,11 @@ class TestThreadSafety:
 
         assert len(errors) == 0
         assert await registry.count() == 100
+        # Every read saw a consistent count: at least the 50 pre-registered, at most
+        # all 100, never decreasing (M-fe6c1c99b5: read_results was never checked).
+        assert len(read_results) == 50
+        assert all(50 <= n <= 100 for n in read_results), read_results
+        assert read_results == sorted(read_results), read_results
 
 
 class TestHeartbeatUpdates:

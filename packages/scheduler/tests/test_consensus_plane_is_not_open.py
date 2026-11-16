@@ -55,6 +55,11 @@ def test_the_router_does_not_construct_a_consensus_engine() -> None:
         if isinstance(module, ast.ImportFrom) and module.module:
             referenced.add(module.module)
             referenced.update(alias.name for alias in module.names)
+        # Plain `import x as y` too (M-a8bdb1a356): an aliased module import binds
+        # a name no ast.Name ever has to mention.
+        if isinstance(module, (ast.Import, ast.ImportFrom)):
+            referenced.update(alias.name for alias in module.names)
+            referenced.update(alias.asname for alias in module.names if alias.asname)
 
     assert "RaftConsensusEngine" not in referenced, (
         "ZenohRouter constructs a Raft engine again. Starting it declares an "
@@ -78,9 +83,14 @@ def test_no_shipping_module_subscribes_to_the_consensus_plane() -> None:
 
     repo_root = Path(__file__).resolve().parents[3]
     offenders = []
+    scanned = 0
     for path in (repo_root / "packages").rglob("*.py"):
-        if "tests" in path.parts or "node_modules" in path.parts:
+        # Repo-relative parts (M-f9bd67b232): a clone under any directory named
+        # "tests" would otherwise skip every file and pass.
+        parts = path.relative_to(repo_root).parts
+        if "tests" in parts or "node_modules" in parts:
             continue
+        scanned += 1
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if (
@@ -89,6 +99,7 @@ def test_no_shipping_module_subscribes_to_the_consensus_plane() -> None:
                 and "net/consensus" in node.value
             ):
                 offenders.append(str(path.relative_to(repo_root)))
+    assert scanned, "no shipping Python files were scanned; the check would be vacuous"
     assert not offenders, f"the consensus key expression is back in shipping code: {offenders}"
 
 

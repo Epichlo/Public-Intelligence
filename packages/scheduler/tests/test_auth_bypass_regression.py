@@ -39,6 +39,12 @@ PROTECTED_ENDPOINTS = [
     ),
 ]
 
+# What each protected route answers once a valid token is through.
+AFTER_AUTH = {
+    "/api/v1/tasks/submit": (501, "not implemented"),
+    "/v1/chat/completions": (503, "No suitable compute node"),
+}
+
 
 @pytest.fixture(scope="module")
 def key_pair() -> tuple[rsa.RSAPrivateKey, str]:
@@ -132,6 +138,12 @@ def test_validly_signed_token_is_not_rejected(
     assert response.status_code != 401, (
         f"validly signed token was rejected at {path}: {response.text[:200]}"
     )
+    # Not merely "not 401" (M-5777023550): a 403, 404, 422 or 500 is not proof the
+    # token authenticated. Each route's answer past auth is known: the task route is
+    # an honest 501, and the gateway has no node to dispatch to.
+    expected_status, fragment = AFTER_AUTH[path]
+    assert response.status_code == expected_status, response.text[:200]
+    assert fragment in response.json()["detail"]
 
 
 def test_missing_authorization_header_is_not_authenticated() -> None:

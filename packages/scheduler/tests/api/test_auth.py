@@ -44,6 +44,32 @@ class TestAuthenticationEnforcement:
         assert response.status_code == 401
         assert response.json()["detail"] == "Unauthorized"
 
+    async def test_register_node_with_the_correct_token_is_admitted(self):
+        """Positive control (M-dd79e1dcc0): the same client and route with the right
+        token must succeed, or every rejection above could come from a server that
+        rejects everything."""
+        async with _make_unauthorized_client() as clean_client:
+            response = await clean_client.post(
+                "/nodes/register",
+                json={
+                    "node_id": "test-node-ok",
+                    "hostname": "test-host",
+                    "ip_address": "127.0.0.1",
+                    "region": "us-east-1",
+                    "gpu": {
+                        "name": "NVIDIA A10G",
+                        "vram_total_gb": 24.0,
+                        "vram_available_gb": 24.0,
+                    },
+                    "cpu_cores": 8,
+                    "ram_total_gb": 32.0,
+                    "available_models": ["llama-3"],
+                },
+                headers={"X-Network-Auth-Token": "test-auth-token"},
+            )
+        assert response.status_code == 201, response.text
+        assert response.json()["node_id"] == "test-node-ok"
+
     async def test_register_node_unauthorized_invalid_token(self):
         async with _make_unauthorized_client() as clean_client:
             response = await clean_client.post(

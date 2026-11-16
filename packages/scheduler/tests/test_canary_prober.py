@@ -203,6 +203,7 @@ async def test_an_unexpected_exception_does_not_kill_the_loop(
     prober = _prober(registry, verifier, interval=0.01)
     with caplog.at_level(logging.ERROR):
         prober.start()
+        task = prober._task
         for _ in range(200):
             await asyncio.sleep(0.01)
             if verifier.state_for("n1").passes > 0:
@@ -210,7 +211,12 @@ async def test_an_unexpected_exception_does_not_kill_the_loop(
         await prober.stop()
 
     assert verifier.state_for("n1").passes == 1
-    assert not prober._task or prober._task.cancelled()
+    # The task captured before stop(): stop() sets `_task` to None, so the old
+    # `not prober._task or ...` was always true (M-7f77cd9caa). The loop must have
+    # survived the failing probe (not done before stop) and be finished after it.
+    assert task is not None
+    assert task.done()
+    assert task.cancelled(), "the loop ended on its own; the failing probe killed it"
     assert "canary_probe_failed_unexpectedly" in caplog.text
 
 
