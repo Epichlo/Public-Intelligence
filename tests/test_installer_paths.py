@@ -131,6 +131,20 @@ def test_the_windows_installer_does_not_fetch_the_archived_repo() -> None:
     )
 
 
+def windows_installers(root: Path) -> list[str]:
+    """Every `install.ps1` under `root` that is part of this tree."""
+    return sorted(
+        str(p.relative_to(root))
+        for p in root.rglob("install.ps1")
+        if not _is_agent_checkout(p.relative_to(root).parts)
+    )
+
+
+def _is_agent_checkout(parts: tuple[str, ...]) -> bool:
+    """Kilo's and the harness's worktrees: checkouts of this tree, not copies in it."""
+    return ".kilo" in parts or parts[:2] == (".claude", "worktrees")
+
+
 def test_there_is_exactly_one_windows_installer() -> None:
     """Two copies is how the one next to the package drifted.
 
@@ -138,14 +152,11 @@ def test_there_is_exactly_one_windows_installer() -> None:
     node's control API fails closed without it (ROADMAP 0.1) -- so that copy
     produced a node that serves nothing.
 
-    Copies under `.kilo/worktrees/` are Agent Manager checkouts of this same
-    tree, not duplicates in it, so they are excluded rather than counted.
+    Copies under `.kilo/worktrees/` (Agent Manager) and `.claude/worktrees/`
+    (subagent worktrees) are checkouts of this same tree, not duplicates in it, so
+    they are excluded rather than counted.
     """
-    found = sorted(
-        str(p.relative_to(REPO_ROOT))
-        for p in REPO_ROOT.rglob("install.ps1")
-        if ".kilo" not in p.relative_to(REPO_ROOT).parts
-    )
+    found = windows_installers(REPO_ROOT)
 
     assert found == ["install.ps1"], f"expected one Windows installer, found: {found}"
 

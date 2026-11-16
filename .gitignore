@@ -47,6 +47,10 @@ zones/verified/
 # the permission deny list and the hooks, which are project policy rather than taste.
 .claude/settings.local.json
 
+# The harness's subagent worktrees: a full checkout of this repo per agent, nested
+# here. Not source. Listing it here is what keeps it out of the fingerprint (D14).
+.claude/worktrees/
+
 # The runner symlink is created by install.sh (setup_executables), so it is a build
 # artifact and was never a source file. It had been TRACKED and DANGLING since the
 # 2026-08-04 monorepo migration, pointing at `Node/.venv/bin/public-intelligence-node`

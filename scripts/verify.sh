@@ -202,8 +202,12 @@ run_step "ruff format (scripts)" "$PY" -m ruff format --check ./scripts --config
 # of does this pass" while appearing to be inside it. That is the same silent-partial
 # failure as tests/ (2.9), the website (C6) and scripts/ (C7) -- four for four now.
 # The ratchet was widened to walk dotted directories in the same change.
-run_step "ruff check (hooks)"  "$PY" -m ruff check ./.claude --config "$RUFF_CFG"
-run_step "ruff format (hooks)" "$PY" -m ruff format --check ./.claude --config "$RUFF_CFG"
+#
+# .claude/worktrees/ is excluded, and only it: the harness nests a full checkout of
+# this repo there for each verifier subagent. Linting that copy reported 316 errors
+# from code that is not this tree. tests/test_agent_worktrees_are_not_source.py.
+run_step "ruff check (hooks)"  "$PY" -m ruff check ./.claude --extend-exclude .claude/worktrees --config "$RUFF_CFG"
+run_step "ruff format (hooks)" "$PY" -m ruff format --check ./.claude --extend-exclude .claude/worktrees --config "$RUFF_CFG"
 
 # .remediation/ holds the repository audit's tooling -- the inventory and dependency
 # -graph builders, and whatever scripts the discovery phases add. It writes the

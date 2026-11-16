@@ -90,7 +90,8 @@ Each one is pinned in `tests/test_stop_hook_fails_closed.py` or
   That is deliberate: a git we cannot find is a check we cannot run.
 - **Local excludes no longer hide files from the fingerprint.** Large local trees
   must be listed in a committed `.gitignore`. Kilo's worktrees were added to it,
-  because without that entry every Stop hashed them (M-9060e5ce8c).
+  because without that entry every Stop hashed them (M-9060e5ce8c). So were the
+  harness's subagent worktrees under `.claude/worktrees/`, for the same reason.
 - **A file marked `assume-unchanged` or `skip-worktree` always counts as a change**,
   even when it is unmodified. It is hashed from disk on every run.
 
