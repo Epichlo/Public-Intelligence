@@ -39,9 +39,9 @@ All in `tests/test_setup_coordinator_configures_dashboard.py`.
 
 ## Out of scope
 
-- `SCHEDULER_PLAYGROUND_JWT`. It is a requester credential with an expiry; the
-  operator mints one with `scripts/mint_token.py` and pastes it. Setup does not
-  mint a long-lived one into a file.
+- `SCHEDULER_PLAYGROUND_JWT`. Setup still does not write one. Since D17 the
+  dashboard obtains a one-hour playground credential itself with the operator
+  token this writes; see `specs/playground-credential.md`.
 - `NODE_AUTH_TOKEN` for a host installed *after* setup on the same machine.
   `install.sh` adds it to an existing `.env.local` only when the node's `.env`
   gained a credential on that run; a first install onto an existing `.env.local`

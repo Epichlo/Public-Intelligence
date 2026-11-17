@@ -45,6 +45,7 @@ to do at each step.
 | F14 | A stand-in Ollama that can fail part-way | `specs/stand-in-ollama-fails-midway.md` | built; the walkthrough runs it through real processes |
 | F15 | Each database says from when its token counts are exact | `specs/token-count-marker.md` | built; the panel's note is rendered in a test, not in a browser |
 | F16 | The rest of the host dashboard is rendered in a test | `specs/dashboard-page-is-rendered-in-a-test.md` | built; six unmeasured claims removed from the page; effects and a browser UNVERIFIED |
+| F17 | The playground obtains its own short-lived credential (D17) | `specs/playground-credential.md` | built; awaits independent verification; a browser UNVERIFIED |
 
 ## Verifier FAIL on `e6eb4b3`, closed 2026-11-15
 
@@ -81,8 +82,8 @@ to do at each step.
    not require a final `done: true` line, so a truncated real reply being
    reported as a failure is UNVERIFIED.
 3. ~~A token-count marker per database.~~ Done: F15.
-4. **The playground credential.** Setup does not write `SCHEDULER_PLAYGROUND_JWT`;
-   the operator mints and pastes one.
+4. ~~The playground credential.~~ Done: F17 (D17). The dashboard's server
+   obtains a one-hour `playground` token itself; a browser is UNVERIFIED.
 5. ~~The rest of the dashboard page.~~ Done as a first render: F16. What happens
    after an effect runs (polling, the control POST, the log stream) is still
    untested, and nothing here is a browser.

@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 
+import { PlaygroundIssuanceError, playgroundCredential } from "@/lib/playground-credential";
+import { isLoopbackRequest } from "@/middleware";
+
 /**
  * Deadline for the upstream connection to answer with response headers.
  *
@@ -7,6 +10,20 @@ import { NextResponse } from "next/server";
  * attempt only -- see below for why it must not survive into the stream.
  */
 const CONNECT_TIMEOUT_MS = 5000;
+
+/**
+ * The most a request may ask for under the server-side playground identity (D17).
+ * A visitor with their own token is not capped here; the Scheduler meters them.
+ */
+export const PLAYGROUND_MAX_TOKENS = 1024;
+
+function capped(body: unknown): unknown {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return body;
+  const asked = (body as { max_tokens?: unknown }).max_tokens;
+  const max_tokens =
+    typeof asked === "number" && asked > 0 ? Math.min(asked, PLAYGROUND_MAX_TOKENS) : PLAYGROUND_MAX_TOKENS;
+  return { ...body, max_tokens };
+}
 
 export async function POST(request: Request) {
   try {
@@ -35,20 +52,41 @@ export async function POST(request: Request) {
     // The caller's own header wins, so a deployment with a fallback configured does
     // not silently run every request as the operator -- which would collapse
     // per-tenant metering and rate limiting onto one identity.
+    //
+    // The fallback (decision D17) is spent only on a loopback caller, checked here
+    // and not only in the middleware: DASHBOARD_ALLOW_REMOTE turns the middleware
+    // off, and must not thereby hand the operator's playground identity to anyone
+    // who can reach the port. It is also capped (PLAYGROUND_MAX_TOKENS).
+    let forwarded: unknown = body;
     if (authHeader) {
       headers["Authorization"] = authHeader;
-    } else if (process.env.SCHEDULER_PLAYGROUND_JWT) {
-      headers["Authorization"] = `Bearer ${process.env.SCHEDULER_PLAYGROUND_JWT}`;
     } else {
-      return NextResponse.json(
-        {
-          detail:
-            "Missing Authorization header. Supply a Bearer RS256 JWT in the " +
-            "playground's token field, or configure SCHEDULER_PLAYGROUND_JWT with " +
-            "a token from POST /v1/credentials.",
-        },
-        { status: 401 }
-      );
+      let fallback: string | null = null;
+      if (isLoopbackRequest(request)) {
+        try {
+          fallback = await playgroundCredential();
+        } catch (error: unknown) {
+          if (!(error instanceof PlaygroundIssuanceError)) throw error;
+          return NextResponse.json(
+            { detail: `Could not obtain the playground credential: ${error.message}.` },
+            { status: 502 }
+          );
+        }
+      }
+      if (!fallback) {
+        return NextResponse.json(
+          {
+            detail:
+              "Missing Authorization header. Supply a Bearer RS256 JWT in the " +
+              "playground's token field. On the operator's own machine the dashboard " +
+              "obtains one itself when SCHEDULER_OPERATOR_TOKEN is configured; " +
+              "it never does so for a visitor from another machine.",
+          },
+          { status: 401 }
+        );
+      }
+      headers["Authorization"] = `Bearer ${fallback}`;
+      forwarded = capped(body);
     }
 
     // This was the only proxy fetch here with no deadline at all: a Scheduler that
@@ -81,7 +119,7 @@ export async function POST(request: Request) {
       upstreamRes = await fetch(upstreamUrl, {
         method: "POST",
         headers,
-        body: JSON.stringify(body),
+        body: JSON.stringify(forwarded),
         cache: "no-store",
         signal: upstreamController.signal,
       });

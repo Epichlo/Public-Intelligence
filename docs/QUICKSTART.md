@@ -31,9 +31,12 @@ prints no secret and never overwrites that file.
 It also writes `packages/website/.env.local` (mode 600) with the Scheduler's address
 and the same two tokens, so the dashboard's Scheduler pages work on the operator's
 machine without copying anything by hand. If that file is already there it keeps
-every line and gains only what it lacks. Two things it does not do: it does not put
-a requester credential in it for the playground (mint one and set
-`SCHEDULER_PLAYGROUND_JWT`), and if you later run `./install.sh` on this same
+every line and gains only what it lacks. The playground needs no token of its own
+on this machine: the dashboard's server asks the Scheduler for a one-hour
+`playground` credential with the operator token, keeps it in memory and renews it,
+and uses it only for visitors on localhost
+([D17](decisions/D17-the-playgrounds-credential.md)). One thing it does not do: if
+you later run `./install.sh` on this same
 machine to host a node, the installer leaves an existing `.env.local` alone, so add
 `NODE_URL` and `NODE_AUTH_TOKEN` yourself (the token is `NODE_NETWORK_AUTH_TOKEN` in
 `packages/node/.env`). `./install.sh --force` rewrites the file and drops the

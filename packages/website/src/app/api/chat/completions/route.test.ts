@@ -34,7 +34,8 @@ function mockFetch(status = 200, body: unknown = UPSTREAM_BODY, contentType = "a
 function post(body: unknown = { model: "llama3", messages: [] }, headers: HeadersInit = {}) {
   return new Request("http://localhost/api/chat/completions", {
     method: "POST",
-    headers: { "content-type": "application/json", ...headers },
+    // A real Next request always carries Host; the fallback depends on it (D17).
+    headers: { "content-type": "application/json", host: "localhost:3000", ...headers },
     body: JSON.stringify(body),
   });
 }
@@ -46,6 +47,8 @@ afterEach(() => {
   delete process.env.SCHEDULER_URL;
   delete process.env.SCHEDULER_NETWORK_AUTH_TOKEN;
   delete process.env.SCHEDULER_PLAYGROUND_JWT;
+  delete process.env.SCHEDULER_OPERATOR_TOKEN;
+  delete process.env.DASHBOARD_ALLOW_REMOTE;
 });
 
 describe("POST /api/chat/completions", () => {
@@ -113,6 +116,127 @@ describe("POST /api/chat/completions", () => {
 
     const [, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
     expect((init.headers as Record<string, string>)["Authorization"]).toBe("Bearer caller-jwt");
+  });
+
+  describe("the server-side fallback (D17)", () => {
+    function sentBody(spy: ReturnType<typeof vi.fn>, call = 0) {
+      const [, init] = spy.mock.calls[call] as unknown as [string, RequestInit];
+      return JSON.parse(String(init.body));
+    }
+
+    it("is never spent on a non-loopback Host, even with DASHBOARD_ALLOW_REMOTE=1", async () => {
+      process.env.SCHEDULER_PLAYGROUND_JWT = "a-real-rs256-jwt";
+      process.env.DASHBOARD_ALLOW_REMOTE = "1";
+      const spy = mockFetch();
+
+      const { POST } = await import("./route");
+      const response = await POST(post(undefined, { host: "dashboard.example:3000" }));
+
+      expect(response.status).toBe(401);
+      expect(spy).not.toHaveBeenCalled();
+      expect(await response.text()).not.toContain("a-real-rs256-jwt");
+    });
+
+    it("is never spent for a cross-site Origin aimed at a loopback Host", async () => {
+      process.env.SCHEDULER_PLAYGROUND_JWT = "a-real-rs256-jwt";
+      const spy = mockFetch();
+
+      const { POST } = await import("./route");
+      const response = await POST(post(undefined, { origin: "https://evil.example" }));
+
+      expect(response.status).toBe(401);
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it("still forwards a remote caller's own token", async () => {
+      process.env.DASHBOARD_ALLOW_REMOTE = "1";
+      const spy = mockFetch();
+
+      const { POST } = await import("./route");
+      await POST(
+        post(undefined, { host: "dashboard.example:3000", authorization: "Bearer caller-jwt" })
+      );
+
+      const [, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
+      expect((init.headers as Record<string, string>)["Authorization"]).toBe("Bearer caller-jwt");
+    });
+
+    it("caps max_tokens at 1024, and sets it when absent", async () => {
+      process.env.SCHEDULER_PLAYGROUND_JWT = "a-real-rs256-jwt";
+      const spy = mockFetch();
+
+      const { POST } = await import("./route");
+      await POST(post({ model: "llama3", messages: [], max_tokens: 100_000 }));
+      await POST(post({ model: "llama3", messages: [] }));
+      await POST(post({ model: "llama3", messages: [], max_tokens: 64 }));
+
+      expect(sentBody(spy, 0).max_tokens).toBe(1024);
+      expect(sentBody(spy, 1).max_tokens).toBe(1024);
+      expect(sentBody(spy, 2).max_tokens).toBe(64);
+    });
+
+    it("leaves a caller's own request body untouched", async () => {
+      const spy = mockFetch();
+
+      const { POST } = await import("./route");
+      await POST(
+        post({ model: "llama3", messages: [], max_tokens: 4096 }, { authorization: "Bearer c" })
+      );
+
+      expect(sentBody(spy).max_tokens).toBe(4096);
+    });
+
+    it("obtains a token from the Scheduler with the operator token, and never returns it", async () => {
+      process.env.SCHEDULER_URL = "http://scheduler.test";
+      process.env.SCHEDULER_NETWORK_AUTH_TOKEN = "fleet-secret";
+      process.env.SCHEDULER_OPERATOR_TOKEN = "operator-secret";
+      const spy = vi.fn(async (url: string) =>
+        url.endsWith("/v1/credentials")
+          ? new Response(
+              JSON.stringify({
+                token: "minted-playground-jwt",
+                expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+              }),
+              { status: 201, headers: { "content-type": "application/json" } }
+            )
+          : new Response(JSON.stringify(UPSTREAM_BODY), {
+              status: 200,
+              headers: { "content-type": "application/json" },
+            })
+      );
+      vi.stubGlobal("fetch", spy);
+
+      const { POST } = await import("./route");
+      const response = await POST(post());
+
+      expect(response.status).toBe(200);
+      expect(spy.mock.calls.map(([url]) => url)).toEqual([
+        "http://scheduler.test/v1/credentials",
+        "http://scheduler.test/v1/chat/completions",
+      ]);
+      const [, init] = spy.mock.calls[1] as unknown as [string, RequestInit];
+      const headers = init.headers as Record<string, string>;
+      expect(headers["Authorization"]).toBe("Bearer minted-playground-jwt");
+      // The chat request carries the requester token and nothing of the operator's.
+      expect(JSON.stringify(headers)).not.toContain("operator-secret");
+      expect(JSON.stringify(headers)).not.toContain("fleet-secret");
+      expect(await response.text()).not.toContain("minted-playground-jwt");
+    });
+
+    it("answers 502 when the Scheduler will not issue, and sends no chat request", async () => {
+      process.env.SCHEDULER_NETWORK_AUTH_TOKEN = "fleet-secret";
+      process.env.SCHEDULER_OPERATOR_TOKEN = "operator-secret";
+      const spy = mockFetch(503, { detail: "No signing key configured" });
+
+      const { POST } = await import("./route");
+      const response = await POST(post());
+
+      expect(response.status).toBe(502);
+      expect(spy).toHaveBeenCalledTimes(1);
+      const text = await response.text();
+      expect(text).toContain("playground credential");
+      expect(text).not.toContain("operator-secret");
+    });
   });
 
   it("passes an upstream failure through instead of masking it as success", async () => {

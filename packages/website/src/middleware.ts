@@ -57,8 +57,11 @@ function loopbackHostname(value: string | null): string | null {
  *
  * Exported for the tests, which exercise it directly: invoking the middleware
  * function in vitest pins the decision logic without standing up a Next server.
+ * The chat route calls it too (decision D17): its server-side playground
+ * credential is for loopback callers even when DASHBOARD_ALLOW_REMOTE turns this
+ * gate off, so the check must not live only here.
  */
-export function isLoopbackRequest(request: NextRequest): boolean {
+export function isLoopbackRequest(request: Pick<NextRequest, "headers">): boolean {
   // Host is mandatory: HTTP/1.1 requires it and Next derives it from :authority on
   // HTTP/2, so a request without one is malformed and gets no benefit of the doubt.
   if (!loopbackHostname(request.headers.get("host"))) return false;
