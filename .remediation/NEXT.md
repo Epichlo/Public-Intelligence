@@ -764,6 +764,47 @@ Not done, found on the way:
   in a row).
 - M-c6791e8e03 still skipped (.env.example).
 
+2026-11-16..17 session (STEP 0 worktrees; medium test rows). Commits 6148e40,
+b049276, 1a5d5dd, a587462, 8672d52, 03b7e89, plus this docs commit. fixes.jsonl: 451
+rows appended (`git diff e602235..HEAD --numstat`).
+- 6148e40 **gate**: `.claude/worktrees/` (harness subagent checkouts) is in the
+  committed .gitignore; verify.sh's hooks lint excludes only that path;
+  test_installer_paths skips it. tests/test_agent_worktrees_are_not_source.py builds a
+  nested fake checkout in a temp tree and runs verify.sh's own lint lines (4 red
+  before). D14 lists the path. M-36f5e32a8f evidence refreshed; M-1823d0816f fixed
+  (historical header).
+- b049276 the 324 medium tool rows in test files: 294 wont_fix (per-site citations),
+  28 fixed (mypy-strict rows cleared by 2fe8b8b), 2 not_reproduced.
+- 1a5d5dd, a587462, 8672d52, 03b7e89: 34 open model rows closed (30 fixed, 4
+  not_reproduced) and 26 unresolved settled (18 not_reproduced, 8 wont_fix for
+  .agents/ tests the gate never runs). Every fixed test was seen passing under a
+  mutation of the code it guards and failing after the change
+  (PYTHONDONTWRITEBYTECODE=1). No product code defect was found; one test defect was:
+  test_launcher_script_status_stopped unlinked a dead `Node/node.pid`, and now runs in
+  a tmp tree.
+- 65 tool rows re-cited after this round's test edits moved their lines (2 PT018
+  rows became fixed because the composite assert was rewritten).
+
+Gates: PASS 31 on 6148e40, a587462 (covers b049276, 1a5d5dd), 8672d52, 03b7e89.
+recheck_tool_rows.py after the last code commit: 66 mismatches (line moves), 65
+rows appended, re-run `checked 536 closed tool rows: 0 mismatch(es)`.
+
+Measured after (ledger.jsonl, same area rules as above, counted by a throwaway
+classifier; its shipped figures read 294 fixed / 206 not_reproduced, which differ
+from the 297 / 214 above by classification, not by any change this round):
+- tests: medium **293 open, 123 unresolved, 27 disputed** (66 fixed, 32
+  not_reproduced, 300 wont_fix); high 0 open; low 1,023 open, 82 disputed, 3 fixed.
+- docs: medium 419 open, 158 unresolved, 36 disputed (unchanged; STEP 2 not
+  started); high 0 open; low 1,084 open, 139 disputed.
+- shipped: medium 0 open, 0 unresolved; high 0 open; low 1,030 open, 69 disputed.
+- everything else: high 55 open, 10 deferred; medium 288 open, 39 unresolved, 8
+  disputed, 3 deferred; low 389 open, 27 disputed.
+
+Not done: the remaining 293 open / 123 unresolved medium test rows; the medium doc
+rows (STEP 2); M-c6791e8e03 still skipped (.env.example). Node control-API positive
+controls (M-d81e238790, M-e77e1240be) left open: other modules leak mocks onto
+app.state, so an exact post-auth status is fixture-dependent.
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.
