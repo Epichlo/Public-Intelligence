@@ -45,6 +45,16 @@ def test_the_record_has_no_field_that_could_carry_request_content() -> None:
     a field that is merely optional or defaulted to None still fails.
     """
     declared = set(UsageRecord.model_fields)
+    # The list is the implementation's, so pin a floor here (M-e1c1755921):
+    # shrinking it must not quietly change this test's verdict.
+    assert set(FORBIDDEN_CONTENT_FIELDS) >= {
+        "prompt",
+        "messages",
+        "completion",
+        "response",
+        "content",
+        "text",
+    }, FORBIDDEN_CONTENT_FIELDS
     offenders = sorted(declared & set(FORBIDDEN_CONTENT_FIELDS))
     assert not offenders, (
         f"UsageRecord declares {offenders}, which can hold prompt or completion "
