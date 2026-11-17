@@ -150,12 +150,25 @@ async def test_stop_cancels_the_retry_task(
     """A node stopped mid-outage is exactly when the retry task is still sleeping."""
     runtime = build_runtime(settings, scheduler_client, ollama_client)
 
-    with patch("node.runtime.detect_gpu", AsyncMock(return_value=cpu_only_gpu())):
+    # A backoff far longer than the test, so only a cancel can end the task.
+    with (
+        patch("node.runtime.detect_gpu", AsyncMock(return_value=cpu_only_gpu())),
+        patch("node.runtime.random.uniform", return_value=3600.0),
+    ):
         await runtime.start()
-        assert runtime.registration_retry_task is not None
+        task = runtime.registration_retry_task
+        assert task is not None
+        # Let it reach its backoff sleep. Stopped before its first step, it exits on
+        # `is_running` alone, and the test could not tell a cancel from none.
+        for _ in range(5):
+            await asyncio.sleep(0)
+        assert not task.done()
         await runtime.stop()
 
     assert runtime.registration_retry_task is None
+    # The attribute going to None is not the task stopping (M-735bdc5701). The
+    # loop may end by cancellation or by seeing is_running drop; either way it ends.
+    assert task.done()
 
 
 # --- the retry loop ----------------------------------------------------------

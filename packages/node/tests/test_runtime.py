@@ -135,9 +135,10 @@ async def test_heartbeat_loop_execution(
             # worker thread, which takes longer than 10ms.
             loop = asyncio.get_running_loop()
             deadline = loop.time() + 5.0
-            while mock_scheduler_client.heartbeat.call_count == 0 and loop.time() < deadline:
+            # Three, not one (M-b9c3053669): a single call does not show a loop.
+            while mock_scheduler_client.heartbeat.call_count < 3 and loop.time() < deadline:
                 await asyncio.sleep(0.01)
-            assert mock_scheduler_client.heartbeat.call_count > 0
+            assert mock_scheduler_client.heartbeat.call_count >= 3
         finally:
             await runtime.stop()
 

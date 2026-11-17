@@ -192,7 +192,9 @@ async def test_ollama_failure_keeps_the_advertised_catalogue(
     await runtime._refresh_model_catalogue()
 
     scheduler_client.update_models.assert_not_awaited()
-    assert runtime.advertised_models == advertised
+    # A fresh value, not `advertised`: the same list object compares equal to
+    # itself even after an in-place clear (M-2f62822618).
+    assert runtime.advertised_models == [model("llama3-8b")]
     assert runtime.catalogue_synced is True
 
 

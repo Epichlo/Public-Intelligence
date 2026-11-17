@@ -75,6 +75,22 @@ def _ghost_directories(package_root: Path) -> list[Path]:
     ]
 
 
+def test_the_ghost_detector_finds_a_known_ghost(tmp_path: Path) -> None:
+    """The detector itself, on a known ghost and a known non-ghost (M-ccd365af13).
+
+    Without this, a detector that never reports anything would make the test
+    below pass forever.
+    """
+    ghost = tmp_path / "deleted_pkg"
+    (ghost / "__pycache__").mkdir(parents=True)
+    (ghost / "__pycache__" / "mod.cpython-312.pyc").write_bytes(b"")
+    live = tmp_path / "live_pkg"
+    live.mkdir()
+    (live / "__init__.py").write_text("", encoding="utf-8")
+
+    assert _ghost_directories(tmp_path) == [ghost]
+
+
 def test_no_directory_under_the_package_is_a_bytecode_ghost() -> None:
     """The namespace-ghost shape stays impossible, for every future deletion.
 

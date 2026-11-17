@@ -78,12 +78,17 @@ async def test_embed_prompt_zero_text_leakage() -> None:
     assert "CONFIDENTIAL" not in payload_str
     assert payload.dtype == "float32"
 
-    # Check data content does not contain raw string bytes or plain token IDs
-    if isinstance(payload.data, bytes):
-        assert secret_prompt.encode("utf-8") not in payload.data
-    elif isinstance(payload.data, list):
-        for item in payload.data:
-            assert isinstance(item, float)
+    # Data must be activations, not text or token IDs. The old check had no branch
+    # for a type other than bytes/list (M-5d0db4f979) and accepted `float(token_id)`
+    # (M-4deabcef36): every item was only required to be a float.
+    assert isinstance(payload.data, list), type(payload.data)
+    assert payload.data and all(isinstance(item, float) for item in payload.data)
+    token_ids = engine._tokenize(secret_prompt)
+    assert not any(item.is_integer() for item in payload.data), (
+        "integer-valued activations: token IDs cast to float would look like this"
+    )
+    assert payload.data[: len(token_ids)] != [float(t) for t in token_ids]
+    assert not set(payload.data) & {float(t) for t in token_ids}
 
 
 @pytest.mark.anyio

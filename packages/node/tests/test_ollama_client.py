@@ -66,6 +66,7 @@ async def test_list_models_success(settings: Settings) -> None:
     assert models[0].size_gb == 4.7
     assert models[0].family == "llama"
     assert models[0].context_length == 8192
+    assert models[0].digest == "sha256:abc123"  # M-a33ef06c2a
 
     mock_client.list.assert_called_once()
     mock_client.show.assert_called_once_with("llama3-8b")
