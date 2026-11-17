@@ -180,8 +180,15 @@ class OllamaClient:
         except Exception as e:
             raise OllamaError(f"Ollama generation failed: {e}") from e
 
+        # Ollama ends every complete reply with a `done: true` line. A stream that
+        # stops without one was cut off, and must not reach the developer as an
+        # answer or the host's ledger as served (specs/unfinished-reply-is-a-failure.md).
+        finished = False
         try:
             async for chunk in stream:
+                finished = bool(
+                    chunk.get("done") if isinstance(chunk, dict) else getattr(chunk, "done", False)
+                )
                 if isinstance(chunk, dict):
                     data = json.dumps(chunk)
                 else:
@@ -198,6 +205,9 @@ class OllamaClient:
                             }
                             data = json.dumps(resp_dict)
                 yield f"data: {data}\n\n"
+                if finished:
+                    # Nothing follows `done`; a socket closed after it lost nothing.
+                    break
         except ollama.ResponseError as e:
             # A streamed request is sent lazily, so a missing model's 404 arrives
             # here on first iteration, not at the await above (M-5a1a314fdf).
@@ -210,6 +220,9 @@ class OllamaClient:
             ) from e
         except Exception as e:
             raise OllamaError(f"Ollama streaming generation failed: {e}") from e
+        else:
+            if not finished:
+                raise OllamaError("Ollama's reply ended before it was finished (no `done` line).")
         finally:
             # Close the HTTP response now, however this ended -- a consumer that
             # stopped early otherwise left it to garbage collection (M-ea16cbd99e).

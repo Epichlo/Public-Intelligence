@@ -46,6 +46,7 @@ to do at each step.
 | F15 | Each database says from when its token counts are exact | `specs/token-count-marker.md` | built; the panel's note is rendered in a test, not in a browser |
 | F16 | The rest of the host dashboard is rendered in a test | `specs/dashboard-page-is-rendered-in-a-test.md` | built; six unmeasured claims removed from the page; effects and a browser UNVERIFIED |
 | F17 | The playground obtains its own short-lived credential (D17) | `specs/playground-credential.md` | built; awaits independent verification; a browser UNVERIFIED |
+| F18 | A reply Ollama never finished is a failure | `specs/unfinished-reply-is-a-failure.md` | built; awaits independent verification; a real Ollama killed mid-reply UNVERIFIED |
 
 ## Verifier FAIL on `e6eb4b3`, closed 2026-11-15
 
@@ -77,10 +78,10 @@ to do at each step.
    `NODE_URL`/`NODE_AUTH_TOKEN` to a `.env.local` that setup wrote first, and stop
    `--force` dropping the Scheduler lines; print the registration line from
    `install.ps1` (cannot be run here).
-2. ~~A stand-in Ollama that can fail part-way.~~ Done: F14. Left over: a
-   *dropped* connection needs chunked encoding in the stand-in, and the node does
-   not require a final `done: true` line, so a truncated real reply being
-   reported as a failure is UNVERIFIED.
+2. ~~A stand-in Ollama that can fail part-way.~~ Done: F14. Left over then: the
+   node did not require a final `done: true` line. Done: F18, against a loopback
+   server that ends or drops a reply early. The stand-in itself still cannot drop
+   a connection (after the merge), and a real Ollama killed mid-reply is UNVERIFIED.
 3. ~~A token-count marker per database.~~ Done: F15.
 4. ~~The playground credential.~~ Done: F17 (D17). The dashboard's server
    obtains a one-hour `playground` token itself; a browser is UNVERIFIED.
