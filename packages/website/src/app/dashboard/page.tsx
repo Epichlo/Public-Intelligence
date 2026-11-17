@@ -6,6 +6,7 @@ import { NodeControlToggle } from "@/components/node-control-toggle";
 import { TelemetryGauges, TelemetryData } from "@/components/telemetry-gauge";
 import { SandboxLogViewer } from "@/components/sandbox-log-viewer";
 import { ContributionSummary } from "@/components/contribution-summary";
+import { readTelemetry } from "@/lib/dashboard-effects";
 
 /**
  * There is no default telemetry object on purpose. It used to seed 16 GB RAM,
@@ -27,21 +28,15 @@ export default function DashboardPage() {
     const runFetch = async () => {
       try {
         const res = await fetch("/api/node/telemetry", { cache: "no-store" });
-        if (res.ok && isMounted) {
-          const data = await res.json();
+        const { frame, status } = await readTelemetry(res);
+        if (frame && isMounted) {
           setTelemetry((prev) => ({
-            ...data,
+            ...(frame as Omit<TelemetryData, "last_updated" | "telemetry_count">),
             last_updated: new Date().toISOString(),
             telemetry_count: (prev?.telemetry_count || 0) + 1,
           }));
           setFetchFailed(false);
-          if (data.status === "ready" || data.status === "running") {
-            setNodeStatus("running");
-          } else if (data.status === "stopped") {
-            setNodeStatus("stopped");
-          } else {
-            setNodeStatus("unreachable");
-          }
+          setNodeStatus(status);
         } else if (isMounted) {
           setFetchFailed(true);
           setNodeStatus("unreachable");

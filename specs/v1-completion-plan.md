@@ -47,6 +47,7 @@ to do at each step.
 | F16 | The rest of the host dashboard is rendered in a test | `specs/dashboard-page-is-rendered-in-a-test.md` | built; six unmeasured claims removed from the page; effects and a browser UNVERIFIED |
 | F17 | The playground obtains its own short-lived credential (D17) | `specs/playground-credential.md` | built; awaits independent verification; a browser UNVERIFIED |
 | F18 | A reply Ollama never finished is a failure | `specs/unfinished-reply-is-a-failure.md` | built; awaits independent verification; a real Ollama killed mid-reply UNVERIFIED |
+| F19 | The dashboard's effects decide through tested functions | `specs/dashboard-effects-decide-in-tested-code.md` | built; the effects themselves still need a DOM, UNVERIFIED |
 
 ## Verifier FAIL on `e6eb4b3`, closed 2026-11-15
 
@@ -85,9 +86,10 @@ to do at each step.
 3. ~~A token-count marker per database.~~ Done: F15.
 4. ~~The playground credential.~~ Done: F17 (D17). The dashboard's server
    obtains a one-hour `playground` token itself; a browser is UNVERIFIED.
-5. ~~The rest of the dashboard page.~~ Done as a first render: F16. What happens
-   after an effect runs (polling, the control POST, the log stream) is still
-   untested, and nothing here is a browser.
+5. ~~The rest of the dashboard page.~~ Done as a first render: F16. What the poll
+   and the control POST decide from an answer: F19. The effects running (the
+   interval, the click, the log stream) still need a DOM, and nothing here is a
+   browser.
 6. **ROADMAP 1.5.** A host on a second network. Cannot be done from this machine.
 
 ## The list as it stood on 2026-11-13 (items 1-7 are done or decided above)
