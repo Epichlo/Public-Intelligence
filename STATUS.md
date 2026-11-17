@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-15 11:01 UTC
+**Generated:** 2026-11-17 09:32 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 839 | 0 | 0 | 32.77s |
-| Node | PASS | 462 | 0 | 0 | 9.76s |
-| Root E2E | PASS | 785 | 0 | 0 | 191.39s |
-| **Total** | **PASSING** | **2086** | **0** | **0** | |
+| Scheduler | PASS | 855 | 0 | 0 | 38.45s |
+| Node | PASS | 466 | 0 | 0 | 9.74s |
+| Root E2E | PASS | 903 | 0 | 0 | 193.74s |
+| **Total** | **PASSING** | **2224** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,28 +26,17 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `1ffa402` docs: ROADMAP and quickstart record the SDK gate test, D16, F7 and the launcher line
-- **Author / date:** Atharv Deshpande — 2026-11-15 16:26:18 +0530
+- **Last commit:** `491801d` fix(dashboard): the control button no longer says "stopped" without knowing
+- **Author / date:** Atharv Deshpande — 2026-11-17 14:58:40 +0530
 - **Branch:** dev/v1-completion
-- **Total commits:** 497
+- **Total commits:** 510
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** 8 uncommitted change(s)
-
-```
-  M ROADMAP.md
-   M docs/OPERATING.md
-   M packages/website/src/components/contribution-summary.tsx
-   M specs/v1-completion-plan.md
-  ?? packages/scheduler/tests/test_credits_do_not_depend_on_token_counts.py
-  ?? packages/website/src/components/contribution-view.test.tsx
-  ?? specs/dashboard-panel-is-rendered-in-a-test.md
-  ?? specs/past-streamed-token-counts.md
-```
+- **Working tree:** clean
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (1ffa4021). The most recent run covers a40d99f2, which is 200 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (491801db). The most recent run covers a40d99f2, which is 213 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts
