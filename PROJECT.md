@@ -1,3 +1,8 @@
+> **Historical, not maintained.** The Phase 4.5 brief of 2026-07-29, not edited since;
+> several contracts below have changed (the node control and sandbox-log routes now
+> require auth, for one). Current status is the generated [`STATUS.md`](STATUS.md); the
+> plan of record is [`ROADMAP.md`](ROADMAP.md).
+
 # Project: Public Intelligence Phase 4.5 — Visual Control Plane & Interactive Dashboard
 
 ## Architecture

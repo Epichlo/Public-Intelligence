@@ -1,3 +1,8 @@
+> **Historical, not maintained.** Written in this package's own repository before the
+> 2026-08-04 monorepo migration and not edited since; many statements below were false
+> then or are stale now (completion claims especially). Current status is the generated
+> [`STATUS.md`](../../../STATUS.md); the plan of record is [`ROADMAP.md`](../../../ROADMAP.md).
+
 # Engineering Decisions
 
 ## Repository
