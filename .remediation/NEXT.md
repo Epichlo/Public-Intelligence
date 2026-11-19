@@ -805,6 +805,50 @@ rows (STEP 2); M-c6791e8e03 still skipped (.env.example). Node control-API posit
 controls (M-d81e238790, M-e77e1240be) left open: other modules leak mocks onto
 app.state, so an exact post-auth status is fixture-dependent.
 
+2026-11-19 session (verifier FAIL follow-up: wont_fix re-scan; tracked-ignored gate
+check; medium test rows). Commits be12790, 46fbcf0, 4aafacc, plus this docs commit.
+fixes.jsonl: 90 rows appended in the three code commits (`git diff b017122..4aafacc
+--numstat`): 35 re-scan rows, 21 medium test outcomes, 34 line re-citations.
+- be12790 **re-scan of every `wont_fix` tool row in test files whose code can hide a
+  weak test** (PT011, PT012, BLE001, B110, S110, TRY300, PT018; no wont_fix rows of
+  PT017, SIM105, TRY203, B017, PT015, B011 or PLR2004 exist in test files): **35
+  re-examined, 6 relabelled `fixed`, 29 kept `wont_fix`**. Each of the 29 had
+  boilerplate evidence that misdescribed its site, rewritten per site. Fixed (old test
+  passed the mutation, new one fails): T-034b5b9936 (split-boundary raises without
+  `match=`; a length-mismatch ValueError stood in), T-f0a2d6ce03 / T-2f49c1a6c3 /
+  T-fff464edb5 (annotation test swallowed non-NameError; planted
+  `-> "_os_probe.NoSuchThing"` passed), T-61d48e7ac9 (`--port 18000` passed),
+  T-1517c8970e (deleting the website lint run_step passed). The 3 found by the
+  verifier were among them; 3 more were not.
+  **Gate:** step `tracked ignored files` (scripts/check_tracked_ignored.py, trusted git
+  from state_fingerprint.py) fails if `git ls-files -ci --exclude-standard` lists
+  anything or git cannot answer. tests/test_no_tracked_file_is_ignored.py: red with a
+  planted `git add -f .claude/worktrees/...` file (3 failed before the step existed).
+- 46fbcf0 root tests/: 11 fixed (M-4c629b22f1, M-15bfdc0b53, M-146b21227a,
+  M-ca67e962d1, M-11a34821e3, M-9574ecb57e, M-f1b4a58dc4, M-07d90582d6, M-ed26368b0f,
+  M-02d58b7005, M-b6c0fe3a2b), 1 not_reproduced (M-8ab7b0dc3b). Mutations touching
+  .claude/settings.json or the index ran in a throwaway clone.
+- 4aafacc scheduler/node tests: 9 fixed (M-42e0e3566f, M-c946be2816, M-5e078e090c,
+  M-ff1f510845, M-1d09714616, M-9eea421fab, M-5773430fa6, M-f7b05f9c2d,
+  M-0341349a81). No product defect found; every one was a test weaker than its name.
+
+Gates: PASS 32 on be12790 and 46fbcf0 (32 = the previous 31 + the new step).
+PASS 32 on 4aafacc. This docs commit is covered by the final gate.
+recheck_tool_rows.py after the last code commit: `checked 536 closed tool rows: 0
+mismatch(es)` (34 re-citations were needed across the round).
+
+Measured after (ledger.jsonl, same classifier as 2026-11-17; like-for-like against
+b017122's ledger): tests medium **272 open, 123 unresolved, 27 disputed** (was 293 /
+123 / 27); 21 open closed (20 fixed, 1 not_reproduced); 6 `wont_fix` -> `fixed` (5
+medium, 1 high). Docs, shipped and everything else: unchanged.
+
+Not done: the remaining 272 open / 123 unresolved / 27 disputed medium test rows; the
+medium doc rows (not started this round); M-c6791e8e03 still skipped (.env.example).
+Seen and left open: M-e7c692e58d (test_auth 401s without detail; the positive
+control already separates "rejects everything"), M-280d56a4df (canary exclusion
+depends on tie-break; needs a code mutation of the tie rule to show red),
+M-3f8790619b (the removed hardcoded PEM's private half is not available to sign with).
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.
