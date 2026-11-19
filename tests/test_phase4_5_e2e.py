@@ -29,6 +29,7 @@ from node.main import app as node_app
 # Scheduler imports
 from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.core.config import Settings, get_settings
+from scheduler.core.node_dispatch import node_infer_url
 from scheduler.core.rate_limiter import TokenBucketLimiter
 from scheduler.main import app as scheduler_app
 from scheduler.models.node import GPUInfo
@@ -39,6 +40,8 @@ from scheduler.models.node import Node as SchedulerNode
 FLEET_TOKEN = "e2e-fleet-token"
 # The scheduler client plays the dashboard, whose reads are operator-only (D11).
 OPERATOR_TOKEN = "e2e-operator-token"
+# Marks an app.state attribute that did not exist before a fixture set it.
+_ABSENT = object()
 
 # -----------------------------------------------------------------------------
 # Fixtures & Helpers
@@ -82,10 +85,19 @@ def generate_jwt(
 
 @pytest.fixture
 def scheduler_client(rsa_key_pair: tuple[rsa.RSAPrivateKey, str]) -> Iterator[TestClient]:
-    """Configure Scheduler FastAPI app state with test keys, mock consensus engine, and fresh registry."""
+    """Configure the shared Scheduler app with test keys, a fresh limiter and one node.
+
+    `scheduler_app` is module-level and shared across the root suite, so everything
+    set here -- and the rate limiter a test swaps in -- is put back in the teardown,
+    and the registry gets back what it held before (M-5e9a2d29e6, M-1c48dd2f1f,
+    M-e444f0b4f2).
+    """
     _, public_key_pem = rsa_key_pair
-    scheduler_app.state.jwt_public_key = public_key_pem
-    scheduler_app.state.rate_limiter = TokenBucketLimiter(capacity=5, refill_rate=0.5)
+    state = scheduler_app.state
+    registry = state.registry
+    saved = {name: getattr(state, name, _ABSENT) for name in ("jwt_public_key", "rate_limiter")}
+    state.jwt_public_key = public_key_pem
+    state.rate_limiter = TokenBucketLimiter(capacity=5, refill_rate=0.5)
 
     # Removed in the teardown: the module-level app is shared across the root
     # suite, and an override left behind would silently reconfigure other files.
@@ -93,16 +105,14 @@ def scheduler_client(rsa_key_pair: tuple[rsa.RSAPrivateKey, str]) -> Iterator[Te
         network_auth_token=FLEET_TOKEN, operator_token=OPERATOR_TOKEN
     )
 
-    # Mock consensus engine
-    mock_consensus = MagicMock()
-    mock_consensus.is_active.return_value = True
-    mock_consensus.propose = AsyncMock()
-    scheduler_app.state.registry.consensus_engine = mock_consensus
-
-    # Reset registry state
-    scheduler_app.state.registry._nodes.clear()
-    scheduler_app.state.registry._heartbeats.clear()
-    scheduler_app.state.registry._telemetry.clear()
+    # Reset registry state, keeping what was there to put back afterwards.
+    saved_registry = [
+        (table, dict(table))
+        for table in (registry._nodes, registry._heartbeats, registry._telemetry)
+    ]
+    registry._nodes.clear()
+    registry._heartbeats.clear()
+    registry._telemetry.clear()
 
     # Register test node with model "llama3"
     test_node = SchedulerNode(
@@ -115,7 +125,7 @@ def scheduler_client(rsa_key_pair: tuple[rsa.RSAPrivateKey, str]) -> Iterator[Te
         ram_total_gb=64.0,
         available_models=["llama3", "mistral-7b"],
     )
-    scheduler_app.state.registry._nodes["node-e2e-1"] = test_node
+    registry._nodes["node-e2e-1"] = test_node
 
     try:
         yield TestClient(
@@ -124,6 +134,15 @@ def scheduler_client(rsa_key_pair: tuple[rsa.RSAPrivateKey, str]) -> Iterator[Te
         )
     finally:
         scheduler_app.dependency_overrides.pop(get_settings, None)
+        for table, contents in saved_registry:
+            table.clear()
+            table.update(contents)
+        for name, value in saved.items():
+            if value is _ABSENT:
+                if hasattr(state, name):
+                    delattr(state, name)
+            else:
+                setattr(state, name, value)
 
 
 NODE_AUTH_TOKEN = "e2e-node-auth-token"
@@ -174,7 +193,13 @@ def node_client() -> Generator[TestClient, None, None]:
 def test_tier1_node_telemetry_emission_and_api(
     node_client: TestClient, scheduler_client: TestClient
 ) -> None:
-    """Tier 1: Verify local Node telemetry endpoint and Scheduler decrypted telemetry ingest."""
+    """Tier 1: the Node's local telemetry endpoint, and the Scheduler's telemetry reads.
+
+    The Scheduler half does NOT run the mesh ingest: it writes the dict that
+    `ZenohRouter._process_telemetry` stores (zenoh_router.py `registry._telemetry[node_id]
+    = data`) and reads it back over HTTP. Verifying and opening the envelope is covered
+    by test_mesh_ingress_auth.py and test_zenoh_mesh_reachability.py (M-6e3fe81997).
+    """
     # 1. Local Node Telemetry endpoint check
     local_resp = node_client.get("/api/v1/node/telemetry")
     assert local_resp.status_code == 200
@@ -186,7 +211,7 @@ def test_tier1_node_telemetry_emission_and_api(
     assert "wan_connected" in local_data
     assert local_data["status"] in ("ready", "stopped")
 
-    # 2. Inject simulated decrypted telemetry into Scheduler NodeRegistry
+    # 2. Store what the mesh ingest would have stored after opening the envelope
     emitted_telemetry = {
         "node_id": "node-e2e-1",
         "cpu_utilization": 35.2,
@@ -252,6 +277,18 @@ def test_tier1_openai_gateway_chat_completion_non_streaming(
         )
 
     assert response.status_code == 200
+    # The gateway dialled the registered node's /infer with the request's model and
+    # the prompt built from its messages, not just any URL (M-6d6efd4b69).
+    mock_post.assert_awaited_once()
+    dispatched = mock_post.await_args
+    assert dispatched is not None
+    (url,) = dispatched.args
+    assert url == node_infer_url("127.0.0.1", Settings().node_api_port)
+    sent = dispatched.kwargs["json"]
+    assert sent["model"] == "llama3"
+    assert sent["stream"] is False
+    assert "You are a helpful assistant." in sent["prompt"]
+    assert "What is Public Intelligence?" in sent["prompt"]
     res_json = response.json()
 
     assert res_json["id"].startswith("chatcmpl-")

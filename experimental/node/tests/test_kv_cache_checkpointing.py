@@ -55,3 +55,33 @@ def test_node_kv_cache_latest_is_the_highest_sequence_of_that_task() -> None:
     assert latest.task_id == "node-task-order"
     assert latest.sequence_id == 48
     assert latest.cache_bytes == b"highest"
+
+
+def test_node_kv_cache_refuses_a_tampered_remote_snapshot() -> None:
+    """A remote snapshot whose bytes no longer match its checksum is not stored."""
+    source = KVCacheManager(node_id="node-peer")
+    genuine = source.create_snapshot("node-task-remote", 8, 1, 8, b"genuine bytes")
+    tampered = genuine.model_copy(update={"cache_bytes": b"forged bytes!"})
+
+    mgr = KVCacheManager(node_id="node-test-1")
+    assert mgr.store_remote_snapshot(tampered) is False
+    assert mgr.get_latest_snapshot("node-task-remote") is None
+
+    assert mgr.store_remote_snapshot(genuine) is True
+    stored = mgr.get_latest_snapshot("node-task-remote")
+    assert stored is not None
+    assert stored.cache_bytes == b"genuine bytes"
+
+
+def test_node_kv_cache_clear_leaves_other_tasks_alone() -> None:
+    """Purging one task's snapshots must not purge another task's."""
+    mgr = KVCacheManager(node_id="node-test-1")
+    mgr.create_snapshot("node-task-done", 16, 1, 8, b"done")
+    mgr.create_snapshot("node-task-live", 16, 1, 8, b"live")
+
+    mgr.clear_task_snapshots("node-task-done")
+
+    assert mgr.get_latest_snapshot("node-task-done") is None
+    survivor = mgr.get_latest_snapshot("node-task-live")
+    assert survivor is not None
+    assert survivor.cache_bytes == b"live"

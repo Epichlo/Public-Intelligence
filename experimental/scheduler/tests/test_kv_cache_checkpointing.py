@@ -52,6 +52,19 @@ def test_kv_cache_manager_corrupted_snapshot_rejection() -> None:
     assert manager.get_latest_snapshot("task-bad") is None
 
 
+def test_kv_cache_manager_stores_a_valid_remote_snapshot() -> None:
+    """The positive case of the rejection test above: a genuine snapshot is kept."""
+    source = KVCacheManager(node_id="node-peer")
+    genuine = source.create_snapshot("task-good", 8, 0, 5, b"actual_data")
+
+    manager = KVCacheManager(node_id="node-kv-1")
+    assert manager.store_remote_snapshot(genuine) is True
+    stored = manager.get_latest_snapshot("task-good")
+    assert stored is not None
+    assert stored.cache_bytes == b"actual_data"
+    assert stored.node_id == "node-peer"
+
+
 @pytest.mark.asyncio
 async def test_scheduling_engine_restitch_pipeline_on_eviction() -> None:
     """Test dynamic pipeline restitching when a node drop occurs, transferring to backup node."""
@@ -129,3 +142,19 @@ async def test_scheduling_engine_restitch_pipeline_on_eviction() -> None:
     assert len(restitched) == 3
     assert restitched[1].node_id == "node-backup"
     assert restitched[1].stage_index == 1
+    # The rerouted stage keeps its layers, and the client stages are untouched.
+    assert restitched[1].layer_range == LayerRange(start_layer=1, end_layer=31)
+    assert restitched[1].stage_type == StageType.REMOTE_HIDDEN
+    assert restitched[0] == stages[0]
+    assert restitched[2] == stages[2]
+
+    # The snapshot is not decoration: one whose bytes no longer match its checksum
+    # stops the restitch before any stage is moved.
+    tampered = snapshot.model_copy(update={"cache_bytes": b"forged_kv_cache_data"})
+    with pytest.raises(ValueError, match="Checksum mismatch"):
+        await engine.restitch_pipeline_on_eviction(
+            task_id="task-restitch-1",
+            failed_node_id="node-failed",
+            kv_snapshot=tampered,
+            pipeline_stages=stages,
+        )
