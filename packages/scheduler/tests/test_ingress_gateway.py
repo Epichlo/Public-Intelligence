@@ -224,7 +224,7 @@ def test_ingress_submit_authorized_handoff(
 
     # And no node was "selected" for a task that will not run.
     try:
-        assert registry._dampeners["eligible"] == 0.0
+        assert asyncio.run(registry.get_dampener("eligible")) == 0.0
     finally:
         asyncio.run(registry.local_unregister("eligible"))  # the app is module-global
 
