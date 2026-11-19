@@ -168,4 +168,7 @@ def test_the_windows_installer_still_generates_a_control_api_credential() -> Non
     """The thing the deleted duplicate was missing. Pin it so it cannot go again."""
     text = (REPO_ROOT / "install.ps1").read_text(encoding="utf-8")
 
-    assert "NODE_NETWORK_AUTH_TOKEN" in text
+    # The written line and the generator, not the name: the name also appears in
+    # four Write-Host messages, which a deleted .env line left behind.
+    assert re.search(r"^NODE_NETWORK_AUTH_TOKEN=\$AuthToken$", text, flags=re.MULTILINE)
+    assert "RandomNumberGenerator]::Create().GetBytes($AuthTokenBytes)" in text

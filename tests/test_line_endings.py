@@ -114,7 +114,8 @@ def test_no_shell_script_is_stored_with_crlf() -> None:
     not clean it -- so this checks the stored bytes rather than trusting the
     attribute.
     """
-    crlf = [path for index_eol, _, path in _ls_files_eol() if index_eol == "i/crlf"]
+    # i/mixed too: a file with some CRLF lines still carries CR bytes.
+    crlf = [path for index_eol, _, path in _ls_files_eol() if index_eol in ("i/crlf", "i/mixed")]
     assert not crlf, (
         "these shell scripts are stored with CRLF in the index and must be "
         "renormalised (`git add --renormalize .`):\n  " + "\n  ".join(crlf)

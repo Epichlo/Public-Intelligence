@@ -104,8 +104,12 @@ def test_the_cut_modules_are_not_importable_from_the_installed_package(package: 
     import importlib
 
     for module in QUARANTINED_MODULE_NAMES:
-        with pytest.raises(ModuleNotFoundError):
-            importlib.import_module(f"{package}.core.{module}")
+        name = f"{package}.core.{module}"
+        with pytest.raises(ModuleNotFoundError) as excinfo:
+            importlib.import_module(name)
+        # The missing module must be THIS one. A re-added shim that fails on a missing
+        # dependency also raises ModuleNotFoundError, naming the dependency.
+        assert excinfo.value.name == name, f"{name} resolved, then failed: {excinfo.value}"
 
 
 def test_the_split_stage_listener_stays_removed() -> None:

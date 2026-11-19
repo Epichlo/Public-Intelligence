@@ -332,7 +332,10 @@ def test_every_python_directory_is_linted_by_the_gate() -> None:
     walk now covers them, and the capture pattern allows a leading dot so `./.claude`
     counts as linted.
     """
-    script = _verify_script()
+    # Comment lines are dropped first: a commented-out ruff line lints nothing.
+    script = "\n".join(
+        ln for ln in _verify_script().splitlines() if not ln.lstrip().startswith("#")
+    )
     linted = set(re.findall(r"-m ruff (?:check|format)[^\n]*?\./([\w.]+)", script))
 
     unlinted = []

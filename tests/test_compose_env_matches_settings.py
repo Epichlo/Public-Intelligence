@@ -175,22 +175,21 @@ def test_the_scheduler_healthcheck_needs_nothing_the_image_lacks() -> None:
     reading; pinned so it stays found.
     """
     text = COMPOSE.read_text(encoding="utf-8")
+    # Inside healthcheck blocks only, comments dropped: a raw-text search let a comment
+    # carry the probe, and a `test:`-line-only search missed a list-form `- curl`.
+    scheduler_probe = "\n".join(_healthcheck_lines(_service_blocks()["scheduler"]))
 
     # The stdlib probe the runtime image is guaranteed to serve: it has python.
     # /health/ready, not /health: the nodes wait on this to dial tcp/scheduler:7447,
     # and only readiness is 503 when the Zenoh listener failed to open
     # (M-0d89839013, M-b855b27c8b). /health is 200 whenever the process is up.
-    assert "urllib.request.urlopen('http://localhost:8000/health/ready')" in text, (
+    assert "urllib.request.urlopen('http://localhost:8000/health/ready')" in scheduler_probe, (
         "the scheduler healthcheck no longer probes /health/ready with python's "
         "stdlib; whatever replaced it must exist inside the runtime image and must "
         "fail when the mesh listener is down."
     )
 
-    probing = [
-        line.strip()
-        for line in text.splitlines()
-        if re.match(r"^\s*test:", line) and re.search(r"\b(curl|wget)\b", line)
-    ]
+    probing = [line for line in _healthcheck_lines(text) if re.search(r"\b(curl|wget)\b", line)]
     assert not probing, f"a healthcheck shells out to a tool slim images do not contain: {probing}"
 
 
@@ -220,6 +219,24 @@ def test_every_service_image_builds_from_a_context_that_has_shared() -> None:
         "no build copies packages/shared into its context staging, so pip resolves "
         "public-intelligence-shared from the index and fails"
     )
+
+
+def _healthcheck_lines(text: str) -> list[str]:
+    """Non-comment lines inside every `healthcheck:` block of `text`, stripped."""
+    found: list[str] = []
+    indent: int | None = None
+    for raw in text.splitlines():
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        depth = len(raw) - len(raw.lstrip())
+        if indent is not None and depth <= indent:
+            indent = None
+        if indent is not None:
+            found.append(stripped.split(" #", 1)[0])
+        elif re.match(r"^\s*healthcheck:\s*$", raw):
+            indent = depth
+    return found
 
 
 def _service_blocks() -> dict[str, str]:

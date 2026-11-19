@@ -83,9 +83,19 @@ def test_settings_declares_plan_mode_and_denies_the_protected_paths() -> None:
         "defaultMode must be 'plan' so a session starts read-only (Pillar 2)."
     )
 
-    deny = " ".join(permissions["deny"])
-    for pattern in ("zones/verified", ".env", "secrets/", ".pem"):
-        assert pattern in deny, f"{pattern!r} is not denied in .claude/settings.json"
+    # Whole entries, not substrings of one joined string: there, the Edit deny alone
+    # satisfied the verified-zone pattern with the Write deny gone, and `.env.*`
+    # covered `.env`.
+    deny = set(permissions["deny"])
+    for entry in (
+        "Edit(./zones/verified/**)",
+        "Write(./zones/verified/**)",
+        "Read(./.env)",
+        "Read(./.env.*)",
+        "Read(./.secrets/**)",
+        "Read(./**/*.pem)",
+    ):
+        assert entry in deny, f"{entry!r} is not denied in .claude/settings.json"
 
 
 def test_settings_registers_both_enforcement_hooks() -> None:

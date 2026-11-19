@@ -46,7 +46,9 @@ def test_bootstrap_clones_the_project() -> None:
 def test_bootstrap_updates_an_existing_checkout_instead_of_failing() -> None:
     """Re-running the one-liner must update, not abort on 'directory exists'."""
     text = _read(BOOTSTRAP)
-    assert "git pull" in text or "git -C" in text, (
+    # The pull into the existing checkout. `git -C` alone also matched the
+    # `rev-parse` / `config` reads that precede it.
+    assert re.search(r'git -C "\$\{PI_DIR\}" pull\b', text), (
         "bootstrap.sh does not handle an existing checkout; re-running the one-liner "
         "would fail on a non-empty target directory instead of updating it"
     )

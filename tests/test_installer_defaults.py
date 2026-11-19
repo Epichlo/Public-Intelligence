@@ -111,7 +111,13 @@ def test_the_node_defaults_to_a_local_scheduler() -> None:
 @pytest.mark.parametrize("rel", ["install.sh", "install.ps1"])
 def test_the_installer_defaults_to_a_local_scheduler(rel: str) -> None:
     text = _code_only(rel)
-    assert "localhost:8000" in text, f"{rel} does not default NODE_SCHEDULER_URL to localhost"
+    # The default itself, not any mention: install.sh's --help text also says
+    # localhost:8000, so a bare substring passed with the default changed.
+    default = {
+        "install.sh": r'SCHEDULER_URL="\$\{SCHEDULER_URL:-http://localhost:8000\}"',
+        "install.ps1": r'else \{ "http://localhost:8000" \}',
+    }[rel]
+    assert re.search(default, text), f"{rel} does not default NODE_SCHEDULER_URL to localhost"
 
 
 def test_the_dry_run_prints_what_the_real_run_writes() -> None:

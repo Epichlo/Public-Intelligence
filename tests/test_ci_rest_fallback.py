@@ -296,7 +296,9 @@ def test_missing_origin_remote_names_itself(monkeypatch: pytest.MonkeyPatch) -> 
     status, reason = generate_status.ci_signal()
 
     assert status == "UNVERIFIABLE"
-    assert "'origin'" in reason
+    # The code's own wording. "'origin'" alone was also satisfied by the fake git's
+    # error text ("No such remote 'origin'") echoed into the reason.
+    assert "'origin' remote could not be resolved" in reason
 
 
 def test_malformed_api_json_is_could_not_look_not_green(
