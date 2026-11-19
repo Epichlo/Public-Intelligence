@@ -76,7 +76,7 @@ while an unimportable quarantined test still fails the gate.
 | `kv_cache.py` | KV-cache checkpointing and restitching | ~98 × 2 |
 | `quantization.py` | FP8/FP4 activation compression | 49 × 2 |
 | `consensus.py` | Raft leader election and log replication (scheduler only) | 530 |
-| `*/tests/` | The suites covering them | 11 files |
+| `*/tests/` | The suites covering them | 10 files |
 
 Two copies of each, because Node and Scheduler were separate repositories before the
 2026-08-04 monorepo migration. They are duplicated here as they were duplicated there;

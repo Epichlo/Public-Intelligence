@@ -15,7 +15,7 @@ decision with no consequence in the tree is a decision that was not really made.
 | D2 | Do the economics close? | **No.** v1 is a donation network with non-redeemable credits | [D2](D2-economics.md) |
 | D3 | ToS, acceptable use, operator liability | Written, self-hosted-scoped, **not reviewed by counsel** | [D3](D3-terms-and-liability.md) |
 | D4 | Sybil resistance | Invite codes at registration | [D4](D4-sybil-resistance.md) |
-| D5 | "Decentralised" versus one instance | Narrow the claim to "community-hosted, single coordinator" | [D5](D5-decentralisation-claim.md) |
+| D5 | "Decentralised" versus one instance | Narrow the claim to "community-hosted, single coordinator" -- the coordinator is the one you run yourself, consistent with D6 | [D5](D5-decentralisation-claim.md) |
 | D6 | Is there a network, and who runs it? | **No network.** Ship a self-hosted product; installer defaults to localhost | [D6](D6-is-there-a-network.md) |
 | D7 | A second pair of eyes | **Unresolved and unresolvable from inside.** Substitute recorded | [D7](D7-second-pair-of-eyes.md) |
 | D8 | The wedge | Self-hosted OpenAI-compatible control plane for hardware you already own | [D8](D8-the-wedge.md) |
