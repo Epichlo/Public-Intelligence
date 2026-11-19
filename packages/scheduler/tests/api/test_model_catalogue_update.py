@@ -52,6 +52,12 @@ async def test_update_can_remove_every_model(client: AsyncClient) -> None:
     assert response.status_code == 200
     assert response.json()["available_models"] == []
 
+    # Read back: the PUT body alone passes an endpoint that echoes the request
+    # without storing it (M-52e5ef3c96).
+    listed = await client.get("/nodes/n1", headers=OPERATOR)
+    assert listed.status_code == 200, listed.text
+    assert listed.json()["available_models"] == []
+
 
 @pytest.mark.anyio
 async def test_update_leaves_hardware_alone(client: AsyncClient) -> None:

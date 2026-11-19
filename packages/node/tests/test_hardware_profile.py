@@ -7,7 +7,7 @@ These cover the three real shapes a host can take, and the failure paths.
 """
 
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import psutil
 import pytest
@@ -109,6 +109,19 @@ async def test_detect_gpu_reports_apple_silicon_unified_memory() -> None:
     # Unified memory is shared with the OS, so what is free is what psutil says
     # is free -- never more than the total.
     assert 0.0 <= gpu.vram_available_gb <= 36.0
+
+    # Exact, from a controlled reading: the range above passed a hardcoded 0.0 or
+    # 36.0 (M-85a00ff1de).
+    for free_gib, expected in ((9.75, 9.75), (64.0, 36.0)):
+        with (
+            patch("node.core.hardware.detect_apple_silicon_hardware", _apple_silicon),
+            patch(
+                "node.core.hardware.psutil.virtual_memory",
+                return_value=MagicMock(available=free_gib * GIB),
+            ),
+        ):
+            gpu = await detect_gpu(collector)
+        assert gpu.vram_available_gb == pytest.approx(expected, abs=0.01), free_gib
 
 
 @pytest.mark.anyio

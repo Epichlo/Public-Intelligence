@@ -93,7 +93,15 @@ def test_an_unconfigured_gateway_refuses_everyone(monkeypatch: pytest.MonkeyPatc
     private, _ = _keypair()
     client = _client(jwt_public_key=None)
 
-    assert _call(client, _token(private)) == 401
+    response = client.post(
+        "/v1/chat/completions",
+        json={"model": "llama3", "messages": [{"role": "user", "content": "hi"}]},
+        headers={"Authorization": f"Bearer {_token(private)}"},
+    )
+    assert response.status_code == 401
+    # The refusal must come from having no key, not from a signature check against
+    # some fallback key: a fresh token fails that check too (M-3f8790619b).
+    assert "no JWT verification key configured" in response.json()["detail"]
 
 
 def test_no_public_key_literal_survives_in_the_source() -> None:

@@ -78,6 +78,7 @@ class TestAuthenticationEnforcement:
                 headers={"X-Network-Auth-Token": "bad-token"},
             )
         assert response.status_code == 401
+        assert response.json()["detail"] == "Unauthorized"  # the comparison, not "not configured"
 
     async def test_heartbeat_unauthorized_missing_token(self):
         async with _make_unauthorized_client() as clean_client:
@@ -95,6 +96,7 @@ class TestAuthenticationEnforcement:
                 },
             )
         assert response.status_code == 401
+        assert response.json()["detail"] == "Unauthorized"  # the comparison, not "not configured"
 
     async def test_heartbeat_unauthorized_invalid_token(self):
         async with _make_unauthorized_client() as clean_client:
@@ -104,6 +106,7 @@ class TestAuthenticationEnforcement:
                 headers={"X-Network-Auth-Token": "bad-token"},
             )
         assert response.status_code == 401
+        assert response.json()["detail"] == "Unauthorized"  # the comparison, not "not configured"
 
     async def test_schedule_unauthorized_missing_token(self):
         async with _make_unauthorized_client() as clean_client:
@@ -112,6 +115,7 @@ class TestAuthenticationEnforcement:
                 json={"model_name": "llama-3"},
             )
         assert response.status_code == 401
+        assert response.json()["detail"] == "Unauthorized"  # the comparison, not "not configured"
 
     async def test_schedule_unauthorized_invalid_token(self):
         async with _make_unauthorized_client() as clean_client:
@@ -121,6 +125,7 @@ class TestAuthenticationEnforcement:
                 headers={"X-Network-Auth-Token": "bad-token"},
             )
         assert response.status_code == 401
+        assert response.json()["detail"] == "Unauthorized"  # the comparison, not "not configured"
 
 
 class TestUnconfiguredTokenFailsClosed:

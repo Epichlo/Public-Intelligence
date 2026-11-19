@@ -77,7 +77,7 @@ def test_build_store_is_the_only_reader() -> None:
 # --- C5: rate limiting -----------------------------------------------------
 
 
-def test_rate_limit_is_configurable_by_an_operator() -> None:
+def test_rate_limit_is_configurable_by_an_operator(monkeypatch: pytest.MonkeyPatch) -> None:
     """Capacity and refill were constructor defaults nothing exposed.
 
     An operator could not change the limit without editing source, which makes
@@ -90,6 +90,15 @@ def test_rate_limit_is_configurable_by_an_operator() -> None:
     )
     assert settings.rate_limit_capacity == 42
     assert settings.rate_limit_refill_per_second == 7.5
+
+    # And the deployed limiter is built from them. The fields alone being stored
+    # by pydantic says nothing about whether anything reads them (M-bbc208a0c9).
+    import scheduler.main as main_module
+
+    monkeypatch.setattr(main_module, "get_settings", lambda: settings)
+    limiter = main_module.build_rate_limiter()
+    assert limiter.capacity == 42
+    assert limiter.refill_rate == 7.5
 
 
 async def test_idle_tenants_are_evicted_so_the_bucket_map_stays_bounded() -> None:

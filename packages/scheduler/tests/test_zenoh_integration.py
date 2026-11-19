@@ -6,6 +6,7 @@ import json
 import socket
 import time
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 import zenoh
@@ -37,6 +38,45 @@ def node_id() -> str:
 # build envelopes from a fleet-wide TELEMETRY_SECRET_KEY whose default is a
 # constant published in this repository.
 MESH_TOKEN = "per-install-credential-for-tests"
+
+
+# --- rejection tests: a positive control on the same connection ---------------
+# Each rejection test used to assert only that nothing arrived, which a router that
+# was never subscribed, or a publisher that never connected, also satisfies
+# (M-f6734e7861, M-40b10991e2, M-c96196afb2). Now every telemetry write is recorded,
+# and a valid marker sent AFTER the bad envelope must arrive before the assertion.
+MARKER_CPU = 11.0
+
+
+class _RecordingTelemetry(dict[str, Any]):
+    def __init__(self) -> None:
+        super().__init__()
+        self.writes: list[tuple[str, Any]] = []
+
+    def __setitem__(self, key: str, value: Any) -> None:
+        self.writes.append((key, value))
+        super().__setitem__(key, value)
+
+
+async def _send_marker_and_wait(
+    publisher: Any, recorder: _RecordingTelemetry, node_id: str
+) -> None:
+    marker = {
+        "node_id": node_id,
+        "timestamp": datetime.now(UTC).isoformat(),
+        "cpu_utilization": MARKER_CPU,
+    }
+    publisher.put(seal(marker, node_id=node_id, token=MESH_TOKEN, purpose=PURPOSE_TELEMETRY))
+    deadline = time.monotonic() + 5.0
+    while node_id not in recorder and time.monotonic() < deadline:
+        await asyncio.sleep(0.05)
+    assert node_id in recorder, "the valid marker never arrived: delivery itself is broken"
+    await asyncio.sleep(0.3)  # anything sent before the marker has been processed
+
+
+def _only_the_marker_was_applied(recorder: _RecordingTelemetry) -> None:
+    applied = [value["cpu_utilization"] for _, value in recorder.writes]
+    assert applied == [MARKER_CPU], f"a rejected envelope was applied: {applied}"
 
 
 @pytest.fixture()
@@ -284,6 +324,8 @@ async def test_zenoh_telemetry_tampered_payload_rejection(test_node: Node, node_
     registry = NodeRegistry()
     await registry.set_node_token(node_id, MESH_TOKEN)
     await registry.register(test_node)
+    recorder = _RecordingTelemetry()
+    registry._telemetry = recorder
 
     # Configure Router session to listen on TCP loopback
     router_config = zenoh.Config()
@@ -337,13 +379,11 @@ async def test_zenoh_telemetry_tampered_payload_rejection(test_node: Node, node_
             envelope["ciphertext"] = base64.b64encode(bytes(tampered)).decode()
 
             publisher.put(json.dumps(envelope))
+            await _send_marker_and_wait(publisher, recorder, node_id)
             publisher.undeclare()  # type: ignore[no-untyped-call]
 
-        # 4. Wait a short moment
-        await asyncio.sleep(0.5)
-
-        # 5. Verify the telemetry state remains unmutated (rejected payload)
-        assert not hasattr(registry, "_telemetry") or node_id not in registry._telemetry
+        # 4. Verify the tampered envelope was never applied; only the marker was.
+        _only_the_marker_was_applied(recorder)
 
     finally:
         router.stop()
@@ -356,6 +396,8 @@ async def test_zenoh_telemetry_stale_timestamp_rejection(test_node: Node, node_i
     registry = NodeRegistry()
     await registry.set_node_token(node_id, MESH_TOKEN)
     await registry.register(test_node)
+    recorder = _RecordingTelemetry()
+    registry._telemetry = recorder
 
     router_config = zenoh.Config()
     endpoint = _free_endpoint()
@@ -396,11 +438,10 @@ async def test_zenoh_telemetry_stale_timestamp_rejection(test_node: Node, node_i
             )
 
             publisher.put(sealed)
+            await _send_marker_and_wait(publisher, recorder, node_id)
             publisher.undeclare()  # type: ignore[no-untyped-call]
 
-        await asyncio.sleep(0.5)
-
-        assert not hasattr(registry, "_telemetry") or node_id not in registry._telemetry
+        _only_the_marker_was_applied(recorder)
 
     finally:
         router.stop()
@@ -413,6 +454,8 @@ async def test_zenoh_telemetry_future_timestamp_rejection(test_node: Node, node_
     registry = NodeRegistry()
     await registry.set_node_token(node_id, MESH_TOKEN)
     await registry.register(test_node)
+    recorder = _RecordingTelemetry()
+    registry._telemetry = recorder
 
     router_config = zenoh.Config()
     endpoint = _free_endpoint()
@@ -453,11 +496,10 @@ async def test_zenoh_telemetry_future_timestamp_rejection(test_node: Node, node_
             )
 
             publisher.put(sealed)
+            await _send_marker_and_wait(publisher, recorder, node_id)
             publisher.undeclare()  # type: ignore[no-untyped-call]
 
-        await asyncio.sleep(0.5)
-
-        assert not hasattr(registry, "_telemetry") or node_id not in registry._telemetry
+        _only_the_marker_was_applied(recorder)
 
     finally:
         router.stop()

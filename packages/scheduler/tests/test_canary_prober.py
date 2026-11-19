@@ -117,6 +117,16 @@ async def test_a_quarantined_node_is_excluded_from_selection(
     verifier = CanaryVerifier(failures_before_quarantine=1)
     prober = _prober(registry, verifier)
     await prober.check_one_node()  # probes "liar" (insertion order)
+    assert verifier.is_quarantined("liar") is True
+    assert verifier.is_quarantined("good") is False
+
+    # Control: on identical nodes with no verifier, the matchmaker picks "liar".
+    # Without this, "good" winning could be the tie-break rather than the
+    # quarantine (M-280d56a4df). A separate registry, because a selection
+    # reserves a dampener on the node it picks.
+    control = NodeRegistry()
+    await _register_heartbeats(control, [_node("liar"), _node("good")])
+    assert (await Scheduler(control).select_node("llama3")).node_id == "liar"
 
     scheduler = Scheduler(registry, canary=verifier)
     assert (await scheduler.select_node("llama3")).node_id == "good"
