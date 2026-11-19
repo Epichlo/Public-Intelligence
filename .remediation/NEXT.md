@@ -23,6 +23,17 @@ machines, so the same tree can give different hits, and the gate must mean the s
 thing everywhere. Cite lines as `path/file.py:N in func()` so the checker can read
 them; see the script's docstring for the grammar.
 
+## Merge notes
+
+**Package docs stay historical; keep the dev branch's corrections too (decision,
+2026-11-19).** The eight files `packages/{node,scheduler}/docs/{DECISIONS,ROADMAP,
+STATUS,VISION}.md` carry a "Historical, not maintained" header on this branch. They
+duplicate the root `ROADMAP.md`, `STATUS.md` and `docs/decisions/`, and nothing
+user-facing links to them. The dev branch edited 6 of them in place to remove false
+claims. **At merge, keep both:** this branch's historical header and the dev
+branch's in-place corrections. Do not resolve the conflict by taking either side
+whole. This branch makes no further edits to those eight files.
+
 ## State
 
 **Audit phases 0, 1 and adjudication are complete (2026-10-31). Phase 2 — fixing —

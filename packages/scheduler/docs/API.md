@@ -99,8 +99,10 @@ Update node runtime status and resource utilization metrics.
 
 Headers:
 - `X-Network-Auth-Token`: the fleet token (required; 401 if absent or unconfigured)
-- `X-Node-Credential`: the reporting node's own credential; a heartbeat for a registered
-  node without it is HTTP 403
+- `X-Node-Credential`: the reporting node's own credential. A heartbeat for a registered
+  node is HTTP 403 unless this header, or failing it `X-Network-Auth-Token`, matches
+  the credential on file. A node that registered without `X-Node-Credential` has its
+  fleet token on file, so the fleet token alone passes for it (`api/heartbeat.py:35`)
 
 Request body: Heartbeat
 

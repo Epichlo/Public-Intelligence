@@ -35,3 +35,23 @@ def test_node_kv_cache_manager_clear_snapshots() -> None:
     assert mgr.get_latest_snapshot("node-task-purge") is not None
     mgr.clear_task_snapshots("node-task-purge")
     assert mgr.get_latest_snapshot("node-task-purge") is None
+
+
+def test_node_kv_cache_latest_is_the_highest_sequence_of_that_task() -> None:
+    """The latest snapshot is the highest sequence_id, not the first or last stored.
+
+    Stored out of order, with a higher sequence under another task, so `min`, the
+    first insertion, the last insertion and an unfiltered `max` each pick a different
+    snapshot than the right one.
+    """
+    mgr = KVCacheManager(node_id="node-test-1")
+    mgr.create_snapshot("node-task-order", 32, 1, 8, b"middle")
+    mgr.create_snapshot("node-task-order", 48, 1, 8, b"highest")
+    mgr.create_snapshot("node-task-order", 16, 1, 8, b"lowest")
+    mgr.create_snapshot("node-task-other", 96, 1, 8, b"other task")
+
+    latest = mgr.get_latest_snapshot("node-task-order")
+    assert latest is not None
+    assert latest.task_id == "node-task-order"
+    assert latest.sequence_id == 48
+    assert latest.cache_bytes == b"highest"

@@ -215,7 +215,8 @@ async def test_runtime_heartbeat_metrics_are_not_the_old_placeholders() -> None:
         zenoh_client=MagicMock(),
     )
 
-    metrics = await runtime._collect_heartbeat_metrics()
+    collect = runtime._collect_heartbeat_metrics
+    metrics = await collect()
 
     assert metrics["ram_available_gb"] != 8.0, "still returning the placeholder RAM"
     assert metrics["ram_available_gb"] == pytest.approx(
@@ -229,7 +230,7 @@ async def test_runtime_heartbeat_metrics_are_not_the_old_placeholders() -> None:
             "node.core.hardware.psutil.virtual_memory",
             return_value=MagicMock(available=free_gib * GIB),
         ):
-            metrics = await runtime._collect_heartbeat_metrics()
+            metrics = await collect()
         assert metrics["ram_available_gb"] == pytest.approx(free_gib, abs=0.01)
 
 
