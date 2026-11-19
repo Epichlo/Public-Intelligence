@@ -78,6 +78,21 @@ def test_an_open_deployment_says_so_loudly_at_startup(
     assert "ANY caller" in caplog.text
 
 
+async def test_the_open_warning_stops_once_a_code_exists(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A warning that fires whatever the state is noise, and noise gets ignored.
+
+    The test above alone passes a `warn_if_open` that always logs (M-447da889fa).
+    """
+    registry = InviteRegistry()
+    await registry.issue(label="alice")
+    with caplog.at_level("WARNING"):
+        registry.warn_if_open()
+
+    assert "invite_admission_disabled" not in caplog.text
+
+
 async def test_issuing_one_code_switches_enforcement_on() -> None:
     registry = InviteRegistry()
     assert registry.enforcing is False

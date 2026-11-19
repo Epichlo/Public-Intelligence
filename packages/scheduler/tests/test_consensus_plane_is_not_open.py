@@ -31,7 +31,11 @@ from __future__ import annotations
 
 import inspect
 
+import pytest
+from fastapi.testclient import TestClient
+
 from scheduler.core import zenoh_router
+from scheduler.core.config import Settings
 from scheduler.main import create_app
 
 
@@ -119,8 +123,20 @@ def test_the_registry_no_longer_routes_writes_through_a_consensus_engine() -> No
     )
 
 
-def test_the_app_still_starts_and_serves_without_it() -> None:
-    """The removal must not take the Scheduler with it."""
+def test_the_app_still_starts_and_serves_without_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The removal must not take the Scheduler with it.
+
+    Started for real: building the app object never runs the lifespan, which is
+    where the consensus engine used to be started (M-c0e6a143e0).
+    """
     app = create_app()
     paths = {getattr(r, "path", None) for r in app.routes}
     assert paths, "the app has no routes at all"
+
+    settings = Settings(
+        network_auth_token="t", zenoh_multicast_scouting=False, canary_check_interval_seconds=3600.0
+    )
+    monkeypatch.setattr("scheduler.main.get_settings", lambda: settings)
+    with TestClient(app) as client:
+        assert client.app.state.canary_prober is not None  # the lifespan ran to the end
+        assert client.get("/health").status_code == 200

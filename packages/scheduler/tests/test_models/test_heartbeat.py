@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from scheduler.models.heartbeat import Heartbeat
-from scheduler.models.node import NodeStatus
+from scheduler.models.node import MAX_RAM_GB, MAX_VRAM_GB, NodeStatus
 
 
 class TestNodeStatus:
@@ -51,6 +51,34 @@ class TestHeartbeat:
         assert heartbeat.ram_available_gb == 16.0
         assert heartbeat.gpu_utilization == 80.0
         assert heartbeat.vram_available_gb == 12.0
+
+    @pytest.mark.parametrize(
+        ("field", "value"),
+        [
+            ("queue_length", 0),
+            ("cpu_utilization", 0.0),
+            ("cpu_utilization", 100.0),
+            ("gpu_utilization", 0.0),
+            ("gpu_utilization", 100.0),
+            ("ram_available_gb", 0.0),
+            ("ram_available_gb", MAX_RAM_GB),
+            ("vram_available_gb", 0.0),
+            ("vram_available_gb", MAX_VRAM_GB),
+        ],
+    )
+    def test_boundary_values_are_accepted(self, now: datetime, field: str, value: float):
+        """The bounds are inclusive. A CPU-only node heartbeats 0 GB of VRAM, and a
+        saturated one 100% (M-bba127f258); gt/lt would refuse both."""
+        fields: dict[str, object] = {
+            "queue_length": 1,
+            "cpu_utilization": 50.0,
+            "ram_available_gb": 8.0,
+            "gpu_utilization": 50.0,
+            "vram_available_gb": 8.0,
+        }
+        fields[field] = value
+        heartbeat = Heartbeat(node_id="node-001", timestamp=now, status=NodeStatus.ONLINE, **fields)
+        assert getattr(heartbeat, field) == value
 
     def test_negative_queue_length_rejected(self, now: datetime):
         with pytest.raises(ValidationError):

@@ -147,6 +147,19 @@ def test_an_issued_credential_is_accepted_by_the_gateway(client: TestClient) -> 
         headers={"Authorization": f"Bearer {token}"},
     )
     assert completion.status_code == 503, completion.text
+    assert "node available" in completion.json()["detail"]
+
+    # Control: the same route with a token the gateway cannot verify must be 401.
+    # Without it, 503 could mean the gateway never checked the token at all
+    # (M-50ae38f348).
+    head, body, signature = token.split(".")
+    forged = f"{head}.{body}.{signature[:-4]}AAAA"
+    refused = client.post(
+        "/v1/chat/completions",
+        json={"model": "llama3", "messages": [{"role": "user", "content": "hi"}]},
+        headers={"Authorization": f"Bearer {forged}"},
+    )
+    assert refused.status_code == 401, refused.text
 
 
 def test_the_issued_token_carries_the_tenant_claim_the_gateway_requires(

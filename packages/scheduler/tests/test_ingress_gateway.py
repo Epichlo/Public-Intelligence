@@ -6,6 +6,7 @@ would never run. Authentication and rate limiting are real, and those are what
 these tests pin.
 """
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 
 import jwt
@@ -17,6 +18,8 @@ from fastapi.testclient import TestClient
 from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.core.rate_limiter import TokenBucketLimiter
 from scheduler.main import app
+from scheduler.models.heartbeat import Heartbeat
+from scheduler.models.node import GPUInfo, Node
 
 
 @pytest.fixture(scope="module")
@@ -165,6 +168,38 @@ def test_ingress_submit_authorized_handoff(
     private_key, _ = key_pair
     token = generate_token(private_key, tenant_id="tenant-A")
 
+    # A node that COULD be selected. With an empty registry nothing can be, so the
+    # "registry was not touched" check below held whatever the route did
+    # (M-e4e353155d). A selection reserves a dampener on the node it picks.
+    registry = app.state.registry
+    eligible = Node(
+        node_id="eligible",
+        hostname="eligible.local",
+        ip_address="10.0.0.2",
+        region="us-east",
+        gpu=GPUInfo(name="RTX 4090", vram_total_gb=24.0, vram_available_gb=20.0),
+        cpu_cores=8,
+        ram_total_gb=32.0,
+        available_models=["llama3"],
+    )
+
+    async def _seed() -> None:
+        await registry.local_register(eligible)
+        await registry.update_heartbeat(
+            Heartbeat(
+                node_id="eligible",
+                timestamp=datetime.now(tz=UTC),
+                status="online",
+                queue_length=0,
+                cpu_utilization=0.0,
+                ram_available_gb=16.0,
+                gpu_utilization=0.0,
+                vram_available_gb=20.0,
+            )
+        )
+
+    asyncio.run(_seed())
+
     client = TestClient(app)
     task_payload = {
         "task_id": "task-abc",
@@ -187,9 +222,11 @@ def test_ingress_submit_authorized_handoff(
     assert "node_id" not in res_json
     assert "not implemented" in res_json["detail"]
 
-    # And the registry was not touched: no node was "selected" for a task that
-    # will not run.
-    assert not app.state.registry._nodes
+    # And no node was "selected" for a task that will not run.
+    try:
+        assert registry._dampeners["eligible"] == 0.0
+    finally:
+        asyncio.run(registry.local_unregister("eligible"))  # the app is module-global
 
 
 def test_ingress_token_bucket_rate_limiter(

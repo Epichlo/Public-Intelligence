@@ -217,7 +217,7 @@ def test_openai_chat_completion_streaming(
     assert "data: [DONE]" in body_text
 
 
-def test_openai_chat_completion_unauthorized() -> None:
+def test_openai_chat_completion_unauthorized(key_pair: tuple[rsa.RSAPrivateKey, str]) -> None:
     """Verify unauthorized or missing JWT returns HTTP 401."""
     client = TestClient(app)
     request_payload = {
@@ -236,6 +236,24 @@ def test_openai_chat_completion_unauthorized() -> None:
         headers={"Authorization": "Bearer badtoken"},
     )
     assert resp_invalid.status_code == 401
+
+    # 3. Correctly signed but expired, and 4. correctly signed with no tenant_id.
+    # Only a malformed token was sent before, so neither check was exercised
+    # (M-0d80fac8af).
+    private_key, _ = key_pair
+    expired = client.post(
+        "/v1/chat/completions",
+        json=request_payload,
+        headers={"Authorization": f"Bearer {generate_token(private_key, 'tenant-A', True)}"},
+    )
+    assert expired.status_code == 401, expired.text
+    no_tenant = client.post(
+        "/v1/chat/completions",
+        json=request_payload,
+        headers={"Authorization": f"Bearer {generate_token(private_key, None)}"},
+    )
+    assert no_tenant.status_code == 401, no_tenant.text
+    assert "tenant_id" in no_tenant.json()["detail"]
 
 
 def test_openai_chat_completion_rate_limit(

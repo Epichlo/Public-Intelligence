@@ -125,6 +125,34 @@ def test_a_garbage_token_is_rejected(client: TestClient) -> None:
     assert response.status_code == 401
 
 
+def test_a_well_formed_token_that_does_not_verify_is_rejected(
+    client: TestClient, key_pair: tuple[rsa.RSAPrivateKey, str]
+) -> None:
+    """Parseable tokens, not only garbage (M-cdccbf8e12).
+
+    `not-a-jwt` fails at parsing, so a route that decoded without checking the
+    signature would still have refused it. These parse and carry good claims.
+    """
+    claims = {
+        "tenant_id": "tenant-a",
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
+        "exp": datetime.now(UTC) + timedelta(hours=1),
+    }
+    stranger = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    wrong_key = jwt.encode(claims, stranger, algorithm="RS256")
+    unsigned = jwt.encode(claims, None, algorithm="none")
+    expired = jwt.encode(
+        {**claims, "exp": datetime.now(UTC) - timedelta(minutes=5)},
+        key_pair[0],  # the TRUSTED key: only the expiry is wrong
+        algorithm="RS256",
+    )
+    for token in (wrong_key, unsigned, expired):
+        headers = {"Authorization": f"Bearer {token}"}
+        assert client.post("/v1/batch", json=PAYLOAD, headers=headers).status_code == 401
+        assert client.get("/v1/batch/batch_whatever", headers=headers).status_code == 401
+
+
 def test_a_valid_token_gets_past_auth_and_is_refused_on_the_merits(
     client: TestClient, key_pair: tuple[rsa.RSAPrivateKey, str]
 ) -> None:
