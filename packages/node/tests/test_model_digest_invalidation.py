@@ -31,6 +31,7 @@ def _runtime_with_cache() -> tuple[Runtime, CompletionCache]:
 
 
 def _catalogue(digest: str) -> list[ModelInfo]:
+    # Two tags, so a per-tag drop can be told apart from clearing the whole memo.
     return [
         ModelInfo(
             name="mistral:latest",
@@ -38,7 +39,14 @@ def _catalogue(digest: str) -> list[ModelInfo]:
             family="mistral",
             context_length=8192,
             digest=digest,
-        )
+        ),
+        ModelInfo(
+            name="llama3:latest",
+            size_gb=4.7,
+            family="llama",
+            context_length=8192,
+            digest="sha256:lll",
+        ),
     ]
 
 
@@ -49,12 +57,14 @@ async def test_a_digest_change_drops_that_tags_memoized_completions() -> None:
     await runtime._refresh_model_catalogue()
 
     cache.insert("mistral:latest", "What is 2+2?", "answer from old weights")
+    cache.insert("llama3:latest", "What is 2+2?", "llama3 is unchanged")
 
     # The tag was re-pulled: same name, new digest.
     runtime.ollama_client.list_models = AsyncMock(return_value=_catalogue("sha256:bbb"))
     await runtime._refresh_model_catalogue()
 
     assert cache.lookup("mistral:latest", "What is 2+2?") is None
+    assert cache.lookup("llama3:latest", "What is 2+2?") == "llama3 is unchanged"
 
 
 @pytest.mark.anyio

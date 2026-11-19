@@ -143,6 +143,15 @@ def test_openai_chat_completion_non_streaming(
     assert res_json["usage"]["completion_tokens"] > 0
     assert res_json["usage"]["total_tokens"] > 0
 
+    # What reached the node: one /infer POST carrying the translated prompt.
+    assert mock_post.call_count == 1
+    assert mock_post.call_args.args[0].endswith("/infer"), mock_post.call_args
+    assert mock_post.call_args.kwargs["json"] == {
+        "model": "llama3",
+        "prompt": "System: You are helpful.\n\nUser: Hello!\n\nAssistant:",
+        "stream": False,
+    }
+
 
 def test_openai_chat_completion_streaming(
     key_pair: tuple[rsa.RSAPrivateKey, str],
@@ -179,7 +188,7 @@ def test_openai_chat_completion_streaming(
         async def __aexit__(self, exc_type, exc_val, exc_tb):
             pass
 
-    with patch.object(httpx.AsyncClient, "stream", return_value=MockStreamContext()):
+    with patch.object(httpx.AsyncClient, "stream", return_value=MockStreamContext()) as mock_stream:
         response = client.post(
             "/v1/chat/completions",
             json=request_payload,
@@ -188,6 +197,16 @@ def test_openai_chat_completion_streaming(
 
     assert response.status_code == 200
     assert "text/event-stream" in response.headers["content-type"]
+    # What was asked of the node: a streaming POST to /infer with the prompt.
+    assert mock_stream.call_count == 1
+    method, url = mock_stream.call_args.args
+    assert method == "POST"
+    assert url.endswith("/infer"), url
+    assert mock_stream.call_args.kwargs["json"] == {
+        "model": "llama3",
+        "prompt": "User: Count to 3\n\nAssistant:",
+        "stream": True,
+    }
     body_text = response.text
 
     assert "chat.completion.chunk" in body_text

@@ -112,5 +112,9 @@ def test_batch_processing_api_endpoints() -> None:
         "version made its output look like a real completion"
     )
 
-    # And nothing was recorded, so there is no id to look up afterwards.
-    assert client.get("/v1/batch/batch_000000000000", headers=auth).status_code == 404
+    # And nothing was recorded. The store itself is checked: a GET for an id the
+    # POST never returned would be 404 whether or not anything was stored.
+    assert not getattr(app.state, "batch_jobs", None), app.state.batch_jobs
+    missing = client.get("/v1/batch/batch_000000000000", headers=auth)
+    assert missing.status_code == 404
+    assert "not found" in missing.json()["detail"]

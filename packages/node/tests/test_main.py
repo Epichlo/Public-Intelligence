@@ -111,6 +111,8 @@ def test_infer_success(mock_ollama_client: AsyncMock) -> None:
             "response": "Hello response",
         }
         mock_ollama_client.generate.assert_called_once()
+        sent = mock_ollama_client.generate.call_args.args[0]
+        assert (sent.model, sent.prompt) == ("llama3-8b", "Hi")
 
 
 def test_infer_model_not_found(mock_ollama_client: AsyncMock) -> None:

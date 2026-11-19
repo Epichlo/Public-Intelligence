@@ -209,8 +209,11 @@ def test_non_bool_stream_is_rejected() -> None:
     envelope = json.loads(_signed().decode())
     envelope["stream"] = "yes"
 
-    with pytest.raises(MeshRequestError):
+    # The type check's own refusal (400). Without `match`, the signature check that
+    # follows (401: `stream` is in the digest) stood in when the type check was gone.
+    with pytest.raises(MeshRequestError, match="Malformed") as excinfo:
         verify_request(json.dumps(envelope).encode(), node_id=NODE_ID, token=TOKEN)
+    assert excinfo.value.status == 400
 
 
 def test_streaming_flag_survives_verification() -> None:

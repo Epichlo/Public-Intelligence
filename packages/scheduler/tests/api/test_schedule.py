@@ -130,18 +130,19 @@ class TestScheduleAPI:
         assert response.json()["node_id"] == "node-2"
 
     async def test_deterministic_tie_breaking(self, client: AsyncClient):
-        # Register node 1 then node 2 with identical heartbeats
+        # node-2 registers first, node-1 second, and node-1 heartbeats first. So
+        # "first registered" (node-2) differs from "lowest node_id" and "oldest
+        # heartbeat" (both node-1); with node-1 first, all three rules agreed.
+        reg2 = await client.post("/nodes/register", json=_node_payload("node-2"))
+        assert reg2.status_code == 201
         reg1 = await client.post("/nodes/register", json=_node_payload("node-1"))
         assert reg1.status_code == 201
         hb1 = await client.post("/heartbeat", json=_heartbeat_payload("node-1"))
         assert hb1.status_code == 200
-
-        reg2 = await client.post("/nodes/register", json=_node_payload("node-2"))
-        assert reg2.status_code == 201
         hb2 = await client.post("/heartbeat", json=_heartbeat_payload("node-2"))
         assert hb2.status_code == 200
 
-        # Selection should pick node-1 (first registered)
+        # Selection should pick node-2 (first registered)
         response = await client.post("/schedule", json={"model_name": "llama-3"})
         assert response.status_code == 200
-        assert response.json()["node_id"] == "node-1"
+        assert response.json()["node_id"] == "node-2"

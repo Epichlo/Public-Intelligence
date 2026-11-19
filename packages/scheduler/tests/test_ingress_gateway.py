@@ -77,7 +77,10 @@ def test_ingress_submit_invalid_auth(
 
     # 1. No Authorization Header
     response = client.post("/api/v1/tasks/submit", json=task_payload)
-    assert response.status_code == 422 or response.status_code == 401
+    # 401 from verify_jwt itself. `Header(None)` is deliberate: a required header
+    # made FastAPI answer 422 before the auth check ran, which `422 or 401` accepted.
+    assert response.status_code == 401
+    assert response.json()["detail"].startswith("Missing Authorization header")
 
     # 2. Malformed Header format
     response = client.post(

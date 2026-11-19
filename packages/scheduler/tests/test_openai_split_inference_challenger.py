@@ -11,6 +11,7 @@ Split inference itself is refused with 501 -- that is
 `test_split_inference_refused.py` (ROADMAP N1).
 """
 
+import json
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -207,7 +208,13 @@ def test_openai_streaming_sse_chunk_format_and_termination(
 
     # Verify SSE chunk lines start with "data: " and end with double newlines
     sse_blocks = [b.strip() for b in raw_text.split("\n\n") if b.strip()]
-    assert len(sse_blocks) >= 3  # Initial role, content chunks, final stop, [DONE]
+    # Initial role, one block per node chunk, final stop, [DONE]: exactly 8.
+    assert len(sse_blocks) == 8, sse_blocks
+    contents = [
+        json.loads(b[len("data: ") :])["choices"][0]["delta"].get("content")
+        for b in sse_blocks[1:6]
+    ]
+    assert contents == ["Why ", "did ", "the ", "robot ", "cross?"]
 
     # Verify initial role chunk
     first_block = sse_blocks[0]
