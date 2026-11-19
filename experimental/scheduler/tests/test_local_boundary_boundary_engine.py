@@ -98,8 +98,17 @@ def test_tensor_payload_split_boundary_rejects_prompt_like_payloads() -> None:
         ),
     ]
 
-    for payload in malicious_payloads:
-        with pytest.raises(ValueError):
+    # Each payload must be refused for ITS reason. A bare ValueError let a later check
+    # (the length mismatch) stand in when the structured-prompt check was disabled.
+    expected_errors = [
+        "tensor_type must be an activation",
+        "dtype must be a floating-point tensor type",
+        "must not contain structured prompt fields",
+        "data length must match tensor shape",
+    ]
+    assert len(expected_errors) == len(malicious_payloads)
+    for payload, expected in zip(malicious_payloads, expected_errors, strict=True):
+        with pytest.raises(ValueError, match=expected):
             payload.validate_split_activation_boundary()
 
 

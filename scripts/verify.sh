@@ -208,6 +208,10 @@ run_step "ruff format (scripts)" "$PY" -m ruff format --check ./scripts --config
 # from code that is not this tree. tests/test_agent_worktrees_are_not_source.py.
 run_step "ruff check (hooks)"  "$PY" -m ruff check ./.claude --extend-exclude .claude/worktrees --config "$RUFF_CFG"
 run_step "ruff format (hooks)" "$PY" -m ruff format --check ./.claude --extend-exclude .claude/worktrees --config "$RUFF_CFG"
+# That exclusion, and every other skip of an ignored path, assumes nothing ignored is
+# tracked. A force-added file under .claude/worktrees/ would ship unlinted, so a
+# tracked-but-ignored file fails the gate. Trusted git. tests/test_no_tracked_file_is_ignored.py.
+run_step "tracked ignored files" "$PY" "$REPO_ROOT/scripts/check_tracked_ignored.py" "$REPO_ROOT"
 
 # .remediation/ holds the repository audit's tooling -- the inventory and dependency
 # -graph builders, and whatever scripts the discovery phases add. It writes the

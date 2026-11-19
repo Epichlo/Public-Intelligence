@@ -406,9 +406,12 @@ def test_the_gate_type_checks_the_root_test_suite() -> None:
 def test_the_gate_checks_the_website() -> None:
     """ROADMAP C6. The website has a test script, a runner config, and gate steps."""
     script = _verify_script()
-    assert "website lint" in script and "website tests" in script, (
-        "scripts/verify.sh no longer runs the website checks (ROADMAP C6)."
-    )
+    # The `run_step` lines themselves: the skip notice also says "website lint", so
+    # a bare substring check passed with the lint step deleted.
+    for step in ("website lint", "website tests"):
+        assert f'run_step "{step}"' in script, (
+            f"scripts/verify.sh no longer runs the {step} step (ROADMAP C6)."
+        )
 
     package_json = json.loads(
         (REPO_ROOT / "packages" / "website" / "package.json").read_text(encoding="utf-8")
@@ -420,7 +423,9 @@ def test_the_gate_checks_the_website() -> None:
     # at the tree immediately found 4 it had passed clean. Linting and type-checking
     # are different jobs.
     assert "typecheck" in package_json["scripts"], "packages/website has no `typecheck` script."
-    assert "website types" in script, "scripts/verify.sh no longer type-checks the website."
+    assert 'run_step "website types"' in script, (
+        "scripts/verify.sh no longer type-checks the website."
+    )
 
     # `passWithNoTests: false` is what stops the step going green on zero test
     # files, which would be the same silent-partial failure in a new costume.

@@ -298,7 +298,8 @@ def test_each_service_serves_what_its_healthcheck_probes() -> None:
     assert "uvicorn" in joined and "scheduler.main:app" in joined, (
         f"the scheduler does not start its FastAPI app: {joined!r}"
     )
-    assert "--port" in joined and "8000" in joined, (
+    # `--port 8000` as one argument pair: separate substring checks passed `--port 18000`.
+    assert re.search(r"--port[ =]8000(?!\d)", joined), (
         f"the scheduler does not serve :8000, which is the port its healthcheck probes: {joined!r}"
     )
 

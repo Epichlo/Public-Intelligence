@@ -100,16 +100,14 @@ def test_every_annotation_resolves_on_any_interpreter(package_name: str) -> None
             if not (inspect.isfunction(obj) or inspect.isclass(obj)):
                 continue
 
+            # Only NameError is caught, so every unresolved name is reported together.
+            # Anything else propagates and fails the test: an annotation naming a
+            # missing attribute (`"os.NoSuchThing"`) raises AttributeError, and a
+            # blanket `except Exception: pass` here once let it through.
             try:
                 typing.get_type_hints(obj)
             except NameError as e:
                 unresolved[f"{module_name}.{attr_name}"] = str(e)
-            except Exception:
-                # Not every object is introspectable -- pydantic models with
-                # forward refs to generics, C extensions, dataclass machinery. Only
-                # NameError is the failure this test is about; anything else is
-                # noise and suppressing it keeps the signal readable.
-                pass
 
     assert not unresolved, (
         "annotations that do not resolve at runtime. On Python 3.11/3.12 these are "

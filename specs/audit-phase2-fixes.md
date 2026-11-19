@@ -41,6 +41,20 @@ finding is fixed on its word alone.
 - [x] Every `not_reproduced` names the command or test that shows correct behaviour.
 - [ ] `./scripts/verify.sh` passes on the final commit.
 
+## Gate addition: no tracked file is ignored (2026-11-19)
+
+The hooks lint skips `.claude/worktrees/` because it is ignored, so a file
+force-added there would be tracked yet unlinted. `scripts/verify.sh` step
+`tracked ignored files` runs `scripts/check_tracked_ignored.py`, which asks the
+trusted git from `state_fingerprint.py` for `ls-files -ci --exclude-standard` and
+fails on any path, or if git cannot answer. Only stricter: it adds a failing case and
+removes none.
+
+- [x] `tests/test_no_tracked_file_is_ignored.py` runs the step's own line against a
+      temp repo: red with a planted `git add -f .claude/worktrees/...` file, green
+      without it, red on a directory git cannot read. All 3 failed before the step
+      existed.
+
 ## Out of scope
 
 - Findings in `experimental/` (cut from v1) beyond recording them `wont_fix` if touched.
