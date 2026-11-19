@@ -861,6 +861,58 @@ M-3f8790619b (the removed hardcoded PEM's private half is not available to sign 
 - The website step test now strips comment lines before matching `run_step`, as the
   lint ratchet does; red with each of the three website steps commented out.
 
+Commits 6010527 (STEP 0), 292f465, 19d5e55 (tests), 942d8cd, ebaba74, c281352 (docs),
+6e1d078 (re-citations), plus this docs commit. fixes.jsonl: 118 rows appended
+(`git diff 4b93222..6e1d078 --numstat`): 89 model outcomes, one per id, and 29 tool
+re-citations.
+- Medium test rows, 30: **21 fixed** (M-e7c692e58d, M-280d56a4df, M-3f8790619b,
+  M-db30a20c1c, M-98c194505d, M-033fda7ba1, M-85a00ff1de, M-7026caf35d, M-66329d6d6d,
+  M-52e5ef3c96, M-bbc208a0c9, M-f6734e7861, M-40b10991e2, M-c96196afb2, M-447da889fa,
+  M-0d80fac8af, M-cdccbf8e12, M-50ae38f348, M-e4e353155d, M-c0e6a143e0, M-bba127f258),
+  **6 not_reproduced** (M-3d6ac6b99e, M-f17ebb99c0, M-44f1fec5f9, M-1e3d4c936c,
+  M-5e9d5780db, M-d4ab142843; the first four already went red under the mutation the
+  row describes), **3 wont_fix** (M-a6c810e6ac, M-68273d72d0, M-72fd235cd8: the
+  pipeline schedulers in core/engine.py have no caller in shipped source). Every fix
+  was seen passing under a mutation of the guarded code and failing after
+  (PYTHONDONTWRITEBYTECODE=1). No product defect found. The three rows left open last
+  round (M-e7c692e58d, M-280d56a4df, M-3f8790619b) are among the fixed; the PEM one
+  needed no private half -- a fresh fallback key reproduces it.
+- Medium doc rows, 59: **20 fixed, 8 not_reproduced, 31 wont_fix.** Line-local fixes
+  in zones/README.md (what D14 says the hooks do not defend; the Stop hook's commit and
+  skip-list behaviour), experimental/README.md (10 test files), the D5 index row, and
+  the scheduler's docs/API.md and docs/ARCHITECTURE.md (fleet token required, not
+  optional; heartbeat and DELETE identity; /infer contract; coroutine-safe, not
+  thread-safe; matchmaker fields; no credential in ScheduleResponse).
+  **Decision:** nine docs unedited since the 2026-08-04 graft (packages/{node,scheduler}/
+  docs/{STATUS,ROADMAP,DECISIONS,VISION}.md) and PROJECT.md (2026-07-29) now carry a
+  "Historical, not maintained" header; they claimed "Production-Ready" and "100%
+  realized" for code that is in experimental/ or deleted. Their 27 rows are wont_fix,
+  each citing what the code does at that site now.
+- T-aca17f1202 (SLF001) wont_fix -> fixed: the ingress test now reads the dampener
+  through NodeRegistry.get_dampener().
+
+Gates: PASS 33 on 6010527, 292f465, 19d5e55, 942d8cd, ebaba74. c281352 and 6e1d078
+were not gated on their own; the final gate covers them.
+recheck_tool_rows.py after the last code commit: 30 mismatches (29 rows; 28 line moves,
+3 of them now at the recording dict that replaced a vacuous assertion, evidence
+rewritten; 1 hit removed), 29 rows appended, re-run `checked 536 closed tool rows: 0
+mismatch(es)`. Historical citations inside re-cited evidence must read `path line N`,
+not `path:N`, or the checker treats them as current.
+
+Measured after (ledger.jsonl, same classifier as 2026-11-17):
+- tests: medium **244 open, 122 unresolved, 26 disputed** (was 272 / 123 / 27);
+  110 fixed, 31 not_reproduced, 297 wont_fix.
+- docs: medium **391 open, 132 unresolved, 31 disputed** (was 419 / 158 / 36);
+  30 fixed, 19 not_reproduced, 37 wont_fix.
+- shipped and everything else: unchanged.
+
+Not done: the remaining 244 open / 122 unresolved / 26 disputed medium test rows
+and 391 / 132 / 31 medium doc rows; M-c6791e8e03 still skipped (.env.example).
+Left open on purpose: rows in AGENTS.md, packages/*/AGENTS.md and .claude/ (agent
+configuration; outside this round's permission), and node docs/API.md,
+ARCHITECTURE.md, AUTOMATION_WORKFLOW.md, examples/demo.md (not reached).
+packages/scheduler/docs/ARCHITECTURE.md:165-169 still quotes July test counts (no row).
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.
