@@ -849,6 +849,18 @@ control already separates "rejects everything"), M-280d56a4df (canary exclusion
 depends on tie-break; needs a code mutation of the tie rule to show red),
 M-3f8790619b (the removed hardcoded PEM's private half is not available to sign with).
 
+2026-11-19 later session (STEP 0; medium test rows; medium doc rows).
+- **Decision: experimental/ tests now RUN in the gate (option a), not "documented as
+  unprotected" (option b).** They were collected and never run, so a strengthened
+  experimental test (M-0179bcfb24) protected nothing. Measured: 36 passed in 8.2s.
+  Added step `pytest (experimental, unshipped)` after the collect-only step, which
+  stays -- the gate only got stricter (33 steps). Its own step, so the node,
+  scheduler and root suites' counts never include it (C2's actual goal);
+  tests/test_source_parity.py pins both halves and goes red with the run step
+  commented out or with `./experimental` added to the node suite line.
+- The website step test now strips comment lines before matching `run_step`, as the
+  lint ratchet does; red with each of the three website steps commented out.
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.

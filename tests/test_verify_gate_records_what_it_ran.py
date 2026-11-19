@@ -315,7 +315,7 @@ def test_every_setting_either_package_reads_is_cleared(tmp_path: Path) -> None:
     result = _gate(root, env=exported)
     assert result.returncode == 0, result.stdout + result.stderr
     dumps = sorted((tmp_path / "state").glob("env.*"))
-    assert len(dumps) == 4, dumps  # experimental collect, node, scheduler, root
+    assert len(dumps) == 5, dumps  # experimental collect + run, node, scheduler, root
     for dump in dumps:
         seen = {
             line.split("=", 1)[0]
@@ -337,7 +337,7 @@ def test_an_ambient_pythonpath_does_not_reach_the_suites(tmp_path: Path) -> None
     result = _gate(root, env={"PYTHONPATH": str(tmp_path / "elsewhere" / "src")})
     assert result.returncode == 0, result.stdout + result.stderr
     dumps = sorted((tmp_path / "state").glob("env.*"))
-    assert len(dumps) == 4, dumps
+    assert len(dumps) == 5, dumps
     for dump in dumps:
         names = {ln.split("=", 1)[0] for ln in dump.read_text(encoding="utf-8").splitlines()}
         assert "PYTHONPATH" not in names, f"{dump.name} received PYTHONPATH"

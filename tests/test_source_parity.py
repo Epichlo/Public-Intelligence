@@ -356,31 +356,36 @@ def test_every_python_directory_is_linted_by_the_gate() -> None:
     )
 
 
-def test_experimental_is_linted_but_its_tests_do_not_run() -> None:
+def test_experimental_is_linted_collected_and_run_as_its_own_step() -> None:
     """ROADMAP C2's real goal: the reported test count must mean something.
 
     Excluding `experimental/` from the gate entirely would let ~2,000 lines rot, and
     linting costs nothing. What C2 wanted was for the shipping test number to stop
-    being inflated by suites covering features this product decided not to have. So
-    the modules are linted and their tests are not run -- and this test pins both
-    halves, because either one flipping quietly would undo the point.
+    being inflated by suites covering features this product decided not to have.
+
+    Until 2026-11-19 the tests were collected and never run, so a test strengthened
+    against a mutation still protected nothing. Now they run as their OWN step, and
+    the shipping suites never name `experimental`: the gate is stricter, and the
+    shipping counts stay unmixed.
     """
-    script = _verify_script()
+    lines = [ln for ln in _verify_script().splitlines() if not ln.lstrip().startswith("#")]
+    script = "\n".join(lines)
     assert "ruff check ./experimental" in script, "experimental/ is no longer linted"
 
-    # Collected, never run. The distinction is the whole point: C2 wanted the
-    # SHIPPING test count to mean something, and it also wanted the code kept for a
-    # possible v2. Running them breaks the first; not importing them broke the
-    # second -- when C2 first moved these, every one of the 41 was unimportable
-    # because its imports still pointed at the modules that had just moved.
-    assert "--collect-only" in script, (
-        "experimental/ tests are no longer collected, so an unimportable one -- "
-        "which is what 'kept for v2' silently degrades into -- passes unnoticed."
-    )
+    # Collected: an unimportable test -- what 'kept for v2' silently degraded into
+    # when C2 first moved these -- fails the gate even if the run step is removed.
     assert "-m pytest ./experimental --collect-only" in script, (
-        "experimental/ tests appear to be RUN rather than collected; the green count "
-        "would then include features cut from v1."
+        "experimental/ tests are no longer collected, so an unimportable one passes unnoticed."
     )
+    assert 'run_step "pytest (experimental, unshipped)" "$PY" -m pytest ./experimental -q' in (
+        script
+    ), "experimental/ tests are no longer RUN, so strengthening one protects nothing."
+
+    # The shipping suites, by step name, and the paths they run.
+    for step in ("node", "scheduler", "root e2e"):
+        found = [ln for ln in lines if f'run_step "pytest ({step})"' in ln]
+        assert len(found) == 1, (step, found)
+        assert "experimental" not in found[0], found[0]
 
 
 def test_the_gate_type_checks_the_root_test_suite() -> None:
@@ -408,7 +413,11 @@ def test_the_gate_type_checks_the_root_test_suite() -> None:
 
 def test_the_gate_checks_the_website() -> None:
     """ROADMAP C6. The website has a test script, a runner config, and gate steps."""
-    script = _verify_script()
+    # Comment lines are dropped first, as in the lint ratchet above: a commented-out
+    # run_step line runs nothing, and a substring check passed with it commented.
+    script = "\n".join(
+        ln for ln in _verify_script().splitlines() if not ln.lstrip().startswith("#")
+    )
     # The `run_step` lines themselves: the skip notice also says "website lint", so
     # a bare substring check passed with the lint step deleted.
     for step in ("website lint", "website tests"):
