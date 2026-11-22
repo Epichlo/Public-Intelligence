@@ -180,8 +180,17 @@ def test_gpu_info_pair_has_the_same_fields() -> None:
     from node.models.gpu_info import GPUInfo as NodeGPUInfo
     from scheduler.models.node import GPUInfo as SchedulerGPUInfo
 
-    node_fields = {n: str(f.annotation) for n, f in NodeGPUInfo.model_fields.items()}
-    sched_fields = {n: str(f.annotation) for n, f in SchedulerGPUInfo.model_fields.items()}
+    # Annotation alone missed a field required on one side and defaulted on the
+    # other, a renamed alias, or one side forbidding extra keys (M-c7070ef4cf).
+    def shape(model: Any) -> dict[str, Any]:
+        fields = {
+            n: (str(f.annotation), f.is_required(), repr(f.default), f.alias, f.validation_alias)
+            for n, f in model.model_fields.items()
+        }
+        return {"fields": fields, "extra": model.model_config.get("extra")}
+
+    node_fields = shape(NodeGPUInfo)
+    sched_fields = shape(SchedulerGPUInfo)
 
     assert node_fields == sched_fields, (
         "GPUInfo diverged between Node and Scheduler. These describe the same JSON "
@@ -218,6 +227,22 @@ def test_both_packages_lint_under_identical_rules() -> None:
         "option because these are separate repositories."
     )
 
+    # Everything else lints under the root ruff.toml, which must EXTEND the scheduler
+    # block rather than restate it: packages/shared has no block of its own and
+    # resolves to it, as do tests/, scripts/ and experimental/ (M-e445d8dbcc).
+    shared = tomllib.loads(
+        (REPO_ROOT / "packages" / "shared" / "pyproject.toml").read_text(encoding="utf-8")
+    )
+    assert "ruff" not in shared.get("tool", {}), (
+        "packages/shared grew its own [tool.ruff] block, so it no longer lints under "
+        "the same rules as node and scheduler"
+    )
+    root = tomllib.loads((REPO_ROOT / "ruff.toml").read_text(encoding="utf-8"))
+    assert root.get("extend") == "packages/scheduler/pyproject.toml", (
+        "ruff.toml no longer extends the scheduler's [tool.ruff]; the root, tests/, "
+        "scripts/, experimental/ and packages/shared would lint under other rules"
+    )
+
 
 def test_both_packages_pin_the_same_tool_versions() -> None:
     """A tool version that differs between packages gives two answers again.
@@ -226,17 +251,28 @@ def test_both_packages_pin_the_same_tool_versions() -> None:
     unpinned with `--upgrade`.
     """
     pins = {}
-    for pkg in ("Node", "Scheduler"):
+    for pkg in ("Node", "Scheduler", "Shared"):
         data = tomllib.loads(
             (REPO_ROOT / "packages" / pkg.lower() / "pyproject.toml").read_text(encoding="utf-8")
         )
-        dev = data["project"]["optional-dependencies"]["dev"]
-        pins[pkg] = sorted(d for d in dev if "==" in d)
+        dev = data["project"].get("optional-dependencies", {}).get("dev")
+        if dev is not None:
+            # The whole list, floors included: filtering to `==` first hid a tool
+            # that one side pinned and the other floored (M-4714265fca).
+            pins[pkg] = sorted(dev)
 
+    # packages/shared installs into the same venv and declares no dev tools; if it
+    # ever does, they are held to the same pins (M-43dfb10668).
+    assert pins.get("Shared", pins["Node"]) == pins["Node"], (
+        f"packages/shared declares different dev tools: {pins['Shared']}"
+    )
     assert pins["Node"] == pins["Scheduler"], (
         f"Pinned dev tools differ:\n  Node:      {pins['Node']}\n  Scheduler: {pins['Scheduler']}"
     )
-    assert pins["Node"], "dev tools must be pinned exactly (==), not floored (>=)"
+    # Every tool the gate runs is pinned exactly, not just one of them.
+    for tool in ("ruff", "mypy", "bandit", "pytest", "pytest-asyncio"):
+        exact = [d for d in pins["Node"] if re.fullmatch(rf"{re.escape(tool)}==[\w.]+", d)]
+        assert exact, f"{tool} must be pinned exactly (==), not floored (>=) or missing"
 
 
 def test_every_package_declares_the_same_version() -> None:
@@ -277,13 +313,23 @@ def test_ci_delegates_to_the_verify_script() -> None:
     `run:` step in the test matrix invokes a linter or pytest directly instead of
     going through the one gate.
     """
-    ci = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    import yaml  # type: ignore[import-untyped]  # no stubs in the venv, as test_ci_workflow_hazards.py
 
-    forbidden = re.findall(
-        r"^\s*(?:run:|[-\s]*)\s*(ruff|mypy|bandit|pytest)\s+(?!.*verify)",
-        ci,
-        flags=re.MULTILINE,
+    ci = yaml.safe_load(
+        (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     )
+
+    # Every line of every `run:` script, comments dropped, matched on the tool name
+    # anywhere: `python -m pytest`, `uv run ruff` and `npx` forms slipped past the
+    # old start-of-line pattern (M-56f310b39c, M-7f70fee8e7).
+    forbidden = [
+        tool
+        for job in ci["jobs"].values()
+        for step in job.get("steps", [])
+        for line in str(step.get("run") or "").splitlines()
+        if line.strip() and not line.lstrip().startswith("#") and "verify" not in line
+        for tool in re.findall(r"\b(ruff|mypy|bandit|pytest)\b", line)
+    ]
 
     assert not forbidden, (
         f"ci.yml runs {sorted(set(forbidden))} directly. Add the check to "
@@ -336,7 +382,16 @@ def test_every_python_directory_is_linted_by_the_gate() -> None:
     script = "\n".join(
         ln for ln in _verify_script().splitlines() if not ln.lstrip().startswith("#")
     )
-    linted = set(re.findall(r"-m ruff (?:check|format)[^\n]*?\./([\w.]+)", script))
+    # Every target of each ruff invocation, up to its first option: the lazy match
+    # took only the first `./dir`, so `ruff check ./packages ./scripts` counted
+    # packages alone (M-43aae0c365).
+    linted: set[str] = set()
+    for invocation in re.findall(r"-m ruff (?:check|format)([^\n]*)", script):
+        for token in invocation.split():
+            if token.startswith("-"):
+                break
+            if token.startswith("./"):
+                linted.add(token[2:].split("/")[0])
 
     unlinted = []
     for child in sorted(REPO_ROOT.iterdir()):
@@ -380,6 +435,10 @@ def test_experimental_is_linted_collected_and_run_as_its_own_step() -> None:
     assert 'run_step "pytest (experimental, unshipped)" "$PY" -m pytest ./experimental -q' in (
         script
     ), "experimental/ tests are no longer RUN, so strengthening one protects nothing."
+    # Exactly once: a second run invocation elsewhere would mix them into another
+    # step's count (M-65835c5b40).
+    runs = [ln for ln in lines if "-m pytest ./experimental" in ln and "--collect-only" not in ln]
+    assert len(runs) == 1, runs
 
     # The shipping suites, by step name, and the paths they run.
     for step in ("node", "scheduler", "root e2e"):
@@ -403,8 +462,9 @@ def test_the_gate_type_checks_the_root_test_suite() -> None:
     config = (REPO_ROOT / "tests" / "mypy.ini").read_text(encoding="utf-8")
     assert "strict = True" in config, "tests/mypy.ini is no longer strict"
 
-    for package in ("node", "scheduler"):
-        marker = REPO_ROOT / "packages" / package / "src" / package / "py.typed"
+    # pi_shared too: mesh_protocol and mesh_auth live there now (M-df62a0f57e).
+    for package, module in (("node", "node"), ("scheduler", "scheduler"), ("shared", "pi_shared")):
+        marker = REPO_ROOT / "packages" / package / "src" / module / "py.typed"
         assert marker.exists(), (
             f"{marker.relative_to(REPO_ROOT)} is missing. Without it, `mypy tests` "
             f"silently stops checking anything that crosses into {package}."

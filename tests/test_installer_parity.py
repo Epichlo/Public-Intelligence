@@ -101,9 +101,14 @@ def test_both_installers_write_the_same_env_keys(env_key: str) -> None:
 
     install.ps1 accepted -SchedulerUrl and wrote it; the invite code had neither a
     parameter nor a line, so a host had to append it by hand.
+
+    Matched as a `KEY=` line at the start of a line, which is the .env template both
+    installers write. A mention in a comment, log message or help text is indented
+    or prefixed and does not count (M-797cbbb385).
     """
-    assert env_key in _posix(), f"install.sh no longer writes {env_key}"
-    assert env_key in _windows(), f"install.ps1 no longer writes {env_key}"
+    template_line = re.compile(rf"^{env_key}=", flags=re.MULTILINE)
+    assert template_line.search(_posix()), f"install.sh no longer writes a {env_key}= line"
+    assert template_line.search(_windows()), f"install.ps1 no longer writes a {env_key}= line"
 
 
 # What may not appear in an AUTH_TOKEN_VAL assignment in install.sh: the fleet-token
@@ -157,7 +162,17 @@ def test_neither_installer_overwrites_the_per_install_credential() -> None:
     (M-2a2eb5d5f5).
     """
     fleet_token = _FLEET_TOKEN_SOURCE
-    posix_assignments = re.findall(r"^\s*AUTH_TOKEN_VAL=(.*)$", _posix(), flags=re.MULTILINE)
+    # `export`, `readonly`, `local` and `declare` assign too (M-57dc2e302f), and
+    # `read` would take the value from wherever stdin points.
+    posix_assignments = re.findall(
+        r"^\s*(?:(?:export|readonly|local|declare(?:\s+-\w+)*)\s+)?AUTH_TOKEN_VAL=(.*)$",
+        _posix(),
+        flags=re.MULTILINE,
+    )
+    assert not re.search(r"^\s*read\b[^\n]*\bAUTH_TOKEN_VAL\b", _posix(), flags=re.MULTILINE), (
+        "install.sh reads AUTH_TOKEN_VAL from input; it must be generated or read back "
+        "from this host's own .env line (decision D9)"
+    )
     assert posix_assignments, "install.sh no longer assigns AUTH_TOKEN_VAL at all"
     for value in posix_assignments:
         assert not fleet_token.search(value), (
@@ -166,10 +181,14 @@ def test_neither_installer_overwrites_the_per_install_credential() -> None:
             f"(decision D9): AUTH_TOKEN_VAL={value.strip()}"
         )
 
-    windows_assignments = re.findall(r"^\s*\$AuthToken\s*=\s*(.*)$", _windows(), flags=re.MULTILINE)
+    # PowerShell variable names are case-insensitive: `$authToken = $networkAuthToken`
+    # is the same assignment (M-3d0f36295a).
+    windows_assignments = re.findall(
+        r"^\s*\$AuthToken\s*=\s*(.*)$", _windows(), flags=re.MULTILINE | re.IGNORECASE
+    )
     assert windows_assignments, "install.ps1 no longer assigns $AuthToken at all"
     for value in windows_assignments:
-        assert "$NetworkAuthToken" not in value, (
+        assert "$networkauthtoken" not in value.lower(), (
             "install.ps1 assigns the operator's fleet token to $AuthToken, which is "
             f"this host's own credential (decision D9): $AuthToken = {value.strip()}"
         )
@@ -246,9 +265,19 @@ def test_windows_installer_checks_native_exit_codes() -> None:
             f"  {line.strip()}"
         )
 
-    body = _windows()
-    assert "$LASTEXITCODE -ne 0" in body, "the guard does not compare the exit code"
-    assert re.search(r"\$LASTEXITCODE -ne 0[\s\S]{0,400}?exit 1", body), (
+    # The guard itself, not the whole file: a comment quoting the comparison used to
+    # satisfy this, and nothing tied it to Assert-LastExitCode (M-35dc939ff5).
+    definition = re.search(
+        r"^function Assert-LastExitCode \{\n(.*?)^\}", _windows(), flags=re.MULTILINE | re.DOTALL
+    )
+    assert definition, "install.ps1 no longer defines Assert-LastExitCode"
+    guard = "\n".join(
+        ln for ln in definition.group(1).splitlines() if not ln.lstrip().startswith("#")
+    )
+    assert "$LASTEXITCODE -ne 0" in guard, "the guard does not compare the exit code"
+    assert re.search(
+        r"\$LASTEXITCODE -ne 0[\s\S]{0,400}?^\s*exit 1\s*$", guard, flags=re.MULTILINE
+    ), (
         "the guard compares the exit code but never exits non-zero, so a failed step "
         "still lets the installer run on and report success"
     )
@@ -267,13 +296,16 @@ def test_the_success_banner_cannot_print_before_the_exit_code_check() -> None:
     emits = [
         i for i, ln in enumerate(lines) if "Write-Host" in ln and "Installation Complete" in ln
     ]
-    checks = [i for i, ln in enumerate(lines) if "$LASTEXITCODE" in ln]
+    # Guard CALLS, every one of them. Any mention of $LASTEXITCODE used to count --
+    # the guard's own definition at the top of the file satisfied it alone
+    # (M-83753b5747, M-c1004183c5).
+    checks = [i for i, ln in enumerate(lines) if re.match(r"\s*Assert-LastExitCode\s", ln)]
 
     assert emits, "expected install.ps1 to print a success banner"
-    assert checks, "expected install.ps1 to check $LASTEXITCODE somewhere"
-    assert min(checks) < min(emits), (
-        "install.ps1 prints its success banner before any $LASTEXITCODE check, so a "
-        "failed install still announces itself as complete"
+    assert checks, "expected install.ps1 to call Assert-LastExitCode"
+    assert max(checks) < min(emits), (
+        "install.ps1 prints its success banner before one of its exit-code checks, so "
+        "a failed install still announces itself as complete"
     )
 
 
@@ -313,10 +345,12 @@ def test_the_env_file_writer_cannot_emit_a_bom() -> None:
     the script.
     """
     text = _windows()
+    code = [ln for ln in text.splitlines() if not ln.lstrip().startswith("#")]
+    # The writer has to be the one writing .env, not any WriteAllText (M-e7c4937958).
     writers = [
         ln.strip()
-        for ln in text.splitlines()
-        if re.match(r"^\s*\[System\.IO\.File\]::WriteAllText\(", ln)
+        for ln in code
+        if re.match(r"^\s*\[System\.IO\.File\]::WriteAllText\(\s*\$EnvFile\b", ln)
     ]
     assert writers, ".env is written through no API whose encoding can be controlled"
     for writer in writers:
@@ -335,6 +369,14 @@ def test_the_env_file_writer_cannot_emit_a_bom() -> None:
         ".env is written with Set-Content again; under Windows PowerShell 5.1 that "
         "emits a UTF-8 BOM and the first key stops parsing (\\ufeffNODE_ID)"
     )
+    # Any cmdlet asked for UTF8 writes the BOM under 5.1, whatever its argument order.
+    bom_writers = [
+        ln.strip()
+        for ln in code
+        if re.search(r"\b(?:Set-Content|Add-Content|Out-File)\b", ln)
+        and re.search(r"-Encoding\s+['\"]?UTF8['\"]?(?:\s|$)", ln, flags=re.IGNORECASE)
+    ]
+    assert not bom_writers, f"a cmdlet writes UTF-8 with a BOM under PowerShell 5.1: {bom_writers}"
 
 
 def test_the_daemon_success_claim_follows_evidence_of_liveness() -> None:
@@ -364,7 +406,11 @@ def test_the_daemon_success_claim_follows_evidence_of_liveness() -> None:
     launch_index, claim_index = launches[0], claims[0]
     assert launch_index < claim_index, "the success claim prints before the launch"
 
-    between = "\n".join(lines[launch_index:claim_index])
+    # Code only: a comment naming HasExited or Invoke-WebRequest checks nothing
+    # (M-ca00df6cbe).
+    between = "\n".join(
+        ln for ln in lines[launch_index:claim_index] if not ln.lstrip().startswith("#")
+    )
     assert "-PassThru" in between, (
         "the launch does not capture the process, so nothing afterwards can check it"
     )
@@ -447,10 +493,18 @@ def test_the_printed_run_command_changes_directory_first() -> None:
     scheduler_url pointing at the host's own localhost. The symptom was a retry loop
     of "All connection attempts failed" against a Scheduler that was up throughout.
     """
-    text = _windows()
-    tail = text[text.find("To manually check or restart") :]
-    assert tail, "install.ps1 no longer prints a manual run command"
-    assert "Set-Location" in tail or "cd " in tail, (
+    lines = _windows().splitlines()
+    markers = [i for i, ln in enumerate(lines) if "To manually check or restart" in ln]
+    assert len(markers) == 1, "install.ps1 no longer prints a manual run command"
+    # The printed lines, in order, up to the run command itself. "cd " anywhere after
+    # the marker used to pass, prose included (M-332ea5363c).
+    printed = [ln for ln in lines[markers[0] + 1 :] if ln.lstrip().startswith("Write-Host")]
+    runs = [i for i, ln in enumerate(printed) if "-m node.main" in ln]
+    assert runs, "install.ps1 no longer prints the command that starts the node"
+    assert any(
+        re.search(r"Write-Host\s+\"\s*(?:Set-Location|cd)\s+'\$NodeDir'", ln)
+        for ln in printed[: runs[0]]
+    ), (
         "the run command install.ps1 prints does not change into the node directory, "
         "so the node it starts cannot find the .env the installer just wrote"
     )
