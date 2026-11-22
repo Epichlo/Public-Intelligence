@@ -6,9 +6,9 @@ This guide describes how to run the end-to-end demonstration proving that the Sc
 
 Before running the demonstration, ensure you have:
 
-1. **Python 3.10+** installed.
+1. **Python 3.11+** installed (`requires-python = ">=3.11"` in every package).
 2. **Ollama** running locally on your system.
-3. The **Scheduler** repository cloned adjacent to this `Node` repository (i.e. both repositories are siblings in the same parent directory).
+3. This repository checked out. Node and Scheduler are `packages/node` and `packages/scheduler` of one repository (since 2026-08-04); run the steps below from `packages/node`.
 
 ## Setup Instructions
 
@@ -40,7 +40,7 @@ pip install -e ".[dev]"
 ### 4. Build Scheduler virtualenv
 In a separate terminal shell, navigate to the Scheduler directory and install its dependencies:
 ```bash
-cd ../Scheduler
+cd ../scheduler
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
@@ -63,7 +63,7 @@ python -m uvicorn scheduler.main:app --host 127.0.0.1 --port 8080
    - Wait for the Scheduler to become reachable.
    - Start the Node as a background subprocess.
    - Verify Node registration on the Scheduler and display the registered capabilities.
-   - Dispatch a real HTTP `POST /infer` inference request to the Node and print the output and latency.
+   - Dispatch a real HTTP `POST /infer` inference request to the Node, carrying its `X-Network-Auth-Token` (the route refuses without it), and print the output and latency.
    - Verify periodic heartbeats are received by the Scheduler.
    - Shut down the Node process gracefully and confirm the Scheduler unregisters the node cleanly.
 

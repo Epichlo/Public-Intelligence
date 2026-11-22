@@ -254,7 +254,7 @@ Short-term convenience should never compromise the long-term design of the syste
 
 ### Global Synchronization Run (REG-ORG-SYNC-003)
 - Synchronized Phase 1 & Phase 2 architecture specs and engineering invariants with active git commit `e9b4f20`.
-- Documented `LocalDiskArtifactStore` out-of-band persistence layer writing binary payload outputs to `/tmp/public_intelligence/artifacts/{artifact_id}.bin` with SHA-256 hash invariant `artifact_id = art_{task_id}_{checksum[:12]}`.
-- Decoupled control plane heavy payload transport, transmitting lightweight `ArtifactMetadata` (URI, SHA-256 checksum, identity metadata) across Zenoh mesh channels (`public-intelligence/net/tasks/<task_id>/result`).
-- Integrated provider-agnostic `InferenceBackend` runtime interface (`OllamaBackend` with `httpx.AsyncClient` JSON line streaming, `EchoBackend` mock runner) into end-to-end task execution pipeline.
+- Documented `LocalDiskArtifactStore` out-of-band persistence layer writing binary payload outputs to `/tmp/public_intelligence/artifacts/{artifact_id}.bin` with SHA-256 hash invariant `artifact_id = art_{task_id}_{checksum[:12]}`. (Deleted in 059358c, 2026-08-23; nothing writes artifacts now.)
+- Decoupled control plane heavy payload transport, transmitting lightweight `ArtifactMetadata` (URI, SHA-256 checksum, identity metadata) across Zenoh mesh channels (`public-intelligence/net/tasks/<task_id>/result`). (Deleted in 059358c; registry-changing mesh messages are now authenticated envelopes keyed on each node's own credential, `pi_shared.mesh_auth`.)
+- Integrated provider-agnostic `InferenceBackend` runtime interface (`OllamaBackend` with `httpx.AsyncClient` JSON line streaming, `EchoBackend` mock runner) into end-to-end task execution pipeline. (Deleted with that pipeline in 059358c; `/infer` calls Ollama directly and no stub backend remains.)
 - Verified benchmarks: 65 Node unit & integration tests passing (159 total system tests), $15.05\text{s}$ dynamic stale node eviction boundary under unannounced drops ($\Delta t > 15.0\text{s}$), and 100% ruff/mypy zero-type-leak compliance.

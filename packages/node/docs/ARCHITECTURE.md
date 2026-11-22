@@ -224,7 +224,7 @@ Scheduler Updates Runtime State
 ```text
 Client
       │
-POST /infer
+POST /infer  (X-Network-Auth-Token = NODE_NETWORK_AUTH_TOKEN; 401 otherwise, api/auth.py)
       │
       ▼
 Inference API
@@ -246,10 +246,7 @@ Client
 
 ## Out-of-Band Data Persistence (`ArtifactStore`)
 
-- **Local Storage Runtime**: `LocalDiskArtifactStore` writes raw output binary streams to `/tmp/public_intelligence/artifacts/{artifact_id}.bin`.
-- **Content-Addressed Hashing**: Enforces strict `artifact_id` format invariant:
-  $$\text{artifact\_id} = \text{art\_\{task\_id\}\_\{checksum[:12]\}}$$
-- **Decoupled Control Plane**: Heavy payload data is written locally while compute workers transmit lightweight `ArtifactMetadata` (URI, SHA-256 checksum, identity metadata) across Zenoh mesh channels (`public-intelligence/net/tasks/<task_id>/result`).
+**Removed.** `LocalDiskArtifactStore`, the `/tmp/public_intelligence/artifacts/` path, `ArtifactMetadata` and the `public-intelligence/net/tasks/<task_id>/result` topic were deleted with the never-fed task queue (059358c, 2026-08-23). No artifact is written to disk and no result is published to the mesh; `/infer` returns its answer in the HTTP response.
 
 ---
 

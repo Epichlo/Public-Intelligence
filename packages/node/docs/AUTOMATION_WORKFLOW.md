@@ -14,7 +14,7 @@ This document defines the n8n webhook orchestration blueprint to closed-loop inc
 
 ## 1. Webhook Transport Mapping
 
-When a GitHub Issue is opened or updated, GitHub sends a webhook event. The n8n workflow intercepts this webhook and maps the input keys as follows:
+When a GitHub Issue is opened, GitHub sends a webhook event (GitHub sends the same `issues` event for edits too; the blueprint below does not filter on `action`). The n8n workflow intercepts this webhook and maps the input keys as follows:
 
 | GitHub Source Key | Target Purpose | Node/Scheduler Target Mapping |
 | :--- | :--- | :--- |
@@ -55,14 +55,14 @@ graph TD
 ```
 
 ### Stage 2: Payload Extraction & Set Node
-* **Purpose**: Parse model name from title, sanitize inputs, and set branch name variable.
+* **Purpose**: Parse model name from title and set branch name variable. Nothing sanitizes the inputs: the title and body are used as written (see the warning above), and the model name has no allowlist.
 * **Expressions**:
   * `model_name`: `{{ $json.issue.title.match(/\[run:\s*([^\]]+)\]/)[1] }}` (fallback to `llama-3-70b`)
   * `prompt`: `{{ $json.issue.body }}`
   * `worktree_branch`: `{{ "task-issue-" + $json.issue.number }}`
 
 ### Stage 3: Scheduler Route (HTTP Request Node)
-* **Endpoint**: `POST /schedule`
+* **Endpoint**: `POST /schedule` (the blueprint's `http://scheduler.local` sends the fleet token in the clear; use the Scheduler's https URL)
 * **Authentication**: `X-Network-Auth-Token` Header
 * **Payload**:
 ```json
@@ -81,7 +81,7 @@ graph TD
 ```
 
 ### Stage 4: Node Execution Route (HTTP Request Node)
-* **Endpoint**: `POST http://{{ $json.ip_address }}:8080/infer`
+* **Endpoint**: `POST http://{{ $json.ip_address }}:8080/infer` (plain HTTP: the node has no TLS, so the token and prompt cross the network in the clear; see docs/API.md, Security)
 * **Authentication**: `X-Network-Auth-Token` Header
 * **Payload**:
 ```json
@@ -94,6 +94,7 @@ graph TD
 ```
 
 ### Stage 5: Status Update Node (GitHub API Node)
+* **Not in the blueprint below, and broken as written**: at this point `$json` is the `/infer` response, so `repository.full_name` and `issue.number` are not in it (`full_name` is never mapped at all); no node is named "Node Execution"; Stage 4 asks for `stream: true`, so there is no single `response` field; and no GitHub credential is configured.
 * **Endpoint**: `POST /repos/{{ $json.repository.full_name }}/issues/{{ $json.issue.number }}/comments`
 * **Payload**:
 ```json
@@ -106,7 +107,7 @@ graph TD
 
 ## 3. Structural n8n JSON Export (Blueprint)
 
-Below is the complete structural JSON configuration to import into n8n:
+Below is a partial structural sketch, not a configuration to import: it has no `action == opened` filter, no Stage 5 comment node and no connection out of "Node POST /infer".
 
 ```json
 {
