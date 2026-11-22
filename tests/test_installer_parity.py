@@ -341,22 +341,36 @@ def test_the_env_file_writer_cannot_emit_a_bom() -> None:
     matched it, and every such host silently registered as the default id
     "node-local", colliding with any second host queryable through the mesh.
 
-    The writer must be an API whose encoding cannot depend on which powershell hosts
-    the script.
+    The .env writer must be an API whose encoding cannot depend on which powershell
+    hosts the script, and EVERY file writer in the script must avoid a BOM: a second
+    env file (say the dashboard's) written with [System.Text.Encoding]::UTF8 breaks
+    its first key the same way (M-e7c4937958 narrowed this to the .env writer alone,
+    which let that through).
     """
     text = _windows()
     code = [ln for ln in text.splitlines() if not ln.lstrip().startswith("#")]
-    # The writer has to be the one writing .env, not any WriteAllText (M-e7c4937958).
-    writers = [
+
+    env_writers = [
         ln.strip()
         for ln in code
         if re.match(r"^\s*\[System\.IO\.File\]::WriteAllText\(\s*\$EnvFile\b", ln)
     ]
-    assert writers, ".env is written through no API whose encoding can be controlled"
-    for writer in writers:
-        assert "UTF8Encoding($false)" in writer, (
-            f".env writer does not force BOM-less UTF-8: {writer}"
+    assert env_writers, ".env is written through no API whose encoding can be controlled"
+
+    # Every .NET file writer, whatever it writes: the only accepted encoding argument
+    # is a BOM-less UTF8Encoding. [System.Text.Encoding]::UTF8 carries a BOM.
+    dotnet_writers = [
+        ln.strip()
+        for ln in code
+        if re.search(
+            r"\[(?:System\.)?IO\.File\]::(?:WriteAllText|WriteAllLines|AppendAllText"
+            r"|AppendAllLines|Create|CreateText|AppendText|OpenWrite)\b",
+            ln,
         )
+    ]
+    assert len(dotnet_writers) >= len(env_writers)
+    bom_dotnet = [w for w in dotnet_writers if "UTF8Encoding($false)" not in w]
+    assert not bom_dotnet, f"a .NET file writer does not force BOM-less UTF-8: {bom_dotnet}"
 
     # Matched on the exact broken call shape, so a comment explaining the fix
     # cannot satisfy this and reverting cannot hide behind prose.
@@ -369,14 +383,42 @@ def test_the_env_file_writer_cannot_emit_a_bom() -> None:
         ".env is written with Set-Content again; under Windows PowerShell 5.1 that "
         "emits a UTF-8 BOM and the first key stops parsing (\\ufeffNODE_ID)"
     )
-    # Any cmdlet asked for UTF8 writes the BOM under 5.1, whatever its argument order.
-    bom_writers = [
+
+    # Cmdlet writers. Under 5.1, UTF8, Unicode, UTF32, BigEndianUnicode and utf8BOM
+    # all write a BOM, and Out-File (and the > / >> operators, which are Out-File)
+    # writes UTF-16 with a BOM when no encoding is named.
+    bom_encoding = re.compile(
+        r"-Encoding\s+['\"]?(?:UTF8|UTF8BOM|Unicode|UTF32|BigEndianUnicode"
+        r"|BigEndianUTF32)['\"]?(?:\s|\)|$)",
+        flags=re.IGNORECASE,
+    )
+    bom_cmdlets = [
         ln.strip()
         for ln in code
-        if re.search(r"\b(?:Set-Content|Add-Content|Out-File)\b", ln)
-        and re.search(r"-Encoding\s+['\"]?UTF8['\"]?(?:\s|$)", ln, flags=re.IGNORECASE)
+        if re.search(r"\b(?:Set-Content|Add-Content|Out-File)\b", ln, flags=re.IGNORECASE)
+        and bom_encoding.search(ln)
     ]
-    assert not bom_writers, f"a cmdlet writes UTF-8 with a BOM under PowerShell 5.1: {bom_writers}"
+    assert not bom_cmdlets, f"a cmdlet writes with a BOM under PowerShell 5.1: {bom_cmdlets}"
+    out_file_default = [
+        ln.strip()
+        for ln in code
+        if re.search(r"\bOut-File\b", ln, flags=re.IGNORECASE)
+        and not re.search(
+            r"-Encoding\s+['\"]?(?:ASCII|Default|OEM|UTF8NoBOM)\b", ln, flags=re.IGNORECASE
+        )
+    ]
+    assert not out_file_default, (
+        f"Out-File without a BOM-less -Encoding writes UTF-16 with a BOM: {out_file_default}"
+    )
+    # A redirect to anything but $null or another stream is an Out-File call.
+    redirects = [
+        ln.strip()
+        for ln in code
+        if re.search(r"(?<![-=<>\d&])\d?>>?\s*(?!\s*(?:\$null|&\d|NUL\b))[\"'$\w.\\/]", ln)
+    ]
+    assert not redirects, (
+        f"a > or >> redirect writes UTF-16 with a BOM under PowerShell 5.1: {redirects}"
+    )
 
 
 def test_the_daemon_success_claim_follows_evidence_of_liveness() -> None:

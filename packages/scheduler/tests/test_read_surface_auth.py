@@ -389,6 +389,23 @@ def test_no_route_is_unauthenticated_by_accident() -> None:
     )
 
 
+def test_every_allowlist_entry_is_a_live_unguarded_route() -> None:
+    """An allowlist entry for a route that no longer exists is a standing pre-approval.
+
+    The ratchet above only reads the allowlists as exemptions, so a route removed (or
+    given a guard) left its entry behind, silently waiting to exempt whatever is next
+    mounted at that path. Every entry must name a route the app serves today and
+    that is still unguarded; otherwise the entry is stale and must be deleted.
+    """
+    unguarded = {(m, p) for m, p, guards in _mounted_routes(create_app()) if not guards}
+    stale = sorted((DELIBERATELY_PUBLIC | UNDECIDED_FRAMEWORK_ROUTES) - unguarded)
+
+    assert not stale, (
+        f"allowlisted routes that are no longer served unguarded: {stale}. "
+        "Delete the entries; an exemption must name a route that exists."
+    )
+
+
 def test_operator_routes_keep_the_operator_guard() -> None:
     """The unguarded-route ratchet above cannot see a downgrade.
 

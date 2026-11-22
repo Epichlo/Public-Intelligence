@@ -244,3 +244,41 @@ def test_an_hs256_token_keyed_with_the_public_pem_is_refused() -> None:
     signature = _b64url(hmac.new(public.encode(), signing_input, hashlib.sha256).digest())
 
     assert _call(client, f"{header}.{body}.{signature}") == 401
+
+
+def test_the_algorithm_allow_list_itself_refuses_hs256() -> None:
+    """The test above stays green even if HS256 joins the allow-list, because PyJWT
+    refuses a PEM as an HMAC key on its own. This one removes that second line of
+    defence: the configured key is a plain string PyJWT would accept as an HMAC
+    secret, so only `algorithms=["RS256"]` stands between this token and the route.
+
+    It also pins the allow-list directly, as the arguments every decode receives.
+    """
+    secret = "a-plain-string-that-is-a-valid-hmac-key-for-pyjwt"
+    client = _client(jwt_public_key=secret)
+    claims = {
+        "sub": "u",
+        "tenant_id": "tenant-a",
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
+        "exp": datetime.now(UTC) + timedelta(minutes=5),
+    }
+    forged = jwt.encode(claims, secret, algorithm="HS256")
+    # Precondition: PyJWT itself would verify this token under HS256.
+    assert jwt.decode(
+        forged, secret, algorithms=["HS256"], audience=JWT_AUDIENCE, issuer=JWT_ISSUER
+    )
+
+    seen: list[Any] = []
+    real_decode = jwt.decode
+
+    def recording_decode(*args: Any, **kwargs: Any) -> Any:
+        seen.append(kwargs.get("algorithms"))
+        return real_decode(*args, **kwargs)
+
+    with patch("scheduler.api.ingress.jwt.decode", side_effect=recording_decode):
+        status = _call(client, forged)
+
+    assert status == 401
+    assert seen, "the verifier never called jwt.decode"
+    assert all(algorithms == ["RS256"] for algorithms in seen), seen

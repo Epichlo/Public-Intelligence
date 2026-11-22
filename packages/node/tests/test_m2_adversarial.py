@@ -5,6 +5,7 @@ and state transitions.
 """
 
 import asyncio
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -80,6 +81,27 @@ def test_sandbox_log_buffer_concurrent_threads() -> None:
     for t in range(num_threads):
         own = [m for m in messages if m.startswith(f"Log thread={t} ")]
         assert own == [f"Log thread={t} seq={i}" for i in range(logs_per_thread)]
+
+
+def test_sandbox_log_buffer_waits_for_its_lock_rather_than_dropping() -> None:
+    """A writer that finds the lock held must wait for it, not skip the write.
+
+    The thread stress test above rarely sees the lock contended at all -- its
+    critical section is one deque append -- so a buffer that gave up on a busy lock
+    (`acquire(blocking=False)` or a short timeout, then return) passed it. Here the
+    lock is held on purpose while a writer runs: the writer must still be blocked
+    after 0.3 s, and its entry must be there once the lock is released.
+    """
+    buffer = SandboxLogBuffer(maxlen=10)
+    writer = threading.Thread(target=buffer.add_log, kwargs={"message": "contended"})
+    lock = buffer._lock
+    with lock:
+        writer.start()
+        writer.join(timeout=0.3)
+        assert writer.is_alive(), "add_log returned while its lock was held"
+    writer.join(timeout=5)
+    assert not writer.is_alive()
+    assert [e["message"] for e in buffer.get_logs()] == ["contended"]
 
 
 @pytest.mark.anyio
