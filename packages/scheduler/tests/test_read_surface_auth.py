@@ -72,17 +72,11 @@ DELIBERATELY_PUBLIC = {
     # change; the benefit did.
 }
 
-# FastAPI's default documentation routes. They are Starlette `Route`s with no
-# dependency tree, so the inventory skipped them until M-cd377f2724, and nobody
-# decided they should be public. Listed so the ratchet sees every OTHER bare route.
-# Whether the Scheduler should serve its schema unauthenticated is an open question
-# recorded in .remediation/NEXT.md, not a decision made here.
-UNDECIDED_FRAMEWORK_ROUTES = {
-    ("GET", "/openapi.json"),
-    ("GET", "/docs"),
-    ("GET", "/docs/oauth2-redirect"),
-    ("GET", "/redoc"),
-}
+# FastAPI's default documentation routes (/openapi.json, /docs, /docs/oauth2-redirect,
+# /redoc) were listed here as UNDECIDED until 2026-11-22, when they were turned off by
+# default (specs/scheduler-api-docs-off-by-default.md). SCHEDULER_API_DOCS=true turns
+# them on for local development; create_app() here builds the default, so they are not
+# mounted and need no entry.
 
 GUARDED_READS = [
     "/nodes",
@@ -379,7 +373,7 @@ def test_no_route_is_unauthenticated_by_accident() -> None:
     unguarded = sorted(
         (m, p)
         for m, p, guards in _mounted_routes(create_app())
-        if not guards and (m, p) not in DELIBERATELY_PUBLIC | UNDECIDED_FRAMEWORK_ROUTES
+        if not guards and (m, p) not in DELIBERATELY_PUBLIC
     )
 
     assert not unguarded, (
@@ -398,7 +392,7 @@ def test_every_allowlist_entry_is_a_live_unguarded_route() -> None:
     that is still unguarded; otherwise the entry is stale and must be deleted.
     """
     unguarded = {(m, p) for m, p, guards in _mounted_routes(create_app()) if not guards}
-    stale = sorted((DELIBERATELY_PUBLIC | UNDECIDED_FRAMEWORK_ROUTES) - unguarded)
+    stale = sorted(DELIBERATELY_PUBLIC - unguarded)
 
     assert not stale, (
         f"allowlisted routes that are no longer served unguarded: {stale}. "

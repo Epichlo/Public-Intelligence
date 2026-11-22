@@ -171,6 +171,12 @@ to try first, so a token keeps verifying when its key changes slot.
 
 `tests/test_jwt_rotation_walk.py` walks these steps against the real gateway.
 
+**The API schema and docs pages are off.** The Scheduler does not serve FastAPI's
+`/openapi.json`, `/docs` or `/redoc` (all 404) unless `SCHEDULER_API_DOCS=true`.
+When on, they answer anyone without a credential. The schema names every route and
+model but no credential or node data. Turn it on for local development only. While
+it is on the Scheduler logs `api_docs_enabled` at WARNING on every startup.
+
 **Health and readiness.** Both probes are public.
 
 - `GET /health` is **liveness**: 200 whenever the process is serving. It checks

@@ -221,6 +221,15 @@ class Settings(BaseSettings):
         ),
     )
 
+    api_docs: bool = Field(
+        default=False,
+        description=(
+            "Serve FastAPI's /openapi.json, /docs and /redoc. Off by default: they "
+            "answer without a credential. For local development only; the Scheduler "
+            "logs api_docs_enabled at startup while it is on."
+        ),
+    )
+
     # Mirrored by `node.core.configuration.Settings.cors_allow_origins` -- two FastAPI
     # apps with separate settings classes, so there is no shared module to change.
     # If this field or its validator changes, change that one too.

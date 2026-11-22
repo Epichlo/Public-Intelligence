@@ -76,6 +76,22 @@ def build_store() -> SchedulerStore | None:
     return SQLiteStore(settings.database_path)
 
 
+def warn_if_api_docs_enabled(app: FastAPI) -> None:
+    """Say loudly, at startup, that the schema and docs routes are being served.
+
+    They answer without a credential. Off by default; `SCHEDULER_API_DOCS=true` is
+    for local development (specs/scheduler-api-docs-off-by-default.md).
+    """
+    if getattr(app.state, "api_docs", False):
+        logger.warning(
+            "api_docs_enabled",
+            detail=(
+                "SCHEDULER_API_DOCS is on, so /openapi.json, /docs and /redoc answer "
+                "anyone without a credential. Turn it off outside local development."
+            ),
+        )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Application lifespan: startup and shutdown hooks."""
@@ -98,6 +114,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # operator whose nodes are all answering 401 must be able to learn why
     # from this boot's log rather than from guessing.
     warn_if_auth_disabled(settings)
+    warn_if_api_docs_enabled(app)
 
     logger.info(
         "scheduler_started",
@@ -167,6 +184,7 @@ def create_app(
     rate_limiter: TokenBucketLimiter | None = None,
     jwt_public_key: str | None = None,
     jwt_public_key_secondary: str | None = None,
+    api_docs: bool = False,
 ) -> FastAPI:
     """Create and configure the FastAPI application.
 
@@ -189,13 +207,19 @@ def create_app(
             refuses every request -- there is no fallback key (ROADMAP C4).
         jwt_public_key_secondary: Second key accepted during rotation, as kid
             "secondary". Injected here for the same reason as everything above.
+        api_docs: Serve `/openapi.json`, `/docs` and `/redoc`. Off by default: they
+            answer without a credential (specs/scheduler-api-docs-off-by-default.md).
     """
     app = FastAPI(
         title="Public Intelligence Scheduler",
         description="Control plane for distributed AI infrastructure",
         version=__version__,
         lifespan=lifespan,
+        docs_url="/docs" if api_docs else None,
+        redoc_url="/redoc" if api_docs else None,
+        openapi_url="/openapi.json" if api_docs else None,
     )
+    app.state.api_docs = api_docs
 
     # No origins means the middleware is NOT installed, rather than installed with
     # an empty list. No CORS headers at all is the honest expression of "no
@@ -271,4 +295,5 @@ app = create_app(
     rate_limiter=build_rate_limiter(),
     jwt_public_key=get_settings().jwt_public_key,
     jwt_public_key_secondary=get_settings().jwt_public_key_secondary,
+    api_docs=get_settings().api_docs,
 )
