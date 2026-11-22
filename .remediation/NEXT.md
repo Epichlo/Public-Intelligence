@@ -34,6 +34,17 @@ claims. **At merge, keep both:** this branch's historical header and the dev
 branch's in-place corrections. Do not resolve the conflict by taking either side
 whole. This branch makes no further edits to those eight files.
 
+## Open question found 2026-11-22 (needs a decision)
+
+**The Scheduler serves `/openapi.json`, `/docs`, `/docs/oauth2-redirect` and `/redoc`
+with no credential.** They are FastAPI defaults, and the route-inventory ratchet
+(`packages/scheduler/tests/test_read_surface_auth.py`) skipped them because they have
+no dependency tree (M-cd377f2724). It now sees them and lists them in
+`UNDECIDED_FRAMEWORK_ROUTES`. That list records them; it does not approve them.
+The schema names every route and model but no credential or node data. The choices
+are `create_app(docs_url=None, redoc_url=None, openapi_url=None)` or a written
+decision that they stay public.
+
 ## State
 
 **Audit phases 0, 1 and adjudication are complete (2026-10-31). Phase 2 — fixing —

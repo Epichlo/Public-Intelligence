@@ -26,8 +26,13 @@ holds a key that shipped with the source.
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
+import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from unittest.mock import patch
 
 import jwt
 import pytest
@@ -35,7 +40,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
-from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER, KID_SECONDARY
 from scheduler.main import create_app
 
 
@@ -169,7 +174,12 @@ def test_an_unknown_kid_does_not_bypass_verification() -> None:
 
 
 def test_a_kid_naming_the_secondary_key_selects_it() -> None:
-    """A correct kid must reach the right key rather than relying on try-both luck."""
+    """A correct kid must reach the right key rather than relying on try-both luck.
+
+    The status alone cannot show that: a verifier ignoring kid and trying both keys
+    also answers 503 (M-b61ebc015b). So the keys handed to `jwt.decode` are
+    recorded, and the secondary must be the first and only one tried.
+    """
     old_private, old_public = _keypair()
     _, new_public = _keypair()
 
@@ -177,7 +187,9 @@ def test_a_kid_naming_the_secondary_key_selects_it() -> None:
         jwt_public_key=new_public,
         jwt_public_key_secondary=old_public,
     )
-    assert _call(client, _token(old_private, kid="secondary")) == 503
+    with patch("scheduler.api.ingress.jwt.decode", wraps=jwt.decode) as decode:
+        assert _call(client, _token(old_private, kid=KID_SECONDARY)) == 503
+    assert [c.args[1] for c in decode.call_args_list] == [old_public]
 
 
 def test_the_algorithm_is_pinned_to_rs256() -> None:
@@ -201,3 +213,34 @@ def test_the_algorithm_is_pinned_to_rs256() -> None:
         algorithm="none",
     )
     assert _call(client, unsigned) == 401
+
+
+def _b64url(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def test_an_hs256_token_keyed_with_the_public_pem_is_refused() -> None:
+    """RS256/HS256 confusion: the public key used as an HMAC secret.
+
+    A verifier that lets the token's header choose the algorithm checks this
+    token's HMAC against the PEM it was given -- the public key, which anyone has --
+    and accepts it (M-910f8f2549). Built by hand because PyJWT refuses to sign
+    HS256 with a PEM, which is the point of the attack: the attacker is not using
+    PyJWT.
+    """
+    _, public = _keypair()
+    client = _client(jwt_public_key=public)
+
+    header = _b64url(json.dumps({"alg": "HS256", "typ": "JWT"}).encode())
+    claims = {
+        "sub": "u",
+        "tenant_id": "tenant-a",
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
+        "exp": int((datetime.now(UTC) + timedelta(minutes=5)).timestamp()),
+    }
+    body = _b64url(json.dumps(claims).encode())
+    signing_input = f"{header}.{body}".encode()
+    signature = _b64url(hmac.new(public.encode(), signing_input, hashlib.sha256).digest())
+
+    assert _call(client, f"{header}.{body}.{signature}") == 401

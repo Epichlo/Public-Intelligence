@@ -8,6 +8,7 @@ default, so every unauthenticated caller was authenticated.
 These tests fail if that branch -- or any equivalent -- is reintroduced.
 """
 
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
 import jwt
@@ -61,11 +62,27 @@ def key_pair() -> tuple[rsa.RSAPrivateKey, str]:
     return private_key, public_key_pem
 
 
+_ABSENT = object()
+
+
 @pytest.fixture(autouse=True)
-def configure_app(key_pair: tuple[rsa.RSAPrivateKey, str]) -> None:
-    """Point the app at the test public key so real verification can succeed."""
+def configure_app(key_pair: tuple[rsa.RSAPrivateKey, str]) -> Iterator[None]:
+    """Point the app at the test public key so real verification can succeed.
+
+    `app` is the shared module-level Scheduler, so the key it held before is put
+    back afterwards (M-c0ee3e7261): left behind, this test's key would decide what
+    a later file's tokens verify against.
+    """
     _, public_key_pem = key_pair
+    previous = getattr(app.state, "jwt_public_key", _ABSENT)
     app.state.jwt_public_key = public_key_pem
+    try:
+        yield
+    finally:
+        if previous is _ABSENT:
+            del app.state.jwt_public_key
+        else:
+            app.state.jwt_public_key = previous
 
 
 def sign(private_key: rsa.RSAPrivateKey, tenant_id: str = "tenant-a") -> str:
@@ -152,5 +169,8 @@ def test_missing_authorization_header_is_not_authenticated() -> None:
     response = client.post(
         "/api/v1/tasks/submit", json={"task_id": "t-1", "action": "noop", "data": {}}
     )
-    assert response.status_code in (401, 422)
+    # Exactly 401 from verify_jwt's own missing-header branch. Accepting 422 let a
+    # handler that skipped auth and failed on the body pass (M-599b458925).
+    assert response.status_code == 401
+    assert "Missing Authorization header" in response.json()["detail"]
     assert "tenant-dev" not in response.text

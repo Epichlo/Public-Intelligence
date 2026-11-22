@@ -15,8 +15,12 @@ import importlib
 from types import SimpleNamespace
 
 import pytest
+from fastapi import APIRouter, Depends, FastAPI, WebSocket
 from fastapi.testclient import TestClient
+from starlette.requests import Request
+from starlette.responses import PlainTextResponse
 
+from scheduler.api.auth import verify_auth_token
 from scheduler.core.config import Settings, get_settings
 from scheduler.main import create_app
 from scheduler.models.node import GPUInfo, Node
@@ -66,6 +70,18 @@ DELIBERATELY_PUBLIC = {
     # invite-only and D8 made it a self-hosted control plane, so the anonymous
     # developer that justified the exception does not exist. The disclosure did not
     # change; the benefit did.
+}
+
+# FastAPI's default documentation routes. They are Starlette `Route`s with no
+# dependency tree, so the inventory skipped them until M-cd377f2724, and nobody
+# decided they should be public. Listed so the ratchet sees every OTHER bare route.
+# Whether the Scheduler should serve its schema unauthenticated is an open question
+# recorded in .remediation/NEXT.md, not a decision made here.
+UNDECIDED_FRAMEWORK_ROUTES = {
+    ("GET", "/openapi.json"),
+    ("GET", "/docs"),
+    ("GET", "/docs/oauth2-redirect"),
+    ("GET", "/redoc"),
 }
 
 GUARDED_READS = [
@@ -127,6 +143,23 @@ def test_a_fleet_read_without_a_credential_is_refused(
     assert client_with_node.get(path).status_code == 401
 
 
+@pytest.mark.parametrize("presented", ["not-the-fleet-token", ""])
+@pytest.mark.parametrize("path", GUARDED_READS)
+def test_a_fleet_read_with_a_wrong_or_empty_credential_is_refused(
+    client_with_node: TestClient, path: str, presented: str
+) -> None:
+    """Absent is not the only wrong answer (M-44cb0736b1).
+
+    A guard that checked only for the header's presence passed the test above. The
+    operator token, where the route needs one, is the right one, so the refusal is
+    the fleet token's.
+    """
+    headers = {"X-Network-Auth-Token": presented}
+    if path in OPERATOR_READS:
+        headers["X-Operator-Token"] = OPERATOR
+    assert client_with_node.get(path, headers=headers).status_code == 401
+
+
 @pytest.mark.parametrize("path", GUARDED_READS)
 def test_the_same_read_works_with_a_credential(client_with_node: TestClient, path: str) -> None:
     """Closing a route is only correct if the legitimate caller still gets through."""
@@ -177,7 +210,10 @@ def test_the_autonomous_orchestrator_and_its_webhook_are_gone() -> None:
         with pytest.raises(ModuleNotFoundError):
             importlib.import_module(module)
 
-    assert not any(getattr(r, "path", "").startswith("/v1/webhooks") for r in create_app().routes)
+    # Through the inventory, not `create_app().routes`: that list holds only the docs
+    # routes and the included-router wrappers, so a webhook route mounted through
+    # any router was invisible to it (M-b788e4e2cf).
+    assert not any(path.startswith("/v1/webhooks") for _, path, _ in _mounted_routes(create_app()))
 
 
 # --- what stays public, and why ---------------------------------------------
@@ -224,6 +260,16 @@ def test_model_discovery_is_now_authenticated(client_with_node: TestClient) -> N
 # --- the ratchet ------------------------------------------------------------
 
 
+def _guard_names(dependencies: object) -> set[str]:
+    """Names of the auth guards among `include_router(dependencies=...)` entries."""
+    names = set()
+    for dep in dependencies or []:  # type: ignore[attr-defined]
+        name = getattr(getattr(dep, "dependency", None), "__name__", "")
+        if name in {"verify_auth_token", "verify_jwt"} | OPERATOR_GUARDS:
+            names.add(name)
+    return names
+
+
 def _guards_of(dependant: object) -> set[str]:
     """Auth dependencies anywhere in a route's dependency tree.
 
@@ -249,27 +295,65 @@ def _mounted_routes(app: object) -> list[tuple[str, str, set[str]]]:
     found nothing, and PASSED -- an inventory test that inventories nothing is worse
     than no test, because it reads like coverage. Hence `original_router`, and hence
     the sanity assertion in the caller.
+
+    The wrapper's own `include_context` carries the include-level `prefix` and
+    `dependencies`, which the inner routes do not: both are carried down, or a
+    prefixed route is checked against the wrong path and an include-level guard is
+    missed (M-229f61d9f9). A route with no dependency tree (a Starlette `Route` or
+    `Mount`) is reported with no guards rather than skipped (M-cd377f2724), and a
+    websocket route, which has no `methods`, is reported as `WEBSOCKET`
+    (M-e982550ed8).
     """
     collected: list[tuple[str, str, set[str]]] = []
 
-    def walk_routes(routes: object) -> None:
-        for route in routes or []:  # type: ignore[union-attr]
+    def walk_routes(routes: object, prefix: str, inherited: set[str]) -> None:
+        for route in routes or []:  # type: ignore[attr-defined]
             inner = getattr(route, "original_router", None)
             if inner is not None:
-                walk_routes(getattr(inner, "routes", []))
+                context = getattr(route, "include_context", None)
+                walk_routes(
+                    getattr(inner, "routes", []),
+                    prefix + getattr(context, "prefix", ""),
+                    inherited | _guard_names(getattr(context, "dependencies", [])),
+                )
                 continue
 
-            path = getattr(route, "path", None)
+            path = prefix + (getattr(route, "path", None) or repr(route))
             dependant = getattr(route, "dependant", None)
-            if not path or dependant is None:
-                continue
-
-            guards = _guards_of(dependant)
-            for method in (getattr(route, "methods", set()) or set()) - {"HEAD", "OPTIONS"}:
+            guards = inherited | (_guards_of(dependant) if dependant is not None else set())
+            methods = getattr(route, "methods", None)
+            if methods is None:
+                methods = {"WEBSOCKET"} if "WebSocket" in type(route).__name__ else {"ANY"}
+            for method in set(methods) - {"HEAD", "OPTIONS"}:
                 collected.append((method, path, guards))
 
-    walk_routes(getattr(app, "routes", []))
+    walk_routes(getattr(app, "routes", []), "", set())
     return collected
+
+
+def test_the_inventory_sees_prefixes_include_guards_websockets_and_bare_routes() -> None:
+    """Guards the walk itself against the four shapes it used to get wrong."""
+    router = APIRouter()
+
+    @router.get("/inner")
+    def inner() -> dict[str, str]:
+        return {}
+
+    async def socket(websocket: WebSocket) -> None:
+        await websocket.close()
+
+    def bare(request: Request) -> PlainTextResponse:
+        return PlainTextResponse("")
+
+    app = FastAPI()
+    app.include_router(router, prefix="/outer", dependencies=[Depends(verify_auth_token)])
+    app.add_api_websocket_route("/socket", socket)
+    app.add_route("/bare", bare)
+
+    found = {(m, p): g for m, p, g in _mounted_routes(app)}
+    assert found[("GET", "/outer/inner")] == {"verify_auth_token"}
+    assert found[("WEBSOCKET", "/socket")] == set()
+    assert found[("GET", "/bare")] == set()
 
 
 def test_the_route_inventory_actually_finds_routes() -> None:
@@ -295,7 +379,7 @@ def test_no_route_is_unauthenticated_by_accident() -> None:
     unguarded = sorted(
         (m, p)
         for m, p, guards in _mounted_routes(create_app())
-        if not guards and (m, p) not in DELIBERATELY_PUBLIC
+        if not guards and (m, p) not in DELIBERATELY_PUBLIC | UNDECIDED_FRAMEWORK_ROUTES
     )
 
     assert not unguarded, (
