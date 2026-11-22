@@ -950,6 +950,54 @@ configuration; outside this round's permission), and node docs/API.md,
 ARCHITECTURE.md, AUTOMATION_WORKFLOW.md, examples/demo.md (not reached).
 packages/scheduler/docs/ARCHITECTURE.md:165-169 still quotes July test counts (no row).
 
+
+2026-11-19..22 session (STEP 0; medium test rows; medium doc rows, including node
+docs and agent configuration). Commits 2fcc07b (STEP 0), 3669329, 6692fe3, 25811a3,
+c2aa64c (tests), 98d780c, 43824ea, 4ee4d41, c0ea522 (docs), plus this docs commit.
+fixes.jsonl: 266 rows appended (`git diff 58f763a..c0ea522 --numstat`): 243 model
+outcomes, one per id, and 23 tool re-citations.
+- STEP 0: scheduler docs/API.md says the fleet token alone passes the heartbeat of a
+  node registered without X-Node-Credential (api/heartbeat.py:35, nodes.py:154/187);
+  the new private access in test_heartbeat_metrics.py is gone (bound once,
+  T-5af1be2173 re-cited to :218); the experimental kv_cache latest-snapshot test goes
+  red under `max` -> `min` (M-4b78bf6ee6). Merge notes added above.
+- Medium test rows, 88: **42 fixed, 42 not_reproduced, 4 wont_fix.** Every fix was
+  seen passing under a mutation of the guarded code (or a probe of shared state) on
+  the HEAD copy and failing on the new test (PYTHONDONTWRITEBYTECODE=1). Files:
+  experimental kv_cache (both), tests/test_phase4_5_e2e.py (fixture restored the
+  shared app's key, limiter and registry: probe red on the old file),
+  test_auth_bypass_regression, test_jwt_key_rotation (kid order, HS256-with-PEM),
+  test_read_surface_auth (wrong tokens; the route walk now carries include prefixes
+  and guards and reports websocket and bare routes), tests/test_installer_parity.py,
+  tests/test_source_parity.py, test_m2_adversarial, test_ollama_client. One
+  (M-43aae0c365) was a false alarm rather than a hole. No product defect found.
+- Medium doc rows, 155: **90 fixed, 36 not_reproduced, 29 wont_fix.** Line-local:
+  node docs/API.md, ARCHITECTURE.md, AUTOMATION_WORKFLOW.md, examples/demo.md;
+  VERIFY.md step 3-5 greps widened (EC/OPENSSH keys, more file types, shared and
+  experimental, -i) with hit lists that match what they return now (20, 4, 6, 8);
+  ROADMAP, TEST_READY, PREMISES, D1, D2, D4, D6, D9, the desk review. No doc was
+  newly marked historical. Agent configuration (AGENTS.md, packages/*/AGENTS.md,
+  .claude/): false facts corrected, permissions and hooks unchanged.
+- Found and recorded, not changed: the public docs routes (above), the root-only
+  `.env` Read deny, old `.env` domain names kept on re-install, a stale
+  CreditLedger docstring, the EchoBackend sentence in CLAUDE.md and rules/node.md.
+
+Gates: PASS 33 on 2fcc07b, 3669329, 6692fe3, 98d780c, 43824ea, 25811a3, c2aa64c,
+4ee4d41, c0ea522. This docs commit is covered by the final gate.
+recheck_tool_rows.py after the last commit: `checked 536 closed tool rows: 0
+mismatch(es)` (23 re-citations were needed across the round).
+
+Measured after (ledger.jsonl, same classifier as 2026-11-17):
+- tests: medium **195 open, 89 unresolved, 20 disputed** (was 244 / 122 / 26);
+  155 fixed, 81 not_reproduced, 301 wont_fix.
+- docs: medium **289 open, 87 unresolved, 23 disputed** (was 391 / 132 / 31);
+  120 fixed, 55 not_reproduced, 66 wont_fix.
+- shipped and everything else: unchanged.
+
+Not done: the remaining 195 / 89 / 20 medium test rows and 289 / 87 / 23 medium doc
+rows (most of the doc remainder is .agents/ notes and specs/); M-c6791e8e03 still
+skipped (.env.example).
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.

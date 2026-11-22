@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-19 16:12 UTC
+**Generated:** 2026-11-22 13:29 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 769 | 0 | 0 | 34.81s |
-| Node | PASS | 458 | 0 | 0 | 11.05s |
-| Root E2E | PASS | 730 | 0 | 0 | 254.57s |
-| **Total** | **PASSING** | **1957** | **0** | **0** | |
+| Scheduler | PASS | 783 | 0 | 0 | 33.41s |
+| Node | PASS | 459 | 0 | 0 | 10.03s |
+| Root E2E | PASS | 730 | 0 | 0 | 242.24s |
+| **Total** | **PASSING** | **1972** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,10 +26,10 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `6e1d078` test: ingress refusal reads the dampener through get_dampener(); 29 tool rows re-cited
-- **Author / date:** Atharv Deshpande — 2026-11-19 21:36:48 +0530
+- **Last commit:** `c0ea522` docs: decision records, PREMISES and the architecture proposal settled against the code; 48 medium rows
+- **Author / date:** Atharv Deshpande — 2026-11-22 18:48:00 +0530
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 515
+- **Total commits:** 525
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
 - **Working tree:** 1 uncommitted change(s)
 
@@ -40,7 +40,7 @@ Reproduce:
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (6e1d0782). The most recent run covers a40d99f2, which is 218 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (c0ea522c). The most recent run covers a40d99f2, which is 228 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts
