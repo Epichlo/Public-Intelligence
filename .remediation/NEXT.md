@@ -45,6 +45,21 @@ The schema names every route and model but no credential or node data. The choic
 are `create_app(docs_url=None, redoc_url=None, openapi_url=None)` or a written
 decision that they stay public.
 
+**Also found 2026-11-22, not changed (each needs a decision or is out of this round):**
+
+- `.claude/settings.json` denies `Read(./.env)` and `Read(./.env.*)` at the root only,
+  so `packages/node/.env` is not denied to the Read tool. Widening it is a permission
+  change (M-08f4450cef recorded it).
+- Re-running the installer keeps an existing `NODE_SCHEDULER_URL` /
+  `NODE_BOOTSTRAP_ROUTERS`, so a pre-D6 `.env` naming the unregistered
+  `public-intelligence.net` survives upgrades (D6 now says so). The installer could
+  refuse that name.
+- `CreditLedger`'s class docstring (`core/credit_ledger.py:45-47`) says nothing calls
+  `record_host_contribution`; `api/openai.py:660` does.
+- `CLAUDE.md` and `.claude/rules/node.md` still say runtime.py "never assigns
+  `self.inference_backend` anything but `EchoBackend`"; the attribute was deleted in
+  059358c. No ledger row; not edited.
+
 ## State
 
 **Audit phases 0, 1 and adjudication are complete (2026-10-31). Phase 2 — fixing —

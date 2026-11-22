@@ -20,7 +20,9 @@ Design points that matter:
 
 - **Codes are single-use by default**, with an optional use limit for a batch
   invite. A code that registers N nodes is a deliberate choice, not an accident.
-- **Codes are stored hashed** (SHA-256), like a password. The store already persists
+- **Codes are stored hashed** (SHA-256), like a password. Unsalted is enough because
+  every code is 32 random bytes (`secrets.token_hex(32)`, `core/invites.py`), not
+  something a person chose. The store already persists
   per-node credentials; this is the same discipline.
 - **Codes can be revoked**, and revoking one does *not* evict nodes already
   registered with it — eviction is a separate operator action, because conflating

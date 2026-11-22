@@ -133,11 +133,13 @@ is absent. "I could not look" is honest and scans as "nothing is wrong".
 The current known gaps, enumerated so that an unlisted absence is not mistaken for an
 all-clear (kept in sync with the README's "What we cannot see"):
 
-- `install.ps1` has **never been executed by anything**; it is only ever read. Every
-  Windows install defect so far was found by a person, not by the gate.
-- The repository **cannot read its own CI** without `gh` on the PATH. Fix known
-  (REST API fallback), not yet made.
-- **Branches get no CI** — the workflow triggers on `push` to `main` and on PRs only.
+- `install.ps1` is executed only by CI (`ci.yml` job `install-windows`), never by
+  the local gate, which only reads it. Most Windows install defects so far were found
+  by a person, not by the gate.
+- The repository reads its own CI with `gh`, or through the REST API fallback in
+  `scripts/generate_status.py` when `gh` is absent (`tests/test_ci_rest_fallback.py`);
+  with neither it still reports `UNVERIFIABLE`.
+- Branches get CI: the workflow triggers on `push` to every branch and on PRs to main.
 - The local gate is **one OS and one interpreter**; platform-specific defects are
   structurally invisible to it. Three so far: cp1252 encoding, CRLF line endings,
   wall-clock resolution.

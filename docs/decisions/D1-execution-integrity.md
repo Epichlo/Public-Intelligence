@@ -30,8 +30,9 @@ mechanisms, in this order:
 
 2. **Canary verification makes the trust checkable rather than assumed.** The
    Scheduler periodically dispatches a *canary* — a prompt with a deterministic,
-   low-entropy expected answer, sent at `temperature=0` and indistinguishable at
-   the wire from a real request — and scores the reply. A node that fails canaries
+   low-entropy expected answer, sent with no temperature at all (the dispatch path
+   has no such parameter, so decoding is the node's default and nothing on the wire
+   marks it; `scheduler/core/canary.py`) — and scores the reply. A node that fails canaries
    is quarantined from dispatch and the operator is told. This does not prove a
    given production response was genuine. It proves the host is *running a model at
    all*, which is precisely the gap the `token_556` class of failure lives in.
@@ -53,8 +54,10 @@ not have).
 
 ## What changes in the code
 
-- `POST /nodes` requires an invite code — [D4](D4-sybil-resistance.md), implemented
-  in `scheduler/core/invites.py`.
+- `POST /nodes/register` requires a valid `X-Invite-Code` header once the operator
+  has issued any invite; missing, empty or unknown is 403 —
+  [D4](D4-sybil-resistance.md), implemented in `scheduler/core/invites.py` and
+  `scheduler/api/nodes.py`.
 - Canary verification lives in `scheduler/core/canary.py`, with exclusion applied in
   the matchmaker **before every capability filter** — a node returning `token_556`
   satisfies every VRAM and model requirement perfectly, so checking capability first
@@ -64,7 +67,8 @@ not have).
   than observations. Restoring one would keep a node out of the fleet on evidence
   about a run that has ended.
 - A quarantined node stays registered and keeps heartbeating; it is skipped, not
-  removed, so an operator can see it and see why at `GET /nodes/canary`.
+  removed, so an operator can see it and see why at `GET /nodes/canary` (operator-only:
+  the fleet token plus `X-Operator-Token`, [D11](D11-dashboard-reads-need-the-operator.md)).
 - **Nothing may claim verified execution that has not been verified.** The ledger
   records which node served each request (ROADMAP 3.2) so that a later dispute has
   evidence; it does not assert the answer was correct.

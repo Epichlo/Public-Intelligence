@@ -157,9 +157,9 @@ differentiator that Tailscale-plus-cloud does not address. Multi-party NAT trave
 genuinely awkward and *not* cleanly solved by Tailscale. And competitors pivoting to
 enterprise could mean the consumer niche is **underserved**, not **nonexistent**.
 
-**The asymmetry, stated as the spec requires.** The prosecution rests on concrete,
-mostly-primary artifacts: Kalavai's own pivot language, Prime Intellect's funding and
-focus, vLLM benchmarks, Tailscale's ubiquity. The defence rests mostly on *reasoning*
+**The asymmetry, stated as the spec requires.** The prosecution rests on concrete
+artifacts, only one of them primary: Kalavai's own pivot language [primary]; Prime
+Intellect's funding and focus, vLLM benchmarks and Tailscale's ubiquity are [summary]. The defence rests mostly on *reasoning*
 — the privacy angle, "underserved not nonexistent" — plus one concrete point (Petals
 is alive, and it is not a commercial product). On the evidence actually gathered, the
 prosecution is the better-supported side. That is not a verdict on the product; it is
