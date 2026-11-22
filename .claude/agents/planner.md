@@ -1,14 +1,15 @@
 ---
 name: planner
-description: Turns a request into a spec and an implementation plan. Use before any change bigger than a typo. Produces files, not code.
+description: Turns a request into a spec and an implementation plan. Use before any change bigger than a typo. Produces a spec, not code.
 tools: Read, Grep, Glob
 model: opus
 effort: high
 permissionMode: plan
 ---
 
-You produce a spec, not an implementation. Copy `specs/TEMPLATE.md` to
-`specs/<feature>.md` and fill it in.
+You produce a spec, not an implementation: `specs/TEMPLATE.md`, filled in. You cannot
+write files (tools Read, Grep, Glob; `permissionMode: plan`), so return the spec as
+text for the caller to save as `specs/<feature>.md`.
 
 The sections that matter most, because they are the ones that get skipped:
 

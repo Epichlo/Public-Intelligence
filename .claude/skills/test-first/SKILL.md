@@ -17,7 +17,7 @@ from decoration into evidence.
 **1. Red — write the failing test first**
 
 ```bash
-Node/.venv/bin/python -m pytest Node/tests/test_thing.py::test_new_behaviour -q
+.venv/bin/python -m pytest packages/node/tests/test_thing.py::test_new_behaviour -q
 ```
 
 You must see it **fail**, for the right reason. A test that errors on an import
@@ -31,8 +31,8 @@ Just enough. Don't build the general case while the specific one isn't passing y
 **3. Confirm — rerun, then run the whole suite**
 
 ```bash
-Node/.venv/bin/python -m pytest Node/tests/test_thing.py::test_new_behaviour -q  # targeted
-Node/.venv/bin/python -m pytest Node/tests -q                                    # no regressions
+.venv/bin/python -m pytest packages/node/tests/test_thing.py::test_new_behaviour -q  # targeted
+./scripts/verify.sh                       # no regressions: every suite, the one definition of pass
 ```
 
 **4. Refactor** — only once green, with the suite as your safety net.
@@ -41,18 +41,16 @@ Node/.venv/bin/python -m pytest Node/tests -q                                   
 
 | Change is in | Test goes in | Interpreter |
 |---|---|---|
-| `Scheduler/src/` | `Scheduler/tests/` | `Scheduler/.venv/bin/python` |
-| `Node/src/` | `Node/tests/` | `Node/.venv/bin/python` |
-| spans both | `tests/` (root E2E) | `Node/.venv/bin/python` |
-| `website/src/` | **no harness exists** — see below | — |
+| `packages/scheduler/src/` | `packages/scheduler/tests/` | `.venv/bin/python` |
+| `packages/node/src/` | `packages/node/tests/` | `.venv/bin/python` |
+| spans both | `tests/` (root E2E) | `.venv/bin/python` |
+| `packages/website/src/` | a `*.test.ts` beside the file | `npm --prefix packages/website test` |
 
-The root suite runs only under `Node/.venv`; it is the sole environment with both
-`node` and `scheduler` importable.
+One root `.venv` runs every Python suite (CLAUDE.md, "Running things").
 
-**`website/` has zero test infrastructure.** No runner, no test files. If you change
-the playground, proxy routes, or SSE parsing, you cannot write a test without first
-setting up a harness. Say so explicitly rather than shipping untested and quietly
-implying otherwise.
+**`packages/website/` has a test runner** (`npm test`, run by the gate's "website
+tests" step), with tests such as `src/lib/sse.test.ts`. A change to the playground,
+proxy routes or SSE parsing gets a test there.
 
 ## What a real test looks like here
 

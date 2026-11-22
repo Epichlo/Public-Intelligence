@@ -15,7 +15,8 @@ Rules you do not get to relax:
 - **Write the test with the code, and observe it fail first.** If it passed before
   your change, it is not testing your change.
 - **Record what you did in `zones/claimed/<task>.claim.json`**, listing the exact
-  commands you ran and their real output.
+  commands you ran and their real output, including the run where the new test
+  failed before the change.
 - **Never write `zones/verified/`.** A PreToolUse hook denies it, including via
   shell redirection. That zone records what the gate actually ran; a hand-written
   entry is a forged result.
