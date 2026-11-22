@@ -54,50 +54,63 @@ typo fix. Write the spec, then come back.
 # hardcoded credential material -- catches inline literals, embedded keys, AND
 # literal fallbacks passed to os.environ.get(). Verified against the known-bad
 # cases below: if this grep comes back clean, the pattern is broken, not the code.
-grep -rniE "(secret|token|password|passwd|api[_-]?key|private[_-]?key)[a-z0-9_]*[\"']?\s*[,:=]\s*[\"'][^\"'{}\$]{8,}[\"']|BEGIN (RSA )?(PUBLIC|PRIVATE) KEY" \
-  --include="*.py" --include="*.ts" --include="*.tsx" \
-  packages/node/src packages/scheduler/src src packages/website/src
+grep -rniE "(secret|token|password|passwd|api[_-]?key|private[_-]?key)[a-z0-9_]*[\"']?\s*[,:=]\s*[\"'][^\"'{}\$]{8,}[\"']|BEGIN ([A-Z0-9]+ )*(PUBLIC|PRIVATE) KEY" \
+  --include="*.py" --include="*.ts" --include="*.tsx" --include="*.js" --include="*.mjs" \
+  --include="*.json" --include="*.yaml" --include="*.yml" --include="*.toml" --include="*.sh" --include="*.ps1" \
+  packages/node/src packages/scheduler/src packages/shared/src packages/website/src experimental
 
-# auth bypasses / dev backdoors on an authenticated path
-grep -rnE "dev_token|bypass|skip[_-]?auth|allow[_-]?all|== *[\"']dev[\"']|startswith\(\"dev" \
-  --include="*.py" --include="*.ts" --include="*.tsx" \
-  packages/node/src packages/scheduler/src src packages/website/src
+# auth bypasses / dev backdoors on an authenticated path (case-insensitive)
+grep -rniE "dev_token|bypass|skip[_-]?auth|allow[_-]?all|== *[\"']dev[\"']|startswith\(\"dev" \
+  --include="*.py" --include="*.ts" --include="*.tsx" --include="*.js" \
+  packages/node/src packages/scheduler/src packages/shared/src packages/website/src experimental
 
-# CORS wildcard combined with credentials
-grep -rn -A3 "allow_origins" packages/node/src packages/scheduler/src
+# CORS wildcard combined with credentials. The website sets no CORS headers of its
+# own: `git grep -i access-control-allow -- packages/website/src` is empty.
+grep -rn -A8 "allow_origins" packages/node/src packages/scheduler/src packages/shared/src
 ```
 
 - [ ] No new hardcoded secret, key, or credential
 - [ ] No new auth bypass on any authenticated route
 - [ ] Any pre-existing hit is listed below as known, not silently passed over
 
-The first grep returns four benign hits, and no others:
+The first grep returns twenty benign hits as of 2026-11-22, in these groups, and no
+others:
 
-- `AliasChoices("NODE_NETWORK_AUTH_TOKEN", ...)` in `packages/node/src/node/core/configuration.py`
-  and `packages/scheduler/src/scheduler/core/config.py` — these declare env var
-  *names*, not values.
-- Fixture assignments in `packages/website/src/app/api/*/route.test.ts` (four as of
-  2026-08-09, across the telemetry, chat and usage proxies) — **test fixtures**
+- `AliasChoices(...)` env var *names*, not values:
+  `packages/node/src/node/core/configuration.py` (`NODE_NETWORK_AUTH_TOKEN`,
+  `NODE_FLEET_TOKEN`) and `packages/scheduler/src/scheduler/core/config.py`
+  (`SCHEDULER_NETWORK_AUTH_TOKEN`, `SCHEDULER_OPERATOR_TOKEN`) — four lines.
+- `SCHEDULER_JWT_PRIVATE_KEY_PATH` and `..._PATH_SECONDARY` alias declarations in
+  `config.py` — again names. The key is referenced **by path, never by value**,
+  precisely so a PEM never lands in an environment variable, a process listing or a
+  log aggregator. Two lines.
+- `config.py`'s `@field_validator("network_auth_token", "operator_token")` — field
+  names. One line.
+- `packages/node/src/node/clients/zenoh_heartbeat.py`'s
+  `("liveliness token", token, "undeclare")` — a label in the shutdown cleanup list.
+  One line.
+- Fixture assignments in `packages/website/src/app/api/*/route.test.ts` (eleven lines
+  across the chat, models, telemetry, usage and status proxies) — **test fixtures**
   asserting the proxies forward a credential upstream and never leak it to the
-  browser. The grep covers `packages/website/src`, which gained test files in ROADMAP
-  C6; a fixture value inside a `*.test.ts` is not a shipped credential.
-- `SCHEDULER_JWT_PRIVATE_KEY_PATH` alias declarations in
-  `packages/scheduler/src/scheduler/core/config.py` — again env var *names*. The key
-  is referenced **by path, never by value**, precisely so a PEM never lands in an
-  environment variable, a process listing or a log aggregator.
+  browser. A fixture value inside a `*.test.ts` is not a shipped credential.
+- `experimental/node/tests/test_local_boundary_challenger.py`'s `secret_prompt` — a
+  test prompt the split-boundary test checks never crosses. One line.
 
 **Everything else it returns is real.** If it comes back completely clean, the
 pattern is broken, not the code.
 
-The auth-bypass grep returns **three** hits, all of them prose rather than code:
+The auth-bypass grep returns **four** hits as of 2026-11-22, all of them prose rather
+than code:
 
 - `packages/website/src/app/architecture/page.tsx:42` — page copy containing the word
   "bypassing".
-- `packages/scheduler/src/scheduler/api/ingress.py:69` — a comment explaining how a
+- `packages/scheduler/src/scheduler/api/ingress.py:76` — a docstring explaining how a
   `kid`-aware verifier turns into a bypass, naming the test that pins it
   (`test_an_unknown_kid_does_not_bypass_verification`).
-- `packages/scheduler/src/scheduler/core/rate_limiter.py:54` — a comment explaining
+- `packages/scheduler/src/scheduler/core/rate_limiter.py:64` — a comment explaining
   why evicting a depleted bucket would be a rate-limit bypass.
+- `packages/node/src/node/core/completion_cache.py:17` — a docstring saying the mesh
+  server deliberately bypasses the completion cache.
 
 **This line said "one hit" until 2026-08-17, when there were three.** Both extra hits
 are comments describing bypasses being *prevented*, and both predate the correction —
@@ -150,9 +163,10 @@ by the greps in this step returning no hit:
 
 ## 4. Check for duplicated logic before adding new files
 
-This repo carries six duplicated module pairs, a legacy of the pre-monorepo split.
-`packages/shared/` is now possible; until they are collapsed into it,
-`tests/test_source_parity.py` ratchets their drift.
+Shipping code carries no duplicated module pairs any more. Four remain in
+`experimental/` (quantization, kv_cache, local_boundary, transport), a legacy of the
+pre-monorepo split; `tests/test_source_parity.py` ratchets their drift under
+`EXPERIMENTAL_PAIRS`.
 
 ```bash
 # does something with this name already exist?
@@ -171,8 +185,7 @@ needs the same change:
 
 | Pair | Status |
 |---|---|
-| `packages/node/src/node/core/mesh_auth.py` ↔ `packages/scheduler/.../mesh_auth.py` | **byte-identical, budget 0** — added deliberately by 2.7. Held by `tests/test_mesh_protocol_parity.py`, which also round-trips a real envelope sealed by one copy through the other. If these drift, the Scheduler silently stops accepting real nodes. |
-| `packages/node/src/node/core/mesh_protocol.py` ↔ `packages/scheduler/.../mesh_protocol.py` | **byte-identical, budget 0** |
+| `mesh_auth.py`, `mesh_protocol.py` | **No longer a pair: one copy** in `packages/shared/src/pi_shared/` since ROADMAP C8 (2026-08-09). The paths under `packages/node` and `packages/scheduler` are thin re-export shims. `tests/test_mesh_protocol_parity.py` asserts exactly one copy exists (`test_there_is_exactly_one_copy_of_each_shared_module`) and round-trips real envelopes and replies across both services. If they ever split again, the Scheduler silently stops accepting real nodes. |
 
 **Five pairs left this table on 2026-08-07 and the reason matters**, because a
 shorter list reads like progress and is mostly relocation. `quantization`,
@@ -182,18 +195,18 @@ part of the shipped system. `tests/test_source_parity.py` keeps ratcheting them 
 `EXPERIMENTAL_PAIRS` so the drift stays measured rather than disappearing.
 
 The `autonomous_orchestrator` pair was **deleted** (ROADMAP 2.10), and the artifact
-store's three copies are down to one at `packages/node/src/node/storage/` (C8) —
-the root `src/` copy is gone and `packages/node/src/shared/` was folded in.
+store is gone entirely: its last copy, `packages/node/src/node/storage/`, was deleted
+with the task queue that fed it on 2026-08-23.
 
 ## 5. Confirm no secrets or .env files are tracked
 
 ```bash
 # one repo now, so one check
-git ls-files | grep -iE "\.env$|\.pem$|\.key$|credential|secret" || echo "clean"
+git ls-files | grep -iE "\.env(\.(local|production|development|test))?$|\.pem$|\.key$|credential|secret" || echo "clean"
 git check-ignore -q .env && echo ".env ignored" || echo "!! .env NOT ignored"
 
 # Filename matching is not enough. This is the one that would catch a real leak:
-git ls-files -z | xargs -0 grep -lE "BEGIN (RSA )?PRIVATE KEY" || echo "no tracked private key"
+git ls-files -z | xargs -0 grep -lE "BEGIN ([A-Z0-9]+ )*PRIVATE KEY" || echo "no tracked private key"
 
 # Check the DIRECTORY, not just the extensions. scripts/mint_token.py writes the
 # signing key into .secrets/, and a secret stored there with no extension was NOT
@@ -205,15 +218,27 @@ git check-ignore -q .secrets/probe && echo ".secrets/ ignored" || echo "!! .secr
 - [ ] `.gitignore` covers `.env`, `.secrets/`, and the default `scheduler-state.db`
 - [ ] `git diff --cached` reviewed for inline secrets before commit
 
-**Known benign hits.** The filename grep matches
-`packages/scheduler/src/scheduler/api/credentials.py` and
-`packages/scheduler/tests/test_credential_issuance.py` on the word *credential* —
-these are **source files**, not credential files. The private-key grep matches
-`test_credential_issuance.py`, whose fixture is the literal string
-`-----BEGIN PRIVATE KEY-----\nnonsense\n-----END PRIVATE KEY-----`, used to assert
-that an unreadable key produces a 503 carrying no key material — **and this file**,
-`VERIFY.md`, which matches because the previous sentence quotes that fixture. Two
-hits, both benign, one of them self-referential.
+**Known benign hits, as of 2026-11-22.** The filename grep matches six files on the
+words *credential* or *secret*, none of them a credential file:
+`packages/scheduler/src/scheduler/api/credentials.py`,
+`packages/scheduler/tests/test_credential_issuance.py`,
+`tests/test_installer_secrets_stay_off_argv.py`,
+`tests/test_status_redacts_remote_credentials.py`, and the audit's tool output
+`.remediation/raw/detect-secrets.json` and `.err`.
+
+The private-key grep matches:
+
+- `test_credential_issuance.py`, whose fixture is the literal string
+  `-----BEGIN PRIVATE KEY-----\nnonsense\n-----END PRIVATE KEY-----`, used to assert
+  that an unreadable key produces a 503 carrying no key material;
+- `packages/scheduler/tests/test_admission_and_accounting_fail_closed.py`, which
+  writes an empty `BEGIN/END PRIVATE KEY` pair to a temp file to prove a key that
+  does not parse fails closed;
+- `.remediation/adjudicated.jsonl`, `candidates.jsonl`, `ledger.jsonl`, `fixes.jsonl`
+  and `raw/bandit.json`, which quote those test lines in audit findings;
+- **and this file**, `VERIFY.md`, which matches because it quotes the fixture.
+
+None is key material. Anything else it returns is real.
 
 ## 6. Regenerate STATUS.md
 
