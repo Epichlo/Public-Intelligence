@@ -1,5 +1,6 @@
 """Tests for the OllamaClient."""
 
+import json
 from unittest.mock import AsyncMock, MagicMock
 
 import ollama
@@ -154,6 +155,35 @@ async def test_generate_stream_success(settings: Settings) -> None:
     assert chunks[0] == ('data: {"model": "llama3-8b", "response": "chunk1", "done": false}\n\n')
     assert chunks[1] == ('data: {"model": "llama3-8b", "response": "chunk2", "done": true}\n\n')
     mock_client.generate.assert_called_once_with(model="llama3-8b", prompt="Hello", stream=True)
+
+
+@pytest.mark.asyncio
+async def test_generate_stream_forwards_the_chunk_type_ollama_really_yields(
+    settings: Settings,
+) -> None:
+    """ollama.AsyncClient.generate(stream=True) yields GenerateResponse models, not dicts.
+
+    The test above feeds dicts, which take the first branch of generate_stream and
+    leave the path real chunks take unexercised (M-f674b66072).
+    """
+    mock_client = AsyncMock()
+
+    async def real_chunks():
+        yield ollama.GenerateResponse(model="llama3-8b", response="Hel", done=False)
+        yield ollama.GenerateResponse(model="llama3-8b", response="lo", done=True)
+
+    mock_client.generate.return_value = real_chunks()
+    client = OllamaClient(settings, client=mock_client)
+    req = InferenceRequest(model="llama3-8b", prompt="Hello", stream=True)
+
+    frames = [chunk async for chunk in client.generate_stream(req)]
+
+    assert all(f.startswith("data: ") and f.endswith("\n\n") for f in frames)
+    payloads = [json.loads(f[len("data: ") : -2]) for f in frames]
+    assert [(p["model"], p["response"], p["done"]) for p in payloads] == [
+        ("llama3-8b", "Hel", False),
+        ("llama3-8b", "lo", True),
+    ]
 
 
 def _listed_model(name: str, digest: str, size_gb: float = 4.7) -> MagicMock:

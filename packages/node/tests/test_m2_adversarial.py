@@ -65,6 +65,22 @@ def test_sandbox_log_buffer_concurrent_threads() -> None:
     # Buffer contains valid entries
     assert all("timestamp" in e and "message" in e for e in logs)
 
+    # The cap alone hides lost writes: 5000 into 1000 is 1000 whatever was dropped
+    # (M-ff76a409e0). With room for every entry, every write must be there, once,
+    # and each thread's own writes in the order it made them.
+    roomy = SandboxLogBuffer(maxlen=num_threads * logs_per_thread)
+    buffer = roomy
+    with ThreadPoolExecutor(max_workers=num_threads) as executor:
+        for f in [executor.submit(worker, t) for t in range(num_threads)]:
+            f.result()
+    messages = [e["message"] for e in roomy.get_logs()]
+    assert sorted(messages) == sorted(
+        f"Log thread={t} seq={i}" for t in range(num_threads) for i in range(logs_per_thread)
+    )
+    for t in range(num_threads):
+        own = [m for m in messages if m.startswith(f"Log thread={t} ")]
+        assert own == [f"Log thread={t} seq={i}" for i in range(logs_per_thread)]
+
 
 @pytest.mark.anyio
 async def test_sandbox_log_buffer_concurrent_subscribers_and_publishers() -> None:
