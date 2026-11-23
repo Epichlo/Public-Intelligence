@@ -86,3 +86,14 @@ export async function playgroundCredential(): Promise<string | null> {
   });
   return inFlight;
 }
+
+/**
+ * Forget `token` if it is the cached one. The route calls this when the Scheduler
+ * answers 401 to it: after a signing-key rotation the token is worthless, and
+ * keeping it would turn the rest of its hour into 401s. Matching on the token
+ * means a stale 401 cannot evict a newer token another request already fetched.
+ * An explicit SCHEDULER_PLAYGROUND_JWT is never cached, so there is nothing to drop.
+ */
+export function forgetPlaygroundCredential(token: string): void {
+  if (cached?.token === token) cached = null;
+}

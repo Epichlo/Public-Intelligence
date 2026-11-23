@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 
-import { PlaygroundIssuanceError, playgroundCredential } from "@/lib/playground-credential";
+import {
+  PlaygroundIssuanceError,
+  forgetPlaygroundCredential,
+  playgroundCredential,
+} from "@/lib/playground-credential";
 import { dashboardExposure, exposureRefusal } from "@/lib/dashboard-exposure.mjs";
 import { playgroundFallbackPermitted } from "@/middleware";
 
@@ -61,6 +65,7 @@ export async function POST(request: Request) {
     // own token. Never by Host or Origin alone: the client writes those. It is also
     // capped (PLAYGROUND_MAX_TOKENS).
     let forwarded: unknown = body;
+    let fallbackSent: string | null = null;
     if (authHeader) {
       headers["Authorization"] = authHeader;
     } else {
@@ -101,6 +106,7 @@ export async function POST(request: Request) {
         );
       }
       headers["Authorization"] = `Bearer ${fallback}`;
+      fallbackSent = fallback;
       forwarded = capped(body);
     }
 
@@ -142,6 +148,12 @@ export async function POST(request: Request) {
       // Disarm whether the fetch resolved, rejected, or timed out -- an orphaned
       // timer would abort a stream that had every right to keep flowing.
       clearTimeout(connectTimer);
+    }
+
+    // The Scheduler refused the playground credential itself (a rotated signing
+    // key, say): drop it so the next request issues a fresh one.
+    if (fallbackSent && upstreamRes.status === 401) {
+      forgetPlaygroundCredential(fallbackSent);
     }
 
     const contentType = upstreamRes.headers.get("content-type") ?? "";

@@ -273,6 +273,73 @@ describe("POST /api/chat/completions", () => {
       expect(await response.text()).not.toContain("minted-playground-jwt");
     });
 
+    it("drops a token the Scheduler rejects with 401, so the next request issues anew", async () => {
+      // A rotated signing key makes the cached token worthless. Kept, it would be
+      // sent for the rest of its hour and every playground request would be a 401.
+      process.env.SCHEDULER_URL = "http://scheduler.test";
+      process.env.SCHEDULER_NETWORK_AUTH_TOKEN = "fleet-secret";
+      process.env.SCHEDULER_OPERATOR_TOKEN = "operator-secret";
+      let issued = 0;
+      let chats = 0;
+      const spy = vi.fn(async (url: string) => {
+        if (url.endsWith("/v1/credentials")) {
+          issued += 1;
+          return new Response(
+            JSON.stringify({
+              token: `minted-${issued}`,
+              expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+            }),
+            { status: 201, headers: { "content-type": "application/json" } }
+          );
+        }
+        chats += 1;
+        return new Response(JSON.stringify(chats === 1 ? { detail: "bad token" } : UPSTREAM_BODY), {
+          status: chats === 1 ? 401 : 200,
+          headers: { "content-type": "application/json" },
+        });
+      });
+      vi.stubGlobal("fetch", spy);
+
+      const { POST } = await import("./route");
+      expect((await POST(post())).status).toBe(401);
+      expect((await POST(post())).status).toBe(200);
+
+      expect(issued).toBe(2);
+      const [, init] = spy.mock.calls[3] as unknown as [string, RequestInit];
+      expect((init.headers as Record<string, string>)["Authorization"]).toBe("Bearer minted-2");
+    });
+
+    it("keeps a cached token the Scheduler did not reject", async () => {
+      process.env.SCHEDULER_NETWORK_AUTH_TOKEN = "fleet-secret";
+      process.env.SCHEDULER_OPERATOR_TOKEN = "operator-secret";
+      let issued = 0;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) => {
+          if (url.endsWith("/v1/credentials")) {
+            issued += 1;
+            return new Response(
+              JSON.stringify({
+                token: "minted",
+                expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+              }),
+              { status: 201, headers: { "content-type": "application/json" } }
+            );
+          }
+          return new Response(JSON.stringify({ detail: "rate limited" }), {
+            status: 429,
+            headers: { "content-type": "application/json" },
+          });
+        })
+      );
+
+      const { POST } = await import("./route");
+      await POST(post());
+      await POST(post());
+
+      expect(issued).toBe(1);
+    });
+
     it("answers 502 when the Scheduler will not issue, and sends no chat request", async () => {
       process.env.SCHEDULER_NETWORK_AUTH_TOKEN = "fleet-secret";
       process.env.SCHEDULER_OPERATOR_TOKEN = "operator-secret";
