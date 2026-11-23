@@ -244,9 +244,8 @@ def create_app(
 
     app.state.store = store
     app.state.registry = NodeRegistry(store=store)
-    # Instantiated so its balances are durable and are loaded at startup. Nothing
-    # credits it yet -- accrual on real usage is ROADMAP 3.2/3.3. A durable ledger
-    # of zeroes is still the thing 3.2 needs to already exist before it can write.
+    # Instantiated so its balances are durable and are loaded at startup. The
+    # gateway credits it on every successful completion (`_meter` in api/openai.py).
     app.state.ledger = CreditLedger(store=store)
     # ROADMAP 3.2. Shares the store with the ledger deliberately: a usage record and
     # the credit it produced are the same event, and putting them in one database

@@ -111,9 +111,12 @@ Scheduler's real models. Current drift is in `STATUS.md`. When you converge a pa
 lower its budget so the ratchet holds.
 
 **The distributed inference path is not implemented.** `packages/node/src/node/runtime.py`
-never assigns `self.inference_backend` anything but `EchoBackend`. `LocalBoundaryEngine`
-uses a 120-token vocabulary (116 words plus 4 special tokens) and seeded random
-matrices. The working inference path is
+has no inference backend at all: `inference_backend`, `EchoBackend` and the worker loop
+were deleted in 059358c. The node serves inference only by proxying to Ollama through
+`OllamaClient`, over HTTP (`/infer`, `api/inference.py`) and over the mesh
+(`ZenohInferenceServer`, started by `runtime.py`). `LocalBoundaryEngine` exists only in
+`experimental/`, with a 120-token vocabulary (116 words plus 4 special tokens) and seeded
+random matrices. The working inference path is
 the non-split one that proxies to Ollama. Don't describe split inference as working.
 
 **`VERIFY.md` step 3's known-issues table is EMPTY, and the greps still return

@@ -42,9 +42,9 @@ class CreditLedger:
     That asymmetry is why ROADMAP 2.1 exists, and why the store here matters more
     than the one on `NodeRegistry`.
 
-    Attaching a store makes balances durable. It does **not** make them accrue --
-    nothing in the running Scheduler calls `record_host_contribution` yet. Wiring
-    accrual to real usage is ROADMAP 3.2/3.3.
+    Attaching a store makes balances durable. Accrual is wired separately: the
+    gateway's `_meter` (`api/openai.py`) calls `record_host_contribution` once per
+    successful completion, with the serving node's VRAM, RAM and the duration.
     """
 
     CREDITS_PER_GB_VRAM_HOUR: float = 100.0

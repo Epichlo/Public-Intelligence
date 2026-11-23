@@ -10,9 +10,11 @@ inference.
 
 - **It must not import scheduler internals.** It talks over the documented API and
   the mesh, nothing else.
-- **The distributed inference path is not implemented.** `runtime.py` never assigns
-  `self.inference_backend` anything but `EchoBackend`. The working path is the
-  non-split one that proxies to Ollama. Do not describe split inference as working,
+- **The distributed inference path is not implemented.** `runtime.py` has no
+  inference backend: `inference_backend` and `EchoBackend` were deleted in 059358c,
+  and the node serves inference only through `OllamaClient` (HTTP `/infer` and the
+  mesh `ZenohInferenceServer`). The working path is the non-split one that proxies
+  to Ollama. Do not describe split inference as working,
   and do not wire `LocalBoundaryEngine` into anything — it is a 120-token vocabulary
   over seeded random matrices.
 - **Hardware figures are measured, never assumed.** Registration once hardcoded
