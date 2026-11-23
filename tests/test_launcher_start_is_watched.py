@@ -12,6 +12,7 @@ import contextlib
 import os
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -34,9 +35,9 @@ def _tree(tmp_path: Path, body: str) -> Path:
     return tmp_path
 
 
-def _launch(root: Path, action: str, **env: str) -> subprocess.CompletedProcess[str]:
+def _launch(root: Path, action: str, port: int = 1, **env: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["bash", str(root / "scripts" / "launch_host_node.sh"), action, "--port", "1"],
+        ["bash", str(root / "scripts" / "launch_host_node.sh"), action, "--port", str(port)],
         env={**os.environ, "NODE_START_WAIT_SECONDS": "4", **env},
         capture_output=True,
         text=True,
@@ -63,10 +64,60 @@ def test_a_daemon_that_dies_during_startup_is_a_failed_start(tmp_path: Path) -> 
 
 
 def test_a_daemon_that_stays_up_is_started(tmp_path: Path) -> None:
+    root = _tree(tmp_path, _SERVES_HEALTH)
+    try:
+        result = _launch(root, "start", port=_free_port())
+        assert "started successfully" in result.stdout, result.stdout + result.stderr
+    finally:
+        _kill_recorded(root)
+
+
+def _free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+# A daemon that answers /health on the port the launcher passes it.
+_SERVES_HEALTH = """\
+import sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+class Health(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200 if self.path == "/health" else 404)
+        self.end_headers()
+        self.wfile.write(b'{"status": "healthy"}')
+
+    def log_message(self, *args):
+        pass
+
+port = int(sys.argv[sys.argv.index("--port") + 1])
+HTTPServer(("127.0.0.1", port), Health).serve_forever()
+"""
+
+
+def test_a_daemon_that_never_answers_health_is_not_reported_started(tmp_path: Path) -> None:
+    """M-955ef6a121: a live process is not a ready node. The launcher said "started
+    successfully" for a daemon whose HTTP server never came up."""
     root = _tree(tmp_path, "import time\ntime.sleep(60)\n")
     try:
-        result = _launch(root, "start")
+        result = _launch(root, "start", port=_free_port())
+        assert "started successfully" not in result.stdout, result.stdout
+        assert result.returncode != 0
+        assert "/health" in result.stdout, result.stdout
+    finally:
+        _kill_recorded(root)
+
+
+def test_a_daemon_that_answers_health_late_is_waited_for(tmp_path: Path) -> None:
+    """The wait is bounded but not a single probe: an HTTP server that comes up after
+    two seconds is still a successful start."""
+    root = _tree(tmp_path, "import time\ntime.sleep(2)\n" + _SERVES_HEALTH)
+    try:
+        result = _launch(root, "start", port=_free_port())
         assert "started successfully" in result.stdout, result.stdout + result.stderr
+        assert result.returncode == 0
     finally:
         _kill_recorded(root)
 

@@ -764,9 +764,9 @@ if [[ "$DRY_RUN" == "true" ]]; then
     fi
 elif [[ "$START_NODE" == "true" ]]; then
     log_info "Starting the host node daemon (--start)..."
-    # The launcher verifies the process is alive before returning success and exits
-    # non-zero otherwise, so a node that dies on startup fails loudly here rather than
-    # being reported as running.
+    # The launcher returns success only once the node answers /health, and exits
+    # non-zero otherwise (1: it died; 3: alive but never answered), so a node that
+    # does not come up fails loudly here rather than being reported as running.
     "$LAUNCHER" start
     echo ""
     echo "Your node is running. Manage it with:"

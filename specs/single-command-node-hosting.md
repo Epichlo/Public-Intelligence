@@ -33,9 +33,12 @@ that stops. So:
 - It runs only after the install steps complete. `set -e` means a failed install never
   reaches the launch, so the one-liner cannot end in "installed nothing, started nothing,
   said it worked".
-- The launcher already verifies the process is alive before reporting success
-  (`launch_host_node.sh` checks `is_running` and exits non-zero otherwise), so a daemon
-  that dies on startup fails loudly rather than being reported as up.
+- The launcher reports success only for a daemon that answers `/health`.
+  `launch_host_node.sh start` waits up to `NODE_START_WAIT_SECONDS` (default 30). A
+  daemon that exits in that window fails the start (exit 1). One that stays alive but
+  never answers is reported as not ready and left running (exit 3). Either way the
+  one-liner fails loudly. (Corrected 2026-11-23: this said a single `is_running` check
+  sufficed, M-f3568e2b0c and M-955ef6a121.)
 
 ## Done looks like
 

@@ -219,20 +219,26 @@ start_node() {
     sleep 1
 
     # One kill -0 a second after launch passed a daemon that died a moment later, e.g.
-    # on a port already in use (M-0ac87f9c1c). Watch it for up to
-    # NODE_START_WAIT_SECONDS (default 5). /health answering ends the wait early; the
-    # process exiting fails the start below.
-    local wait_max="${NODE_START_WAIT_SECONDS:-5}" waited=1 probe_host="$HOST" watched
+    # on a port already in use (M-0ac87f9c1c). And a live process is not a ready node:
+    # success used to be claimed for any process still alive, whether or not its HTTP
+    # server ever came up (M-955ef6a121). Wait up to NODE_START_WAIT_SECONDS (default
+    # 30) for /health to answer; the process exiting fails the start below, and a
+    # process that never answers is reported as not ready.
+    local wait_max="${NODE_START_WAIT_SECONDS:-30}" waited=1 probe_host="$HOST" watched
+    local answered=false have_curl=false
+    command -v curl >/dev/null 2>&1 && have_curl=true
     [[ "$probe_host" == "0.0.0.0" ]] && probe_host="127.0.0.1"
-    while (( waited < wait_max )); do
+    while (( waited <= wait_max )); do
         watched=$(get_pid)
         if ! [[ "$watched" =~ ^[0-9]+$ ]] || ! kill -0 "$watched" 2>/dev/null; then
             break
         fi
-        if command -v curl >/dev/null 2>&1 \
+        if [[ "$have_curl" == "true" ]] \
             && curl -fsS -m 2 "http://${probe_host}:${PORT}/health" >/dev/null 2>&1; then
+            answered=true
             break
         fi
+        (( waited == wait_max )) && break
         sleep 1
         waited=$((waited + 1))
     done
@@ -245,10 +251,20 @@ start_node() {
         identity_of "$launched" > "$ID_FILE"
     fi
 
-    if is_running; then
+    if is_running && [[ "$answered" == "true" ]]; then
         local pid
         pid=$(get_pid)
-        echo "Host node daemon started successfully (PID: ${pid})."
+        echo "Host node daemon started successfully (PID: ${pid}); /health answered."
+    elif is_running; then
+        # Alive but not shown to serve. Left running, pid and identity kept, so it can
+        # still come up and `stop` can still end it -- but not called a success.
+        local pid reason
+        pid=$(get_pid)
+        reason="http://${probe_host}:${PORT}/health did not answer within ${wait_max}s"
+        [[ "$have_curl" == "true" ]] || reason="/health could not be checked (curl is not installed)"
+        echo "Host node daemon is running (PID: ${pid}) but NOT confirmed ready: ${reason}."
+        echo "It was left running. Check ${LOG_FILE}, then: $0 status, or $0 stop."
+        exit 3
     else
         echo "Failed to start host node daemon. Check ${LOG_FILE} for error logs."
         rm -f "$PID_FILE" "$ID_FILE"

@@ -12,6 +12,7 @@ import contextlib
 import os
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -31,9 +32,9 @@ def _tree(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def _launcher(root: Path, action: str) -> subprocess.CompletedProcess[str]:
+def _launcher(root: Path, action: str, *extra: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["bash", str(root / "scripts" / "launch_host_node.sh"), action],
+        ["bash", str(root / "scripts" / "launch_host_node.sh"), action, *extra],
         capture_output=True,
         text=True,
         timeout=60,
@@ -145,6 +146,28 @@ def _fake_node(root: Path, body: str) -> None:
     cli.chmod(0o755)
 
 
+def _free_port() -> list[str]:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return ["--port", str(sock.getsockname()[1])]
+
+
+# `start` reports success only once /health answers (M-955ef6a121), so a stand-in
+# node that is meant to start successfully has to serve it.
+_SERVES_HEALTH = (
+    "import sys\n"
+    "from http.server import BaseHTTPRequestHandler, HTTPServer\n"
+    "class Health(BaseHTTPRequestHandler):\n"
+    "    def do_GET(self):\n"
+    "        self.send_response(200)\n"
+    "        self.end_headers()\n"
+    "    def log_message(self, *args):\n"
+    "        pass\n"
+    "port = int(sys.argv[sys.argv.index('--port') + 1])\n"
+    "HTTPServer(('127.0.0.1', port), Health).serve_forever()\n"
+)
+
+
 def _alive(pid: int) -> bool:
     try:
         os.kill(pid, 0)
@@ -161,13 +184,14 @@ def _kill(pid: int) -> None:
 def test_stop_still_stops_the_node(tmp_path: Path) -> None:
     """The guard must not make the launcher unable to stop its own daemon."""
     root = _tree(tmp_path)
-    _fake_node(root, "import time\ntime.sleep(60)\n")
-    started = _launcher(root, "start")
+    _fake_node(root, _SERVES_HEALTH)
+    port = _free_port()
+    started = _launcher(root, "start", *port)
     assert "started successfully" in started.stdout, started.stdout + started.stderr
     pid = int((root / "packages" / "node" / "node.pid").read_text().split()[0])
     try:
-        assert "RUNNING" in _launcher(root, "status").stdout
-        result = _launcher(root, "stop")
+        assert "RUNNING" in _launcher(root, "status", *port).stdout
+        result = _launcher(root, "stop", *port)
         time.sleep(0.2)
         assert not _alive(pid), result.stdout
         assert "stopped" in result.stdout
@@ -200,13 +224,14 @@ def test_sigkill_is_not_sent_once_the_pid_is_no_longer_the_node(tmp_path: Path) 
         root,
         "import os, signal, time\n"
         "signal.signal(signal.SIGTERM, lambda *_: os.execv('/bin/sleep', ['sleep', '30']))\n"
-        "time.sleep(60)\n",
+        + _SERVES_HEALTH,
     )
-    started = _launcher(root, "start")
+    port = _free_port()
+    started = _launcher(root, "start", *port)
     assert "started successfully" in started.stdout, started.stdout + started.stderr
     pid = int((root / "packages" / "node" / "node.pid").read_text().split()[0])
     try:
-        result = _launcher(root, "stop")
+        result = _launcher(root, "stop", *port)
         assert _alive(pid), (
             f"SIGKILL reached a process that was no longer the node: {result.stdout}"
         )
