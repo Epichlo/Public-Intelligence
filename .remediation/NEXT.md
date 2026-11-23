@@ -34,31 +34,26 @@ claims. **At merge, keep both:** this branch's historical header and the dev
 branch's in-place corrections. Do not resolve the conflict by taking either side
 whole. This branch makes no further edits to those eight files.
 
-## Open question found 2026-11-22 (needs a decision)
+## Decided 2026-11-22/23 (were open questions)
 
-**The Scheduler serves `/openapi.json`, `/docs`, `/docs/oauth2-redirect` and `/redoc`
-with no credential.** They are FastAPI defaults, and the route-inventory ratchet
-(`packages/scheduler/tests/test_read_surface_auth.py`) skipped them because they have
-no dependency tree (M-cd377f2724). It now sees them and lists them in
-`UNDECIDED_FRAMEWORK_ROUTES`. That list records them; it does not approve them.
-The schema names every route and model but no credential or node data. The choices
-are `create_app(docs_url=None, redoc_url=None, openapi_url=None)` or a written
-decision that they stay public.
+- **API docs routes: off by default** (52698cc). `create_app(api_docs=False)` mounts no
+  `/openapi.json`, `/docs`, `/docs/oauth2-redirect` or `/redoc`; `SCHEDULER_API_DOCS=true`
+  turns them on and logs `api_docs_enabled` at startup. `UNDECIDED_FRAMEWORK_ROUTES` is
+  gone. Spec: `specs/scheduler-api-docs-off-by-default.md`; docs/OPERATING.md says so.
+- **A re-install replaces a known-dead pre-D6 default** (a544378): install.sh and
+  install.ps1 replace a `NODE_SCHEDULER_URL` / `NODE_BOOTSTRAP_ROUTERS` naming
+  `public-intelligence.net` or the old Render URL with the explicit value or today's
+  default, and warn. install.ps1 is checked statically only. Spec:
+  `specs/rerun-replaces-dead-defaults.md`; D6 updated.
+- **Stale text corrected** (b71fdd3): the CreditLedger docstring and a main.py comment;
+  the EchoBackend sentence in CLAUDE.md and `.claude/rules/node.md`.
 
-**Also found 2026-11-22, not changed (each needs a decision or is out of this round):**
-
-- `.claude/settings.json` denies `Read(./.env)` and `Read(./.env.*)` at the root only,
-  so `packages/node/.env` is not denied to the Read tool. Widening it is a permission
-  change (M-08f4450cef recorded it).
-- Re-running the installer keeps an existing `NODE_SCHEDULER_URL` /
-  `NODE_BOOTSTRAP_ROUTERS`, so a pre-D6 `.env` naming the unregistered
-  `public-intelligence.net` survives upgrades (D6 now says so). The installer could
-  refuse that name.
-- `CreditLedger`'s class docstring (`core/credit_ledger.py:45-47`) says nothing calls
-  `record_host_contribution`; `api/openai.py:660` does.
-- `CLAUDE.md` and `.claude/rules/node.md` still say runtime.py "never assigns
-  `self.inference_backend` anything but `EchoBackend`"; the attribute was deleted in
-  059358c. No ledger row; not edited.
+**Still open, needs a decision:** `.claude/settings.json` denies `Read(./.env)` and
+`Read(./.env.*)` at the root only, so `packages/node/.env` is not denied to the Read
+tool. Widening it is a permission change (M-08f4450cef recorded it).
+README.md:148-155 still describes `Runtime._worker_loop` and `inference_backend` in the
+present tense (deleted in 059358c); ROADMAP.md:24-30 quotes the same finding. No ledger
+row; not edited.
 
 ## State
 
@@ -997,6 +992,47 @@ Measured after (ledger.jsonl, same classifier as 2026-11-17):
 Not done: the remaining 195 / 89 / 20 medium test rows and 289 / 87 / 23 medium doc
 rows (most of the doc remainder is .agents/ notes and specs/); M-c6791e8e03 still
 skipped (.env.example).
+
+2026-11-22..23 session (STEP 0 verifier FAIL; three owner decisions; medium test and
+doc rows). Commits 074507a (STEP 0), 52698cc, a544378, b71fdd3 (decisions),
+4d1f62e, 8e0cfb1 (tests), 2df8717 (docs), plus this commit (23 doc rows, the tool
+re-citations, NEXT.md, STATUS.md).
+fixes.jsonl: 136 rows appended (`git diff 54d024d -- .remediation/fixes.jsonl --numstat`):
+6 STEP 0 corrections, 108 model outcomes (one per id), 21 tool re-citations, and 1
+citation spelled out in full (M-4a8aa93af2).
+- STEP 0: the install.ps1 BOM test covers every .NET writer, cmdlet encoding, Out-File
+  and redirect again (red with a planted `WriteAllText($WebEnvFile, ...,
+  [System.Text.Encoding]::UTF8)`); M-cc6520d87f and M-45e8bfe29a re-cited (:267,
+  lines 95-96); HS256 is refused by the allow-list itself (plain-string key PyJWT
+  accepts for HMAC, plus a recorded `algorithms` argument); the log buffer must wait
+  for its lock (red under `acquire(blocking=False)` and `timeout=0.05`); the route
+  ratchet fails on an allowlist entry for a route no longer served unguarded.
+- Decisions: see "Decided" above. The dead-host ratchet in
+  tests/test_installer_defaults.py exempts only each installer's denylist line, and a
+  test pins that the list is read by its matcher alone.
+- Medium test rows, 55: **32 fixed, 13 not_reproduced, 10 wont_fix.** Every fix was
+  seen passing under a mutation of the guarded code on the HEAD test and failing on
+  the new one (PYTHONDONTWRITEBYTECODE=1, in a throwaway clone with PYTHONPATH at its
+  packages). No product defect found.
+- Medium doc rows, 53: **0 fixed, 23 not_reproduced, 30 wont_fix**, each against the
+  code at its site: .agents/explorer_survey_3 (20), .agents/explorer_2 (23, split
+  inference transport, no shipped caller), specs/the-agent-cannot-certify-itself.md
+  (10, against the hooks and D14). No doc text changed for these rows.
+
+Gates: PASS 33 on 074507a, 52698cc, a544378, b71fdd3, 4d1f62e, 8e0cfb1, 2df8717.
+This commit is covered by the final gate.
+recheck_tool_rows.py after the last code commit (8e0cfb1): 21 mismatches (20 rows,
+all line moves from this round's test edits), 21 rows appended, re-run `checked 536 closed tool rows: 0 mismatch(es)`.
+
+Measured after (ledger.jsonl, same classifier as 2026-11-17):
+- tests: medium **141 open, 89 unresolved, 19 disputed** (was 195 / 89 / 20).
+- docs: medium **244 open, 81 unresolved, 21 disputed** (was 289 / 87 / 23).
+- shipped and everything else: unchanged.
+
+Not done: the remaining 141 / 89 / 19 medium test rows and 244 / 81 / 21 medium doc
+rows; M-c6791e8e03 still skipped (.env.example). Left open on purpose:
+M-1db40179b1 / M-6051621146 (experimental backpressure window never fills; needs a
+Zenoh harness), M-32a814470b (metering log check reads source text).
 
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
