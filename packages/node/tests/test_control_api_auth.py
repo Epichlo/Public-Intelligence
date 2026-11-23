@@ -122,6 +122,32 @@ def test_unconfigured_node_fails_closed(
     )
 
 
+@pytest.mark.parametrize("configured_token", [None, ""])
+@pytest.mark.parametrize(
+    "headers",
+    [{}, {"X-Network-Auth-Token": ""}, {"X-Network-Auth-Token": "anything"}],
+    ids=["no-header", "empty-header", "some-header"],
+)
+@pytest.mark.parametrize(("method", "path", "body"), PROTECTED_ROUTES)
+def test_an_unset_or_blank_node_token_refuses_every_header(
+    configured_token: str | None, headers: dict[str, str], method: str, path: str, body: Any
+) -> None:
+    """The test above sends a header to a node configured with None. A blank token
+    and a missing or empty header are the cases a check written as `is None` or as
+    "compare whatever is there" lets through: "" matches "" (M-bd3fc4f5f1,
+    M-8d71fd7b30).
+    """
+    app.dependency_overrides[get_settings] = lambda: _settings(configured_token)
+    try:
+        response = _call(_client(), method, path, body, headers)
+    finally:
+        app.dependency_overrides.pop(get_settings, None)
+    assert response.status_code in (401, 403), (
+        f"FAILED OPEN: {method} {path} with token {configured_token!r} and headers "
+        f"{headers} returned {response.status_code}"
+    )
+
+
 @pytest.mark.parametrize(("method", "path", "body"), PROTECTED_ROUTES)
 def test_valid_credential_is_accepted(
     configured: TestClient, method: str, path: str, body: Any

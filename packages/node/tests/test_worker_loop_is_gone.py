@@ -71,7 +71,11 @@ def _ghost_directories(package_root: Path) -> list[Path]:
         for directory in sorted(package_root.rglob("*"))
         if directory.is_dir()
         and directory.name != "__pycache__"
-        and not any(child.is_file() for child in directory.iterdir())
+        # Python source, not any file: a directory left holding only a README or a
+        # stray .pyc still imports as a namespace package (M-eb2743dce9).
+        and not any(
+            child.is_file() and child.suffix in (".py", ".pyi") for child in directory.iterdir()
+        )
     ]
 
 
@@ -87,8 +91,11 @@ def test_the_ghost_detector_finds_a_known_ghost(tmp_path: Path) -> None:
     live = tmp_path / "live_pkg"
     live.mkdir()
     (live / "__init__.py").write_text("", encoding="utf-8")
+    leftover = tmp_path / "notes_only"
+    leftover.mkdir()
+    (leftover / "README.md").write_text("", encoding="utf-8")
 
-    assert _ghost_directories(tmp_path) == [ghost]
+    assert _ghost_directories(tmp_path) == [ghost, leftover]
 
 
 def test_no_directory_under_the_package_is_a_bytecode_ghost() -> None:

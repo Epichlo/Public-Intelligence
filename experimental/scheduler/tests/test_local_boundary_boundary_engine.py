@@ -5,7 +5,8 @@ which are cut from v1 and now live in `experimental/`. They were extracted from
 `packages/scheduler/tests/test_openai_split_inference_challenger.py`, which mixed
 them with gateway tests that DO cover shipping behaviour -- those stayed behind.
 
-They do not run in the gate. See experimental/README.md for why that is the point.
+Since 2026-11-19 they run in the gate, in their own step (`pytest (experimental,
+unshipped)`), so a strengthened test here protects something.
 """
 
 import pytest
@@ -23,7 +24,9 @@ def test_local_boundary_embed_prompt_split_inference_payload() -> None:
     """Verify embed_prompt creates a valid TensorPayload with split-inference flag."""
     boundary = LocalBoundaryEngine(vocab_size=1000, hidden_dim=128)
     prompt = "Test prompt for split inference embedding"
-    payload = boundary.embed_prompt(prompt=prompt, task_id="task-m3-test", target_stage_index=1)
+    # The task id shares no word with the prompt, so the check below can tell a
+    # leaked prompt word from an id the caller chose.
+    payload = boundary.embed_prompt(prompt=prompt, task_id="task-m3-0001", target_stage_index=1)
 
     assert isinstance(payload, TensorPayload)
     assert payload.is_split_inference is True
@@ -37,7 +40,13 @@ def test_local_boundary_embed_prompt_split_inference_payload() -> None:
     # Ensure zero raw prompt text leakage in serialized payload metadata
     payload_repr = str(payload)
     assert prompt not in payload_repr
-    assert "prompt" not in payload_repr.lower() or "activation" in payload_repr.lower()
+    # The old second check, `"prompt" not in repr or "activation" in repr`, was always
+    # true: tensor_type is "activation" (M-6f57672263). No word of the prompt may
+    # appear in any text field, and the data must be numbers only.
+    words = {w for w in prompt.lower().split() if len(w) > 3}
+    text_fields = [v for v in payload.model_dump().values() if isinstance(v, str)]
+    assert not [w for w in words for v in text_fields if w in v.lower()], text_fields
+    assert all(isinstance(x, float) for x in payload.data)
 
 
 def test_boundary_engine_module_reexports_the_canonical_engine() -> None:

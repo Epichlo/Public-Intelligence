@@ -108,6 +108,18 @@ def test_edited_model_breaks_the_signature() -> None:
         verify_request(json.dumps(envelope).encode(), node_id=NODE_ID, token=TOKEN)
 
 
+@pytest.mark.parametrize("field", ["timestamp", "nonce"])
+def test_edited_timestamp_or_nonce_breaks_the_signature(field: str) -> None:
+    """Both are signed. Unsigned, a captured request could be re-dated to stay fresh
+    or re-nonced past the replay cache (M-7603621d2f)."""
+    envelope = json.loads(_signed().decode())
+    envelope[field] = envelope[field] + 1 if field == "timestamp" else "a-nonce-never-signed"
+
+    with pytest.raises(MeshRequestError) as excinfo:
+        verify_request(json.dumps(envelope).encode(), node_id=NODE_ID, token=TOKEN)
+    assert "signature" in str(excinfo.value).lower()
+
+
 def test_request_for_another_node_is_rejected() -> None:
     """A request signed for node A must not be accepted by node B."""
     for_other_node = _signed(node_id="node-somebody-else")
@@ -176,7 +188,12 @@ def test_failed_verification_does_not_burn_the_nonce() -> None:
 
 
 def test_nonce_cache_evicts_without_unbounded_growth() -> None:
-    """The cache is bounded, and eviction takes the oldest entry."""
+    """The cache is bounded, and a full cache forgets only STALE nonces.
+
+    Timestamps 1.0-4.0 are 1970, far outside MAX_CLOCK_SKEW_SECONDS, so every entry
+    here is one verify_request would refuse anyway. A full cache of live nonces
+    refuses with 503 instead (tests/test_mesh_nonces_are_never_forgotten_early.py).
+    """
     cache = NonceCache(capacity=2)
 
     assert cache.claim("first", 1.0)

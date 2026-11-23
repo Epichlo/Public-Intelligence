@@ -22,8 +22,11 @@ import node.telemetry
 
 
 def test_the_unsigned_heartbeat_stays_unimportable() -> None:
-    with pytest.raises(ModuleNotFoundError):
+    with pytest.raises(ModuleNotFoundError) as excinfo:
         importlib.import_module("node.telemetry.heartbeat")
+    # The module itself is missing, not something it imports: a restored
+    # heartbeat.py whose own dependency is absent raised the same type (M-7c15a1e583).
+    assert excinfo.value.name == "node.telemetry.heartbeat"
 
 
 def test_it_is_not_re_exported_from_the_package() -> None:

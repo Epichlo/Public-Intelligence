@@ -169,7 +169,9 @@ async def test_send_tensor_payload_and_listener() -> None:
             tensor_type="intermediate_activation",
             data=b"activation-vector-bytes-1234",
             shape=[1, 4, 128],
-            dtype="float32",
+            # Not the default: a serializer that dropped dtype restored "float32"
+            # and passed (M-1c321c6254).
+            dtype="float16",
             sequence_id=1,
         )
 
@@ -185,6 +187,7 @@ async def test_send_tensor_payload_and_listener() -> None:
         assert restored.tensor_type == "intermediate_activation"
         assert restored.data == b"activation-vector-bytes-1234"
         assert restored.shape == [1, 4, 128]
+        assert restored.dtype == "float16"
         assert restored.sequence_id == 1
 
         try:
