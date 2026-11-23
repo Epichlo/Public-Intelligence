@@ -10,8 +10,9 @@ files said the same.
 `tests/test_nat_claims_are_qualified.py` named its documents by hand, which is how
 the Roadmap page was missed. This one finds them: every website source file and
 every tracked Markdown file that is not a record of history. The rule is per
-paragraph and deliberately blunt: a paragraph that mentions a cut feature at all
-has to say, in the same paragraph, that it is not part of v1. It reads prose, so
+paragraph in Markdown, per element (and per line of loose text) in the website, and
+deliberately blunt: a unit that mentions a cut feature at all has to say, in the
+same unit, that it is not part of v1. It reads prose, so
 it catches the wordings listed here and no others.
 """
 
@@ -69,7 +70,13 @@ TOPIC = re.compile(
     r"|speculative (?:decod|WAN|execution|candidate|pipeline|FP8)"
     r"|KV[- ]?cache"
     r"|checkpointing"
-    r"|restitch",
+    r"|restitch"
+    # Synonyms for layer sharding (independent verifier): the same cut feature by
+    # the names the literature gives it.
+    r"|pipeline[- ]parallel"
+    r"|tensor[- ]parallel"
+    r"|model[- ]parallel"
+    r"|split(?:s|ting)? (?:the )?(?:model|layers) across",
     re.IGNORECASE,
 )
 
@@ -113,17 +120,44 @@ def markdown_units(text: str) -> list[str]:
     return units
 
 
+# Elements whose text a reader sees as one statement. Each is its own unit.
+_TEXT_ELEMENT = re.compile(
+    r"<(p|h[1-6]|li|td|th|dt|dd|caption|figcaption|summary|blockquote|label|button)\b.*?</\1>",
+    re.DOTALL,
+)
+# A component whose own title or description states the qualifier -- a diagram
+# captioned "design sketch, not implemented" -- is one unit with its children.
+_CAPTIONED = re.compile(
+    r"<([A-Z]\w*)\b[^>]*?\b(?:title|description)=\"[^\"]*\"[^>]*>.*?</\1>",
+    re.DOTALL,
+)
+
+
 def tsx_units(text: str) -> list[str]:
-    """Each `<p>` on its own; what is left of each top-level declaration as one unit.
+    """One unit per element a reader sees as a statement; loose text per line.
+
+    Each text element (`<p>`, headings, list items, cells...) stands alone, so a
+    qualifier in an `<h2>` does not cover an `<h3>` beside it, which the old rule
+    (everything outside `<p>` as one block) allowed. A component captioned as not
+    implemented is one unit with its children, because its caption is what the reader
+    sees it under. Whatever text is left is read line by line.
 
     Comments are dropped first: a reader of the page never sees them.
     """
     text = re.sub(r"\{/\*.*?\*/\}|/\*.*?\*/", "", text, flags=re.DOTALL)
     text = re.sub(r"^\s*//.*$", "", text, flags=re.MULTILINE)
     units: list[str] = []
-    for declaration in _TOP_LEVEL.split(text):
-        units.extend(_fold(p) for p in re.findall(r"<p\b.*?</p>", declaration, flags=re.DOTALL))
-        units.append(_fold(re.sub(r"<p\b.*?</p>", "", declaration, flags=re.DOTALL)))
+
+    def take(match: re.Match[str]) -> str:
+        units.append(_fold(match.group(0)))
+        return "\n"
+
+    def take_if_captioned(match: re.Match[str]) -> str:
+        return take(match) if NOT_IN_V1.search(match.group(0)) else match.group(0)
+
+    text = _CAPTIONED.sub(take_if_captioned, text)
+    text = _TEXT_ELEMENT.sub(take, text)
+    units.extend(_fold(line) for line in text.splitlines() if line.strip())
     return units
 
 
@@ -213,6 +247,62 @@ def test_a_qualifier_in_the_next_paragraph_does_not_count() -> None:
 
     assert len(unqualified_mentions("page.tsx", page)) == 1
     assert len(unqualified_mentions("x.md", doc)) == 1
+
+
+def test_a_qualifier_elsewhere_in_the_component_does_not_cover_a_heading() -> None:
+    """Independent verifier: one qualifier anywhere outside `<p>` used to cover it all."""
+    page = (
+        "export default function Page() {\n  return (\n    <section>\n"
+        "      <h2>Distributed inference (not implemented)</h2>\n"
+        "      <h3>Layer sharding across hosts: live</h3>\n"
+        "    </section>\n  );\n}\n"
+    )
+
+    found = unqualified_mentions("page.tsx", page)
+
+    assert any("Layer sharding across hosts: live" in u for u in found), found
+    assert not any("Distributed inference (not implemented)" in u for u in found)
+
+
+def test_a_qualifier_on_another_line_of_loose_text_does_not_count() -> None:
+    page = (
+        "export function Card() {\n  return (\n    <div>\n"
+        "      Split inference: not implemented\n"
+        "      <span>KV-cache checkpointing across hosts</span>\n"
+        "    </div>\n  );\n}\n"
+    )
+
+    found = unqualified_mentions("page.tsx", page)
+
+    assert len(found) == 1 and "checkpointing" in found[0], found
+
+
+@pytest.mark.parametrize(
+    "claim",
+    [
+        "Pipeline parallelism across hosts",
+        "Pipeline-parallel serving",
+        "Tensor parallelism on consumer GPUs",
+        "Model parallelism over the WAN",
+        "Splits the model across machines",
+    ],
+)
+def test_the_synonyms_for_layer_sharding_are_topics_too(claim: str) -> None:
+    assert unqualified_mentions("x.md", f"- [x] {claim}\n")
+    assert unqualified_mentions("page.tsx", f"<h3>{claim}</h3>")
+    assert not unqualified_mentions("x.md", f"- {claim} (not in v1)\n")
+
+
+def test_a_figure_captioned_as_not_implemented_covers_its_own_parts() -> None:
+    """A diagram whose own title says so is one element; its labels are inside it."""
+    page = (
+        "export function D() {\n  return (\n"
+        '    <DiagramFrame title="Pipeline (design sketch, not implemented)">\n'
+        '      <DiagramNode label="[NODE_SHARD_A]" />\n'
+        "    </DiagramFrame>\n  );\n}\n"
+    )
+
+    assert not unqualified_mentions("page.tsx", page)
 
 
 def test_a_qualified_mention_passes() -> None:

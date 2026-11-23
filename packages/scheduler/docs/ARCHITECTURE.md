@@ -185,8 +185,8 @@ Defined in src/scheduler/api/schedule.py. Mounted in src/scheduler/main.py.
 
 ## Out of Scope (v1)
 
-- Tensor Parallelism
-- Pipeline Parallelism
+- Tensor Parallelism (not in v1)
+- Pipeline Parallelism (not in v1)
 - Geographic Scheduling
 - Adaptive Model Placement
 - Authentication
