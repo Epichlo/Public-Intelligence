@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-17 09:32 UTC
+**Generated:** 2026-11-23 14:39 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 855 | 0 | 0 | 38.45s |
-| Node | PASS | 466 | 0 | 0 | 9.74s |
-| Root E2E | PASS | 903 | 0 | 0 | 193.74s |
-| **Total** | **PASSING** | **2224** | **0** | **0** | |
+| Scheduler | PASS | 862 | 0 | 0 | 38.13s |
+| Node | PASS | 474 | 0 | 0 | 7.99s |
+| Root E2E | PASS | 923 | 0 | 0 | 211.42s |
+| **Total** | **PASSING** | **2259** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,17 +26,21 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `491801d` fix(dashboard): the control button no longer says "stopped" without knowing
-- **Author / date:** Atharv Deshpande — 2026-11-17 14:58:40 +0530
+- **Last commit:** `a0e599a` fix(inference): max_tokens reaches Ollama as num_predict on every path
+- **Author / date:** Atharv Deshpande — 2026-11-23 20:04:55 +0530
 - **Branch:** dev/v1-completion
-- **Total commits:** 510
+- **Total commits:** 516
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** clean
+- **Working tree:** 1 uncommitted change(s)
+
+```
+  M ROADMAP.md
+```
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (491801db). The most recent run covers a40d99f2, which is 213 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (a0e599a7). The most recent run covers a40d99f2, which is 219 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts
