@@ -28,9 +28,11 @@ and the website describe a network. There is no network.
   reference to `public-intelligence.net` as a live service is removed from the
   shipped tree. It survives only in `docs/historical/`, which is already framed as
   describing intentions rather than reality. An install from before this decision may
-  still name it in its `.env`: re-running the installer keeps an existing
-  `NODE_SCHEDULER_URL` and `NODE_BOOTSTRAP_ROUTERS` unless a flag replaces them, so
-  check old hosts by hand.
+  still name it in its `.env`. Re-running the installer replaces a `NODE_SCHEDULER_URL`
+  or `NODE_BOOTSTRAP_ROUTERS` that names one of these dead hosts with today's default
+  (or the value you pass), and prints a warning. It still keeps any other existing
+  value (2026-11-23, `specs/rerun-replaces-dead-defaults.md`). The installers name
+  the hosts only in the list they match against.
 
 ## Why this rather than standing up the network
 

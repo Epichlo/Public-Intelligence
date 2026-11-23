@@ -70,10 +70,23 @@ def _code_only(rel: str) -> str:
     return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
 
 
+# The one line per installer allowed to NAME a dead host: the denylist a re-run
+# matches to REPLACE an old .env value (specs/rerun-replaces-dead-defaults.md). It is
+# exempt by exact shape only, and the test after the ratchet pins that the list is
+# never written anywhere.
+DEAD_HOST_DENYLIST = {
+    "install.sh": re.compile(r"^KNOWN_DEAD_HOSTS=\([^)]*\)$", flags=re.MULTILINE),
+    "install.ps1": re.compile(r"^\$KnownDeadHosts = @\([^)]*\)$", flags=re.MULTILINE),
+}
+
+
 @pytest.mark.parametrize("rel", SHIPPED_CONFIG_FILES)
 def test_no_shipped_default_points_at_a_host_we_do_not_operate(rel: str) -> None:
     """The ratchet. A dead hostname must not come back into any installer default."""
     text = _code_only(rel)
+    if rel in DEAD_HOST_DENYLIST:
+        text, n = DEAD_HOST_DENYLIST[rel].subn("", text)
+        assert n == 1, f"{rel} must define its dead-host denylist exactly once"
     found = [host for host in DEAD_HOSTS if host in text]
     assert not found, (
         f"{rel} references {found}, which this project does not operate "
@@ -106,6 +119,20 @@ def test_the_node_defaults_to_a_local_scheduler() -> None:
         "the node's default scheduler_url is not a local Scheduler. Under D6 this "
         "is a self-hosted product: the default must be one the same person runs."
     )
+
+
+@pytest.mark.parametrize(
+    ("rel", "name"), [("install.sh", "KNOWN_DEAD_HOSTS"), ("install.ps1", "$KnownDeadHosts")]
+)
+def test_the_dead_host_denylist_is_only_ever_matched(rel: str, name: str) -> None:
+    """The exemption above is safe only while the list is read by the matcher alone."""
+    uses = [
+        ln.strip()
+        for ln in _code_only(rel).splitlines()
+        if name in ln and not DEAD_HOST_DENYLIST[rel].match(ln)
+    ]
+    assert len(uses) == 1, f"{rel} uses {name} outside its matcher: {uses}"
+    assert uses[0].startswith(("for host in", "foreach ($DeadHost in")), uses
 
 
 @pytest.mark.parametrize("rel", ["install.sh", "install.ps1"])

@@ -182,3 +182,109 @@ def test_windows_rerun_keeps_the_url_unless_one_was_given() -> None:
     upgrade = upgrade[: upgrade.index("NODE_NETWORK_AUTH_TOKEN")]
     assert "$PSBoundParameters.ContainsKey('SchedulerUrl')" in upgrade
     assert upgrade.index("ContainsKey('SchedulerUrl')") < upgrade.index("Set-EnvLine")
+
+
+# What installers before D6 wrote as defaults: a Scheduler that does not answer and a
+# bootstrap router on a domain that was never registered.
+DEAD_SCHEDULER_URL = "https://scheduler-publicintelligence.onrender.com"
+DEAD_ROUTERS = '["tcp/bootstrap.public-intelligence.net:7447"]'
+
+
+def _plant(env_file: Path, **values: str) -> None:
+    lines = env_file.read_text(encoding="utf-8").splitlines()
+    for key, value in values.items():
+        lines = [f"{key}={value}" if ln.startswith(f"{key}=") else ln for ln in lines]
+    env_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+@posix
+def test_a_rerun_replaces_a_known_dead_default_and_says_so(tmp_path: Path) -> None:
+    """An old .env naming the unregistered domain must not survive a re-install.
+
+    The re-run keeps an existing URL and router list (M-85e357fd15), which kept the
+    pre-D6 defaults forever on every host installed before D6. A value this project
+    itself shipped and knows is dead is replaced by today's default, loudly.
+    """
+    work = _tree(tmp_path)
+    env_file = work / "packages/node/.env"
+    assert _install(work).returncode == 0
+    _plant(env_file, NODE_SCHEDULER_URL=DEAD_SCHEDULER_URL, NODE_BOOTSTRAP_ROUTERS=DEAD_ROUTERS)
+
+    dry = _install(work, "--dry-run")
+    assert dry.returncode == 0
+    assert "replace its NODE_SCHEDULER_URL" in dry.stdout
+    assert "replace its NODE_BOOTSTRAP_ROUTERS" in dry.stdout
+
+    again = _install(work)
+    assert again.returncode == 0, again.stdout[-2000:] + again.stderr[-2000:]
+    assert _value(env_file, "NODE_SCHEDULER_URL") == "http://localhost:8000"
+    assert _value(env_file, "NODE_BOOTSTRAP_ROUTERS") == "[]"
+    out = again.stdout + again.stderr
+    assert DEAD_SCHEDULER_URL in out and "public-intelligence.net" in out, out[-2000:]
+
+
+@posix
+def test_a_dead_default_gives_way_to_an_explicit_value(tmp_path: Path) -> None:
+    work = _tree(tmp_path)
+    env_file = work / "packages/node/.env"
+    assert _install(work).returncode == 0
+    _plant(
+        env_file,
+        NODE_SCHEDULER_URL="https://scheduler.public-intelligence.net",
+        NODE_BOOTSTRAP_ROUTERS=DEAD_ROUTERS,
+    )
+
+    again = _install(
+        work,
+        "--scheduler-url",
+        "https://sched.example.org",
+        "--bootstrap-router",
+        "tcp/router.example.org:7447",
+    )
+    assert again.returncode == 0, again.stdout[-2000:] + again.stderr[-2000:]
+    assert _value(env_file, "NODE_SCHEDULER_URL") == "https://sched.example.org"
+    assert _value(env_file, "NODE_BOOTSTRAP_ROUTERS") == '["tcp/router.example.org:7447"]'
+
+
+@posix
+def test_a_live_value_that_only_resembles_a_dead_one_is_kept(tmp_path: Path) -> None:
+    """Matched on the host, not a substring: someone else's domain is not ours."""
+    work = _tree(tmp_path)
+    env_file = work / "packages/node/.env"
+    assert _install(work).returncode == 0
+    _plant(env_file, NODE_SCHEDULER_URL="https://mypublic-intelligence.network")
+
+    assert _install(work).returncode == 0
+    assert _value(env_file, "NODE_SCHEDULER_URL") == "https://mypublic-intelligence.network"
+
+
+def test_windows_rerun_replaces_a_known_dead_default() -> None:
+    """Static twin of the install.sh tests above (no pwsh here)."""
+    assert re.search(
+        r'^\$KnownDeadHosts = @\("public-intelligence\.net", '
+        r'"scheduler-publicintelligence\.onrender\.com"\)$',
+        PS1,
+        flags=re.MULTILINE,
+    )
+    upgrade = PS1[PS1.index("} else {\n", PS1.index("WriteAllText($EnvFile")) :]
+    url = upgrade[: upgrade.index("NODE_NETWORK_AUTH_TOKEN")]
+    # Explicit value first, then the dead-default replacement, then "Kept".
+    given = url.index("ContainsKey('SchedulerUrl')")
+    dead = url.index('Test-NamesDeadHost (Get-EnvValue -Path $EnvFile -Key "NODE_SCHEDULER_URL")')
+    kept = url.index("[INFO] Kept NODE_SCHEDULER_URL")
+    assert given < dead < kept
+    assert (
+        'Set-EnvLine -Path $EnvFile -Key "NODE_SCHEDULER_URL" -Value $SchedulerUrl'
+        in url[dead:kept]
+    )
+
+    routers = upgrade[upgrade.index("if ($BootstrapRouter.Count -gt 0) {") :]
+    dead_routers = routers.index(
+        'Test-NamesDeadHost (Get-EnvValue -Path $EnvFile -Key "NODE_BOOTSTRAP_ROUTERS")'
+    )
+    assert (
+        'Set-EnvLine -Path $EnvFile -Key "NODE_BOOTSTRAP_ROUTERS" -Value "[]"'
+        in (routers[dead_routers : dead_routers + 400])
+    )
+    # Matched on the host, as install.sh does, not as a substring.
+    assert "[regex]::Escape($DeadHost)" in PS1 and "'(^|[/.@\"])'" in PS1

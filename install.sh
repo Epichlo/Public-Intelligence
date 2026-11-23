@@ -43,6 +43,27 @@ SCHEDULER_URL_GIVEN=false
 [[ -n "${SCHEDULER_URL:-}" ]] && SCHEDULER_URL_GIVEN=true
 SCHEDULER_URL="${SCHEDULER_URL:-http://localhost:8000}"
 BOOTSTRAP_ROUTERS=()
+
+# Hosts that installers before D6 wrote as DEFAULTS and that this project does not
+# operate. Never written: matched only so that a re-run replaces such a value in an
+# existing .env instead of keeping it forever (re-runs keep the URL and routers).
+KNOWN_DEAD_HOSTS=("public-intelligence.net" "scheduler-publicintelligence.onrender.com")
+
+# True when $1 names a KNOWN_DEAD_HOSTS host (or a subdomain of one) as a host, not
+# as a substring of someone else's name.
+names_a_dead_host() {
+    local value="$1" host re
+    for host in "${KNOWN_DEAD_HOSTS[@]}"; do
+        re='(^|[/.@"])'"${host//./[.]}"'([:/"]|$)'
+        [[ "$value" =~ $re ]] && return 0
+    done
+    return 1
+}
+
+# The value of KEY in an env file, or nothing.
+env_value() {
+    grep -m1 "^$1=" "$2" 2>/dev/null | cut -d= -f2- || true
+}
 # Empty is valid: a Scheduler that has issued no invite codes registers anyone, which
 # is every existing deployment. One that has issued any answers 403 without this.
 INVITE_CODE="${INVITE_CODE:-}"
@@ -439,13 +460,19 @@ configure_environment() {
             log_dry_run "Would keep ${ENV_FILE} (exists; --force rewrites it) and:"
             if [[ "$SCHEDULER_URL_GIVEN" == "true" ]]; then
                 log_dry_run "  set NODE_SCHEDULER_URL=${SCHEDULER_URL_VAL}"
+            elif names_a_dead_host "$(env_value NODE_SCHEDULER_URL "$ENV_FILE")"; then
+                log_dry_run "  replace its NODE_SCHEDULER_URL (a pre-D6 default nobody operates) with ${SCHEDULER_URL_VAL}"
             else
                 log_dry_run "  keep its NODE_SCHEDULER_URL (no --scheduler-url given)"
             fi
             log_dry_run "  keep its NODE_NETWORK_AUTH_TOKEN (add one if it has none)"
             [[ -n "$NETWORK_AUTH_TOKEN" ]] && log_dry_run "  set NODE_FLEET_TOKEN=<the --fleet-token you passed>"
             [[ -n "$INVITE_CODE" ]] && log_dry_run "  set NODE_INVITE_CODE=${INVITE_CODE}"
-            [[ ${#BOOTSTRAP_ROUTERS[@]} -gt 0 ]] && log_dry_run "  set NODE_BOOTSTRAP_ROUTERS=${BOOTSTRAP_ROUTERS_JSON}"
+            if [[ ${#BOOTSTRAP_ROUTERS[@]} -gt 0 ]]; then
+                log_dry_run "  set NODE_BOOTSTRAP_ROUTERS=${BOOTSTRAP_ROUTERS_JSON}"
+            elif names_a_dead_host "$(env_value NODE_BOOTSTRAP_ROUTERS "$ENV_FILE")"; then
+                log_dry_run "  replace its NODE_BOOTSTRAP_ROUTERS (a pre-D6 default nobody operates) with []"
+            fi
             return 0
         fi
         log_dry_run "Would configure ${ENV_FILE} with:"
@@ -515,6 +542,11 @@ EOF
                 echo "NODE_SCHEDULER_URL=${SCHEDULER_URL_VAL}" >> "$ENV_FILE"
             fi
             log_success "Updated NODE_SCHEDULER_URL=${SCHEDULER_URL_VAL} in ${ENV_FILE}."
+        elif names_a_dead_host "$(env_value NODE_SCHEDULER_URL "$ENV_FILE")"; then
+            # A value an old installer chose, pointing at a host nobody runs (D6):
+            # keeping it would leave this node connecting to nothing, quietly.
+            log_warn "NODE_SCHEDULER_URL=$(env_value NODE_SCHEDULER_URL "$ENV_FILE") is a pre-D6 default that no one operates; replaced with ${SCHEDULER_URL_VAL} (pass --scheduler-url to choose another)."
+            set_env_line NODE_SCHEDULER_URL "$SCHEDULER_URL_VAL" "$ENV_FILE"
         else
             log_info "Kept NODE_SCHEDULER_URL in ${ENV_FILE} (pass --scheduler-url to change it)."
         fi
@@ -536,6 +568,9 @@ EOF
                 echo "NODE_BOOTSTRAP_ROUTERS=${BOOTSTRAP_ROUTERS_JSON}" >> "$ENV_FILE"
             fi
             log_success "Set NODE_BOOTSTRAP_ROUTERS=${BOOTSTRAP_ROUTERS_JSON} in ${ENV_FILE}."
+        elif names_a_dead_host "$(env_value NODE_BOOTSTRAP_ROUTERS "$ENV_FILE")"; then
+            log_warn "NODE_BOOTSTRAP_ROUTERS=$(env_value NODE_BOOTSTRAP_ROUTERS "$ENV_FILE") names a pre-D6 router no one operates; replaced with [] (multicast scouting; pass --bootstrap-router to choose one)."
+            set_env_line NODE_BOOTSTRAP_ROUTERS "[]" "$ENV_FILE"
         fi
 
         # Upgrade path: installs predating the control-API credential have no

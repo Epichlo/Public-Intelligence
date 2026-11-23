@@ -71,6 +71,29 @@ function Set-EnvLine {
     $Lines | Set-Content $Path
 }
 
+# Hosts that installers before D6 wrote as DEFAULTS and that this project does not
+# operate. Never written: matched only so that a re-run replaces such a value in an
+# existing .env instead of keeping it forever. The install.sh twin is KNOWN_DEAD_HOSTS.
+$KnownDeadHosts = @("public-intelligence.net", "scheduler-publicintelligence.onrender.com")
+
+# True when $Value names a known-dead host (or a subdomain of one) as a host, not as
+# a substring of someone else's name. Twin of install.sh names_a_dead_host.
+function Test-NamesDeadHost {
+    param([string]$Value)
+    foreach ($DeadHost in $KnownDeadHosts) {
+        if ($Value -match ('(^|[/.@"])' + [regex]::Escape($DeadHost) + '([:/"]|$)')) { return $true }
+    }
+    return $false
+}
+
+# The value of KEY in an env file, or $null.
+function Get-EnvValue {
+    param([string]$Path, [string]$Key)
+    $Line = @(Get-Content $Path) | Where-Object { $_.StartsWith("$Key=", [System.StringComparison]::Ordinal) } | Select-Object -First 1
+    if ($Line) { return $Line.Substring($Key.Length + 1) }
+    return $null
+}
+
 Write-Host "==============================================================================" -ForegroundColor Cyan
 Write-Host "          Public Intelligence Decentralized Compute Node Installer (Windows)   " -ForegroundColor Cyan
 Write-Host "==============================================================================" -ForegroundColor Cyan
@@ -281,6 +304,11 @@ NODE_INVITE_CODE=$InviteCode
         -not (Select-String -Path $EnvFile -Pattern '^NODE_SCHEDULER_URL=' -Quiet)) {
         Set-EnvLine -Path $EnvFile -Key "NODE_SCHEDULER_URL" -Value $SchedulerUrl
         Write-Host "[OK] Updated NODE_SCHEDULER_URL in $EnvFile to $SchedulerUrl" -ForegroundColor Green
+    } elseif (Test-NamesDeadHost (Get-EnvValue -Path $EnvFile -Key "NODE_SCHEDULER_URL")) {
+        # A value an old installer chose, pointing at a host nobody runs (D6).
+        $DeadUrl = Get-EnvValue -Path $EnvFile -Key "NODE_SCHEDULER_URL"
+        Set-EnvLine -Path $EnvFile -Key "NODE_SCHEDULER_URL" -Value $SchedulerUrl
+        Write-Host "[WARN] NODE_SCHEDULER_URL=$DeadUrl is a pre-D6 default that no one operates; replaced with $SchedulerUrl (pass -SchedulerUrl to choose another)." -ForegroundColor Yellow
     } else {
         Write-Host "[INFO] Kept NODE_SCHEDULER_URL in $EnvFile (pass -SchedulerUrl to change it)." -ForegroundColor Blue
     }
@@ -321,6 +349,10 @@ NODE_INVITE_CODE=$InviteCode
     if ($BootstrapRouter.Count -gt 0) {
         Set-EnvLine -Path $EnvFile -Key "NODE_BOOTSTRAP_ROUTERS" -Value $BootstrapRoutersJson
         Write-Host "[OK] Set NODE_BOOTSTRAP_ROUTERS in $EnvFile." -ForegroundColor Green
+    } elseif (Test-NamesDeadHost (Get-EnvValue -Path $EnvFile -Key "NODE_BOOTSTRAP_ROUTERS")) {
+        $DeadRouters = Get-EnvValue -Path $EnvFile -Key "NODE_BOOTSTRAP_ROUTERS"
+        Set-EnvLine -Path $EnvFile -Key "NODE_BOOTSTRAP_ROUTERS" -Value "[]"
+        Write-Host "[WARN] NODE_BOOTSTRAP_ROUTERS=$DeadRouters names a pre-D6 router no one operates; replaced with [] (multicast scouting; pass -BootstrapRouter to choose one)." -ForegroundColor Yellow
     }
 }
 
