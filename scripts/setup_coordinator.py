@@ -236,6 +236,11 @@ def main() -> int:
     print("3. Issue a developer credential (prints a bearer token for /v1/chat/completions):")
     print(f"     {python} {ROOT / 'scripts' / 'mint_token.py'} --tenant <name> --hours 24")
     print()
+    if website_dir is not None and not args.no_website:
+        # server.mjs binds 127.0.0.1; its API refuses credentials off loopback (D18).
+        print("4. Open the dashboard (binds 127.0.0.1 only; tunnel to reach it remotely, D18):")
+        print(f"     cd {website_dir.resolve()} && npm ci && npm run build && npm start")
+        print()
     print("docs/QUICKSTART.md walks all of it. Keep SCHEDULER_OPERATOR_TOKEN off every host.")
     return 0
 

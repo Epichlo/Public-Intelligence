@@ -169,7 +169,12 @@ curl -s http://localhost:8080/api/v1/node/contribution \
 Credits are an accounting unit. They are **not redeemable**
 ([D2](decisions/D2-economics.md)).
 
-The dashboard's API answers loopback visitors only. Its browser pages were not
+`npm start` runs `server.mjs`, which binds **127.0.0.1**, so the dashboard is not
+reachable from the network. Its API serves credentials only on a loopback bind; bound
+anywhere else, or with `DASHBOARD_ALLOW_REMOTE` set, those routes are disabled, not
+opened ([D18](decisions/D18-the-dashboard-trusts-its-socket-not-its-headers.md)). To
+watch from another machine, tunnel: `ssh -L 3000:127.0.0.1:3000 <host>`. Do not run
+`next start` directly; it binds every interface and the API refuses it. Its browser pages were not
 driven by any test here; the route it calls and the parsing behind the panel were.
 
 ## 5. Operator: restart the coordinator

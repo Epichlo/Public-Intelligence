@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { PlaygroundIssuanceError, playgroundCredential } from "@/lib/playground-credential";
-import { isLoopbackRequest } from "@/middleware";
+import { dashboardExposure, exposureRefusal } from "@/lib/dashboard-exposure.mjs";
+import { playgroundFallbackPermitted } from "@/middleware";
 
 /**
  * Deadline for the upstream connection to answer with response headers.
@@ -53,16 +54,18 @@ export async function POST(request: Request) {
     // not silently run every request as the operator -- which would collapse
     // per-tenant metering and rate limiting onto one identity.
     //
-    // The fallback (decision D17) is spent only on a loopback caller, checked here
-    // and not only in the middleware: DASHBOARD_ALLOW_REMOTE turns the middleware
-    // off, and must not thereby hand the operator's playground identity to anyone
-    // who can reach the port. It is also capped (PLAYGROUND_MAX_TOKENS).
+    // The fallback (decision D17) is spent only when the dashboard is bound to
+    // loopback and not in remote mode (D18), and the request is same-origin. It is
+    // checked here and not only in the middleware, because this is the one /api
+    // path the middleware lets through in remote mode, for callers who bring their
+    // own token. Never by Host or Origin alone: the client writes those. It is also
+    // capped (PLAYGROUND_MAX_TOKENS).
     let forwarded: unknown = body;
     if (authHeader) {
       headers["Authorization"] = authHeader;
     } else {
       let fallback: string | null = null;
-      if (isLoopbackRequest(request)) {
+      if (playgroundFallbackPermitted(request)) {
         try {
           fallback = await playgroundCredential();
         } catch (error: unknown) {
@@ -74,6 +77,18 @@ export async function POST(request: Request) {
         }
       }
       if (!fallback) {
+        const exposure = dashboardExposure();
+        if (exposure !== "local") {
+          return NextResponse.json(
+            {
+              detail:
+                `Missing Authorization header, and the playground's server-side ` +
+                `credential is disabled here. ${exposureRefusal(exposure)} Supply your ` +
+                `own Bearer RS256 JWT in the playground's token field.`,
+            },
+            { status: 401 }
+          );
+        }
         return NextResponse.json(
           {
             detail:

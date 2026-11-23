@@ -16,7 +16,7 @@
  * The fix is a separate `SCHEDULER_PLAYGROUND_JWT`, which is what the variable was
  * always describing.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const UPSTREAM_BODY = { id: "chatcmpl-1", choices: [] };
 
@@ -40,7 +40,14 @@ function post(body: unknown = { model: "llama3", messages: [] }, headers: Header
   });
 }
 
+// What server.mjs records when it binds the default address (D18). Tests that are
+// about a non-loopback or unknown bind override or delete it.
+beforeEach(() => {
+  process.env.PI_DASHBOARD_BIND = "127.0.0.1";
+});
+
 afterEach(() => {
+  delete process.env.PI_DASHBOARD_BIND;
   vi.unstubAllGlobals();
   vi.resetModules();
   vi.useRealTimers();
@@ -135,6 +142,49 @@ describe("POST /api/chat/completions", () => {
       expect(response.status).toBe(401);
       expect(spy).not.toHaveBeenCalled();
       expect(await response.text()).not.toContain("a-real-rs256-jwt");
+    });
+
+    // D18. The verifier's attack: a LAN peer of a dashboard bound to 0.0.0.0 sends
+    // `Host: localhost:<port>` and no Origin. Every header checks out; the bind
+    // address does not.
+    it("is never spent when the dashboard is bound off loopback, whatever the headers say", async () => {
+      process.env.SCHEDULER_PLAYGROUND_JWT = "a-real-rs256-jwt";
+      process.env.PI_DASHBOARD_BIND = "0.0.0.0";
+      const spy = mockFetch();
+
+      const { POST } = await import("./route");
+      const response = await POST(post(undefined, { host: "localhost:3000" }));
+
+      expect(response.status).toBe(401);
+      expect(spy).not.toHaveBeenCalled();
+      expect(await response.text()).not.toContain("a-real-rs256-jwt");
+    });
+
+    it("is never spent under DASHBOARD_ALLOW_REMOTE=1, even for a loopback visitor", async () => {
+      process.env.SCHEDULER_PLAYGROUND_JWT = "a-real-rs256-jwt";
+      process.env.DASHBOARD_ALLOW_REMOTE = "1";
+      const spy = mockFetch();
+
+      const { POST } = await import("./route");
+      const response = await POST(
+        post(undefined, { host: "localhost:3000", origin: "http://localhost:3000" })
+      );
+
+      expect(response.status).toBe(401);
+      expect(spy).not.toHaveBeenCalled();
+      expect(await response.text()).toContain("remote");
+    });
+
+    it("is never spent when the server did not record a bind address", async () => {
+      process.env.SCHEDULER_PLAYGROUND_JWT = "a-real-rs256-jwt";
+      delete process.env.PI_DASHBOARD_BIND;
+      const spy = mockFetch();
+
+      const { POST } = await import("./route");
+      const response = await POST(post());
+
+      expect(response.status).toBe(401);
+      expect(spy).not.toHaveBeenCalled();
     });
 
     it("is never spent for a cross-site Origin aimed at a loopback Host", async () => {

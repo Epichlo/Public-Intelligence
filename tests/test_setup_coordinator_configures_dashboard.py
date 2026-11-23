@@ -136,6 +136,17 @@ def test_it_prints_no_secret(tmp_path: Path, website: Path) -> None:
     assert dashboard["SCHEDULER_OPERATOR_TOKEN"] not in printed
 
 
+def test_it_says_how_to_start_the_dashboard_and_that_it_is_loopback_only(
+    tmp_path: Path, website: Path
+) -> None:
+    """D18: the operator is told the start command, and that it binds 127.0.0.1."""
+    result = run_setup(tmp_path, "--website-dir", str(website))
+
+    assert f"cd {website.resolve()} && npm ci && npm run build && npm start" in result.stdout
+    assert "127.0.0.1" in result.stdout
+    assert "next start" not in result.stdout
+
+
 def test_no_website_leaves_it_alone(tmp_path: Path, website: Path) -> None:
     result = run_setup(tmp_path, "--website-dir", str(website), "--no-website")
 

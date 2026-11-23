@@ -20,8 +20,10 @@ Decision: [D17](../docs/decisions/D17-the-playgrounds-credential.md).
 - [ ] A second request reuses the cached token; a request ten minutes or less
       before its expiry fetches a new one. Two concurrent first requests issue
       once. (`playground-credential.test.ts`)
-- [ ] A non-loopback request (Host, or Origin/Referer) gets 401 and nothing is
-      sent upstream, **even with `DASHBOARD_ALLOW_REMOTE=1`**. A caller's own
+- [ ] A non-loopback request gets 401 and nothing is sent upstream, **even with
+      `DASHBOARD_ALLOW_REMOTE=1`**. *Amended by D18:* "non-loopback" is decided by
+      the bind address and the socket peer, never by Host/Origin/Referer, which
+      remain only as a CSRF check. A caller's own
       token is still forwarded for it.
 - [ ] Fallback requests have `max_tokens` capped at 1024 (set when absent);
       a caller's own token is forwarded with the body untouched.

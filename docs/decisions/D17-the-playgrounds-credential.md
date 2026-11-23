@@ -21,15 +21,19 @@ The playground runs in a browser; the credential must not. What is being defende
    devtools). Defence: the credential never leaves the website's server process.
    It is not a `NEXT_PUBLIC_*` variable, it is not in any response body or header
    the route returns, and the playground page does not know it exists.
-2. **Anyone else who can reach the dashboard's port.** `next start` binds every
-   interface. Defence: the fallback is used only for a request that is loopback by
-   Host, Origin and Referer (the middleware's own `isLoopbackRequest`), and this is
-   checked **in the route as well**, so `DASHBOARD_ALLOW_REMOTE=1` — which turns
-   the middleware off — does not hand the operator's playground identity to remote
-   visitors. They must bring their own token.
+2. **Anyone else who can reach the dashboard's port.** *Amended by
+   [D18](D18-the-dashboard-trusts-its-socket-not-its-headers.md).* This first said
+   the fallback was spent only on a request that was "loopback by Host, Origin and
+   Referer". The client writes those headers; a LAN peer sending
+   `Host: localhost` was handed the token. Defence now: the dashboard binds
+   127.0.0.1 (`server.mjs`), so the port is unreachable from the network; the
+   fallback is spent only when the recorded bind is loopback and
+   `DASHBOARD_ALLOW_REMOTE` is unset; and `server.mjs` refuses credentialed paths to
+   non-loopback socket peers. In remote mode the fallback is disabled outright and
+   visitors must bring their own token.
 3. **A web page in the operator's own browser** aiming a `fetch` at
-   `localhost:3000`. Defence: the same Origin/Referer check; a cross-site page's
-   Origin is not loopback.
+   `localhost:3000`. Defence: the Origin/Referer check, which remains as a CSRF
+   check on a dashboard that is already loopback-only. It is not an access control.
 4. **A leaked token** (logs, a crash dump, a copied file). Defence: lifetime. The
    token lives **one hour**, exists only in the process's memory, and is never
    written to disk, so there is no file to copy and a leak expires on its own.
@@ -100,8 +104,8 @@ until ten minutes before expiry, and asks again after that.**
 - `packages/website/src/lib/playground-credential.ts` and its JSON request body.
 - `packages/website/src/app/api/chat/completions/route.ts`: the fallback is
   loopback-only and capped; `SCHEDULER_PLAYGROUND_JWT` first, then issuance.
-- `packages/website/src/middleware.ts`: `isLoopbackRequest` accepts any request
-  with headers, so the route can call it.
+- `packages/website/src/middleware.ts`: `playgroundFallbackPermitted` (D18) is
+  what the route asks; it was `isLoopbackRequest`, a header check.
 - `tests/test_playground_credential_contract.py`: the website's request body,
   posted to the Scheduler's real app, yields a token the gateway accepts.
 - `docs/QUICKSTART.md`, `specs/coordinator-configures-the-dashboard.md`.

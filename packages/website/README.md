@@ -47,8 +47,14 @@ listed only the five static pages and omitted all three.
 
 ```bash
 npm install
-npm run dev     # http://localhost:3000
+npm run dev     # http://127.0.0.1:3000 -- server.mjs, loopback only
 ```
+
+`npm start` and `npm run dev` run `server.mjs`, which binds 127.0.0.1. The `/api`
+routes forward host and operator credentials and are served only on a loopback bind;
+`--hostname <addr>`, `DASHBOARD_HOST` or `DASHBOARD_ALLOW_REMOTE=1` put the dashboard in
+remote mode, where those routes are disabled. Never run `next start` or `next dev`
+directly. See [D18](../../docs/decisions/D18-the-dashboard-trusts-its-socket-not-its-headers.md).
 
 The dashboard and playground need a Scheduler to talk to; see
 [`packages/scheduler`](../scheduler/README.md).

@@ -64,4 +64,5 @@ All in `tests/test_setup_coordinator_configures_dashboard.py`.
 - D10 keeps the operator token off every *host*. The coordinator's own machine is
   where the operator is, and D11 already has the website read
   `SCHEDULER_OPERATOR_TOKEN` server-side. The file is 0600 and the dashboard
-  refuses non-local callers unless `DASHBOARD_ALLOW_REMOTE` is set.
+  refuses non-local callers. (Since D18: the dashboard binds 127.0.0.1, and
+  `DASHBOARD_ALLOW_REMOTE` disables the credentialed routes rather than opening them.)

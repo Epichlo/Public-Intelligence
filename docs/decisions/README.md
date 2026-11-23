@@ -26,6 +26,8 @@ decision with no consequence in the tree is a decision that was not really made.
 | D14 | What does the Stop hook defend against? | Honest or lazy sessions, stale bundles, accidental env differences -- not an agent that edits `.git/`, the hooks or settings | [D14](D14-what-the-stop-hook-defends.md) |
 | D15 | May a host read its own usage? | Yes, its own only: the fleet token plus its `X-Node-Credential`, relayed by the node's control API | [D15](D15-a-host-reads-its-own-contribution.md) |
 | D16 | What does the gateway answer for a model no node serves? | 404 `model_not_found` when nodes are registered and none lists it; 503 when it is listed but unservable, or the fleet is empty | [D16](D16-unknown-model-is-404.md) |
+| D17 | Where does the playground's credential come from? | The dashboard's server asks the Scheduler for a one-hour `playground` token with the operator token, in memory only | [D17](D17-the-playgrounds-credential.md) |
+| D18 | How does the dashboard know a request is local? | From the socket, never the headers: it binds 127.0.0.1, serves credentials only on a loopback bind, and remote mode disables them | [D18](D18-the-dashboard-trusts-its-socket-not-its-headers.md) |
 
 ## How to read these
 
