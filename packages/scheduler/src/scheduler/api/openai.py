@@ -267,6 +267,7 @@ async def create_chat_completion(
                     ip_address=target_node.ip_address,
                     model=req_data.model,
                     prompt=prompt_text,
+                    max_tokens=req_data.max_tokens,
                 )
             except NodeDispatchError as e:
                 # Metered as a FAILURE rather than not metered at all. "Which node keeps
@@ -346,6 +347,7 @@ async def create_chat_completion(
                 ip_address=target_node.ip_address,
                 model=req_data.model,
                 prompt=prompt_text,
+                max_tokens=req_data.max_tokens,
             )
         except NodeDispatchError as e:
             _release()

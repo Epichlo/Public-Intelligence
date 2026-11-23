@@ -183,8 +183,10 @@ to try first, so a token keeps verifying when its key changes slot.
 
 **Upgrade every node and the Scheduler together when the mesh protocol version
 changes.** `PROTOCOL_VERSION` in `pi_shared.mesh_protocol` went from 1 to 2 on
-2026-11-11 (the request body digest changed, M-2b51a5239e). A v1 peer and a v2 peer
-cannot serve each other over the mesh. What you see when versions are mixed:
+2026-11-11 (the request body digest changed, M-2b51a5239e), and from 2 to 3 on
+2026-11-23 (the digest also signs `max_tokens`, so a mesh peer cannot strip or raise
+the generation cap). Peers on different versions cannot serve each other over the
+mesh. What you see when versions are mixed (shown for 1 and 2; 3 is the same):
 
 - **v2 Scheduler, v1 node** (or the reverse): the node logs `Rejected mesh inference
   query: Unsupported mesh protocol version: 2.` (or `1`) and answers with an unsigned

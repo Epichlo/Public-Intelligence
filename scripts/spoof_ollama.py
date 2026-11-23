@@ -113,6 +113,12 @@ class Handler(BaseHTTPRequestHandler):
                 return
             prompt = str(body.get("prompt") or "")
             text = generated_text(model, prompt)
+            # Echo the generation cap it was sent, so a test can see that the
+            # gateway's `max_tokens` arrived here as `options.num_predict`.
+            options = body.get("options")
+            cap = options.get("num_predict") if isinstance(options, dict) else None
+            if isinstance(cap, int) and not isinstance(cap, bool):
+                text = f"{text} [num_predict={cap}]"
             fail_midway = FAIL_MIDWAY in prompt
             # Real /api/generate streams unless told `"stream": false`; reading an
             # omitted field as false served one body where NDJSON was due (M-710a0cd190).

@@ -1,4 +1,8 @@
-"""A v1 peer and a v2 peer refuse each other cleanly; nothing is misparsed or retried.
+"""An older peer and a current one refuse each other cleanly; nothing is misparsed or retried.
+
+Written for v1/v2; since PROTOCOL_VERSION 3 (the digest binds `max_tokens`) the
+"current" side is v3 and the old one is still the v1 build below, which is the
+widest gap an operator can have.
 
 PROTOCOL_VERSION 2 (M-2b51a5239e) changed the request body digest. Nodes and the
 Scheduler must be upgraded together (docs/OPERATING.md, "Upgrading"). This pins what
@@ -34,7 +38,7 @@ NODE_ID = "node-mixed"
 TOKEN = "mixed-version-token"
 
 
-def _v1_body_digest(model: str, prompt: str, stream: bool) -> str:
+def _v1_body_digest(model: str, prompt: str, stream: bool, max_tokens: int | None = None) -> str:
     material = f"{model}\0{prompt}\0{'1' if stream else '0'}"
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
@@ -72,8 +76,8 @@ def _node_answer(proto: ModuleType, payload: bytes) -> bytes:
 @pytest.mark.parametrize(
     ("scheduler", "node", "node_says"),
     [
-        pytest.param(v2, v1, "version: 2", id="v2-scheduler-v1-node"),
-        pytest.param(v1, v2, "version: 1", id="v1-scheduler-v2-node"),
+        pytest.param(v2, v1, f"version: {v2.PROTOCOL_VERSION}", id="current-scheduler-v1-node"),
+        pytest.param(v1, v2, "version: 1", id="v1-scheduler-current-node"),
     ],
 )
 def test_mixed_versions_refuse_each_other_with_an_unsigned_reply(

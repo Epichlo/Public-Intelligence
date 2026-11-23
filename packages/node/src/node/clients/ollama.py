@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 from collections.abc import AsyncGenerator
+from typing import Any
 
 import ollama
 
@@ -17,6 +18,17 @@ class OllamaError(Exception):
     """Exception raised for errors during Ollama communication or execution."""
 
     pass
+
+
+def _options(request: InferenceRequest) -> dict[str, Any]:
+    """Ollama's generation options for `request`: the token cap, when there is one.
+
+    `max_tokens` is Ollama's `num_predict`. Nothing is sent when it is absent, so an
+    uncapped request keeps Ollama's own default rather than one invented here.
+    """
+    if request.max_tokens is None:
+        return {}
+    return {"options": {"num_predict": request.max_tokens}}
 
 
 class OllamaClient:
@@ -136,7 +148,9 @@ class OllamaClient:
                 or connection fails.
         """
         try:
-            response = await self.client.generate(model=request.model, prompt=request.prompt)
+            response = await self.client.generate(
+                model=request.model, prompt=request.prompt, **_options(request)
+            )
             model_name = response.model or request.model
             resp_text = response.response or ""
             return InferenceResponse(model=model_name, response=resp_text)
@@ -167,7 +181,7 @@ class OllamaClient:
         """
         try:
             stream = await self.client.generate(
-                model=request.model, prompt=request.prompt, stream=True
+                model=request.model, prompt=request.prompt, stream=True, **_options(request)
             )
         except ollama.ResponseError as e:
             if e.status_code == 404:

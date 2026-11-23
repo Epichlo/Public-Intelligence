@@ -43,7 +43,12 @@ The playground runs in a browser; the credential must not. What is being defende
    The token is for a fixed tenant, `playground`, so the Scheduler's per-tenant
    rate limiter and meter treat it as one requester, separate from every
    developer. The route also caps `max_tokens` at 1024 on fallback requests, so
-   the operator's identity cannot be asked for unbounded generations.
+   the operator's identity cannot be asked for unbounded generations. *Corrected
+   2026-11-23:* until then the cap stopped at the Scheduler, which accepted
+   `max_tokens` and forwarded it nowhere, so this sentence was false. The Scheduler
+   now sends it to the node on both transports (signed into the mesh request,
+   PROTOCOL_VERSION 3) and the node passes it to Ollama as `options.num_predict`.
+   `tests/test_openai_sdk.py` sees it arrive at the stand-in Ollama.
 
 Not defended: a process running as the operator's user on the operator's machine.
 It can read `.env.local`, which holds the fleet token and the operator token

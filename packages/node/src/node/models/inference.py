@@ -38,6 +38,16 @@ class InferenceRequest(BaseModel):
         default=False,
         description="Whether to stream the response chunks.",
     )
+    max_tokens: int | None = Field(
+        default=None,
+        ge=1,
+        le=131_072,
+        strict=True,
+        description=(
+            "The most tokens to generate, sent to Ollama as options.num_predict. "
+            "Absent means Ollama's default. The Scheduler's gateway bound."
+        ),
+    )
     worktree_target_branch: str | None = Field(
         default=None,
         description="Optional branch name to map the query to a clean git worktree.",

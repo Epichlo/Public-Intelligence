@@ -137,7 +137,7 @@ async def infer(
     # on it again. The model is part of the key: identical prompts to two
     # models are different questions.
     generation = completion_cache.generation(request.model)
-    cached = completion_cache.lookup(request.model, request.prompt)
+    cached = completion_cache.lookup(request.model, request.prompt, request.max_tokens)
     if cached is not None:
         return InferenceResponse(model=request.model, response=cached)
 
@@ -154,7 +154,13 @@ async def infer(
             detail=str(e),
         ) from e
 
-    completion_cache.insert(request.model, request.prompt, response.response, generation)
+    completion_cache.insert(
+        request.model,
+        request.prompt,
+        response.response,
+        generation,
+        max_tokens=request.max_tokens,
+    )
     return response
 
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
+import json
 import sys
 import tempfile
 from collections.abc import AsyncGenerator, Iterator
@@ -107,6 +108,7 @@ def test_a_chat_completion_returns_the_models_text(client: openai.OpenAI) -> Non
     content = completion.choices[0].message.content
     assert content is not None
     assert content.startswith(SPOOF_PREFIX)
+    assert "num_predict" not in content, "no max_tokens asked, so no cap is sent"
     assert completion.choices[0].finish_reason == "stop"
     assert completion.model == MODEL
     assert completion.usage is not None
@@ -134,6 +136,46 @@ def test_a_streamed_chat_completion_delivers_the_same_text_in_pieces(
     assert text.startswith(SPOOF_PREFIX)
     assert '"response"' not in text and "data:" not in text
     assert finish_reasons == ["stop"]
+
+
+@pytest.fixture
+def own_tenant_client(network: Any) -> Iterator[openai.OpenAI]:
+    """A client on its own tenant, so its requests do not spend the shared bucket."""
+    status, text = walkthrough.http(
+        "POST",
+        f"{network.scheduler_url}/v1/credentials",
+        headers=network.operator_headers(),
+        body={"tenant_id": "sdk-max-tokens", "ttl_hours": 1},
+    )
+    assert status == 201, text
+    with openai.OpenAI(
+        base_url=f"{network.scheduler_url}/v1",
+        api_key=json.loads(text)["token"],
+        max_retries=0,
+        timeout=60,
+    ) as sdk:
+        yield sdk
+
+
+def test_max_tokens_reaches_ollama_as_num_predict(own_tenant_client: openai.OpenAI) -> None:
+    """The cap the playground relies on (D17) arrives at Ollama, not just the gateway.
+
+    The stand-in Ollama echoes the `options.num_predict` it received. The gateway
+    used to accept `max_tokens` and forward nothing, so nothing was capped.
+    """
+    completion = own_tenant_client.chat.completions.create(
+        model=MODEL, messages=[{"role": "user", "content": "Be brief."}], max_tokens=7
+    )
+    streamed = own_tenant_client.chat.completions.create(
+        model=MODEL,
+        messages=[{"role": "user", "content": "Be brief, streamed."}],
+        max_tokens=9,
+        stream=True,
+    )
+    text = "".join(c.choices[0].delta.content or "" for c in streamed if c.choices)
+
+    assert "[num_predict=7]" in (completion.choices[0].message.content or "")
+    assert "[num_predict=9]" in text
 
 
 def test_a_model_nobody_serves_raises_with_a_message_that_names_it(
