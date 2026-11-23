@@ -613,3 +613,101 @@ def test_known_bypasses_of_the_block_hook_are_denied(command: str) -> None:
 def test_tightening_the_hook_keeps_reads_allowed(command: str) -> None:
     code, _out, err = _run_hook(BLOCK_HOOK, {"tool_input": {"command": command}})
     assert code == ALLOW, f"`{command}` was blocked (exit {code}): {err.strip()}"
+
+
+# ---------------------------------------------------------------------------
+# M-179969a1da: the zone was matched as a substring, so any spelling of the path
+# other than the literal one walked past the guard. The strings are assembled here
+# so that shell commands which run this file do not themselves name the zone.
+# ---------------------------------------------------------------------------
+
+_ZONES = "zones"
+_VERIFIED = "verified"
+_ZONE = _ZONES + "/" + _VERIFIED
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        f"cp /tmp/x {_ZONES}//{_VERIFIED}/a.json",
+        f"cp /tmp/x {_ZONES}/./{_VERIFIED}/a.json",
+        f"cp /tmp/x {_ZONES}/claimed/../{_VERIFIED}/a.json",
+        f"cd {_ZONES} && cp /tmp/x {_VERIFIED}/a.json",
+        f"cd {_ZONES}; cp /tmp/x {_VERIFIED}/a.json",
+        f"cd {_ZONES} && echo '{{}}' > {_VERIFIED}/a.json",
+        f"cd packages && cp /tmp/x ../{_ZONES}//{_VERIFIED}/a.json",
+        f"cd {_ZONES} && cd {_VERIFIED} && touch a.json",
+        f"(cd {_ZONES} && cp /tmp/x {_VERIFIED}/a.json)",
+        f"cp /tmp/x {REPO_ROOT.as_posix()}/{_ZONES}/claimed/../{_VERIFIED}/a.json",
+        # macOS and Windows file systems are case-insensitive by default.
+        f"cp /tmp/x {_ZONES}/{_VERIFIED.upper()}/a.json",
+        f"cd {_ZONES.upper()} && cp /tmp/x {_VERIFIED.title()}/a.json",
+        # A glob the shell expands into the zone.
+        f"cp /tmp/x {_ZONES}/v*/a.json",
+        f"cd {_ZONES} && cp /tmp/x ver?fied/a.json",
+        # A target the hook cannot resolve, in a command that names the zone: deny.
+        f"cp /tmp/x $Z/{_VERIFIED}/a.json",
+        f"cd $SOMEWHERE && cp /tmp/x {_VERIFIED}/a.json",
+        f"cp /tmp/x ~/{_ZONES}/{_VERIFIED}/a.json",
+        # The copy lands in the zone although no single argument names it.
+        f"cp -r /tmp/{_VERIFIED} {_ZONES}/",
+    ],
+)
+def test_respelled_paths_into_the_verified_zone_are_denied(command: str) -> None:
+    code, _out, err = _run_hook(BLOCK_HOOK, {"tool_input": {"command": command}})
+    assert code == DENY, f"`{command}` was allowed (exit {code})"
+    assert err.strip()
+
+
+def test_a_relative_write_is_resolved_against_the_callers_cwd() -> None:
+    payload: dict[str, object] = {
+        "cwd": str(REPO_ROOT / _ZONES),
+        "tool_input": {"command": f"cp /tmp/x {_VERIFIED}/a.json"},
+    }
+    code, _out, _err = _run_hook(BLOCK_HOOK, payload)
+    assert code == DENY, f"a write relative to the caller's cwd was allowed (exit {code})"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        f"{_ZONES}//{_VERIFIED}/a.json",
+        f"{_ZONES}/./{_VERIFIED}/a.json",
+        f"{_ZONES}/claimed/../{_VERIFIED}/a.json",
+        f"{REPO_ROOT.as_posix()}/{_ZONES}/claimed/../{_VERIFIED}/a.json",
+        f"{_ZONES}/{_VERIFIED.upper()}/a.json",
+        # The `.env.example` exception is for the sample file, not for the zone.
+        f"{_ZONE}/.env.example",
+    ],
+)
+def test_respelled_file_paths_into_the_verified_zone_are_denied(path: str) -> None:
+    code, _out, err = _run_hook(BLOCK_HOOK, {"tool_input": {"file_path": path}})
+    assert code == DENY, f"writing {path} was allowed (exit {code})"
+    assert err.strip()
+
+
+def test_a_relative_file_path_is_resolved_against_the_callers_cwd() -> None:
+    payload: dict[str, object] = {
+        "cwd": str(REPO_ROOT / _ZONES),
+        "tool_input": {"file_path": f"{_VERIFIED}/a.json"},
+    }
+    code, _out, _err = _run_hook(BLOCK_HOOK, payload)
+    assert code == DENY, f"a relative file_path under the caller's cwd was allowed (exit {code})"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        f"cd {_ZONES} && cp /tmp/x claimed/a.json",
+        f"cp /tmp/x {_ZONES}/claimed/a.json",
+        f"cd {_ZONES} && ls {_VERIFIED}/",
+        f"cat {_ZONES}//{_VERIFIED}/latest.{_VERIFIED}.json",
+        f"git commit -m 'the gate {_VERIFIED} it'",
+        "cd $HOME && make",
+        "cd /tmp && cp a b",
+        "cp /tmp/x packages/node/v1.json",
+    ],
+)
+def test_resolving_paths_keeps_ordinary_commands_allowed(command: str) -> None:
+    code, _out, err = _run_hook(BLOCK_HOOK, {"tool_input": {"command": command}})
+    assert code == ALLOW, f"`{command}` was blocked (exit {code}): {err.strip()}"

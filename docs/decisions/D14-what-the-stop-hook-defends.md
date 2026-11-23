@@ -94,6 +94,13 @@ Each one is pinned in `tests/test_stop_hook_fails_closed.py` or
   harness's subagent worktrees under `.claude/worktrees/`, for the same reason.
 - **A file marked `assume-unchanged` or `skip-worktree` always counts as a change**,
   even when it is unmodified. It is hashed from disk on every run.
+- **The protected-path hook has the same scope.** `block-protected-paths.py`
+  resolves `//`, `/./` and `..`, follows `cd` within a command and the caller's
+  `cwd`, matches case-insensitively and expands globs (M-179969a1da). In a command
+  that mentions `verified`, a path it cannot resolve (`$VAR`, `~`, a brace, a `cd`
+  it could not follow) is denied. It does not evaluate variables in a command that
+  never says `verified`, symlinks created by the same command, or a program that
+  writes the zone from its own code. Those need intent, and the backstops catch them.
 
 ## What changes in the code
 
