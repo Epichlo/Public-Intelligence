@@ -2,6 +2,12 @@
 
 import { useEffect, useState } from "react";
 
+/** "N frames" for what this page counted; absent or invalid is 0. */
+export function frameCount(count: number | undefined): string {
+  const n = typeof count === "number" && Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+  return `${n} ${n === 1 ? "frame" : "frames"}`;
+}
+
 export interface TelemetryData {
   node_id: string;
   cpu_utilization: number;
@@ -213,7 +219,10 @@ export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
             </div>
             <div className="flex justify-between font-mono">
               <span className="text-muted-foreground">Payload Counter:</span>
-              <span className="text-foreground">{telemetry.telemetry_count || 1} frames</span>
+              <span className="text-foreground">
+                {/* Counted by this page; none counted is 0, never a made-up 1. */}
+                {frameCount(telemetry.telemetry_count)}
+              </span>
             </div>
           </div>
         </div>

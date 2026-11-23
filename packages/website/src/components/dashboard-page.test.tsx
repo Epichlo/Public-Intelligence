@@ -72,6 +72,14 @@ describe("TelemetryGauges", () => {
     expect(shown).toContain("3 frames");
   });
 
+  it("counts the frames it received, and says none when it has none", () => {
+    // It read `telemetry_count || 1`: a page that had counted nothing said "1 frames".
+    expect(text(gauges({ telemetry_count: undefined }))).toContain("0 frames");
+    expect(text(gauges({ telemetry_count: 0 }))).toContain("0 frames");
+    expect(text(gauges({ telemetry_count: 1 }))).toContain("1 frame ");
+    expect(text(gauges({ telemetry_count: 1 }))).not.toContain("1 frames");
+  });
+
   it("shows a node with no GPU as having none, not as an empty one", () => {
     const shown = text(gauges({ vram_total_bytes: 0, vram_used_bytes: 0 }));
 
