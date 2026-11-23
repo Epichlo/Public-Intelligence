@@ -102,11 +102,44 @@ def test_passing_content_to_the_record_is_a_validation_error(field: str) -> None
         _record(**{field: "What is the capital of France?"})
 
 
-def test_a_recorded_usage_serialises_without_any_request_content() -> None:
-    """End to end: what reaches the store contains none of the request."""
-    dumped = _record().model_dump()
-    assert set(dumped) & set(FORBIDDEN_CONTENT_FIELDS) == set()
-    assert "France" not in str(dumped)
+def test_the_record_declares_exactly_the_known_fields() -> None:
+    """A name denylist and a str-type check both miss `body: dict | None` or
+    `input: list[dict]` (M-212008834e). Pin the whole field set: a new field of any
+    name or type is a deliberate edit here, with a reviewer looking at it."""
+    assert set(UsageRecord.model_fields) == {
+        "request_id",
+        "tenant_id",
+        "node_id",
+        "model",
+        "prompt_tokens",
+        "completion_tokens",
+        "duration_seconds",
+        "succeeded",
+        "recorded_at",
+    }
+
+
+def test_the_metering_call_site_is_never_handed_request_content() -> None:
+    """End to end, structurally: the gateway's only metering entry point takes no
+    parameter that could carry the prompt or completion.
+
+    This replaced `"France" not in str(_record().model_dump())`, which built a record
+    with no prompt text and so could never fail (M-7f1fce3981).
+    """
+    from scheduler.api.openai import _meter
+
+    params = set(inspect.signature(_meter).parameters)
+    assert params == {
+        "request",
+        "request_id",
+        "tenant_id",
+        "node",
+        "model",
+        "prompt_tokens",
+        "completion_tokens",
+        "started_at",
+        "succeeded",
+    }, params
 
 
 @pytest.mark.anyio

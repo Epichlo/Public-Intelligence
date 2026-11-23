@@ -56,8 +56,12 @@ def _fake_run(runs: list[dict[str, str]], behind: str = "9") -> Callable[..., tu
             return 0, json.dumps(runs)
         if cmd[:2] == ["git", "rev-parse"]:
             return 0, HEAD
+        # Only the range from the latest CI run to HEAD answers `behind`; any other
+        # range answers a different count, so a generator counting the wrong range
+        # cannot print the expected distance (M-ba4ba5e2ce).
         if cmd[:3] == ["git", "rev-list", "--count"]:
-            return 0, behind
+            expected = [f"{runs[0]['headSha']}..HEAD"] if runs else []
+            return 0, behind if cmd[3:] == expected else "4242"
         if cmd[:2] == ["git", "remote"]:
             return 0, "origin\thttps://example.invalid/repo.git (fetch)"
         return 0, ""

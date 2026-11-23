@@ -153,6 +153,34 @@ def test_ingress_submit_rejects_a_token_without_exp(
     assert "exp" in response.json()["detail"]
 
 
+def test_ingress_submit_rejects_an_expired_token(
+    key_pair: tuple[rsa.RSAPrivateKey, str],
+) -> None:
+    """`generate_token(expired=True)` existed and nothing called it (M-45f2e36587)."""
+    private_key, _ = key_pair
+    expired = generate_token(private_key, tenant_id="tenant-A", expired=True)
+
+    response = TestClient(app).post(
+        "/api/v1/tasks/submit",
+        json={"task_id": "task-1", "action": "noop", "data": {}},
+        headers={"Authorization": f"Bearer {expired}"},
+    )
+
+    assert response.status_code == 401
+    # Positive control: the same key and claims, unexpired, get past auth.
+    fresh = generate_token(private_key, tenant_id="tenant-A")
+    assert (
+        TestClient(app)
+        .post(
+            "/api/v1/tasks/submit",
+            json={"task_id": "task-1", "action": "noop", "data": {}},
+            headers={"Authorization": f"Bearer {fresh}"},
+        )
+        .status_code
+        == 501
+    )
+
+
 def test_ingress_submit_authorized_handoff(
     key_pair: tuple[rsa.RSAPrivateKey, str], setup_test_app: None
 ) -> None:
@@ -216,10 +244,11 @@ def test_ingress_submit_authorized_handoff(
     assert response.status_code == 501
     res_json = response.json()
     # The body makes no scheduling claims: nothing was scheduled, so nothing may
-    # say it was.
-    assert "scheduled" not in res_json
-    assert "tx_hash" not in res_json
-    assert "node_id" not in res_json
+    # say it was. `"scheduled" not in res_json` tested the KEYS, and the old fake
+    # body was {"status": "scheduled"} (M-9417ccfcca): the refusal is the detail and
+    # nothing else.
+    assert set(res_json) == {"detail"}, res_json
+    assert isinstance(res_json["detail"], str)
     assert "not implemented" in res_json["detail"]
 
     # And no node was "selected" for a task that will not run.

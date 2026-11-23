@@ -16,6 +16,7 @@ Byte equality alone would be satisfied by two files that are identical and both 
 this also round-trips a real request signed by one copy against the other.
 """
 
+import ast
 from pathlib import Path
 
 import pytest
@@ -48,20 +49,24 @@ def test_there_is_exactly_one_copy_of_each_shared_module() -> None:
             shim = REPO_ROOT / f"packages/{package}/src/{package}/core/{module}.py"
             assert shim.exists(), f"{package}'s {module} re-export shim is missing"
 
-            body = [
-                line
-                for line in shim.read_text(encoding="utf-8").splitlines()
-                if line.strip() and not line.strip().startswith("#")
+            # Exactly a docstring and the two re-export imports, read from the AST.
+            # A 12-line budget let ~9 lines of logic back in (M-bad3cec82a), and a
+            # substring test for `pi_shared` passed on the docstring alone
+            # (M-ff19b52cba).
+            statements = ast.parse(shim.read_text(encoding="utf-8")).body
+            shape = [
+                (
+                    type(s).__name__,
+                    getattr(s, "module", None),
+                    [a.name for a in getattr(s, "names", [])],
+                )
+                for s in statements
+                if not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))
             ]
-            # Docstring plus two import lines. Anything more is logic living in a
-            # file whose whole purpose is to not have any.
-            assert len(body) <= 12, (
-                f"{package}/core/{module}.py is no longer a thin re-export "
-                f"({len(body)} significant lines) -- the duplication is growing back"
-            )
-            assert "pi_shared" in "\n".join(body), (
-                f"{package}/core/{module}.py no longer re-exports pi_shared"
-            )
+            assert shape == [
+                ("ImportFrom", f"pi_shared.{module}", ["*"]),
+                ("ImportFrom", f"pi_shared.{module}", ["__all__"]),
+            ], f"{package}/core/{module}.py is no longer a thin re-export of pi_shared: {shape}"
 
 
 TOKEN = "parity-token"

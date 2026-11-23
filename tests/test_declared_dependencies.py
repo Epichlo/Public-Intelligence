@@ -16,6 +16,7 @@ See specs/installer-actually-installs.md.
 """
 
 import ast
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -36,11 +37,17 @@ DISTRIBUTION_NAME = {
     "pi_shared": "public-intelligence-shared",
 }
 
-# First-party, so never a declared dependency. `shared` and `src` used to be here
-# too -- two more in-tree copies of the artifact store that the monorepo migration
-# left behind. Both are gone (ROADMAP C8); the surviving copy lives at
-# `node/storage/` and is covered by the `node` entry.
-FIRST_PARTY = {"node", "scheduler"}
+# First-party: a package's OWN import name, never a declared dependency. `shared` and
+# `src` used to be listed too -- in-tree copies the monorepo migration left behind,
+# gone since ROADMAP C8. Only the package itself is exempt: one set for both let
+# `import scheduler` inside node pass undeclared (M-0658e26608), and the node must not
+# import scheduler internals at all (.claude/rules/node.md).
+FIRST_PARTY = {"node": {"node"}, "scheduler": {"scheduler"}}
+
+
+def _canonical(name: str) -> str:
+    """PEP 503: case-insensitive, and runs of `-`, `_` and `.` are one `-`."""
+    return re.sub(r"[-_.]+", "-", name).lower()
 
 
 def declared_dependencies(package: str) -> set[str]:
@@ -54,8 +61,12 @@ def declared_dependencies(package: str) -> set[str]:
     data = tomllib.loads(
         (REPO_ROOT / "packages" / package / "pyproject.toml").read_text(encoding="utf-8")
     )
+    # The name ends at the first character a PEP 508 name cannot contain: a version
+    # operator (incl. ~= and !=), an extra, a marker, a URL or whitespace. Splitting on
+    # > < = [ only left `foo~` and `pkg @ file:...` (M-c3cb790323), and names were not
+    # PEP 503-normalised (M-449d33742d).
     return {
-        spec.split(">")[0].split("<")[0].split("=")[0].split("[")[0].strip().lower()
+        _canonical(re.split(r"[\s<>=!~;\[@(]", spec.strip(), maxsplit=1)[0])
         for spec in data["project"]["dependencies"]
     }
 
@@ -87,7 +98,7 @@ def imported_modules(package: str) -> dict[str, str]:
                 names = [node.module.split(".")[0]]
                 lineno = node.lineno
             for name in names:
-                if name in STDLIB or name in FIRST_PARTY:
+                if name in STDLIB or name in FIRST_PARTY[package]:
                     continue
                 found.setdefault(name, f"{path.relative_to(REPO_ROOT)}:{lineno}")
     return found
@@ -97,10 +108,14 @@ def imported_modules(package: str) -> dict[str, str]:
 def test_every_imported_third_party_module_is_declared(package: str) -> None:
     """A package installed on its own must be able to import itself."""
     declared = declared_dependencies(package)
+    imported = imported_modules(package)
+    # An empty scan reads as a clean one (M-2642cf1c27). Every package imports at
+    # least its web framework, so finding nothing means the scan broke.
+    assert imported, f"no third-party import found under packages/{package}/src"
     undeclared = {
         name: site
-        for name, site in imported_modules(package).items()
-        if DISTRIBUTION_NAME.get(name, name) not in declared
+        for name, site in imported.items()
+        if _canonical(DISTRIBUTION_NAME.get(name, name)) not in declared
     }
 
     assert not undeclared, (

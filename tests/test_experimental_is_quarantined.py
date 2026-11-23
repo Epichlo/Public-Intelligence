@@ -65,9 +65,31 @@ def _imports_in(path: Path) -> list[tuple[str, int]]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             found.extend((alias.name, node.lineno) for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            found.append((node.module, node.lineno))
+        elif isinstance(node, ast.ImportFrom):
+            # Relative imports keep their dots, and each imported name is recorded as
+            # a submodule too: `from node.core import transport` names
+            # node.core.transport, which the module field alone does not show.
+            base = "." * node.level + (node.module or "")
+            found.append((base, node.lineno))
+            found.extend((f"{base.rstrip('.')}.{alias.name}", node.lineno) for alias in node.names)
     return found
+
+
+def _names_a_quarantined_module(module: str) -> bool:
+    """`experimental.*`, or a cut module under its OLD shipping path.
+
+    The comment above QUARANTINED_MODULE_NAMES promised both spellings and only the
+    first was checked (M-6447a8beee, M-a64f6d1682): `from node.core import transport`,
+    `import scheduler.core.kv_cache` or `from .transport import X` inside a package
+    passed. Old paths are `node.core.<name>`, `scheduler.core.<name>`, or relative.
+    """
+    parts = [p for p in module.split(".") if p]
+    if not parts:
+        return False
+    if parts[0] == "experimental":
+        return True
+    under_a_package = parts[0] in ("node", "scheduler") or module.startswith(".")
+    return under_a_package and any(p in QUARANTINED_MODULE_NAMES for p in parts[1:] or parts)
 
 
 def test_experimental_exists_and_holds_the_cut_features() -> None:
@@ -85,7 +107,7 @@ def test_no_shipping_module_imports_experimental() -> None:
         f"{path.relative_to(REPO_ROOT)}:{lineno} imports {module}"
         for path in _shipping_python_files()
         for module, lineno in _imports_in(path)
-        if module.split(".")[0] == "experimental"
+        if _names_a_quarantined_module(module)
     ]
     assert not offenders, (
         "shipping code imports from experimental/, which makes the quarantine "
