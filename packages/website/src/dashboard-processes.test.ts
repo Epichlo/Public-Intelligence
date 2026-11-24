@@ -46,6 +46,48 @@ function lanAddress(): string | null {
 
 const LAN = lanAddress();
 
+declare module "vitest" {
+  interface TaskMeta {
+    /** Why this test did not run; the gate records it as UNVERIFIED. */
+    unverified?: string;
+  }
+}
+
+/**
+ * Why a LAN-peer check could not run, or null when it can.
+ *
+ * These checks used a bare conditional skip, which skips without a word: vitest
+ * exits 0 and the gate recorded "website tests: pass" over the two checks D18 most
+ * depends on. A loopback alias such as 127.0.0.2 is no substitute -- it is
+ * loopback, so server.mjs would rightly stamp it, and the test would prove nothing
+ * about a LAN peer. So the skip is loud instead: the reason is printed, and set as
+ * `meta.unverified`, which scripts/vitest_skips.py turns into an UNVERIFIED entry in
+ * the gate receipt's `skipped` list. A CI runner without a LAN interface reports it
+ * there the same way.
+ */
+const LAN_UNAVAILABLE =
+  LAN === null
+    ? "no non-loopback IPv4 address on this machine, so no request can arrive " +
+      "from a LAN peer; this LAN-peer check did not run"
+    : null;
+if (LAN_UNAVAILABLE) console.warn(`dashboard-processes.test.ts: UNVERIFIED: ${LAN_UNAVAILABLE}`);
+
+/** A check that needs a LAN peer: runs, or skips with its reason recorded. */
+function lanIt(name: string, run: (lan: string) => Promise<void>, timeout: number) {
+  it(
+    name,
+    async (ctx) => {
+      if (LAN === null) {
+        ctx.task.meta.unverified = LAN_UNAVAILABLE ?? "no LAN address";
+        ctx.skip(LAN_UNAVAILABLE ?? undefined);
+        return;
+      }
+      await run(LAN);
+    },
+    timeout
+  );
+}
+
 /** Every header block the stand-in upstream received, serialised. */
 const upstreamSaw: string[] = [];
 let upstream: http.Server;
@@ -162,11 +204,11 @@ describe("a bare `next start` with a forged bind record in its environment", () 
   const NEXT = ["node_modules/next/dist/bin/next", "start"];
   const FORGED_ENV = { PI_DASHBOARD_BIND: "127.0.0.1" };
 
-  it.skipIf(LAN === null)(
+  lanIt(
     "forwards no credential to a LAN peer with a forged Host",
-    async () => {
+    async (lan) => {
       const dashboard = await start([...NEXT, "-H", "0.0.0.0"], FORGED_ENV);
-      expect(await credentialsLeaked(() => hitAll(LAN as string, dashboard.port))).toEqual([]);
+      expect(await credentialsLeaked(() => hitAll(lan, dashboard.port))).toEqual([]);
     },
     60_000
   );
@@ -194,12 +236,12 @@ describe("server.mjs, the real launcher", () => {
     60_000
   );
 
-  it.skipIf(LAN === null)(
+  lanIt(
     "strips a client-supplied proof header and forwards nothing to a LAN peer",
-    async () => {
+    async (lan) => {
       const dashboard = await start(["server.mjs", "--hostname", "0.0.0.0"], {});
       const leaked = await credentialsLeaked(() =>
-        hitAll(LAN as string, dashboard.port, { [PROOF_HEADER]: "a-guess" })
+        hitAll(lan, dashboard.port, { [PROOF_HEADER]: "a-guess" })
       );
       expect(leaked).toEqual([]);
     },

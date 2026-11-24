@@ -286,7 +286,26 @@ if [ -d "$WEBSITE_DIR/node_modules" ]; then
     # the spec conflated them. The cost is one more toolchain step, which is already
     # paid for by the two above it.
     run_step "website types" npm --prefix "$WEBSITE_DIR" run --silent typecheck
-    run_step "website tests" npm --prefix "$WEBSITE_DIR" run --silent test
+    # Vitest exits 0 when a test skips, so a skipped check looked exactly like a
+    # passed one: the LAN-peer checks in dashboard-processes.test.ts skip on any
+    # runner with no non-loopback IPv4 address (many CI runners, a laptop offline),
+    # and the receipt said "website tests: pass" over them. The JSON report lets
+    # scripts/vitest_skips.py name every test that did not run, and each lands in
+    # SKIPPED as UNVERIFIED -- in CI too, which is where a runner without a LAN
+    # interface reports it. An unreadable report fails the step: not knowing what
+    # ran is not a pass.
+    VITEST_JSON="$(mktemp -t pi-vitest.XXXXXX)"
+    run_step "website tests" npm --prefix "$WEBSITE_DIR" run --silent test -- \
+        --reporter=default --reporter=json --outputFile.json="$VITEST_JSON"
+    if VITEST_SKIPS="$("$PY" -I "$REPO_ROOT/scripts/vitest_skips.py" "$VITEST_JSON")"; then
+        while IFS= read -r skip; do
+            if [ -n "$skip" ]; then SKIPPED+=("$skip"); fi
+        done <<<"$VITEST_SKIPS"
+    else
+        FAILED+=("website test skip report")
+        RECEIPT_STEPS+=("{\"step\":\"website test skip report\",\"result\":\"FAIL\"}")
+    fi
+    rm -f "$VITEST_JSON"
 else
     printf '\n\033[33m── website lint + tests (skipped: packages/website/node_modules absent)\033[0m\n'
     printf '   run: npm ci --prefix packages/website\n'
