@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-23 14:39 UTC
+**Generated:** 2026-11-24 14:39 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 862 | 0 | 0 | 38.13s |
-| Node | PASS | 474 | 0 | 0 | 7.99s |
-| Root E2E | PASS | 923 | 0 | 0 | 211.42s |
-| **Total** | **PASSING** | **2259** | **0** | **0** | |
+| Scheduler | PASS | 862 | 0 | 0 | 33.30s |
+| Node | PASS | 474 | 0 | 0 | 7.88s |
+| Root E2E | PASS | 929 | 0 | 0 | 192.84s |
+| **Total** | **PASSING** | **2265** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,21 +26,17 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `a0e599a` fix(inference): max_tokens reaches Ollama as num_predict on every path
-- **Author / date:** Atharv Deshpande — 2026-11-23 20:04:55 +0530
+- **Last commit:** `0d71b0f` test: max_tokens reaches Ollama as num_predict over the HTTP dial too
+- **Author / date:** Atharv Deshpande — 2026-11-24 20:05:47 +0530
 - **Branch:** dev/v1-completion
-- **Total commits:** 516
+- **Total commits:** 521
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** 1 uncommitted change(s)
-
-```
-  M ROADMAP.md
-```
+- **Working tree:** clean
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (a0e599a7). The most recent run covers a40d99f2, which is 219 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (0d71b0fa). The most recent run covers a40d99f2, which is 224 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts
