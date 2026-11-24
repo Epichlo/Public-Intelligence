@@ -29,7 +29,9 @@ moved to `experimental/`.
 
 from __future__ import annotations
 
+import ast
 import inspect
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -39,6 +41,37 @@ from scheduler.core.config import Settings
 from scheduler.main import create_app
 
 
+def _referenced_names(tree: ast.AST) -> set[str]:
+    """Every name, attribute and import in `tree` -- code, never comments."""
+    referenced = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)} | {
+        node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)
+    }
+    for module in ast.walk(tree):
+        if isinstance(module, ast.ImportFrom) and module.module:
+            referenced.add(module.module)
+        if isinstance(module, (ast.Import, ast.ImportFrom)):
+            referenced.update(alias.name for alias in module.names)
+            referenced.update(alias.asname for alias in module.names if alias.asname)
+    return referenced
+
+
+def test_no_shipping_module_constructs_a_consensus_engine() -> None:
+    """The ban below parsed zenoh_router alone, so an engine built in main.py, the
+    registry or any other shipped module went unchecked (M-b257036879)."""
+    repo_root = Path(__file__).resolve().parents[3]
+    offenders: dict[str, list[str]] = {}
+    scanned = 0
+    for src in sorted((repo_root / "packages").glob("*/src")):
+        for path in src.rglob("*.py"):
+            scanned += 1
+            names = _referenced_names(ast.parse(path.read_text(encoding="utf-8")))
+            hits = sorted(n for n in names if "raftconsensus" in n.lower())
+            if hits:
+                offenders[str(path.relative_to(repo_root))] = hits
+    assert scanned, "no shipped source was scanned; the check would be vacuous"
+    assert not offenders, f"shipped code references the Raft engine: {offenders}"
+
+
 def test_the_router_does_not_construct_a_consensus_engine() -> None:
     """Not constructed, not started, no second Zenoh session.
 
@@ -46,8 +79,6 @@ def test_the_router_does_not_construct_a_consensus_engine() -> None:
     one opens a real session -- and the property under test is precisely that it no
     longer does.
     """
-    import ast
-
     tree = ast.parse(inspect.getsource(zenoh_router))
     # Names and imports, NOT comments -- the comments in that module explain what
     # was removed and why, which is the fifth time in this session a check would
@@ -117,9 +148,13 @@ def test_the_registry_no_longer_routes_writes_through_a_consensus_engine() -> No
     """
     from scheduler.registry import node_registry
 
-    source = inspect.getsource(node_registry)
-    assert "consensus_engine" not in source, (
-        "NodeRegistry still branches on a consensus engine that is no longer built"
+    # Names in code, not a substring of the source: comments may explain the removal,
+    # and `self._consensus` or `raft.propose` must not slip past an exact-identifier
+    # match (M-b56a0814ab).
+    names = _referenced_names(ast.parse(inspect.getsource(node_registry)))
+    branching = sorted(n for n in names if "consensus" in n.lower() or "raft" in n.lower())
+    assert not branching, (
+        f"NodeRegistry still branches on a consensus engine that is no longer built: {branching}"
     )
 
 

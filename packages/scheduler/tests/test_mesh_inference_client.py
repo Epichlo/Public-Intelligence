@@ -19,11 +19,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from scheduler.core import mesh_inference_client as mic
 from scheduler.core.mesh_inference_client import (
     MeshInferenceClient,
     MeshNodeError,
     MeshUnavailableError,
-    _drain_tasks,
 )
 from scheduler.core.mesh_protocol import (
     encode_chunk,
@@ -362,12 +362,19 @@ async def test_out_of_order_chunks_are_still_delivered() -> None:
 
 @pytest.mark.asyncio
 async def test_malformed_reply_does_not_crash_the_caller() -> None:
-    """Garbage from a node must present as a failure, not an unhandled exception."""
+    """Garbage from a node must present as a failure, not an unhandled exception.
+
+    A node failure exactly, never MeshUnavailableError: a present reply is never
+    silence, and "unavailable" falls back to HTTP, so whoever sent the garbage would
+    pick the transport (D13). Accepting either type could not tell them apart
+    (M-42e8c65710).
+    """
     session = FakeSession([FakeReply(b"not json")])
     client = _client(session)
 
-    with pytest.raises((MeshUnavailableError, MeshNodeError)):
+    with pytest.raises(MeshNodeError) as failed:
         await client.infer(node_id=NODE_ID, token=TOKEN, model="llama3", prompt="q")
+    assert not isinstance(failed.value, MeshUnavailableError)
 
 
 @pytest.mark.asyncio
@@ -382,6 +389,37 @@ async def test_concurrent_requests_do_not_interfere() -> None:
     )
 
     assert [r["response"] for r in results] == ["A", "B"]
+
+
+class _AnswersEachPrompt:
+    """One session answering every query with its own prompt, signed for its nonce."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def get(self, selector: str, *args: Any, **kwargs: Any) -> Any:
+        self.calls += 1
+        prompt = json.loads(kwargs["payload"])["prompt"]
+        return iter(_bind([FakeReply(signed(encode_result, "llama3", prompt.upper()))], kwargs))
+
+
+@pytest.mark.asyncio
+async def test_concurrent_requests_on_one_client_do_not_interfere() -> None:
+    """The test above gives each request its own client and session, so state held
+    inside ONE client -- a nonce, a queue -- was never shared (M-9081782e9d,
+    M-1079e1e751). Here one client carries three queries at once."""
+    session = _AnswersEachPrompt()
+    client = _client(session)
+
+    results = await asyncio.gather(
+        *(
+            client.infer(node_id=NODE_ID, token=TOKEN, model="llama3", prompt=p)
+            for p in ("a", "b", "c")
+        )
+    )
+
+    assert session.calls == 3
+    assert [r["response"] for r in results] == ["A", "B", "C"]
 
 
 # --- stranded workers: the drain must stop when the caller gives up ----------
@@ -462,15 +500,41 @@ class ChunkThenBlockSession(ClosableBlockingSession):
         return _BlockingReceiver(generator(), self._close_requested)
 
 
+class _RecordingDrainTasks(set[asyncio.Task[None]]):
+    """`_drain_tasks`, remembering every task ever added to it.
+
+    The module discards a drain task from the set when it finishes, so the set alone
+    cannot tell "every task settled" from "no task was ever registered": a client
+    that stopped registering its drains passed every abandonment test below
+    (M-0b211d459c).
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.added: list[asyncio.Task[None]] = []
+
+    def add(self, task: asyncio.Task[None]) -> None:
+        self.added.append(task)
+        super().add(task)
+
+
+@pytest.fixture(autouse=True)
+def _record_drain_tasks(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(mic, "_drain_tasks", _RecordingDrainTasks())
+
+
 async def _await_drain_tasks_settled(known_before: set[asyncio.Task[None]]) -> None:
     """Poll until every drain task created by this test has finished."""
+    drains = mic._drain_tasks
+    assert isinstance(drains, _RecordingDrainTasks)
+    created = [task for task in drains.added if task not in known_before]
+    assert created, "no drain task was registered, so 'all settled' would be vacuous"
     deadline = time.monotonic() + 2.0
     while time.monotonic() < deadline:
-        current = set(_drain_tasks) - known_before
-        if current and all(task.done() for task in current):
+        if all(task.done() for task in created):
             return
         await asyncio.sleep(0.01)
-    pending = [task for task in set(_drain_tasks) - known_before if not task.done()]
+    pending = [task for task in created if not task.done()]
     assert not pending, "drain tasks are still running after abandonment"
 
 
@@ -479,7 +543,7 @@ async def test_first_reply_timeout_abandons_the_query_promptly() -> None:
     session = ClosableBlockingSession()
     client = _client(session, first_reply_timeout=0.1)
 
-    known_before = set(_drain_tasks)
+    known_before = set(mic._drain_tasks)
     started = time.monotonic()
 
     with pytest.raises(MeshUnavailableError):
@@ -499,7 +563,7 @@ async def test_abandoning_a_mesh_stream_closes_the_underlying_query() -> None:
     session = ChunkThenBlockSession()
     client = _client(session, first_reply_timeout=2.0)
 
-    known_before = set(_drain_tasks)
+    known_before = set(mic._drain_tasks)
     stream = await client.open_stream(node_id=NODE_ID, token=TOKEN, model="llama3", prompt="p")
     first_chunk = await stream.__anext__()
     assert first_chunk == "first"
@@ -528,7 +592,7 @@ async def test_closing_the_dispatch_stream_releases_the_underlying_query() -> No
     settings = MagicMock()
     settings.mesh_inference_enabled = True
 
-    known_before = set(_drain_tasks)
+    known_before = set(mic._drain_tasks)
     stream = await open_inference_stream(
         registry=registry,
         settings=settings,
@@ -579,7 +643,7 @@ async def test_node_error_after_the_first_reply_releases_the_worker_too() -> Non
     session = ErrorFirstSession()
     client = _client(session, first_reply_timeout=2.0)
 
-    known_before = set(_drain_tasks)
+    known_before = set(mic._drain_tasks)
     with pytest.raises(MeshNodeError):
         await client.open_stream(node_id=NODE_ID, token=TOKEN, model="llama3", prompt="p")
 
@@ -603,7 +667,7 @@ async def test_open_mesh_streams_do_not_starve_the_default_executor() -> None:
     small = ThreadPoolExecutor(max_workers=2)
     loop.set_default_executor(small)
     sessions = [ClosableBlockingSession(), ClosableBlockingSession()]
-    known_before = set(_drain_tasks)
+    known_before = set(mic._drain_tasks)
     tasks = [
         asyncio.create_task(
             _client(s, first_reply_timeout=5.0).open_stream(
@@ -660,7 +724,7 @@ class ItemsThenBlockSession(ClosableBlockingSession):
 @pytest.mark.asyncio
 async def test_a_successful_infer_closes_its_query() -> None:
     session = ItemsThenBlockSession([FakeReply(signed(encode_result, "llama3", "Paris"))])
-    known_before = set(_drain_tasks)
+    known_before = set(mic._drain_tasks)
 
     result = await _client(session, first_reply_timeout=2.0).infer(
         node_id=NODE_ID, token=TOKEN, model="llama3", prompt="q"
@@ -674,7 +738,7 @@ async def test_a_successful_infer_closes_its_query() -> None:
 @pytest.mark.asyncio
 async def test_a_reply_err_as_the_first_reply_closes_the_query() -> None:
     session = ItemsThenBlockSession([FakeReplyError()])
-    known_before = set(_drain_tasks)
+    known_before = set(mic._drain_tasks)
 
     # MeshNodeError, not MeshUnavailableError, since D13 stopped trusting reply_err.
     with pytest.raises(MeshNodeError):
@@ -739,7 +803,7 @@ async def test_a_failing_drain_as_the_first_reply_closes_the_query() -> None:
     receiver = _FailingReceiver()
     session = MagicMock()
     session.get.return_value = receiver
-    known_before = set(_drain_tasks)
+    known_before = set(mic._drain_tasks)
 
     with pytest.raises(MeshUnavailableError, match="transport dropped"):
         await _client(session, first_reply_timeout=2.0).infer(
@@ -753,7 +817,7 @@ async def test_a_failing_drain_as_the_first_reply_closes_the_query() -> None:
 @pytest.mark.asyncio
 async def test_cancelling_the_first_reply_wait_closes_the_query() -> None:
     session = ItemsThenBlockSession([])
-    known_before = set(_drain_tasks)
+    known_before = set(mic._drain_tasks)
 
     task = asyncio.create_task(
         _client(session, first_reply_timeout=10.0).infer(
@@ -785,7 +849,7 @@ async def test_a_stream_ending_after_its_first_chunk_closes_the_query_itself(
 ) -> None:
     """No aclose() from the caller: the stream that ended abandons its own drain."""
     session = ItemsThenBlockSession([FakeReply(signed(encode_chunk, 0, "first")), ending])
-    known_before = set(_drain_tasks)
+    known_before = set(mic._drain_tasks)
 
     stream = await _client(session, first_reply_timeout=2.0).open_stream(
         node_id=NODE_ID, token=TOKEN, model="llama3", prompt="p"

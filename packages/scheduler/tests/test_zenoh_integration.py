@@ -130,6 +130,12 @@ async def test_zenoh_heartbeat_routing(test_node: Node, node_id: str) -> None:
             # Wait a short moment to ensure the TCP handshake is fully complete
             await asyncio.sleep(0.2)
 
+            # A registered node's dampener is already 0.0, so decaying it has to be
+            # observed from a non-zero value or the assertion below proves nothing
+            # (M-f626f5b995).
+            await registry.increment_dampener(node_id)
+            assert await registry.get_dampener(node_id) > 0.0
+
             heartbeat_data = {
                 "node_id": node_id,
                 "timestamp": datetime.now(UTC).isoformat(),

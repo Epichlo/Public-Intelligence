@@ -60,9 +60,13 @@ class _RecordingSession:
 
     def __init__(self) -> None:
         self.published: list[tuple[str, bytes]] = []
+        self.declared_publishers: list[str] = []
         self.declared_subscribers: list[str] = []
 
     def declare_publisher(self, key: str, **kwargs: Any) -> _RecordingPublisher:
+        # Recorded on declaration, not on put: a publisher declared and never used
+        # still advertises the key (M-69ddaa0b67).
+        self.declared_publishers.append(key)
         return _RecordingPublisher(key, self.published)
 
     def declare_subscriber(self, key: str, handler: Any, **kwargs: Any) -> Any:
@@ -146,6 +150,11 @@ def test_no_transport_stream_topic_is_declared_at_all(
 
     published_keys = {key for key, _ in session.published}
     assert not any("transport/stream" in key for key in published_keys), published_keys
+    # Declared at all, which is what the name says; the line above only sees keys
+    # that received a put (M-8617852f22).
+    assert not any("transport/stream" in key for key in session.declared_publishers), (
+        session.declared_publishers
+    )
     assert not any("transport/ack" in key for key in session.declared_subscribers), (
         session.declared_subscribers
     )

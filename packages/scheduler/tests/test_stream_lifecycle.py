@@ -31,6 +31,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
+from scheduler.core import mesh_inference_client as mic
 from scheduler.core import node_dispatch
 from scheduler.core.config import Settings, get_settings
 from scheduler.core.node_dispatch import NodeDispatchError, open_inference_stream
@@ -43,7 +44,7 @@ from tests.test_mesh_inference_client import (
     ChunkThenBlockSession,
     _await_drain_tasks_settled,
     _client,
-    _drain_tasks,
+    _record_drain_tasks,  # noqa: F401 -- autouse: the settle helper needs its record
 )
 
 NODE_ID = "node-stream-1"
@@ -323,7 +324,7 @@ async def test_closing_an_unread_mesh_stream_closes_the_query() -> None:
     settings = MagicMock()
     settings.mesh_inference_enabled = True
 
-    known_before = set(_drain_tasks)
+    known_before = set(mic._drain_tasks)
     stream = await open_inference_stream(
         registry=registry,
         settings=settings,

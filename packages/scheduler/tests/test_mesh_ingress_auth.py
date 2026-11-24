@@ -198,6 +198,9 @@ async def test_a_valid_envelope_replayed_on_another_nodes_topic_is_rejected(
     await router._process_telemetry(raw, "public-intelligence/net/nodes/node-2/telemetry")
 
     assert "node-2" not in registry._telemetry
+    # Nor under node-1, the id inside the envelope: a router that fell back to
+    # whichever key opened it would store the replay there (M-a6c29404c0).
+    assert NODE_ID not in registry._telemetry
 
 
 @pytest.mark.anyio
@@ -323,7 +326,11 @@ def test_the_fleet_wide_secret_is_no_longer_used_anywhere() -> None:
     from pathlib import Path
 
     repo_root = Path(__file__).resolve().parents[3]
-    used = _re.compile(r'"TELEMETRY_SECRET_KEY"|TELEMETRY_SECRET_KEY\s*=')
+    # Either quote style, an assignment, or the pydantic field name a Settings class
+    # would read the variable through (M-74a2a9e8f1).
+    used = _re.compile(
+        r"[\"']TELEMETRY_SECRET_KEY[\"']|TELEMETRY_SECRET_KEY\s*=|\btelemetry_secret_key\b"
+    )
     targets = [
         *(repo_root / "packages").rglob("*.py"),
         repo_root / "install.sh",
