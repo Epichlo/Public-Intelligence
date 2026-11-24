@@ -40,15 +40,31 @@ OPEN_ROUTES: list[str] = ["/health", "/health/ready"]
 
 
 def _client() -> TestClient:
-    """Build a client that surfaces handler errors as 500 rather than raising.
+    """A client that RAISES a server-side exception rather than reporting a 500.
 
-    These tests assert only whether a request was turned away at the
-    authentication layer. What a handler does afterwards is out of scope -- and
-    other modules in this suite leave mocks on `app.state`, so an authenticated
-    /infer can fail response validation. Letting that surface as a status keeps
-    the assertion about auth instead of about leaked fixtures.
+    This used to pass `raise_server_exceptions=False`, because other modules left
+    mocks on `app.state`; an exception inside the auth dependency then read as a
+    500, which the positive control counted as "accepted" (M-e77e1240be). conftest's
+    `restore_app_state` now removes the leak at its source, so every request below
+    lands on a clean app and each answer is exact.
     """
-    return TestClient(app, raise_server_exceptions=False)
+    return TestClient(app)
+
+
+# What each protected route answers once a valid credential is through, on a node
+# with no runtime and no Ollama client: four handlers serve, and the two that need
+# Ollama report it as missing -- which is the handler's own dependency speaking, so
+# the request was past auth. Exact, so a removed route (404) or a crash cannot pass
+# as accepted (M-d81e238790).
+_NO_OLLAMA = "OllamaClient is not initialized in application state."
+ACCEPTED: dict[str, tuple[int, str | None]] = {
+    "/api/v1/node/telemetry": (200, None),
+    "/api/v1/node/control": (200, None),
+    "/api/v1/sandbox/logs": (200, None),
+    "/api/v1/sandbox/logs/stream?max_events=1": (200, None),
+    "/infer": (500, _NO_OLLAMA),
+    "/models": (500, _NO_OLLAMA),
+}
 
 
 def _settings(token: str | None) -> Settings:
@@ -159,16 +175,22 @@ def test_valid_credential_is_accepted(
     request was not turned away at the authentication layer.
     """
     response = _call(configured, method, path, body, {"X-Network-Auth-Token": TOKEN})
-    assert response.status_code not in (401, 403), (
-        f"valid credential rejected at {method} {path}: {response.text[:200]}"
+    status, detail = ACCEPTED[path]
+    assert response.status_code == status, (
+        f"{method} {path} with a valid credential: {response.status_code} {response.text[:200]}"
     )
+    if detail is not None:
+        assert response.json()["detail"] == detail, response.text[:200]
 
 
 @pytest.mark.parametrize("path", OPEN_ROUTES)
 def test_health_routes_stay_open(configured: TestClient, path: str) -> None:
     """Health probes must keep working without a credential."""
     response = configured.get(path)
-    assert response.status_code not in (401, 403), (
-        f"{path} now requires auth; container healthchecks and liveness probes "
-        "call it without credentials"
+    # The handler answered, without a credential: with no Ollama client on a clean
+    # app that is its own 500, not a pass for any status but 401/403 (M-e77e1240be).
+    assert response.status_code == 500, (
+        f"{path} answered {response.status_code} without a credential; container "
+        f"healthchecks and liveness probes call it without one: {response.text[:200]}"
     )
+    assert response.json()["detail"] == _NO_OLLAMA, response.text[:200]

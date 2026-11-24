@@ -12,6 +12,7 @@ async reply is produced.
 
 import asyncio
 import json
+import time
 from collections.abc import AsyncGenerator
 from typing import Any
 
@@ -372,6 +373,10 @@ async def test_start_without_a_session_is_a_noop(settings: Settings) -> None:
     server = ZenohInferenceServer(settings, None, FakeOllama())
 
     server.start()
+    # Checked before stop(), which resets the state whatever start() did: asserting
+    # only afterwards could not tell a no-op from a start that declared something
+    # (M-556aaf0276).
+    assert server.is_serving() is False, "start() with no session claims to be serving"
     server.stop()
 
     assert server.is_serving() is False
@@ -384,7 +389,11 @@ async def test_wait_for_inflight_returns_when_idle(settings: Settings) -> None:
     server = ZenohInferenceServer(settings, session, FakeOllama())
     server.start()
 
+    started = time.monotonic()
     await asyncio.wait_for(server.wait_for_inflight(timeout=1.0), timeout=2.0)
+    # Promptly, not merely inside the outer bound: a wait that always slept its full
+    # 1.0 s inner timeout fitted under the 2.0 s one (M-3ebd8fd52f).
+    assert time.monotonic() - started < 0.5, "an idle wait slept toward its timeout"
 
 
 @pytest.mark.asyncio

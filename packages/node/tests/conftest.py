@@ -18,7 +18,30 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 @pytest.fixture(autouse=True)
-def fresh_completion_cache() -> Iterator[None]:
+def restore_app_state() -> Iterator[None]:
+    """Put `app.state` and `app.dependency_overrides` back as they were after each test.
+
+    Every module here shares the one module-level `app`. Tests assign mocks to
+    `app.state` (an Ollama client, a runtime) and a lifespan run leaves its own
+    objects there, and nothing removed them: the next module saw the last one's
+    mocks, which is why test_control_api_auth.py once needed
+    `raise_server_exceptions=False` and could not pin a status (M-d3bfd9f043).
+    Fixed here, at the source, for every test. The other autouse fixtures request
+    this one so it is set up first and torn down last.
+    """
+    state = dict(app.state._state)
+    overrides = dict(app.dependency_overrides)
+    try:
+        yield
+    finally:
+        app.state._state.clear()
+        app.state._state.update(state)
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(overrides)
+
+
+@pytest.fixture(autouse=True)
+def fresh_completion_cache(restore_app_state: None) -> Iterator[None]:
     """Give every test a clean /infer memo.
 
     The route dependency attaches its CompletionCache to the module-level
@@ -31,7 +54,7 @@ def fresh_completion_cache() -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
-def bypass_node_auth(request: pytest.FixtureRequest) -> Iterator[None]:
+def bypass_node_auth(request: pytest.FixtureRequest, restore_app_state: None) -> Iterator[None]:
     """Satisfy the node auth dependency for tests that are not about auth.
 
     Every route on the Node now requires `X-Network-Auth-Token`. Tests covering

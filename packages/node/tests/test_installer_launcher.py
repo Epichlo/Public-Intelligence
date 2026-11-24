@@ -47,6 +47,9 @@ def test_install_script_help() -> None:
         capture_output=True,
         text=True,
         check=False,
+        # A script that never returns fails here rather than hanging the suite
+        # (M-44661b453f: the dry-run runs hardware discovery).
+        timeout=60,
     )
 
     assert result.returncode == 0
@@ -64,6 +67,9 @@ def test_install_script_dry_run() -> None:
         capture_output=True,
         text=True,
         check=False,
+        # A script that never returns fails here rather than hanging the suite
+        # (M-44661b453f: the dry-run runs hardware discovery).
+        timeout=60,
     )
 
     assert result.returncode == 0
@@ -87,6 +93,9 @@ def test_launcher_script_help() -> None:
         capture_output=True,
         text=True,
         check=False,
+        # A script that never returns fails here rather than hanging the suite
+        # (M-44661b453f: the dry-run runs hardware discovery).
+        timeout=60,
     )
 
     assert "Usage: " in result.stdout or "Usage: " in result.stderr
@@ -111,6 +120,9 @@ def test_launcher_script_status_stopped(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
         check=False,
+        # A script that never returns fails here rather than hanging the suite
+        # (M-44661b453f: the dry-run runs hardware discovery).
+        timeout=60,
     )
 
     assert result.returncode == 1

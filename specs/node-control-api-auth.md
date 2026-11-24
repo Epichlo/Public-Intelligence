@@ -41,7 +41,11 @@ and forwards it from the dashboard proxies.
   (edit `Node/.env`, restart).
 - **Pre-existing test pollution.** Other Node test modules leave `AsyncMock`s on
   `app.state` and never clean up; `test_control_api_auth.py` works around it with
-  `raise_server_exceptions=False` rather than fixing the leak.
+  `raise_server_exceptions=False` rather than fixing the leak. *(Fixed 2026-11-24,
+  M-d3bfd9f043: `packages/node/tests/conftest.py` `restore_app_state` puts
+  `app.state` and `app.dependency_overrides` back after every test, and
+  `test_control_api_auth.py` now raises server exceptions and pins each route's
+  exact answer.)*
 - **The `/health` routes' own exposure** — they disclose Ollama reachability and
   node readiness without a credential. Accepted so probes keep working.
 

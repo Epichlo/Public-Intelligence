@@ -5,15 +5,19 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
-from node.clients import OllamaError
+from node.clients import OllamaClient, OllamaError
 from node.main import app
 from node.models import ModelInfo
 
 
 @pytest.fixture
 def mock_ollama_client() -> AsyncMock:
-    """Fixture to provide a mocked OllamaClient."""
-    return AsyncMock()
+    """A mocked OllamaClient, spec'd so a method the client lacks is an error.
+
+    A bare AsyncMock answered any attribute, so a route calling a method that does
+    not exist still "succeeded" here (M-b7edb97544).
+    """
+    return AsyncMock(spec=OllamaClient)
 
 
 def test_health_endpoint_healthy(mock_ollama_client: AsyncMock) -> None:
