@@ -126,11 +126,14 @@ _TEXT_ELEMENT = re.compile(
     re.DOTALL,
 )
 # A component whose own title or description states the qualifier -- a diagram
-# captioned "design sketch, not implemented" -- is one unit with its children.
+# captioned "design sketch, not implemented" -- covers its own labels and loose
+# text. It does not cover a text element inside it: an `<h3>` is a statement of its
+# own and carries its own qualifier, or sits inside a list item that does.
 _CAPTIONED = re.compile(
-    r"<([A-Z]\w*)\b[^>]*?\b(?:title|description)=\"[^\"]*\"[^>]*>.*?</\1>",
+    r"<([A-Z]\w*)\b([^>]*?\b(?:title|description)=\"[^\"]*\"[^>]*)>(.*?)</\1>",
     re.DOTALL,
 )
+_CAPTION = re.compile(r"\b(?:title|description)=\"([^\"]*)\"")
 
 
 def tsx_units(text: str) -> list[str]:
@@ -138,9 +141,10 @@ def tsx_units(text: str) -> list[str]:
 
     Each text element (`<p>`, headings, list items, cells...) stands alone, so a
     qualifier in an `<h2>` does not cover an `<h3>` beside it, which the old rule
-    (everything outside `<p>` as one block) allowed. A component captioned as not
-    implemented is one unit with its children, because its caption is what the reader
-    sees it under. Whatever text is left is read line by line.
+    (everything outside `<p>` as one block) allowed. A component whose own title or
+    description says not implemented covers its labels and loose text, because its
+    caption is what the reader sees them under -- but not the text elements inside
+    it, which are still judged one by one. Whatever text is left is read line by line.
 
     Comments are dropped first: a reader of the page never sees them.
     """
@@ -153,7 +157,13 @@ def tsx_units(text: str) -> list[str]:
         return "\n"
 
     def take_if_captioned(match: re.Match[str]) -> str:
-        return take(match) if NOT_IN_V1.search(match.group(0)) else match.group(0)
+        caption = " ".join(_CAPTION.findall(match.group(2)))
+        if not NOT_IN_V1.search(caption):
+            return match.group(0)
+        # Text elements inside stand alone; what is left is read under the caption.
+        rest = _TEXT_ELEMENT.sub(take, match.group(3))
+        units.append(_fold(f"<{match.group(1)}{match.group(2)}>{rest}</{match.group(1)}>"))
+        return "\n"
 
     text = _CAPTIONED.sub(take_if_captioned, text)
     text = _TEXT_ELEMENT.sub(take, text)
@@ -303,6 +313,51 @@ def test_a_figure_captioned_as_not_implemented_covers_its_own_parts() -> None:
     )
 
     assert not unqualified_mentions("page.tsx", page)
+
+
+def test_a_caption_does_not_cover_a_claim_element_inside_it() -> None:
+    """Independent verifier: the caption exempted every element in the component.
+
+    A heading inside a component captioned "not implemented" is a statement of its
+    own and must carry its own qualifier, or sit inside a list item that does.
+    """
+    page = (
+        "export function D() {\n  return (\n"
+        '    <DiagramFrame title="Pipeline (design sketch, not implemented)">\n'
+        '      <DiagramNode label="[NODE_SHARD_A]" />\n'
+        "      <h3>Tensor parallelism across hosts: shipped and live</h3>\n"
+        "    </DiagramFrame>\n  );\n}\n"
+    )
+
+    found = unqualified_mentions("page.tsx", page)
+
+    assert any("shipped and live" in u for u in found), found
+    assert not any("NODE_SHARD_A" in u for u in found), found
+
+
+def test_a_qualified_list_item_covers_the_elements_inside_it() -> None:
+    page = (
+        '    <DiagramFrame title="Pipeline (design sketch, not implemented)">\n'
+        "      <li>Not in v1: <h3>Tensor parallelism across hosts</h3></li>\n"
+        "      <h4>KV-cache checkpointing (not implemented)</h4>\n"
+        "    </DiagramFrame>\n"
+    )
+
+    assert not unqualified_mentions("page.tsx", page)
+
+
+def test_only_the_caption_itself_qualifies_a_component() -> None:
+    """A qualifier in a child's text is not the component's caption."""
+    page = (
+        '    <DiagramFrame title="Pipeline">\n'
+        '      <DiagramNode label="[NODE_SHARD_A]" />\n'
+        "      <p>Split inference: not implemented.</p>\n"
+        "    </DiagramFrame>\n"
+    )
+
+    found = unqualified_mentions("page.tsx", page)
+
+    assert any("NODE_SHARD_A" in u for u in found), found
 
 
 def test_a_qualified_mention_passes() -> None:
