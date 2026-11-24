@@ -20,7 +20,10 @@ and not, and the node passes it to Ollama as `options.num_predict`.
       request model bounds it 1..131072 like the gateway; the `/infer` memo keys on it.
       (`packages/node/tests/test_max_tokens_reaches_ollama.py`)
 - [ ] The OpenAI SDK, against real Scheduler and node processes, sees the stand-in
-      Ollama echo `num_predict`. (`tests/test_openai_sdk.py`)
+      Ollama echo `num_predict`. (`tests/test_openai_sdk.py`, over the mesh)
+- [ ] The same, with the Scheduler's mesh inference off so every request takes the
+      HTTP dial, and the Scheduler's log showing it did.
+      (`tests/test_max_tokens_over_http_e2e.py`)
 - [ ] `docs/OPERATING.md` records the version bump; D17's claim is corrected.
 
 ## Out of scope
@@ -34,7 +37,7 @@ and not, and the node passes it to Ollama as `options.num_predict`.
 ```
 (cd packages/scheduler && ../../.venv/bin/python -m pytest tests/test_max_tokens_reaches_the_node.py -q)
 (cd packages/node && ../../.venv/bin/python -m pytest tests/test_max_tokens_reaches_ollama.py -q)
-.venv/bin/python -m pytest tests/test_openai_sdk.py tests/test_mesh_inference_e2e.py tests/test_mesh_digest_is_unambiguous.py -q
+.venv/bin/python -m pytest tests/test_openai_sdk.py tests/test_max_tokens_over_http_e2e.py tests/test_mesh_inference_e2e.py tests/test_mesh_digest_is_unambiguous.py -q
 ./scripts/verify.sh
 ```
 

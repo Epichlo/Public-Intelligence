@@ -227,8 +227,13 @@ def check_broken_stream(*, status: int, text: str, error: Any, saw_done: bool, r
 class Walkthrough:
     """The processes, their secrets, and the six steps."""
 
-    def __init__(self, workdir: Path, ollama_url: str | None, model: str) -> None:
+    def __init__(
+        self, workdir: Path, ollama_url: str | None, model: str, *, mesh_inference: bool = True
+    ) -> None:
         self.workdir = workdir
+        # False forces the Scheduler's HTTP dial to the node's /infer for every
+        # request, so a check can see that path end to end, not just the mesh.
+        self.mesh_inference = mesh_inference
         self.model = model
         self.ollama_url = ollama_url
         self.fleet_token = secrets.token_hex(24)
@@ -329,6 +334,14 @@ class Walkthrough:
                     [f"tcp/127.0.0.1:{self.zenoh_port}"]
                 ),
                 "SCHEDULER_ZENOH_MULTICAST_SCOUTING": "false",
+                **(
+                    {}
+                    if self.mesh_inference
+                    else {
+                        "SCHEDULER_MESH_INFERENCE_ENABLED": "false",
+                        "SCHEDULER_NODE_API_PORT": str(self.node_port),
+                    }
+                ),
             },
         )
 
