@@ -120,6 +120,11 @@ async def test_idle_tenants_are_evicted_so_the_bucket_map_stays_bounded() -> Non
     for i in range(60):
         await limiter.acquire(f"sweeper-{i}")
 
+    # Every idle tenant, not "fewer than 200": the 60 sweeper buckets alone met
+    # that bound with 61 of the 200 evicted (M-ec4e958ed1).
+    idle_left = sorted(t for t in limiter.buckets if t.startswith("tenant-"))
+    assert idle_left == [], f"{len(idle_left)} idle tenants survived the sweep"
+    assert sorted(limiter.last_updated) == sorted(limiter.buckets)
     assert len(limiter.buckets) < 200, (
         f"{len(limiter.buckets)} buckets retained; idle tenants are never evicted, "
         f"so the map grows without bound for the lifetime of the process."

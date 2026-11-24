@@ -39,8 +39,22 @@ def key_pair() -> tuple[rsa.RSAPrivateKey, str]:
 
 @pytest.fixture(autouse=True)
 def setup_test_app(key_pair: tuple[rsa.RSAPrivateKey, str]) -> MagicMock:
-    """Configure FastAPI app state with test keys, mock consensus engine, and mock node."""
+    """Configure FastAPI app state with test keys, mock consensus engine, and mock node.
+
+    `app` is module-level and shared by every file in the suite, so everything set
+    here is put back in the teardown: the key, the limiter, the consensus engine and
+    what the registry held (M-fd4e5cfe1c, M-9071b93b37, M-cc03fae0e9, M-8c95c145ee,
+    M-2dd31a5d6f).
+    """
     _, public_key_pem = key_pair
+    state = app.state
+    registry = state.registry
+    saved = {name: getattr(state, name, _ABSENT) for name in ("jwt_public_key", "rate_limiter")}
+    saved_engine = getattr(registry, "consensus_engine", _ABSENT)
+    saved_registry = [
+        (table, dict(table))
+        for table in (registry._nodes, registry._heartbeats, registry._telemetry)
+    ]
     app.state.jwt_public_key = public_key_pem
 
     # Removed in the teardown: this module-level `app` is shared by every file
@@ -78,6 +92,23 @@ def setup_test_app(key_pair: tuple[rsa.RSAPrivateKey, str]) -> MagicMock:
         yield mock_consensus
     finally:
         app.dependency_overrides.pop(get_settings, None)
+        if saved_engine is _ABSENT:
+            if hasattr(registry, "consensus_engine"):
+                del registry.consensus_engine
+        else:
+            registry.consensus_engine = saved_engine
+        for table, contents in saved_registry:
+            table.clear()
+            table.update(contents)
+        for name, value in saved.items():
+            if value is _ABSENT:
+                if hasattr(state, name):
+                    delattr(state, name)
+            else:
+                setattr(state, name, value)
+
+
+_ABSENT = object()
 
 
 def generate_token(

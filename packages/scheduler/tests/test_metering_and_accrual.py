@@ -326,6 +326,8 @@ def test_metering_failure_does_not_fail_the_request(
 
     assert response.status_code == 200
     assert "Paris" in response.text
+    # Otherwise this passes for a gateway that never meters at all (M-197080c980).
+    client.app.state.usage_meter.record.assert_awaited_once()
 
 
 def test_a_hosts_totals_are_reported_for_their_node_only(

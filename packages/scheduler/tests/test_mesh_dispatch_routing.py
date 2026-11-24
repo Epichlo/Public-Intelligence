@@ -144,6 +144,22 @@ def _register_node(mesh_reachable: bool) -> None:
 @pytest.fixture
 def client(key_pair: tuple[rsa.RSAPrivateKey, str]) -> TestClient:
     _, public_pem = key_pair
+    # `app` is shared by every file in the suite: everything set here, and the
+    # registry the tests fill, is put back in the teardown (M-b4c86ddcad).
+    state = app.state
+    registry = state.registry
+    saved = {name: getattr(state, name, _ABSENT) for name in ("jwt_public_key", "rate_limiter")}
+    saved_engine = getattr(registry, "consensus_engine", _ABSENT)
+    saved_registry = [
+        (table, dict(table))
+        for table in (
+            registry._nodes,
+            registry._heartbeats,
+            registry._telemetry,
+            registry._node_tokens,
+        )
+    ]
+    saved_mesh = set(registry._mesh_nodes)
     app.state.jwt_public_key = public_pem
     app.state.rate_limiter = TokenBucketLimiter(capacity=50, refill_rate=50.0)
 
@@ -159,7 +175,26 @@ def client(key_pair: tuple[rsa.RSAPrivateKey, str]) -> TestClient:
         yield TestClient(app, headers={"X-Network-Auth-Token": FLEET_TOKEN})
     finally:
         app.dependency_overrides.pop(get_settings, None)
+        if saved_engine is _ABSENT:
+            if hasattr(registry, "consensus_engine"):
+                del registry.consensus_engine
+        else:
+            registry.consensus_engine = saved_engine
+        for table, contents in saved_registry:
+            table.clear()
+            table.update(contents)
+        registry._mesh_nodes.clear()
+        registry._mesh_nodes.update(saved_mesh)
         app.state.mesh_client = None
+        for name, value in saved.items():
+            if value is _ABSENT:
+                if hasattr(state, name):
+                    delattr(state, name)
+            else:
+                setattr(state, name, value)
+
+
+_ABSENT = object()
 
 
 def bearer(private_key: rsa.RSAPrivateKey) -> dict[str, str]:
