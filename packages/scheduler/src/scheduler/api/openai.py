@@ -16,7 +16,7 @@ from fastapi.responses import StreamingResponse
 from scheduler.api.auth import verify_auth_token
 from scheduler.api.ingress import verify_jwt
 from scheduler.api.nodes import get_mesh_client
-from scheduler.core.config import get_settings
+from scheduler.core.config import Settings, get_settings
 from scheduler.core.credit_ledger import CreditLedger
 from scheduler.core.metering import UsageMeter, UsageRecord
 from scheduler.core.node_dispatch import (
@@ -87,8 +87,14 @@ async def create_chat_completion(
     request: Request,
     req_data: ChatCompletionRequest,
     jwt_claims: Annotated[dict[str, Any], Depends(verify_jwt)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> ChatCompletionResponse | StreamingResponse:
-    """Create a chat completion for the provided prompt and parameters."""
+    """Create a chat completion for the provided prompt and parameters.
+
+    `settings` is the dependency, not a `get_settings()` call: the route read the
+    global for split inference and dispatch while its own dependencies read the
+    injected one, so a request could see two settings objects (M-7763bcc197).
+    """
     tenant_id = jwt_claims.get("tenant_id")
     if not tenant_id:
         raise HTTPException(
@@ -128,7 +134,7 @@ async def create_chat_completion(
     if (
         req_data.split_inference
         or request.headers.get("x-split-inference", "").lower() == "true"
-        or getattr(get_settings(), "enable_split_inference", False)
+        or getattr(settings, "enable_split_inference", False)
     ):
         raise HTTPException(
             status_code=status.HTTP_501_NOT_IMPLEMENTED,
@@ -225,7 +231,6 @@ async def create_chat_completion(
         # installer-provisioned node -- and by dialling its HTTP /infer otherwise. Transport
         # selection and credentials both live in scheduler/core/node_dispatch.py, shared with
         # schedule.py so the two proxy paths cannot drift apart.
-        settings = get_settings()
         mesh_client = get_mesh_client(request)
         prompt_text = messages_to_prompt(req_data.messages)
 

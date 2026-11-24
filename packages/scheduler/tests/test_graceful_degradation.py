@@ -198,9 +198,10 @@ def test_a_partial_stream_is_still_metered(
     look, in the usage table, like a node that serves no traffic at all.
     """
     client = _app(key_pair)
+    partial = "Paris is the capital of France"
 
     async def _dying_stream() -> AsyncGenerator[str, None]:
-        yield "Paris"
+        yield partial
         raise NodeDispatchError(status=502, detail="node vanished")
 
     with patch(
@@ -212,6 +213,11 @@ def test_a_partial_stream_is_still_metered(
     records = client.app.state.usage_meter.recent()
     assert len(records) == 1
     assert records[0].node_id == NODE_ID
+    # The work done before the failure, not merely a record: completion tokens are
+    # counted from the text actually emitted (api/openai.py, generated_chars // 4),
+    # and the prompt was sent (M-e4b1b001a7).
+    assert records[0].completion_tokens == len(partial) // 4
+    assert records[0].prompt_tokens > 0
 
 
 # --- overload --------------------------------------------------------------

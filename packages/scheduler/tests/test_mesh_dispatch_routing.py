@@ -492,6 +492,43 @@ def test_streaming_is_served_over_the_mesh(
     assert http_stream.call_count == 0, "streamed over HTTP for a mesh-reachable node"
 
 
+def test_a_mesh_stream_failing_mid_flight_is_an_error_not_a_replay(
+    client: TestClient, key_pair: tuple[rsa.RSAPrivateKey, str]
+) -> None:
+    """Once tokens have gone out, a failure must show as one, over the same stream.
+
+    `stream_fail_after` was never passed, so the mid-stream path had no test
+    (M-34a9638927). Falling back to HTTP here would replay the answer from the
+    start; ending cleanly would make a truncated answer look complete.
+    """
+    private_key, _ = key_pair
+    _register_node(mesh_reachable=True)
+    app.state.mesh_client = FakeMeshClient(
+        chunks=["mesh ", "half "], stream_fail_after=MeshNodeError("node died", status=502)
+    )
+
+    http_stream = MagicMock(side_effect=lambda *a, **k: _FakeHTTPStream())
+    with (
+        patch("httpx.AsyncClient.stream", new=http_stream),
+        client.stream(
+            "POST",
+            "/v1/chat/completions",
+            json={
+                "model": "llama3",
+                "messages": [{"role": "user", "content": "hi"}],
+                "stream": True,
+            },
+            headers=bearer(private_key),
+        ) as response,
+    ):
+        body = "".join(response.iter_text())
+
+    assert "mesh " in body and "half " in body, body
+    assert "error" in body.lower(), f"the failure is not visible in the stream: {body!r}"
+    assert "[DONE]" not in body, f"a failed stream ended like a complete one: {body!r}"
+    assert http_stream.call_count == 0, "a stream already under way was replayed over HTTP"
+
+
 def test_streaming_falls_back_to_http_before_the_first_chunk(
     client: TestClient, key_pair: tuple[rsa.RSAPrivateKey, str]
 ) -> None:

@@ -250,12 +250,16 @@ def test_streaming_proxy_sends_the_node_credential(
             headers=bearer(private_key),
         ) as response,
     ):
-        response.read()
+        body = response.read().decode()
 
     headers = captured.get("headers") or {}
     assert headers.get("X-Network-Auth-Token") == NODE_TOKEN, (
         f"streaming proxy omitted the node credential. Sent headers: {headers}"
     )
+    # And the proxy delivered what the node sent: the credential alone passed for a
+    # stream that failed after the upstream call (M-7fb1adeda6).
+    assert response.status_code == 200, body
+    assert '"hi"' in body and "[DONE]" in body, body
 
 
 def test_unregister_purges_the_token(client: TestClient) -> None:
@@ -478,9 +482,16 @@ def test_proxy_falls_back_to_the_fleet_wide_token(
         captured["headers"] = kwargs.get("headers")
         return _ok_response()
 
-    settings = get_settings()
-    original = settings.network_auth_token
-    object.__setattr__(settings, "network_auth_token", "fleet-wide-token")
+    # Through the app's own settings dependency, the one every other test here
+    # overrides. This used to mutate the cached global `get_settings()` object,
+    # which only worked because the route read that global for dispatch while its
+    # dependencies read the override -- two settings objects in one request
+    # (M-7763bcc197, M-5077768252).
+    overrides = client.app.dependency_overrides
+    previous = overrides[get_settings]
+    overrides[get_settings] = lambda: Settings(
+        network_auth_token="fleet-wide-token", operator_token=OPERATOR_TOKEN
+    )
     try:
         with patch("httpx.AsyncClient.post", new=AsyncMock(side_effect=fake_post)):
             response = client.post(
@@ -489,7 +500,7 @@ def test_proxy_falls_back_to_the_fleet_wide_token(
                 headers=bearer(private_key),
             )
     finally:
-        object.__setattr__(settings, "network_auth_token", original)
+        overrides[get_settings] = previous
 
     assert response.status_code == 200, response.text
     headers = captured.get("headers") or {}

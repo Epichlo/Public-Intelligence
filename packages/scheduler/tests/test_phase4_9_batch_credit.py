@@ -1,6 +1,7 @@
 """Unit and integration tests for Phase 4.9 Asynchronous Batch Processing and Credit Ledger."""
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import jwt
 import pytest
@@ -11,17 +12,19 @@ from fastapi.testclient import TestClient
 from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.core.credit_ledger import CreditLedger
 from scheduler.main import create_app
+from scheduler.persistence.sqlite_store import SQLiteStore
 
 
 @pytest.mark.anyio
-async def test_credit_ledger_accrual_and_deduction() -> None:
+async def test_credit_ledger_accrual_and_deduction(tmp_path: Path) -> None:
     """Verify CreditLedger host credit accrual (1 GB VRAM-Hour = 100 Credits) and deduction.
 
     Both mutators became async in ROADMAP 2.1 so they can write the new balance
     through to durable storage. The arithmetic is unchanged; this test is what pins
-    that the store did not quietly alter it.
+    that the store did not quietly alter it -- so it runs on a real store and reads
+    the balance back, which it did not do before (M-57d26df60c).
     """
-    ledger = CreditLedger()
+    ledger = CreditLedger(store=SQLiteStore(tmp_path / "ledger.db"))
 
     # 1. Host compute accrual: 24 GB VRAM hosted for 1 hour (3600 seconds) -> 2400 credits
     account = await ledger.record_host_contribution(
@@ -34,6 +37,13 @@ async def test_credit_ledger_accrual_and_deduction() -> None:
     updated = await ledger.deduct_usage(account_id="node-gpu-1", amount=500.0)
     assert updated.consumed_credits == 500.0
     assert updated.net_balance == 1900.0
+
+    # 3. What the store wrote is the same arithmetic, read back by a fresh ledger.
+    reloaded = CreditLedger(store=SQLiteStore(tmp_path / "ledger.db"))
+    await reloaded.load()
+    restored = reloaded.get_or_create_account("node-gpu-1")
+    assert (restored.earned_credits, restored.consumed_credits) == (2400.0, 500.0)
+    assert restored.net_balance == 1900.0
 
 
 def test_batch_processing_api_endpoints() -> None:

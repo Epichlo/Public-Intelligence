@@ -158,7 +158,10 @@ async def test_two_concurrent_registrations_cannot_share_one_code(
     registry = client.app.state.registry
     original_register = registry.register
 
+    reached: list[str] = []
+
     async def yielding_register(node: Node) -> None:
+        reached.append(node.node_id)
         await asyncio.sleep(0)
         await original_register(node)
 
@@ -177,6 +180,11 @@ async def test_two_concurrent_registrations_cannot_share_one_code(
         f"a single-use code admitted {statuses.count(201)} concurrent registrations"
     )
     assert invite.uses == 1, f"the winner's use must be the only one recorded (got {invite.uses})"
+    # The yield above only creates the interleaving if the route registers through
+    # this attribute. Reached exactly once -- the winner; the loser is refused at
+    # admission -- or the race was never run and the test passed sequentially
+    # (M-a9192cb216).
+    assert len(reached) == 1, f"the patched register was reached {len(reached)} times"
 
 
 async def test_a_batch_code_admits_exactly_max_uses(client: TestClient) -> None:

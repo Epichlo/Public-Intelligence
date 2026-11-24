@@ -9,7 +9,6 @@ telemetry emitter failed, or one seen only via its liveliness token, is still re
 """
 
 import asyncio
-import json
 import time
 from datetime import UTC, datetime
 from typing import Any
@@ -124,12 +123,19 @@ async def test_telemetry_marks_the_node_reachable() -> None:
 
 @pytest.mark.asyncio
 async def test_rejected_telemetry_does_not_mark_the_node_reachable() -> None:
-    """A forged envelope must not be able to make a node look reachable."""
+    """A forged envelope must not be able to make a node look reachable.
+
+    The node holds a credential and the envelope has today's shape, sealed under a
+    key that is not the node's, so it is refused by its authentication tag. The old
+    forgery here had no stored credential and a pre-2.7 shape, so it was refused
+    before any check ran (M-cb8d090b68).
+    """
     registry = NodeRegistry()
+    await registry.set_node_token(NODE_ID, TOKEN)
     await registry.register(_node())
     router = _router(registry)
 
-    forged = json.dumps({"iv": "AAAA", "ciphertext": "BBBB", "signature": "0" * 64})
+    forged = _telemetry_envelope(NODE_ID, token="not-this-nodes-credential")
     await router._process_telemetry(forged, f"public-intelligence/net/nodes/{NODE_ID}/telemetry")
 
     assert registry.is_mesh_reachable(NODE_ID) is False
