@@ -7,6 +7,8 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { provedRequest, withdrawProof } from "@/testing/proved-request";
+
 function mockFetch(status = 200, body: unknown = { node_id: "node-1" }) {
   const spy = vi.fn(
     async (_url: string, _init?: RequestInit) =>
@@ -20,6 +22,7 @@ function mockFetch(status = 200, body: unknown = { node_id: "node-1" }) {
 }
 
 afterEach(() => {
+  withdrawProof();
   vi.unstubAllGlobals();
   vi.resetModules();
   delete process.env.NODE_URL;
@@ -35,7 +38,7 @@ describe("GET /api/node/contribution", () => {
     const spy = mockFetch();
 
     const { GET } = await import("./route");
-    const response = await GET();
+    const response = await GET(provedRequest("http://localhost:3000/api/node/contribution"));
 
     expect(spy.mock.calls[0][0]).toBe("http://node.test:8080/api/v1/node/contribution");
     const headers = spy.mock.calls[0][1]?.headers as Record<string, string>;
@@ -50,7 +53,7 @@ describe("GET /api/node/contribution", () => {
     const spy = mockFetch();
 
     const { GET } = await import("./route");
-    await GET();
+    await GET(provedRequest("http://localhost:3000/api/node/contribution"));
 
     const sent = JSON.stringify(spy.mock.calls[0]);
     expect(sent).not.toContain("op-s3cret");
@@ -62,7 +65,7 @@ describe("GET /api/node/contribution", () => {
     mockFetch(502, { detail: "The Scheduler could not be reached" });
 
     const { GET } = await import("./route");
-    const response = await GET();
+    const response = await GET(provedRequest("http://localhost:3000/api/node/contribution"));
 
     expect(response.status).toBe(502);
     expect((await response.json()).detail).toContain("could not be reached");
@@ -72,7 +75,7 @@ describe("GET /api/node/contribution", () => {
     mockFetch(401, { detail: "Unauthorized" });
 
     const { GET } = await import("./route");
-    const response = await GET();
+    const response = await GET(provedRequest("http://localhost:3000/api/node/contribution"));
 
     expect(response.status).toBe(401);
     expect((await response.json()).detail).toContain("NODE_AUTH_TOKEN");
@@ -87,7 +90,7 @@ describe("GET /api/node/contribution", () => {
     );
 
     const { GET } = await import("./route");
-    const response = await GET();
+    const response = await GET(provedRequest("http://localhost:3000/api/node/contribution"));
 
     expect(response.status).toBe(502);
   });

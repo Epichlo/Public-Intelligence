@@ -6,7 +6,7 @@ import {
   playgroundCredential,
 } from "@/lib/playground-credential";
 import { exposureRefusal } from "@/lib/dashboard-exposure.mjs";
-import { exposureOf, playgroundFallbackPermitted } from "@/middleware";
+import { exposureOf, socketProofHolds } from "@/lib/socket-proof-gate";
 
 /**
  * Deadline for the upstream connection to answer with response headers.
@@ -60,7 +60,8 @@ export async function POST(request: Request) {
     //
     // The fallback (decision D17) is spent only when server.mjs stamped this request
     // with its in-memory socket proof -- loopback peer, loopback bind, not remote
-    // mode (D18) -- and the request is same-origin. It is
+    // mode (D18) -- and the request is same-origin (`socketProofHolds`, the helper
+    // every credentialed route calls). It is
     // checked here and not only in the middleware, because this is the one /api
     // path the middleware lets through in remote mode, for callers who bring their
     // own token. Never by Host or Origin alone: the client writes those. It is also
@@ -71,7 +72,7 @@ export async function POST(request: Request) {
       headers["Authorization"] = authHeader;
     } else {
       let fallback: string | null = null;
-      if (playgroundFallbackPermitted(request)) {
+      if (socketProofHolds(request)) {
         try {
           fallback = await playgroundCredential();
         } catch (error: unknown) {
@@ -152,8 +153,10 @@ export async function POST(request: Request) {
     }
 
     // The Scheduler refused the playground credential itself (a rotated signing
-    // key, say): drop it so the next request issues a fresh one.
-    if (fallbackSent && upstreamRes.status === 401) {
+    // key, say): drop it so the next request issues a fresh one. fallbackSent is
+    // only ever set under the proof; asking again keeps every credential use
+    // visibly inside it, which is what the route inventory ratchet checks.
+    if (fallbackSent && upstreamRes.status === 401 && socketProofHolds(request)) {
       forgetPlaygroundCredential(fallbackSent);
     }
 

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { refuseWithoutSocketProof } from "@/lib/socket-proof-gate";
+
 const schedulerUrl = () => (process.env.SCHEDULER_URL ?? "http://localhost:8000").replace(/\/$/, "");
 const nodeUrl = () => process.env.NODE_URL?.replace(/\/$/, "") ?? null;
 
@@ -17,7 +19,11 @@ async function fetchJson(url: string, headers: HeadersInit = {}) {
   return response.json();
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  // D18, second layer: the middleware already checked, and this route checks again
+  // before it reads any credential. See @/lib/socket-proof-gate.
+  const refused = refuseWithoutSocketProof(request);
+  if (refused) return refused;
   const token = process.env.SCHEDULER_NETWORK_AUTH_TOKEN;
   const headers: Record<string, string> = {};
   if (token) headers["X-Network-Auth-Token"] = token;
@@ -48,6 +54,10 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  // D18, second layer: the middleware already checked, and this route checks again
+  // before it reads any credential. See @/lib/socket-proof-gate.
+  const refused = refuseWithoutSocketProof(request);
+  if (refused) return refused;
   const token = process.env.SCHEDULER_NETWORK_AUTH_TOKEN;
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (token) headers["X-Network-Auth-Token"] = token;

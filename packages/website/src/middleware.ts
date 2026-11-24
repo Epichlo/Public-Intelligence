@@ -1,11 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import {
-  PROOF_HEADER,
-  exposureRefusal,
-  isRemoteSafePath,
-  requestExposure,
-} from "@/lib/dashboard-exposure.mjs";
+import { exposureRefusal, isRemoteSafePath } from "@/lib/dashboard-exposure.mjs";
+import { exposureOf, isSameOriginLoopbackRequest, socketProofHolds } from "@/lib/socket-proof-gate";
 
 /**
  * The gate for every `/api` route.
@@ -45,66 +41,19 @@ import {
  * `server.mjs` additionally refuses credentialed paths to non-loopback socket
  * peers, which is the one place the peer address is actually visible.
  *
+ * And every credentialed route makes the same decision again for itself, through
+ * the same helper (`@/lib/socket-proof-gate`, D18 item 6), so this gate is the
+ * first layer and not the only one.
+ *
  * X-Forwarded-* headers are deliberately not consulted: they are client-written.
  */
 
-/** Hostnames that mean this machine. Compared after lower-casing and unbracketing IPv6. */
-const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "::1"]);
-
 /**
- * The hostname of a Host/Origin/Referer value, normalised for the loopback set.
- *
- * Handles bare hosts ("localhost"), host:port ("localhost:3000") and bracketed
- * IPv6 ("[::1]:3000"). Returns null for anything unparseable, which callers must
- * treat as "not loopback" -- failing closed here is the whole point of the gate.
+ * The decision itself lives in `@/lib/socket-proof-gate`, which every credentialed
+ * route also calls for itself (D18, second layer). Re-exported for callers that
+ * imported it from here.
  */
-function loopbackHostname(value: string | null): string | null {
-  if (!value) return null;
-  try {
-    // A bare `Host` header is not a URL, so give it a scheme; a full Origin or
-    // Referer URL parses as-is.
-    const url = new URL(value.includes("://") ? value : `http://${value}`);
-    const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-    return LOOPBACK_HOSTNAMES.has(hostname) ? hostname : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The CSRF / DNS-rebinding check: Host is loopback, and Origin and Referer, when
- * present, are loopback too.
- *
- * NOT an access control. It is only consulted once the bind address has already
- * made the request local (D18); on its own it proves nothing, because the client
- * writes every header it reads.
- */
-export function isSameOriginLoopbackRequest(request: Pick<Request, "headers">): boolean {
-  // Host is mandatory: HTTP/1.1 requires it and Next derives it from :authority on
-  // HTTP/2, so a request without one is malformed and gets no benefit of the doubt.
-  if (!loopbackHostname(request.headers.get("host"))) return false;
-
-  for (const header of ["origin", "referer"]) {
-    const value = request.headers.get(header);
-    if (!value) continue; // Absent means non-browser or same-origin navigation; Host still applies.
-    if (!loopbackHostname(value)) return false;
-  }
-  return true;
-}
-
-/**
- * Whether the chat route may spend the operator's playground credential (D17, D18).
- * Both layers, checked in the route as well as here, because the chat path is the
- * one /api path the middleware lets through in remote mode.
- */
-export function playgroundFallbackPermitted(request: Pick<Request, "headers">): boolean {
-  return exposureOf(request) === "local" && isSameOriginLoopbackRequest(request);
-}
-
-/** This request's exposure, from the proof server.mjs stamped on it (D18). */
-export function exposureOf(request: Pick<Request, "headers">): "local" | "remote" | "unknown" {
-  return requestExposure(request.headers.get(PROOF_HEADER));
-}
+export { exposureOf, isSameOriginLoopbackRequest, socketProofHolds as playgroundFallbackPermitted };
 
 export function middleware(request: NextRequest) {
   const exposure = exposureOf(request);
@@ -115,7 +64,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.json({ detail: exposureRefusal(exposure) }, { status: 403 });
   }
 
-  if (isSameOriginLoopbackRequest(request)) {
+  if (socketProofHolds(request)) {
     return NextResponse.next();
   }
 

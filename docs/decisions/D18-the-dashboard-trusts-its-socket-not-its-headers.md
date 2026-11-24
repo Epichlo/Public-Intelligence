@@ -51,6 +51,18 @@ environment. Only the socket can.**
 5. **Host, Origin and Referer stay, as a CSRF check only.** On a loopback-bound
    dashboard the operator's own browser can still be aimed at it by a hostile page or
    a DNS-rebinding name. Those headers still refuse that. They never admit anyone.
+6. **Every credentialed route enforces the proof itself, as a second layer.** The
+   middleware is the first gate, not the only one. Each handler under `src/app/api/`
+   that reads or forwards a credential calls `src/lib/socket-proof-gate.ts` before it
+   touches one: `refuseWithoutSocketProof(request)` (403 unless items 2 and 5 both
+   hold) or, in the chat route, `socketProofHolds(request)` around the playground
+   fallback. The helper fails closed on any exception. A middleware matcher that
+   missed a path, or a framework change that skipped middleware, would no longer
+   hand out the fleet, operator or node token. `src/app/api/route-proof-inventory.
+   test.ts` parses every route and its imports with the TypeScript compiler and fails
+   when a handler touches a credential before that call;
+   `src/app/api/routes-refuse-without-proof.test.ts` calls each handler directly,
+   without middleware or proof, and observes nothing forwarded.
 
 ## What it costs
 
@@ -82,7 +94,9 @@ environment. Only the socket can.**
 - `packages/website/src/middleware.ts`: exposure first; `isSameOriginLoopbackRequest`
   is the CSRF layer; `playgroundFallbackPermitted` is both.
 - `packages/website/src/app/api/chat/completions/route.ts`: the fallback asks
-  `playgroundFallbackPermitted`, not the headers.
+  `socketProofHolds`, not the headers.
+- `packages/website/src/lib/socket-proof-gate.ts` (item 6), called by every
+  credentialed route and by the middleware.
 - Tests: `src/dashboard-server.test.ts` (default bind, LAN peer with forged headers
   over a real socket, proof stamping and stripping), `src/dashboard-processes.test.ts`
   (a real `next build`, then real `next start` and `server.mjs` processes against a

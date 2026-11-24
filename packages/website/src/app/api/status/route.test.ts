@@ -5,6 +5,8 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { provedRequest, withdrawProof } from "@/testing/proved-request";
+
 function mockFetch(body: unknown = { nodes: [] }) {
   const spy = vi.fn(
     async (_url: string, _init?: RequestInit) =>
@@ -18,6 +20,7 @@ function mockFetch(body: unknown = { nodes: [] }) {
 }
 
 afterEach(() => {
+  withdrawProof();
   vi.unstubAllGlobals();
   vi.resetModules();
   delete process.env.SCHEDULER_URL;
@@ -33,7 +36,7 @@ describe("/api/status", () => {
     const spy = mockFetch();
 
     const { GET } = await import("./route");
-    const response = await GET();
+    const response = await GET(provedRequest("http://localhost:3000/api/status"));
 
     const [url, init] = spy.mock.calls[0];
     expect(url).toBe("http://scheduler.test/status");
@@ -45,7 +48,7 @@ describe("/api/status", () => {
     const spy = mockFetch();
 
     const { GET } = await import("./route");
-    await GET();
+    await GET(provedRequest("http://localhost:3000/api/status"));
 
     expect(spy.mock.calls[0][1]?.headers).not.toHaveProperty("X-Operator-Token");
   });
@@ -55,7 +58,7 @@ describe("/api/status", () => {
     const spy = mockFetch({ response: "ok" });
 
     const { POST } = await import("./route");
-    await POST(new Request("http://localhost/api/status", { method: "POST", body: "{}" }));
+    await POST(provedRequest("http://localhost:3000/api/status", { method: "POST", body: "{}" }));
 
     expect(spy.mock.calls[0][1]?.headers).not.toHaveProperty("X-Operator-Token");
   });

@@ -6,6 +6,8 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { provedRequest, withdrawProof } from "@/testing/proved-request";
+
 function mockFetch(status = 200, body: unknown = { records: [] }) {
   // Typed with the arguments fetch actually receives. Inferring them from an
   // `async () => ...` gives a zero-length tuple, so `calls[0][0]` is a type error
@@ -22,9 +24,10 @@ function mockFetch(status = 200, body: unknown = { records: [] }) {
   return spy;
 }
 
-const get = (query = "") => new Request(`http://localhost/api/usage${query}`);
+const get = (query = "") => provedRequest(`http://localhost:3000/api/usage${query}`);
 
 afterEach(() => {
+  withdrawProof();
   vi.unstubAllGlobals();
   vi.resetModules();
   delete process.env.SCHEDULER_URL;

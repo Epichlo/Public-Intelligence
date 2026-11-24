@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { refuseWithoutSocketProof } from "@/lib/socket-proof-gate";
+
 import { nodeAuthHint, nodeHeaders, nodeUrl } from "@/lib/node-api";
 
 /**
@@ -11,7 +13,11 @@ import { nodeAuthHint, nodeHeaders, nodeUrl } from "@/lib/node-api";
  * route sends the node's control token and nothing else: no Scheduler secret is
  * read here, on purpose.
  */
-export async function GET() {
+export async function GET(request: Request) {
+  // D18, second layer: the middleware already checked, and this route checks again
+  // before it reads any credential. See @/lib/socket-proof-gate.
+  const refused = refuseWithoutSocketProof(request);
+  if (refused) return refused;
   try {
     const response = await fetch(`${nodeUrl()}/api/v1/node/contribution`, {
       headers: nodeHeaders(),

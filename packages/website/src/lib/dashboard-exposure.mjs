@@ -20,8 +20,9 @@
  * - For every request it strips any client copy of `PROOF_HEADER`, and adds the
  *   secret only when the bind is loopback, remote mode is off and the socket peer
  *   is loopback (`stampSocketProof`).
- * - The middleware and the chat route serve credentials only to a request carrying
- *   that secret, compared in constant time (`requestExposure`). Under a plain
+ * - The middleware, and every credentialed route for itself (`socket-proof-gate.ts`),
+ *   serve credentials only to a request carrying that secret, compared in constant
+ *   time (`requestExposure`). Under a plain
  *   `next start` or `next dev` no secret exists, so nothing is served, whatever the
  *   environment says.
  * - `server.mjs` also refuses credentialed paths to any non-loopback peer outright.

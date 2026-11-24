@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { refuseWithoutSocketProof } from "@/lib/socket-proof-gate";
+
 /**
  * Proxy for the Scheduler's usage endpoints (ROADMAP 3.4).
  *
@@ -11,6 +13,10 @@ import { NextResponse } from "next/server";
  * fleet-wide tail.
  */
 export async function GET(request: Request) {
+  // D18, second layer: the middleware already checked, and this route checks again
+  // before it reads any credential. See @/lib/socket-proof-gate.
+  const refused = refuseWithoutSocketProof(request);
+  if (refused) return refused;
   try {
     const schedulerUrl = (process.env.SCHEDULER_URL ?? "http://localhost:8000").replace(/\/$/, "");
     const nodeId = new URL(request.url).searchParams.get("node");
