@@ -178,9 +178,14 @@ def test_registration_does_not_leak_the_token(client: TestClient) -> None:
 def test_proxy_sends_the_node_credential(
     client: TestClient, key_pair: tuple[rsa.RSAPrivateKey, str]
 ) -> None:
-    """A non-streaming completion must carry the target node's token upstream."""
+    """A non-streaming completion must carry the target node's token upstream.
+
+    A second node's token is set AFTER the target's, so a registry that kept one
+    token for everyone (last write wins) would send the wrong one (M-4e93c42305).
+    """
     private_key, _ = key_pair
     asyncio.run(client.app.state.registry.set_node_token(NODE_ID, NODE_TOKEN))
+    asyncio.run(client.app.state.registry.set_node_token("another-node", "another-token"))
 
     captured: dict[str, Any] = {}
 

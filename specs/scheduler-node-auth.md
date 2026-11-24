@@ -8,6 +8,20 @@ so every real inference request returns 401 — the main path is broken. This ma
 the Scheduler remember each node's credential, captured from the registration
 request the node already sends, and present it when proxying to that node.
 
+> **Superseded in part (2026-11-24).** Written before decision D9, which separated
+> the node's own credential (`X-Node-Credential`) from the fleet admission token.
+> Three statements below no longer hold: registration does not refresh a stored
+> credential on a 409 without proof, the caller must present the one on file
+> (`api/nodes.py` `register_node`; M-f5968a2168); registration fails closed when the
+> Scheduler has no fleet token, it does not fail open (`api/auth.py`
+> `verify_auth_token`; M-6c05e7f363); and so the captured value cannot be `None`,
+> because a request without a matching fleet header is refused before anything is
+> stored (M-91eba85972). When no per-node token is known and no fleet token is
+> configured, the dial sends no `X-Network-Auth-Token` header at all rather than a
+> `None` (`core/node_dispatch.py` `{"X-Network-Auth-Token": token} if token else {}`;
+> M-31f1691465). The proxy test now sets a second node's token after the target's,
+> so one token kept for everyone would fail it (M-4e93c42305).
+
 ## Done looks like
 
 - [ ] `NodeRegistry` stores a per-node auth token, keyed by `node_id`, and purges
