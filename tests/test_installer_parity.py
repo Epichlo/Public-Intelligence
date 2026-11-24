@@ -358,14 +358,19 @@ def test_the_env_file_writer_cannot_emit_a_bom() -> None:
     assert env_writers, ".env is written through no API whose encoding can be controlled"
 
     # Every .NET file writer, whatever it writes: the only accepted encoding argument
-    # is a BOM-less UTF8Encoding. [System.Text.Encoding]::UTF8 carries a BOM.
+    # is a BOM-less UTF8Encoding. [System.Text.Encoding]::UTF8 carries a BOM. A
+    # StreamWriter is a writer too, however it is constructed: `New-Object
+    # System.IO.StreamWriter(..., [System.Text.Encoding]::UTF8)` used to pass.
     dotnet_writers = [
         ln.strip()
         for ln in code
         if re.search(
             r"\[(?:System\.)?IO\.File\]::(?:WriteAllText|WriteAllLines|AppendAllText"
-            r"|AppendAllLines|Create|CreateText|AppendText|OpenWrite)\b",
+            r"|AppendAllLines|Create|CreateText|AppendText|OpenWrite)\b"
+            r"|\bNew-Object\s+(?:-TypeName\s+)?['\"]?(?:System\.)?IO\.StreamWriter\b"
+            r"|\[(?:System\.)?IO\.StreamWriter\]::new\b",
             ln,
+            flags=re.IGNORECASE,
         )
     ]
     assert len(dotnet_writers) >= len(env_writers)
@@ -387,8 +392,9 @@ def test_the_env_file_writer_cannot_emit_a_bom() -> None:
     # Cmdlet writers. Under 5.1, UTF8, Unicode, UTF32, BigEndianUnicode and utf8BOM
     # all write a BOM, and Out-File (and the > / >> operators, which are Out-File)
     # writes UTF-16 with a BOM when no encoding is named.
+    # `-Encoding:UTF8` is the same parameter as `-Encoding UTF8`; it used to pass.
     bom_encoding = re.compile(
-        r"-Encoding\s+['\"]?(?:UTF8|UTF8BOM|Unicode|UTF32|BigEndianUnicode"
+        r"-Encoding(?:\s+|\s*:\s*)['\"]?(?:UTF8|UTF8BOM|Unicode|UTF32|BigEndianUnicode"
         r"|BigEndianUTF32)['\"]?(?:\s|\)|$)",
         flags=re.IGNORECASE,
     )
