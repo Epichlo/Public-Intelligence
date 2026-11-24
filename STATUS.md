@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-23 14:38 UTC
+**Generated:** 2026-11-24 10:03 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 796 | 0 | 0 | 41.29s |
-| Node | PASS | 498 | 0 | 0 | 9.08s |
-| Root E2E | PASS | 737 | 0 | 0 | 283.59s |
-| **Total** | **PASSING** | **2031** | **0** | **0** | |
+| Scheduler | PASS | 813 | 0 | 0 | 33.98s |
+| Node | PASS | 503 | 0 | 0 | 11.01s |
+| Root E2E | PASS | 782 | 0 | 0 | 258.94s |
+| **Total** | **PASSING** | **2098** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,23 +26,17 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `2df8717` docs(remediation): 30 medium doc rows settled against the code (survey report, governance spec)
-- **Author / date:** Atharv Deshpande — 2026-11-23 19:56:00 +0530
+- **Last commit:** `fbee21e` docs(remediation): 58 tool re-citations after this round's line moves; NEXT.md with exact counts
+- **Author / date:** Atharv Deshpande — 2026-11-24 15:10:55 +0530
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 533
+- **Total commits:** 545
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** 3 uncommitted change(s)
-
-```
-  M .remediation/NEXT.md
-   M .remediation/fixes.jsonl
-   M .remediation/ledger.jsonl
-```
+- **Working tree:** clean
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (2df8717c). The most recent run covers a40d99f2, which is 236 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (fbee21ef). The most recent run covers a40d99f2, which is 248 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts
