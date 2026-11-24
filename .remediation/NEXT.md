@@ -1034,6 +1034,61 @@ rows; M-c6791e8e03 still skipped (.env.example). Left open on purpose:
 M-1db40179b1 / M-6051621146 (experimental backpressure window never fills; needs a
 Zenoh harness), M-32a814470b (metering log check reads source text).
 
+2026-11-23..24 session (STEP 0 verifier follow-ups; medium test and doc rows). Commits
+2f49861, dcbaaa5, 92c8a9d, dd6bad6 (STEP 0: 4 model outcomes), 8f623b1, 07b9c98, 18e5825, 70ba7ef (tests),
+1a863bd (D15 and two specs), fc73ea5 (three auth specs), plus this commit (58
+re-citations, NEXT.md, STATUS.md). fixes.jsonl: 149 rows appended
+(`git diff e69c2c6 --numstat -- .remediation/fixes.jsonl`): 91 model outcomes (one per
+id) and 58 tool re-citations.
+- STEP 0: the protected-path hook resolves paths before matching (`//`, `/./`, `..`,
+  `cd` within the command, the payload cwd, case, globs, existing symlinks; an argument
+  it cannot resolve in a command mentioning the zone is denied). Only stricter: every
+  old case still passes; 25 new cases red on the HEAD hook; 8 mutants killed; D14
+  records the scope. M-179969a1da relabelled fixed. The launcher claims success only
+  once /health answers (default wait 30 s; alive-but-silent is exit 3 and left
+  running); M-955ef6a121 relabelled fixed, M-f3568e2b0c fixed. The BOM test catches a
+  StreamWriter and `-Encoding:UTF8` (5 planted forms red). A mixed router list keeps
+  the operator's routers (install.sh `without_dead_routers`, install.ps1
+  `Remove-DeadRouters`; executed and static tests red first). The harness let the
+  hook be edited.
+- Product defects found and fixed: `create_app(cors_origins=["*"])` in both services
+  installed reflected-origin credentials (only Settings refused it); the Scheduler's
+  HTTP fallback sent a node's credential and the prompt over plain http:// to any
+  registered address. Decision **D15**: no plaintext dial off the local network, with
+  D12's locality rule moved to `pi_shared.locality`.
+- Medium test rows, 54: **32 fixed, 20 not_reproduced, 2 wont_fix.** Every fix was seen
+  passing under a mutation of the guarded code on the HEAD test and failing on the new
+  one (PYTHONDONTWRITEBYTECODE=1, python -B, in a throwaway clone with PYTHONPATH at its
+  packages; one race fix, M-ca1326830f, shown stable x25 instead). Two shared-app
+  fixtures were seen leaking state by a probe test.
+- Medium doc rows, 33: **24 fixed, 2 not_reproduced, 7 wont_fix**, each against the
+  code (plus STEP 0's three doc rows, all fixed): specs/node-reachability.md, specs/scheduler-persistence.md,
+  specs/authenticated-mesh-ingress.md, specs/scheduler-node-auth.md,
+  specs/node-control-api-auth.md. Stale statements get dated corrections in place.
+  Two of these rows were real test gaps, fixed in tests (telemetry not restored,
+  per-node token with two nodes), and one a code defect (M-f55f76a706, D15).
+- Method note: the throwaway clone runs only with `PYTHONPATH` at its own packages; one
+  mutation run without it imported the main tree and "passed" for the wrong reason, and
+  was redone.
+
+Gates: PASS 33 on 2f49861 (first run failed on mypy (tests), fixed by amend), dcbaaa5,
+92c8a9d, dd6bad6, 8f623b1, 07b9c98, 18e5825; 70ba7ef, 1a863bd, fc73ea5 and this commit
+are gated after this text was written (see the final report).
+recheck_tool_rows.py after the last code commit (fc73ea5): 58 mismatches, all line
+moves from this round's edits; 58 rows appended; re-run `checked 536 closed tool rows:
+0 mismatch(es)`.
+
+Measured after (ledger.jsonl, same classifier as 2026-11-17):
+- tests: medium **101 open, 89 unresolved, 5 disputed** (was 141 / 89 / 19).
+- docs: medium **210 open, 81 unresolved, 21 disputed** (was 244 / 81 / 21).
+- shipped and everything else: unchanged.
+
+Not done: the remaining 101 / 89 / 5 medium test rows and 210 / 81 / 21 medium doc
+rows; M-c6791e8e03 still skipped (.env.example). Left open on purpose: M-d3bfd9f043,
+M-e77e1240be, M-d81e238790 (node control-API tests use raise_server_exceptions=False
+because other modules leak mocks onto app.state), M-1db40179b1 / M-6051621146 (Zenoh
+backpressure harness), M-32a814470b. The `.env` Read deny is still root-only.
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.
