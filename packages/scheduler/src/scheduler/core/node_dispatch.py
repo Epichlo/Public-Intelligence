@@ -24,6 +24,7 @@ from typing import Any
 
 import httpx
 import structlog
+from pi_shared.locality import host_is_local
 
 from scheduler.core.mesh_inference_client import MeshNodeError, MeshUnavailableError
 
@@ -83,7 +84,21 @@ def node_infer_url(ip_address: str, node_api_port: int) -> str:
     http(s)://, which let a registering node choose the scheme, host, port and path of
     an authenticated request the Scheduler would send (audit finding M-c44962ddfb).
     `Node.ip_address` is validated as an IP or hostname at registration.
+
+    Raises:
+        NodeDispatchError: 502 when the address is off the local network. The dial
+            is plain http:// and carries the node's credential and the prompt, so a
+            public address would hand both to anyone on the path -- the Scheduler
+            side of decision D12 (docs/decisions/D15-no-plaintext-dial-off-the-lan.md,
+            audit finding M-f55f76a706). A node off the LAN is reached over the mesh.
     """
+    if not host_is_local(ip_address):
+        logger.warning("node_http_dial_refused_not_local", ip_address=ip_address)
+        raise NodeDispatchError(
+            "The compute node is not reachable over the mesh, and its address is off "
+            "the local network, where plain HTTP would expose its credential.",
+            status=502,
+        )
     host = f"[{ip_address}]" if ":" in ip_address else ip_address  # IPv6 literal
     return f"http://{host}:{node_api_port}/infer"
 

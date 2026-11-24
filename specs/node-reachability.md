@@ -92,9 +92,10 @@ and the Node compares with `hmac.compare_digest`. Two details that are load-bear
 than incidental: the timestamp is signed at **fixed precision**, so the signature does not
 depend on a float's repr surviving a JSON round-trip; and `stream` is rendered `1`/`0`
 rather than Python's `True`/`False`, so the contract does not assume the implementation
-language. `\0` separates the digest fields because it cannot occur in any of them, so no
-combination of model and prompt can be re-split into a different request with the same
-digest.
+language. (Corrected 2026-11-24, M-7e1953d962: this used to say `\0` separated the
+digest fields because it could not occur in them. A JSON string can carry `\u0000`, which
+is why protocol v2 length-prefixes each field instead, as the formula above shows:
+`pi_shared/mesh_protocol.py`, `PROTOCOL_VERSION = 2`.)
 
 The token never crosses the wire. The
 signature is bound to the request body, so a captured request cannot be edited into a
@@ -105,11 +106,21 @@ Fail-closed, matching `verify_node_auth`: a node with no `network_auth_token` co
 serves nothing over the mesh either.
 
 **Replay:** requests older than ±30s are rejected (same window as telemetry), and each
-`nonce` is accepted once — a bounded LRU of seen nonces, sized to comfortably outlive the
-window. Telemetry does not do the nonce half, so a captured telemetry envelope is still
+`nonce` is accepted once. (Corrected 2026-11-24, M-221f523f9b: this said "a bounded LRU".
+`pi_shared.mesh_protocol.NonceCache` holds 4096 nonces and forgets only a nonce whose
+request is already outside the window; when it is full of live ones it refuses with 503
+rather than forget one, so retention does not depend on the request rate.) Telemetry does not do the nonce half, so a captured telemetry envelope is still
 replayable for 30s; that is a pre-existing gap in a different envelope, not fixed here.
 
 ### The envelope module is duplicated, deliberately, and guarded
+
+> **Superseded (2026-11-24, M-466bc7e6d7).** ROADMAP C8 moved `mesh_protocol` and
+> `mesh_auth` into `packages/shared/` as `pi_shared`, one copy with re-export shims at
+> the old paths, so there is no pair to keep byte-identical. Separately installed nodes
+> and Schedulers can still run different releases: every request carries
+> `"v": PROTOCOL_VERSION`, a mismatch is refused with a message naming both versions,
+> and `tests/test_mesh_mixed_versions.py` pins that. The text below is the 2026-08
+> design and is kept as written.
 
 The request/reply contract has to be identical in both packages, and there is no shared
 installable package to hold it (`src/shared/` is a third, unimported copy of the artifact
@@ -125,8 +136,11 @@ request signed by one against the other. Silent drift of the kind that hit
 ### Which transport a request takes
 
 The Scheduler prefers the mesh when it has **observed that node on the mesh** — a Zenoh
-heartbeat, a telemetry envelope, or a liveliness token PUT. That is an observed signal, not
-a self-advertisement: a node cannot claim mesh reachability it does not have.
+heartbeat or a telemetry envelope. That is an observed signal, not a self-advertisement: a
+node cannot claim mesh reachability it does not have. (Corrected 2026-11-24, M-2bbbd6b542:
+this also listed a liveliness token PUT, which is unauthenticated. Only a heartbeat or
+telemetry envelope that verifies under the node's own credential marks it now:
+`scheduler/core/zenoh_router.py`, `mark_mesh_reachable` after verification.)
 
 It is still not proof that the *queryable* was declared, so the mesh attempt falls back:
 
@@ -179,7 +193,10 @@ came back as a generic 502 after a pointless retry.
 - **Deleting the HTTP path.** It stays as the fallback and is what
   `docker-compose.test.yml` exercises. Removing it is not required to make remote nodes
   reachable.
-- **Fixing `ip_address = 127.0.0.1`** (`runtime.py:252`, `install.sh:277`). Still wrong,
+- **Fixing `ip_address = 127.0.0.1`** (now `Runtime._resolve_ip`, which returns 127.0.0.1
+  for the `NODE_HOSTNAME=localhost` that `install.sh` writes; line references corrected
+  2026-11-24, M-29b04b3bdf). Since D15 the Scheduler refuses an HTTP dial to an address
+  off the local network, so the fallback only ever dials a LAN or loopback address. Still wrong,
   still misleading in `GET /nodes`. It stops being load-bearing for dispatch, which is why
   it is not fixed here; it belongs with real hardware advertisement (ROADMAP 1.2).
 - **A test across two real machines.** Everything here runs a real router in one process on
@@ -191,7 +208,9 @@ came back as a generic 502 after a pointless retry.
   A Scheduler restart re-learns it from the next heartbeat.
 - **Real hardware advertisement and heartbeat metrics** (1.2, 1.3) — matchmaking still
   filters on the hardcoded `vram_total_gb: 16.0`. A node reached over the mesh is selected
-  on the same fiction as before.
+  on the same fiction as before. (Since done, 2026-11-24 note for M-9eccabcc8a: the node
+  measures its GPU and RAM at startup, `runtime.py` `detect_gpu()` and
+  `detect_ram_total_gb()`, and degrades to `cpu-only` rather than assuming a figure.)
 - **Batch and split-inference paths.** `/v1/batch` and the split-stage tensor topics are
   untouched.
 

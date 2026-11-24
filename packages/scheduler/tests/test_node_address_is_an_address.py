@@ -7,10 +7,14 @@ whatever the Scheduler can reach. The real node always reports a resolved IP.
 Audit findings M-c44962ddfb, M-03d20b873d.
 """
 
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
 import pytest
 from pydantic import ValidationError
 
-from scheduler.core.node_dispatch import node_infer_url
+from scheduler.core import node_dispatch
+from scheduler.core.node_dispatch import NodeDispatchError, node_infer_url
 from scheduler.models.node import GPUInfo, Node
 
 
@@ -81,3 +85,43 @@ def test_a_hostname_must_be_a_hostname(bad: str) -> None:
 @pytest.mark.parametrize("good", ["localhost", "gpu-box.lan", "10.0.0.1", "::1"])
 def test_real_hostnames_are_accepted(good: str) -> None:
     assert Node(**{**_node("10.0.0.1").model_dump(), "hostname": good}).hostname == good
+
+
+# --- the Scheduler side of D12: no plaintext dial off the local network --------
+
+
+@pytest.mark.parametrize(
+    "public", ["8.8.8.8", "203.0.113.7", "node.example.com", "2001:db8::1", "134744072"]
+)
+def test_a_plaintext_dial_off_the_local_network_is_refused(public: str) -> None:
+    """The HTTP dial carries the node's credential and the prompt in plaintext, so an
+    address off the LAN must not be dialled at all (D15, M-f55f76a706)."""
+    with pytest.raises(NodeDispatchError) as refused:
+        node_infer_url(public, 8080)
+    assert refused.value.status == 502
+    assert "mesh" in refused.value.detail
+
+
+@pytest.mark.parametrize(
+    "local",
+    ["10.0.0.1", "192.168.1.50", "127.0.0.1", "::1", "fe80::1", "node-worker-1", "box.local"],
+)
+def test_a_local_address_is_still_dialled(local: str) -> None:
+    """Same-host, docker-compose and LAN deployments keep the HTTP path."""
+    assert node_infer_url(local, 8080).startswith("http://")
+
+
+@pytest.mark.anyio
+async def test_no_request_leaves_for_a_public_address() -> None:
+    """Refused before the client is built: no header, no prompt, nothing on the wire."""
+    post = AsyncMock()
+    with patch("httpx.AsyncClient.post", new=post), pytest.raises(NodeDispatchError):
+        await node_dispatch._http_infer_once(
+            settings=SimpleNamespace(node_api_port=8080),
+            node_id="n1",
+            ip_address="203.0.113.7",
+            model="m",
+            prompt="secret prompt",
+            token="node-credential",
+        )
+    post.assert_not_awaited()

@@ -219,6 +219,10 @@ async def test_live_observations_are_not_restored(db: Path) -> None:
         )
     )
     await first.increment_dampener("node-1")
+    # Set as the Zenoh router does after verifying an envelope: there is no public
+    # setter, and the spec's table says telemetry must not come back either
+    # (M-e05841a5b4: only mesh and heartbeat were checked).
+    first._telemetry["node-1"] = {"cpu_utilization": 91.0}
 
     second = await reopen(db)
 
@@ -226,6 +230,7 @@ async def test_live_observations_are_not_restored(db: Path) -> None:
     assert second.is_mesh_reachable("node-1") is False
     assert await second.get_heartbeat("node-1") is None
     assert await second.get_dampener("node-1") == 0.0
+    assert "node-1" not in second._telemetry
 
 
 @pytest.mark.anyio

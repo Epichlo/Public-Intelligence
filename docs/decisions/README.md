@@ -24,6 +24,7 @@ decision with no consequence in the tree is a decision that was not really made.
 | D12 | May a node reach its Scheduler over plain HTTP? | Only on the local network; otherwise HTTPS, refused at config validation | [D12](D12-https-off-the-local-network.md) |
 | D13 | Does the Scheduler believe whatever answers a mesh query? | No: nodes sign every reply; unsigned or invalid is a 502 | [D13](D13-signed-mesh-replies.md) |
 | D14 | What does the Stop hook defend against? | Honest or lazy sessions, stale bundles, accidental env differences -- not an agent that edits `.git/`, the hooks or settings | [D14](D14-what-the-stop-hook-defends.md) |
+| D15 | May the Scheduler dial a node over plain HTTP? | Only on the local network (D12's rule, one shared copy); otherwise refused, and the node is reached over the mesh | [D15](D15-no-plaintext-dial-off-the-lan.md) |
 
 ## How to read these
 
