@@ -5,8 +5,8 @@ import {
   forgetPlaygroundCredential,
   playgroundCredential,
 } from "@/lib/playground-credential";
-import { dashboardExposure, exposureRefusal } from "@/lib/dashboard-exposure.mjs";
-import { playgroundFallbackPermitted } from "@/middleware";
+import { exposureRefusal } from "@/lib/dashboard-exposure.mjs";
+import { exposureOf, playgroundFallbackPermitted } from "@/middleware";
 
 /**
  * Deadline for the upstream connection to answer with response headers.
@@ -58,8 +58,9 @@ export async function POST(request: Request) {
     // not silently run every request as the operator -- which would collapse
     // per-tenant metering and rate limiting onto one identity.
     //
-    // The fallback (decision D17) is spent only when the dashboard is bound to
-    // loopback and not in remote mode (D18), and the request is same-origin. It is
+    // The fallback (decision D17) is spent only when server.mjs stamped this request
+    // with its in-memory socket proof -- loopback peer, loopback bind, not remote
+    // mode (D18) -- and the request is same-origin. It is
     // checked here and not only in the middleware, because this is the one /api
     // path the middleware lets through in remote mode, for callers who bring their
     // own token. Never by Host or Origin alone: the client writes those. It is also
@@ -82,7 +83,7 @@ export async function POST(request: Request) {
         }
       }
       if (!fallback) {
-        const exposure = dashboardExposure();
+        const exposure = exposureOf(request);
         if (exposure !== "local") {
           return NextResponse.json(
             {

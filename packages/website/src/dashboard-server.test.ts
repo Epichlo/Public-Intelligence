@@ -13,7 +13,10 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createDashboardServer, recordBind, resolveBind } from "../server.mjs";
-import { BIND_ENV, peerMayReach } from "./lib/dashboard-exposure.mjs";
+import { BIND_ENV, PROOF_HEADER, peerMayReach } from "./lib/dashboard-exposure.mjs";
+
+/** The secret these servers stamp, as server.mjs would generate at start. */
+const SECRET = "test-secret-held-in-memory";
 
 /** A non-loopback IPv4 address of this machine, or null when it has none. */
 function lanAddress(): string | null {
@@ -27,11 +30,15 @@ function lanAddress(): string | null {
 
 const LAN = lanAddress();
 
-type Seen = { url: string | undefined };
+type Seen = { url: string | undefined; proof?: unknown; rawProof?: boolean };
 
 function recordingHandler(seen: Seen[]) {
   return async (req: http.IncomingMessage, res: http.ServerResponse) => {
-    seen.push({ url: req.url });
+    seen.push({
+      url: req.url,
+      proof: req.headers[PROOF_HEADER],
+      rawProof: req.rawHeaders.some((name) => name.toLowerCase() === PROOF_HEADER),
+    });
     res.writeHead(200, { "content-type": "text/plain" });
     res.end("handled by next");
   };
@@ -40,7 +47,7 @@ function recordingHandler(seen: Seen[]) {
 const open: http.Server[] = [];
 
 async function listen(host: string, seen: Seen[]): Promise<number> {
-  const server = createDashboardServer(recordingHandler(seen));
+  const server = createDashboardServer(recordingHandler(seen), { bindHost: host, secret: SECRET, env: {} });
   open.push(server);
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
@@ -99,7 +106,7 @@ describe("the default bind", () => {
     expect(resolveBind([], { HOSTNAME: "0.0.0.0" }).host).toBe("127.0.0.1");
   });
 
-  it("is recorded for the middleware, overwriting anything inherited", () => {
+  it("is recorded as information, overwriting anything inherited", () => {
     const env: Record<string, string | undefined> = { [BIND_ENV]: "127.0.0.1" };
     recordBind(env, "0.0.0.0");
     expect(env[BIND_ENV]).toBe("0.0.0.0");
@@ -123,6 +130,49 @@ describe("the default bind", () => {
     );
     expect((await get("127.0.0.1", port, "/api/status")).status).toBe(200);
     expect(seen).toHaveLength(1);
+  });
+});
+
+describe("the socket proof on a loopback bind", () => {
+  it("is stamped for a loopback peer, replacing whatever the client sent", async () => {
+    const seen: Seen[] = [];
+    const port = await listen("127.0.0.1", seen);
+
+    await get("127.0.0.1", port, "/api/status", { [PROOF_HEADER]: "a-guess" });
+    await get("127.0.0.1", port, "/api/status");
+    expect(seen.map((entry) => entry.proof)).toEqual([SECRET, SECRET]);
+  });
+
+  it("is not stamped under DASHBOARD_ALLOW_REMOTE", async () => {
+    const seen: Seen[] = [];
+    const server = createDashboardServer(recordingHandler(seen), {
+      bindHost: "127.0.0.1",
+      secret: SECRET,
+      env: { DASHBOARD_ALLOW_REMOTE: "1" },
+    });
+    open.push(server);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+    const address = server.address();
+    if (typeof address !== "object" || address === null) throw new Error("no address");
+
+    await get("127.0.0.1", address.port, "/api/status", { [PROOF_HEADER]: SECRET });
+    expect(seen.map((entry) => entry.proof)).toEqual([undefined]);
+  });
+
+  it("is not stamped when no secret was generated", async () => {
+    const seen: Seen[] = [];
+    const server = createDashboardServer(recordingHandler(seen), {
+      bindHost: "127.0.0.1",
+      secret: null,
+      env: {},
+    });
+    open.push(server);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+    const address = server.address();
+    if (typeof address !== "object" || address === null) throw new Error("no address");
+
+    await get("127.0.0.1", address.port, "/api/status", { [PROOF_HEADER]: "a-guess" });
+    expect(seen.map((entry) => entry.proof)).toEqual([undefined]);
   });
 });
 
@@ -168,6 +218,22 @@ describe("a dashboard deliberately bound to every interface", () => {
       expect((await get(LAN as string, port, path)).status).toBe(200);
     }
     expect(seen.map((entry) => entry.url)).toEqual(["/api/chat/completions", "/dashboard", "/"]);
+  });
+
+  it.skipIf(LAN === null)("strips a proof header a LAN peer sends, and stamps none", async () => {
+    const seen: Seen[] = [];
+    const port = await listen("0.0.0.0", seen);
+
+    await get(LAN as string, port, "/api/chat/completions", { [PROOF_HEADER]: SECRET });
+    expect(seen).toEqual([{ url: "/api/chat/completions", proof: undefined, rawProof: false }]);
+  });
+
+  it("stamps nothing for a loopback peer either: the bind is not loopback", async () => {
+    const seen: Seen[] = [];
+    const port = await listen("0.0.0.0", seen);
+
+    await get("127.0.0.1", port, "/api/status", { [PROOF_HEADER]: "a-guess" });
+    expect(seen).toEqual([{ url: "/api/status", proof: undefined, rawProof: false }]);
   });
 
   it("decides by peer address alone (pure check, every platform)", () => {

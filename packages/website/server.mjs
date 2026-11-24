@@ -4,7 +4,7 @@
  * Decision D18. The dashboard's /api routes forward the fleet token, the operator
  * token, the playground credential and the node's control token. `next start` and
  * `next dev` listen on every interface, and the gate in front of the routes used to
- * decide "local visitor" from headers the visitor writes. So this file does the two
+ * decide "local visitor" from headers the visitor writes. So this file does the three
  * things only a server can:
  *
  * 1. **Binds 127.0.0.1 unless told otherwise** (`--hostname`, or DASHBOARD_HOST).
@@ -13,12 +13,17 @@
  * 2. **Reads the socket's peer address**, which the client cannot forge, and
  *    refuses a non-loopback peer every path that forwards a server credential,
  *    before Next sees the request.
+ * 3. **Proves it checked.** At start it generates a random secret held in this
+ *    process's memory only, and stamps it on each request whose peer it found to
+ *    be loopback on a loopback bind, after stripping any copy the client sent. The
+ *    middleware serves credentials only to a stamped request. An environment
+ *    variable proves nothing (the verifier inherited PI_DASHBOARD_BIND=127.0.0.1
+ *    into a bare `next start` and was served from the LAN), so a bare `next start`
+ *    or `next dev` serves no credentialed route at all. Bind it elsewhere, or set
+ *    DASHBOARD_ALLOW_REMOTE, and the credentialed routes are disabled, not opened:
+ *    remote mode is read-nothing mode for operator data, by design.
  *
- * It records the bound address in PI_DASHBOARD_BIND, overwriting anything
- * inherited, and the middleware serves credentialed routes only when that record
- * is loopback and DASHBOARD_ALLOW_REMOTE is unset. Bind it elsewhere and the
- * credentialed routes are disabled, not opened: remote mode is read-nothing mode
- * for operator data, by design.
+ * It still records the bound address in PI_DASHBOARD_BIND, as information only.
  *
  * Next's own HOSTNAME variable is deliberately ignored: shells and container
  * runtimes set it to the machine's name for reasons unrelated to this server.
@@ -30,9 +35,11 @@ import {
   BIND_ENV,
   DEFAULT_HOST,
   DEFAULT_PORT,
-  dashboardExposure,
+  bindExposure,
   exposureRefusal,
+  installSocketProof,
   peerMayReach,
+  stampSocketProof,
 } from "./src/lib/dashboard-exposure.mjs";
 
 /**
@@ -57,8 +64,9 @@ export function resolveBind(argv, env) {
 }
 
 /**
- * Tell the middleware what was bound. Overwrites: an inherited value describes
- * some other process.
+ * Record what was bound, for whoever reads the environment. Information only:
+ * nothing decides anything from it. Overwrites: an inherited value describes some
+ * other process.
  *
  * @param {Record<string, string | undefined>} env
  * @param {string} host
@@ -68,13 +76,16 @@ export function recordBind(env, host) {
 }
 
 /**
- * An HTTP server that applies the peer check, then hands the request to Next.
+ * An HTTP server that applies the peer check and stamps the socket proof, then
+ * hands the request to Next.
  *
  * @param {(req: http.IncomingMessage, res: http.ServerResponse) => unknown} handle
+ * @param {{ bindHost: string, secret: string | null | undefined, env?: Record<string, string | undefined> }} options
  * @returns {http.Server}
  */
-export function createDashboardServer(handle) {
+export function createDashboardServer(handle, { bindHost, secret, env = process.env }) {
   return http.createServer((req, res) => {
+    stampSocketProof(req, { secret, bindHost, env });
     if (!peerMayReach(req.url, req.socket.remoteAddress)) {
       res.writeHead(403, { "content-type": "application/json" });
       res.end(
@@ -103,9 +114,10 @@ async function main() {
   const app = next({ dev, hostname: host, port, ...(dev ? { turbopack: true } : {}) });
   await app.prepare();
 
-  const server = createDashboardServer(app.getRequestHandler());
+  const secret = installSocketProof();
+  const server = createDashboardServer(app.getRequestHandler(), { bindHost: host, secret });
   server.listen(port, host, () => {
-    const exposure = dashboardExposure();
+    const exposure = bindExposure(host);
     console.log(`Dashboard on http://${host.includes(":") ? `[${host}]` : host}:${port}`);
     if (exposure !== "local") {
       console.warn(`Remote mode. ${exposureRefusal(exposure)}`);

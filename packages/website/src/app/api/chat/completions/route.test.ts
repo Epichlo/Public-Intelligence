@@ -18,6 +18,13 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { PROOF_HEADER, PROOF_SLOT, installSocketProof } from "@/lib/dashboard-exposure.mjs";
+
+// What server.mjs does at start, and stamps on a request from a loopback peer of a
+// loopback bind (D18). Tests about an unstamped request override the header; tests
+// about a bare `next start` withdraw the secret.
+let proof = "";
+
 const UPSTREAM_BODY = { id: "chatcmpl-1", choices: [] };
 
 function mockFetch(status = 200, body: unknown = UPSTREAM_BODY, contentType = "application/json") {
@@ -35,18 +42,22 @@ function post(body: unknown = { model: "llama3", messages: [] }, headers: Header
   return new Request("http://localhost/api/chat/completions", {
     method: "POST",
     // A real Next request always carries Host; the fallback depends on it (D17).
-    headers: { "content-type": "application/json", host: "localhost:3000", ...headers },
+    headers: {
+      "content-type": "application/json",
+      host: "localhost:3000",
+      [PROOF_HEADER]: proof,
+      ...headers,
+    },
     body: JSON.stringify(body),
   });
 }
 
-// What server.mjs records when it binds the default address (D18). Tests that are
-// about a non-loopback or unknown bind override or delete it.
 beforeEach(() => {
-  process.env.PI_DASHBOARD_BIND = "127.0.0.1";
+  proof = installSocketProof();
 });
 
 afterEach(() => {
+  delete (globalThis as Record<symbol, unknown>)[PROOF_SLOT];
   delete process.env.PI_DASHBOARD_BIND;
   vi.unstubAllGlobals();
   vi.resetModules();
@@ -145,15 +156,14 @@ describe("POST /api/chat/completions", () => {
     });
 
     // D18. The verifier's attack: a LAN peer of a dashboard bound to 0.0.0.0 sends
-    // `Host: localhost:<port>` and no Origin. Every header checks out; the bind
-    // address does not.
-    it("is never spent when the dashboard is bound off loopback, whatever the headers say", async () => {
+    // `Host: localhost:<port>` and no Origin. Every header checks out; server.mjs
+    // did not stamp the request, because its socket was not loopback.
+    it("is never spent on a request server.mjs did not stamp, whatever the headers say", async () => {
       process.env.SCHEDULER_PLAYGROUND_JWT = "a-real-rs256-jwt";
-      process.env.PI_DASHBOARD_BIND = "0.0.0.0";
       const spy = mockFetch();
 
       const { POST } = await import("./route");
-      const response = await POST(post(undefined, { host: "localhost:3000" }));
+      const response = await POST(post(undefined, { host: "localhost:3000", [PROOF_HEADER]: "" }));
 
       expect(response.status).toBe(401);
       expect(spy).not.toHaveBeenCalled();
@@ -175,13 +185,28 @@ describe("POST /api/chat/completions", () => {
       expect(await response.text()).toContain("remote");
     });
 
-    it("is never spent when the server did not record a bind address", async () => {
+    // The verifier's second attack: a bare `next start` with PI_DASHBOARD_BIND
+    // inherited from the shell. No server.mjs, so no secret, so nothing to match.
+    it("is never spent under a bare `next start`, whatever PI_DASHBOARD_BIND says", async () => {
       process.env.SCHEDULER_PLAYGROUND_JWT = "a-real-rs256-jwt";
-      delete process.env.PI_DASHBOARD_BIND;
+      process.env.PI_DASHBOARD_BIND = "127.0.0.1";
+      delete (globalThis as Record<symbol, unknown>)[PROOF_SLOT];
       const spy = mockFetch();
 
       const { POST } = await import("./route");
-      const response = await POST(post());
+      const response = await POST(post(undefined, { [PROOF_HEADER]: "a-guess" }));
+
+      expect(response.status).toBe(401);
+      expect(spy).not.toHaveBeenCalled();
+      expect(await response.text()).toContain("server.mjs");
+    });
+
+    it("is never spent for a proof the client guessed", async () => {
+      process.env.SCHEDULER_PLAYGROUND_JWT = "a-real-rs256-jwt";
+      const spy = mockFetch();
+
+      const { POST } = await import("./route");
+      const response = await POST(post(undefined, { [PROOF_HEADER]: proof.slice(0, -1) + (proof.endsWith("x") ? "y" : "x") }));
 
       expect(response.status).toBe(401);
       expect(spy).not.toHaveBeenCalled();

@@ -1,7 +1,8 @@
 # D18 — How does the dashboard know a request is local?
 
 *2026-11-23. Found by the independent verifier, which returned FAIL on F17. Amends
-D17's threat model, items 2 and 3.*
+D17's threat model, items 2 and 3. Amended 2026-11-24 (item 2): the bind record in
+the environment was itself forgeable; see "Amendment" below.*
 
 ## Question
 
@@ -19,17 +20,24 @@ API was open to anyone on the network who typed one header.
 
 ## Decision
 
-**A header can never prove where a request came from. Only the socket can.**
+**A header can never prove where a request came from, and neither can the
+environment. Only the socket can.**
 
 1. **The dashboard binds 127.0.0.1 by default.** `npm start` and `npm run dev` run
    `packages/website/server.mjs`, not `next`. It listens on 127.0.0.1 unless the
    operator passes `--hostname` or sets `DASHBOARD_HOST`. A loopback-bound port is not
    reachable from the network at all. That is the control.
-2. **The bind address, not the headers, decides whether credentials flow.**
-   `server.mjs` records what it bound in `PI_DASHBOARD_BIND`. The middleware serves a
-   credentialed route only when that record is loopback and `DASHBOARD_ALLOW_REMOTE`
-   is unset. With no record (someone ran `next start` directly) nothing is assumed:
-   the routes are refused.
+2. **Proof that `server.mjs` checked this request's socket, not the headers and not
+   the environment, decides whether credentials flow.** At start `server.mjs`
+   generates a 256-bit secret with `crypto.randomBytes` and keeps it in process
+   memory only (a registered symbol on `globalThis`; never the environment, disk or a
+   log). For every request it strips any client copy of `x-pi-dashboard-socket-proof`,
+   then adds the header carrying the secret only when the bind is loopback,
+   `DASHBOARD_ALLOW_REMOTE` is unset and the socket peer is loopback. The middleware
+   and the chat route serve credentials only to a request whose header matches that
+   secret, compared in constant time. Under a bare `next start` or `next dev` no
+   secret exists, so nothing credentialed is served whatever the environment says.
+   `PI_DASHBOARD_BIND` is still written, as information; nothing reads it to decide.
 3. **Remote mode disables, it never opens.** Bound to a non-loopback address, or with
    `DASHBOARD_ALLOW_REMOTE` set to anything but empty or `0`, every route that
    forwards a server credential answers 403 and the playground credential is never
@@ -49,8 +57,9 @@ API was open to anyone on the network who typed one header.
 - **No more "dashboard on the LAN".** An operator who wants to watch the fleet from
   another machine must tunnel (`ssh -L 3000:127.0.0.1:3000`), which keeps the
   connection loopback at the dashboard's end. Remote mode is for pages only.
-- **`next start` alone no longer works for the API.** It answers 403 naming
-  `server.mjs`. That is deliberate: it is the command that binds every interface.
+- **`next start` and `next dev` alone no longer work for the API.** They answer 403
+  naming `server.mjs`, and no environment variable changes that. Deliberate: they
+  bind every interface and never see the socket.
 - **`DASHBOARD_ALLOW_REMOTE=1` changed meaning.** It used to turn the gate off. It now
   turns credentials off. Anyone who relied on the old meaning was exposing
   host control to their network, so the change is the fix.
@@ -58,19 +67,43 @@ API was open to anyone on the network who typed one header.
   `src/lib/dashboard-exposure.mjs`, so they cannot disagree about "loopback", and
   `src/dashboard-server.test.ts` drives the launcher over real sockets.
 - **A reverse proxy on the same machine is a loopback peer.** Putting one in front
-  would make every visitor look local to the socket check. The bind-and-mode check
-  still holds if the operator sets `DASHBOARD_ALLOW_REMOTE=1`, which is what a proxied
-  deployment must do. This is stated, not enforced.
+  would make every visitor look local to the socket check, and `server.mjs` would
+  stamp their requests. Do not put a same-host proxy in front of the dashboard; if
+  one is unavoidable, set `DASHBOARD_ALLOW_REMOTE=1`, which stops the stamping and so
+  disables every credentialed route. This is stated (here, the website README and
+  QUICKSTART), not enforced.
 
 ## What changes in the code
 
 - `packages/website/server.mjs`, and `package.json` `start`/`dev` scripts.
-- `packages/website/src/lib/dashboard-exposure.mjs`: bind record, remote mode, path
+- `packages/website/src/lib/dashboard-exposure.mjs`: the socket proof
+  (`installSocketProof`, `stampSocketProof`, `requestExposure`), remote mode, path
   normalisation, peer check.
 - `packages/website/src/middleware.ts`: exposure first; `isSameOriginLoopbackRequest`
   is the CSRF layer; `playgroundFallbackPermitted` is both.
 - `packages/website/src/app/api/chat/completions/route.ts`: the fallback asks
   `playgroundFallbackPermitted`, not the headers.
 - Tests: `src/dashboard-server.test.ts` (default bind, LAN peer with forged headers
-  over a real socket), `src/middleware.test.ts`, the chat route's tests.
+  over a real socket, proof stamping and stripping), `src/dashboard-processes.test.ts`
+  (a real `next build`, then real `next start` and `server.mjs` processes against a
+  recording upstream), `src/middleware.test.ts`, the chat route's tests.
 - `docs/QUICKSTART.md`, `packages/website/README.md`, `scripts/setup_coordinator.py`.
+
+## Amendment, 2026-11-24: the bind record was an input anyone could write
+
+The first version of item 2 had `server.mjs` record its bind in `PI_DASHBOARD_BIND`
+and the middleware trust that record. The independent verifier ran `next start`
+directly with `PI_DASHBOARD_BIND=127.0.0.1` inherited from the shell, reached
+`/api/status`, `/api/node/control` and chat from the LAN with a forged `Host`, and
+its stand-in Scheduler received the fleet, operator, node and playground tokens. The
+claim that "a wrong bind record still meets the socket" was true only under
+`server.mjs`; a bare `next start` has no socket check at all.
+
+An environment variable can be inherited, configured or set by anyone who starts the
+process, so it cannot attest to anything `server.mjs` did. The replacement is
+something only a running `server.mjs` can produce: a per-process random secret that
+exists in its memory and nowhere else, stamped per request after the peer check.
+Next's middleware is on the Node.js runtime (`config.runtime = "nodejs"`) and runs in
+`server.mjs`'s own process, so it reads the same `globalThis` slot; the committed
+process test proves that under a real build, and a by-hand run proved it under
+`server.mjs --dev`.

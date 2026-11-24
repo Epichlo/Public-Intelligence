@@ -1,9 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import {
-  dashboardExposure,
+  PROOF_HEADER,
   exposureRefusal,
   isRemoteSafePath,
+  requestExposure,
 } from "@/lib/dashboard-exposure.mjs";
 
 /**
@@ -15,7 +16,8 @@ import {
  * (which can start and stop the local runtime). None of them authenticates the
  * visitor, so whoever can reach them is the operator.
  *
- * **The gate is where the server is bound, not what the request says (D18).**
+ * **The gate is proof that server.mjs checked this request's socket, not what the
+ * request or the environment says (D18).**
  * This used to decide "loopback visitor" from Host, Origin and Referer. The client
  * writes all three: the verifier ran the dashboard on 0.0.0.0, connected from the
  * LAN with `Host: localhost:<port>` and no Origin, and the Scheduler received the
@@ -23,12 +25,17 @@ import {
  *
  * So, in order:
  *
- * 1. **Exposure** (`dashboardExposure`). `server.mjs` binds 127.0.0.1 by default,
- *    which makes the port unreachable from the network, and records the bind in
- *    PI_DASHBOARD_BIND. Credentialed routes answer only when that record is
- *    loopback and DASHBOARD_ALLOW_REMOTE is unset. Bound elsewhere, remote mode
- *    requested, or no record at all: they are disabled, 403, and only paths that
- *    forward no server credential (`REMOTE_SAFE_API_PATHS`) pass.
+ * 1. **Exposure** (`requestExposure`). `server.mjs` binds 127.0.0.1 by default,
+ *    which makes the port unreachable from the network, and stamps each request
+ *    whose socket peer it found to be loopback with a secret generated at start
+ *    and held only in process memory (`PROOF_HEADER`, client copies stripped).
+ *    Credentialed routes answer only to a request carrying that exact secret, and
+ *    only while DASHBOARD_ALLOW_REMOTE is unset. Anything else -- bound elsewhere,
+ *    remote mode, or a bare `next start` / `next dev` with no secret at all,
+ *    whatever PI_DASHBOARD_BIND claims -- is 403, and only paths that forward no
+ *    server credential (`REMOTE_SAFE_API_PATHS`) pass. The verifier inherited
+ *    PI_DASHBOARD_BIND=127.0.0.1 into a bare `next start` and was served from the
+ *    LAN; an environment variable is not evidence about a socket.
  * 2. **Same origin** (`isSameOriginLoopbackRequest`), on top of a loopback bind.
  *    A loopback-only port is still reachable from the operator's own browser, so
  *    Host still catches DNS rebinding and Origin/Referer still catch a cross-site
@@ -91,11 +98,16 @@ export function isSameOriginLoopbackRequest(request: Pick<Request, "headers">): 
  * one /api path the middleware lets through in remote mode.
  */
 export function playgroundFallbackPermitted(request: Pick<Request, "headers">): boolean {
-  return dashboardExposure() === "local" && isSameOriginLoopbackRequest(request);
+  return exposureOf(request) === "local" && isSameOriginLoopbackRequest(request);
+}
+
+/** This request's exposure, from the proof server.mjs stamped on it (D18). */
+export function exposureOf(request: Pick<Request, "headers">): "local" | "remote" | "unknown" {
+  return requestExposure(request.headers.get(PROOF_HEADER));
 }
 
 export function middleware(request: NextRequest) {
-  const exposure = dashboardExposure();
+  const exposure = exposureOf(request);
   if (exposure !== "local") {
     if (isRemoteSafePath(new URL(request.url).pathname)) {
       return NextResponse.next();
@@ -122,9 +134,9 @@ export const config = {
   // Every /api route carries credentials; nothing outside /api does (the pages are
   // public static content), so the matcher stays exactly this narrow.
   matcher: ["/api/:path*"],
-  // Node runtime, deliberately: the default Edge runtime inlines process.env at
-  // BUILD time, which would make PI_DASHBOARD_BIND and DASHBOARD_ALLOW_REMOTE read
-  // whatever was set on the machine that ran `next build`, not what server.mjs
-  // bound at start.
+  // Node runtime, deliberately: it runs in server.mjs's own process, so it can see
+  // the proof secret server.mjs holds in memory (an Edge sandbox could not), and it
+  // reads DASHBOARD_ALLOW_REMOTE at start rather than inlining it at BUILD time.
+  // dashboard-processes.test.ts proves the secret is visible under a real build.
   runtime: "nodejs",
 };
