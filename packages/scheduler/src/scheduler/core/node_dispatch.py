@@ -89,7 +89,7 @@ def node_infer_url(ip_address: str, node_api_port: int) -> str:
         NodeDispatchError: 502 when the address is off the local network. The dial
             is plain http:// and carries the node's credential and the prompt, so a
             public address would hand both to anyone on the path -- the Scheduler
-            side of decision D12 (docs/decisions/D15-no-plaintext-dial-off-the-lan.md,
+            side of decision D12 (docs/decisions/D19-no-plaintext-dial-off-the-lan.md,
             audit finding M-f55f76a706). A node off the LAN is reached over the mesh.
     """
     if not host_is_local(ip_address):

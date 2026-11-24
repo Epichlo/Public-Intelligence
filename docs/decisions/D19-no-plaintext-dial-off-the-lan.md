@@ -1,7 +1,11 @@
-# D15 — May the Scheduler dial a node over plain HTTP?
+# D19 — May the Scheduler dial a node over plain HTTP?
 
 *2026-11-24. Decided in an agent session, under the owner's standing delegation of
 design questions; found by the repository audit (finding M-f55f76a706).*
+
+*Numbered D15 until 2026-11-24. It was renumbered to D19 because D15–D18 are taken
+on the parallel `dev/v1-completion` branch; older ledger rows and commit messages
+that say "D15" about the plaintext dial mean this record.*
 
 ## Question
 
@@ -25,6 +29,12 @@ reason.
 - **A remote node with an open inbound port and no mesh session cannot be dialled.**
   Before, it could, over plaintext. Such a node has to hold its Zenoh session, which it
   does by default, or sit on the Scheduler's LAN.
+- **Tailscale and other CGNAT addresses (`100.64.0.0/10`) are refused.** They route
+  across networks the operator does not own, so D12 leaves them out of "local" and the
+  dial treats a node registered at `100.x.y.z` like a public address. An operator can
+  still reach such a node: through the mesh. The node holds its Zenoh session to the
+  router (which may itself be reached over the tailnet), and dispatch goes over that
+  session; only the plain-HTTP fallback is refused.
 - **Name-based trust is D12's heuristic.** A dotted LAN name that is not `.local`
   (`gpu.lan`) is judged non-local and refused. Register an address or a single-label
   name instead.

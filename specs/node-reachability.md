@@ -195,7 +195,7 @@ came back as a generic 502 after a pointless retry.
   reachable.
 - **Fixing `ip_address = 127.0.0.1`** (now `Runtime._resolve_ip`, which returns 127.0.0.1
   for the `NODE_HOSTNAME=localhost` that `install.sh` writes; line references corrected
-  2026-11-24, M-29b04b3bdf). Since D15 the Scheduler refuses an HTTP dial to an address
+  2026-11-24, M-29b04b3bdf). Since D19 the Scheduler refuses an HTTP dial to an address
   off the local network, so the fallback only ever dials a LAN or loopback address. Still wrong,
   still misleading in `GET /nodes`. It stops being load-bearing for dispatch, which is why
   it is not fixed here; it belongs with real hardware advertisement (ROADMAP 1.2).

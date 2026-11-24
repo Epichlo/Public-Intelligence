@@ -115,6 +115,16 @@ def test_create_app_refuses_a_wildcard_too() -> None:
             create_app(cors_origins=origins)
 
 
+@pytest.mark.parametrize("bare", ["*", " * ", FRIENDLY])
+def test_create_app_refuses_a_bare_string(bare: str) -> None:
+    """A string is not a list of origins. `"*"` used to be refused only because
+    iterating it yields `"*"`, and any other string went through to Starlette, which
+    tests `origin in allow_origins` -- a substring match against one string -- so
+    `"https://app.example"` admitted `https://app.ex` too. Refused explicitly, by type."""
+    with pytest.raises(TypeError, match="list of origins, not a string"):
+        create_app(cors_origins=bare)  # type: ignore[arg-type]
+
+
 def test_the_wildcard_is_refused_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     """The docstring above names `NODE_CORS_ALLOW_ORIGINS=*`; the keyword argument is
     not the path an operator takes (M-92a847f699)."""

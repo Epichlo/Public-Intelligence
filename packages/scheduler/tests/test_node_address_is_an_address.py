@@ -91,11 +91,21 @@ def test_real_hostnames_are_accepted(good: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "public", ["8.8.8.8", "203.0.113.7", "node.example.com", "2001:db8::1", "134744072"]
+    "public",
+    # 100.64.0.0/10 is CGNAT, which Tailscale uses: D19 names it as refused.
+    [
+        "8.8.8.8",
+        "203.0.113.7",
+        "node.example.com",
+        "2001:db8::1",
+        "134744072",
+        "100.64.0.1",
+        "100.101.102.103",
+    ],
 )
 def test_a_plaintext_dial_off_the_local_network_is_refused(public: str) -> None:
     """The HTTP dial carries the node's credential and the prompt in plaintext, so an
-    address off the LAN must not be dialled at all (D15, M-f55f76a706)."""
+    address off the LAN must not be dialled at all (D19, M-f55f76a706)."""
     with pytest.raises(NodeDispatchError) as refused:
         node_infer_url(public, 8080)
     assert refused.value.status == 502

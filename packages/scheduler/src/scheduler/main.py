@@ -224,6 +224,12 @@ def create_app(
     # `Settings` refuses `*`, and so does this: it is the function that installs
     # the middleware, and a caller building the app directly passed `["*"]` straight
     # through to reflected-origin credentials (M-72d4c320da, M-77b73a45b8).
+    # A string is not a list of origins. Starlette tests `origin in allow_origins`,
+    # which against one string is a substring match, and `"*"` was refused below
+    # only because iterating it yields `"*"`. Refused by type, before either.
+    if isinstance(cors_origins, str):
+        msg = "cors_origins must be a list of origins, not a string"
+        raise TypeError(msg)
     if cors_origins and any(origin.strip() == "*" for origin in cors_origins):
         msg = (
             "cors_origins must not contain '*': with credentials enabled Starlette "

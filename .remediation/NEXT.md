@@ -25,6 +25,11 @@ them; see the script's docstring for the grammar.
 
 ## Merge notes
 
+**D15–D18 belong to dev/v1-completion; this branch's former D15 is D19.** Renumbered
+2026-11-24 (`docs/decisions/D19-no-plaintext-dial-off-the-lan.md`). Ledger rows written
+before then that say "D15" about the plaintext dial have corrected rows appended in
+`fixes.jsonl`; the old rows are left as written.
+
 **Package docs stay historical; keep the dev branch's corrections too (decision,
 2026-11-19).** The eight files `packages/{node,scheduler}/docs/{DECISIONS,ROADMAP,
 STATUS,VISION}.md` carry a "Historical, not maintained" header on this branch. They
@@ -1036,7 +1041,7 @@ Zenoh harness), M-32a814470b (metering log check reads source text).
 
 2026-11-23..24 session (STEP 0 verifier follow-ups; medium test and doc rows). Commits
 2f49861, dcbaaa5, 92c8a9d, dd6bad6 (STEP 0: 4 model outcomes), 8f623b1, 07b9c98, 18e5825, 70ba7ef (tests),
-1a863bd (D15 and two specs), fc73ea5 (three auth specs), plus this commit (58
+1a863bd (D15, since renumbered D19, and two specs), fc73ea5 (three auth specs), plus this commit (58
 re-citations, NEXT.md, STATUS.md). fixes.jsonl: 149 rows appended
 (`git diff e69c2c6 --numstat -- .remediation/fixes.jsonl`): 91 model outcomes (one per
 id) and 58 tool re-citations.
@@ -1054,7 +1059,7 @@ id) and 58 tool re-citations.
 - Product defects found and fixed: `create_app(cors_origins=["*"])` in both services
   installed reflected-origin credentials (only Settings refused it); the Scheduler's
   HTTP fallback sent a node's credential and the prompt over plain http:// to any
-  registered address. Decision **D15**: no plaintext dial off the local network, with
+  registered address. Decision **D19** (numbered D15 until 2026-11-24): no plaintext dial off the local network, with
   D12's locality rule moved to `pi_shared.locality`.
 - Medium test rows, 54: **32 fixed, 20 not_reproduced, 2 wont_fix.** Every fix was seen
   passing under a mutation of the guarded code on the HEAD test and failing on the new
@@ -1066,7 +1071,7 @@ id) and 58 tool re-citations.
   specs/authenticated-mesh-ingress.md, specs/scheduler-node-auth.md,
   specs/node-control-api-auth.md. Stale statements get dated corrections in place.
   Two of these rows were real test gaps, fixed in tests (telemetry not restored,
-  per-node token with two nodes), and one a code defect (M-f55f76a706, D15).
+  per-node token with two nodes), and one a code defect (M-f55f76a706, D19).
 - Method note: the throwaway clone runs only with `PYTHONPATH` at its own packages; one
   mutation run without it imported the main tree and "passed" for the wrong reason, and
   was redone.
