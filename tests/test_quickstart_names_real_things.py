@@ -127,3 +127,20 @@ def test_the_settings_it_names_are_the_ones_the_setup_script_writes() -> None:
 def test_it_says_what_was_not_run() -> None:
     for phrase in ("UNVERIFIED", "not redeemable", "no revocation"):
         assert phrase.lower() in QUICKSTART.lower()
+
+
+@pytest.mark.parametrize("doc", ["docs/QUICKSTART.md", "packages/website/README.md"])
+def test_it_warns_that_a_same_host_reverse_proxy_makes_every_visitor_loopback(doc: str) -> None:
+    """D18's one unenforced caveat, where an operator deploying the dashboard reads.
+
+    A proxy on the dashboard's own machine connects from 127.0.0.1, so server.mjs's
+    socket check sees every visitor as local. Only D18 used to say so.
+    """
+    text = " ".join(_source(*doc.split("/")).split())
+
+    assert re.search(r"same[- ](?:machine|host) reverse proxy", text, re.I), (
+        f"{doc} does not warn about a same-host reverse proxy"
+    )
+    assert re.search(r"reverse proxy.{0,400}DASHBOARD_ALLOW_REMOTE=1", text, re.I), (
+        f"{doc} must say what to do behind one: keep DASHBOARD_ALLOW_REMOTE=1 set"
+    )

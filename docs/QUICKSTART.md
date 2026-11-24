@@ -174,8 +174,16 @@ reachable from the network. Its API serves credentials only on a loopback bind; 
 anywhere else, or with `DASHBOARD_ALLOW_REMOTE` set, those routes are disabled, not
 opened ([D18](decisions/D18-the-dashboard-trusts-its-socket-not-its-headers.md)). To
 watch from another machine, tunnel: `ssh -L 3000:127.0.0.1:3000 <host>`. Do not run
-`next start` directly; it binds every interface and the API refuses it. Its browser pages were not
-driven by any test here; the route it calls and the parsing behind the panel were.
+`next start` directly; it binds every interface and the API refuses it.
+
+**Do not put a same-host reverse proxy in front of the dashboard.** A proxy on the
+same machine connects from 127.0.0.1, so the dashboard's socket check sees every
+visitor as local and would hand them host and operator credentials. Tunnel instead.
+If a proxy is unavoidable, start the dashboard with `DASHBOARD_ALLOW_REMOTE=1` and
+keep it set, which disables every credentialed route behind it.
+
+The dashboard's browser pages were not driven by any test here; the route it calls and
+the parsing behind the panel were.
 
 ## 5. Operator: restart the coordinator
 
