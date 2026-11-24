@@ -30,8 +30,9 @@ and the website describe a network. There is no network.
   describing intentions rather than reality. An install from before this decision may
   still name it in its `.env`. Re-running the installer replaces a `NODE_SCHEDULER_URL`
   or `NODE_BOOTSTRAP_ROUTERS` that names one of these dead hosts with today's default
-  (or the value you pass), and prints a warning. It still keeps any other existing
-  value (2026-11-23, `specs/rerun-replaces-dead-defaults.md`). The installers name
+  (or the value you pass), and prints a warning. A router list loses only its dead
+  entries; an operator's own router in the same list is kept (2026-11-24). It still
+  keeps any other existing value (2026-11-23, `specs/rerun-replaces-dead-defaults.md`). The installers name
   the hosts only in the list they match against.
 
 ## Why this rather than standing up the network

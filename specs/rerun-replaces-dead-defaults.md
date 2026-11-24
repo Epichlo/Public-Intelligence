@@ -17,8 +17,11 @@ explicit value if one was given, otherwise with today's default -- and says so.
       `--scheduler-url` value) and prints a warning naming the dead value.
       Executed in a throwaway copy:
       `tests/test_installer_reruns_do_what_they_say.py`.
-- [ ] Same for `NODE_BOOTSTRAP_ROUTERS` naming `public-intelligence.net`: replaced
-      by `[]`, or by the `--bootstrap-router` value.
+- [ ] Same for `NODE_BOOTSTRAP_ROUTERS` naming `public-intelligence.net`: the dead
+      entries are dropped and any other router in the list is kept (`[]` when none
+      is left), or the list is replaced by the `--bootstrap-router` value. A value
+      that is not a flat list of strings becomes `[]`. (2026-11-24: the whole list
+      used to become `[]`, which dropped an operator's own router beside a dead one.)
 - [ ] A live operator value (any other URL) is still kept (existing test).
 - [ ] install.ps1 does the same; checked statically (no pwsh here).
 - [ ] D6's sentence "check old hosts by hand" is corrected.

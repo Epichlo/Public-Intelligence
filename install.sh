@@ -60,6 +60,38 @@ names_a_dead_host() {
     return 1
 }
 
+# The router list $1 with every entry naming a KNOWN_DEAD_HOSTS host removed, as
+# JSON. An operator's own router beside a dead one is kept: a mixed list used to be
+# replaced by [] as a whole. A value that is not a flat list of quoted strings gives
+# [] -- it named a dead host, and nothing in it can be kept with confidence.
+# Twin of install.ps1 Remove-DeadRouters.
+without_dead_routers() {
+    local value="$1" inner item kept=""
+    local list_re='^\[(.*)\]$' item_re='^"[^"\\]*"$'
+    local -a items=()
+    value="${value#"${value%%[![:space:]]*}"}"
+    value="${value%"${value##*[![:space:]]}"}"
+    if [[ ! "$value" =~ $list_re ]]; then
+        echo "[]"
+        return 0
+    fi
+    inner="${BASH_REMATCH[1]}"
+    IFS=',' read -r -a items <<< "$inner"
+    for item in "${items[@]+"${items[@]}"}"; do
+        item="${item#"${item%%[![:space:]]*}"}"
+        item="${item%"${item##*[![:space:]]}"}"
+        [[ -z "$item" ]] && continue
+        if [[ ! "$item" =~ $item_re ]]; then
+            echo "[]"
+            return 0
+        fi
+        names_a_dead_host "$item" && continue
+        [[ -n "$kept" ]] && kept+=","
+        kept+="$item"
+    done
+    echo "[${kept}]"
+}
+
 # The value of KEY in an env file, or nothing.
 env_value() {
     grep -m1 "^$1=" "$2" 2>/dev/null | cut -d= -f2- || true
@@ -471,7 +503,7 @@ configure_environment() {
             if [[ ${#BOOTSTRAP_ROUTERS[@]} -gt 0 ]]; then
                 log_dry_run "  set NODE_BOOTSTRAP_ROUTERS=${BOOTSTRAP_ROUTERS_JSON}"
             elif names_a_dead_host "$(env_value NODE_BOOTSTRAP_ROUTERS "$ENV_FILE")"; then
-                log_dry_run "  replace its NODE_BOOTSTRAP_ROUTERS (a pre-D6 default nobody operates) with []"
+                log_dry_run "  replace its NODE_BOOTSTRAP_ROUTERS (a pre-D6 default nobody operates) with $(without_dead_routers "$(env_value NODE_BOOTSTRAP_ROUTERS "$ENV_FILE")")"
             fi
             return 0
         fi
@@ -569,8 +601,11 @@ EOF
             fi
             log_success "Set NODE_BOOTSTRAP_ROUTERS=${BOOTSTRAP_ROUTERS_JSON} in ${ENV_FILE}."
         elif names_a_dead_host "$(env_value NODE_BOOTSTRAP_ROUTERS "$ENV_FILE")"; then
-            log_warn "NODE_BOOTSTRAP_ROUTERS=$(env_value NODE_BOOTSTRAP_ROUTERS "$ENV_FILE") names a pre-D6 router no one operates; replaced with [] (multicast scouting; pass --bootstrap-router to choose one)."
-            set_env_line NODE_BOOTSTRAP_ROUTERS "[]" "$ENV_FILE"
+            local old_routers kept_routers
+            old_routers=$(env_value NODE_BOOTSTRAP_ROUTERS "$ENV_FILE")
+            kept_routers=$(without_dead_routers "$old_routers")
+            log_warn "NODE_BOOTSTRAP_ROUTERS=${old_routers} names a pre-D6 router no one operates; replaced with ${kept_routers} (only the dead entries dropped; [] is multicast scouting; pass --bootstrap-router to choose one)."
+            set_env_line NODE_BOOTSTRAP_ROUTERS "$kept_routers" "$ENV_FILE"
         fi
 
         # Upgrade path: installs predating the control-API credential have no

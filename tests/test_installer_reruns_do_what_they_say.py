@@ -247,6 +247,44 @@ def test_a_dead_default_gives_way_to_an_explicit_value(tmp_path: Path) -> None:
 
 
 @posix
+@pytest.mark.parametrize(
+    ("planted", "kept"),
+    [
+        (
+            '["tcp/router.example.org:7447","tcp/bootstrap.public-intelligence.net:7447"]',
+            '["tcp/router.example.org:7447"]',
+        ),
+        (
+            '[ "tcp/bootstrap.public-intelligence.net:7447", "tcp/a.example.org:7447",'
+            ' "tcp/b.example.org:7447" ]',
+            '["tcp/a.example.org:7447","tcp/b.example.org:7447"]',
+        ),
+    ],
+)
+def test_a_mixed_router_list_keeps_the_operators_routers(
+    tmp_path: Path, planted: str, kept: str
+) -> None:
+    """Only the dead entries go. A list naming the operator's own router beside a
+    pre-D6 one used to be replaced by [] as a whole, so the re-run quietly cut a WAN
+    host off from the router its operator had chosen."""
+    work = _tree(tmp_path)
+    env_file = work / "packages/node/.env"
+    assert _install(work).returncode == 0
+    _plant(env_file, NODE_BOOTSTRAP_ROUTERS=planted)
+
+    dry = _install(work, "--dry-run")
+    assert dry.returncode == 0
+    assert f"replace its NODE_BOOTSTRAP_ROUTERS (a pre-D6 default nobody operates) with {kept}" in (
+        dry.stdout
+    ), dry.stdout[-2000:]
+
+    again = _install(work)
+    assert again.returncode == 0, again.stdout[-2000:] + again.stderr[-2000:]
+    assert _value(env_file, "NODE_BOOTSTRAP_ROUTERS") == kept
+    assert f"replaced with {kept}" in again.stdout + again.stderr
+
+
+@posix
 def test_a_live_value_that_only_resembles_a_dead_one_is_kept(tmp_path: Path) -> None:
     """Matched on the host, not a substring: someone else's domain is not ours."""
     work = _tree(tmp_path)
@@ -282,9 +320,19 @@ def test_windows_rerun_replaces_a_known_dead_default() -> None:
     dead_routers = routers.index(
         'Test-NamesDeadHost (Get-EnvValue -Path $EnvFile -Key "NODE_BOOTSTRAP_ROUTERS")'
     )
+    # Only the dead entries go; an operator's router in the same list stays.
     assert (
-        'Set-EnvLine -Path $EnvFile -Key "NODE_BOOTSTRAP_ROUTERS" -Value "[]"'
+        "$KeptRouters = Remove-DeadRouters $DeadRouters"
         in (routers[dead_routers : dead_routers + 400])
     )
+    assert (
+        'Set-EnvLine -Path $EnvFile -Key "NODE_BOOTSTRAP_ROUTERS" -Value $KeptRouters'
+        in (routers[dead_routers : dead_routers + 400])
+    )
+    remover = PS1[PS1.index("function Remove-DeadRouters {") :]
+    remover = remover[: remover.index("\n}\n")]
+    assert "if (Test-NamesDeadHost $Item) { continue }" in remover
+    assert "$Kept += $Item" in remover
+    assert 'return "[" + ($Kept -join ",") + "]"' in remover
     # Matched on the host, as install.sh does, not as a substring.
     assert "[regex]::Escape($DeadHost)" in PS1 and "'(^|[/.@\"])'" in PS1

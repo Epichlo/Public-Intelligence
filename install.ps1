@@ -86,6 +86,27 @@ function Test-NamesDeadHost {
     return $false
 }
 
+# The router list $Value with every entry naming a known-dead host removed, as JSON.
+# An operator's own router beside a dead one is kept: a mixed list used to be
+# replaced by [] as a whole. A value that is not a flat list of quoted strings gives
+# [] -- it named a dead host, and nothing in it can be kept with confidence.
+# Twin of install.sh without_dead_routers.
+function Remove-DeadRouters {
+    param([string]$Value)
+    $Trimmed = "$Value".Trim()
+    if ($Trimmed -notmatch '^\[(.*)\]$') { return "[]" }
+    $Inner = $Matches[1]
+    $Kept = @()
+    foreach ($Item in ($Inner -split ',')) {
+        $Item = $Item.Trim()
+        if ($Item -eq "") { continue }
+        if ($Item -notmatch '^"[^"\\]*"$') { return "[]" }
+        if (Test-NamesDeadHost $Item) { continue }
+        $Kept += $Item
+    }
+    return "[" + ($Kept -join ",") + "]"
+}
+
 # The value of KEY in an env file, or $null.
 function Get-EnvValue {
     param([string]$Path, [string]$Key)
@@ -351,8 +372,9 @@ NODE_INVITE_CODE=$InviteCode
         Write-Host "[OK] Set NODE_BOOTSTRAP_ROUTERS in $EnvFile." -ForegroundColor Green
     } elseif (Test-NamesDeadHost (Get-EnvValue -Path $EnvFile -Key "NODE_BOOTSTRAP_ROUTERS")) {
         $DeadRouters = Get-EnvValue -Path $EnvFile -Key "NODE_BOOTSTRAP_ROUTERS"
-        Set-EnvLine -Path $EnvFile -Key "NODE_BOOTSTRAP_ROUTERS" -Value "[]"
-        Write-Host "[WARN] NODE_BOOTSTRAP_ROUTERS=$DeadRouters names a pre-D6 router no one operates; replaced with [] (multicast scouting; pass -BootstrapRouter to choose one)." -ForegroundColor Yellow
+        $KeptRouters = Remove-DeadRouters $DeadRouters
+        Set-EnvLine -Path $EnvFile -Key "NODE_BOOTSTRAP_ROUTERS" -Value $KeptRouters
+        Write-Host "[WARN] NODE_BOOTSTRAP_ROUTERS=$DeadRouters names a pre-D6 router no one operates; replaced with $KeptRouters (only the dead entries dropped; [] is multicast scouting; pass -BootstrapRouter to choose one)." -ForegroundColor Yellow
     }
 }
 
