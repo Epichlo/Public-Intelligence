@@ -1094,6 +1094,61 @@ M-e77e1240be, M-d81e238790 (node control-API tests use raise_server_exceptions=F
 because other modules leak mocks onto app.state), M-1db40179b1 / M-6051621146 (Zenoh
 backpressure harness), M-32a814470b. The `.env` Read deny is still root-only.
 
+2026-11-24 session (STEP 0: decision renumbering; medium test and doc rows). Commits
+459495b (STEP 0), 4624d2a, cda7061, 850bca0, fb87636, c76044b, plus this commit (52
+re-citations, NEXT.md, STATUS.md). fixes.jsonl: 130 rows appended
+(`git diff 5d52da1 --numstat -- .remediation/fixes.jsonl`): 4 STEP 0 corrections,
+74 model outcomes (one per id) and 52 tool re-citations.
+- STEP 0: this branch's D15 is now **D19** (`docs/decisions/D19-no-plaintext-dial-off-the-lan.md`,
+  index row, node_dispatch docstring, test, spec, this file); the 4 fixes rows that
+  cited D15 have corrected rows appended (old rows untouched). D19 names Tailscale /
+  CGNAT (100.64/10) as refused and says such a node is reached over the mesh; the
+  Scheduler dial test pins 100.64.0.1 and 100.101.102.103 (red with 100.64/10 added
+  to the local list). `create_app(cors_origins="...")` in both services is refused by
+  type: a bare string reached Starlette, whose allowlist check is then a substring
+  match (`https://app.ex` admitted under `"https://app.example"`, measured).
+- Product defects found and fixed: the bare-string CORS case above;
+  `POST /v1/chat/completions` read the global `get_settings()` for dispatch while its
+  dependencies read the injected Settings (now a `Depends`; M-7763bcc197,
+  M-5077768252); install.ps1 took the fleet token and invite code only as parameters
+  (now `$env:` defaults plus a warning; M-0e0182bae2; static tests only, pwsh absent,
+  so the PowerShell runtime is UNVERIFIED).
+- The node `app.state` leak is fixed at its source: `packages/node/tests/conftest.py`
+  `restore_app_state` restores `app.state` and `app.dependency_overrides` after every
+  test. Shown: the strict auth test fails 4 times in suite order without it.
+  `test_control_api_auth.py` now raises server exceptions and pins each route's exact
+  answer; M-d3bfd9f043, M-e77e1240be, M-d81e238790 closed.
+- Medium test rows, 60: **43 fixed, 13 not_reproduced, 4 wont_fix.** Every fix but
+  two was seen passing under a mutation on the HEAD test and failing on the new one
+  (PYTHONDONTWRITEBYTECODE=1, python -B, throwaway clone, PYTHONPATH at its
+  packages); the two route rows (M-7763bcc197, M-5077768252) were red first against
+  the old route itself. Void first attempts were redone and are recorded in the claim
+  (incomplete nonce mutant, a shell-split selector, a scan seeing the other test copy,
+  a refresh-task test that the instant sleep made pass).
+- Medium doc rows, 14: **11 fixed, 0 not_reproduced, 3 wont_fix**:
+  specs/something-outside-the-process-notices.md (4 fixed),
+  specs/close-the-open-http-surface.md (3 fixed, 1 wont_fix),
+  specs/what-two-machines-found.md (3 fixed, 2 wont_fix), specs/node-control-api-auth.md
+  (1 fixed). Dated corrections in place, each against the code.
+
+Gates: PASS 33 on 459495b, 4624d2a, cda7061, 850bca0, fb87636, c76044b. This commit
+is covered by the final gate.
+recheck_tool_rows.py after the last code commit (c76044b): 56 mismatches (52 rows; all
+line moves from this round's edits), 52 rows appended, re-run `checked 536 closed
+tool rows: 0 mismatch(es)`.
+
+Measured after (ledger.jsonl, same classifier as 2026-11-17):
+- tests: medium **43 open, 89 unresolved, 3 disputed** (was 101 / 89 / 5).
+- docs: medium **196 open, 81 unresolved, 21 disputed** (was 210 / 81 / 21).
+- shipped and everything else: unchanged.
+
+Not done: the remaining 43 / 89 / 3 medium test rows and 196 / 81 / 21 medium doc
+rows; M-c6791e8e03 still skipped (.env.example). Left open on purpose: M-4db89c517a
+(environment isolation with no code mutant to prove it), M-9f0ce6c371 (the router
+treats a graceful undeclare and an abrupt drop as one DELETE, so no router mutant
+separates them), M-1db40179b1 / M-6051621146 (Zenoh backpressure harness),
+M-32a814470b. The `.env` Read deny is still root-only.
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.
