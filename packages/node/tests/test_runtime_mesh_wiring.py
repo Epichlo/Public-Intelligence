@@ -88,10 +88,15 @@ async def test_stop_stops_serving_mesh_inference(
     await runtime.start()
     server = runtime.mesh_inference_server
     assert server is not None and server.is_serving() is True
+    queryable = zenoh_client.session.declare_queryable.return_value
+    queryable.undeclare.assert_not_called()
 
     await runtime.stop()
 
     assert server.is_serving() is False
+    # The flag is the server's own bookkeeping. What stops queries arriving is the
+    # Zenoh queryable being undeclared (M-d0e03966f1, M-4bd0690a62).
+    queryable.undeclare.assert_called_once_with()
 
 
 @pytest.mark.anyio

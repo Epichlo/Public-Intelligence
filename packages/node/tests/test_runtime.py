@@ -1,6 +1,7 @@
 """Tests for the Runtime module."""
 
 import asyncio
+import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -256,7 +257,22 @@ async def test_telemetry_emitter_lifecycle() -> None:
         # Opened with the node's OWN credential. This used to derive keys from a
         # fleet-wide TELEMETRY_SECRET_KEY defaulting to a constant published in this
         # repo, which meant this assertion would have passed for a forgery too.
-        from node.core.mesh_auth import PURPOSE_TELEMETRY, open_envelope
+        from node.core.mesh_auth import PURPOSE_TELEMETRY, MeshAuthError, open_envelope
+
+        # Negative controls: opening must fail with another token, another node id
+        # or a tampered byte, or the success below proves nothing about binding
+        # (M-358a3888ed).
+        envelope = json.loads(received_payloads[0])
+        ciphertext = envelope["ciphertext"]
+        flipped = "A" if ciphertext[0] != "A" else "B"
+        tampered = json.dumps({**envelope, "ciphertext": flipped + ciphertext[1:]})
+        for token, node_id, payload in (
+            ("x" * len(TELEMETRY_TEST_TOKEN), "test-node-telemetry", received_payloads[0]),
+            (TELEMETRY_TEST_TOKEN, "another-node", received_payloads[0]),
+            (TELEMETRY_TEST_TOKEN, "test-node-telemetry", tampered),
+        ):
+            with pytest.raises(MeshAuthError):
+                open_envelope(payload, node_id=node_id, token=token, purpose=PURPOSE_TELEMETRY)
 
         metrics = open_envelope(
             received_payloads[0],

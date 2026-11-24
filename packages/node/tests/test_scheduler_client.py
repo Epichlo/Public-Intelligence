@@ -121,6 +121,9 @@ async def test_register_success_transient_client(
         json=expected_payload,
         headers={},
     )
+    # The bound lives on the transient client here, not on the request: without it
+    # a register against a silent Scheduler waits forever (M-4c5aaeae94).
+    mock_client_class.assert_called_once_with(timeout=5.0)
 
 
 @pytest.mark.anyio

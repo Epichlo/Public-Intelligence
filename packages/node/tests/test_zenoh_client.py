@@ -201,14 +201,18 @@ def test_publish_failures_flip_is_connected_false_after_the_window(settings: Set
         assert client.seconds_since_last_publish() is not None
 
         # The transport dies: every publish fails from here on. No stop(), no
-        # session teardown -- the session OBJECT is untouched.
+        # session teardown -- the session OBJECT is untouched. The failures come
+        # AFTER the window has run out, so a client that refreshed its timestamp
+        # before calling put (on failure too) would read as connected here; with
+        # the failures first, the sleep alone flipped it (M-82fb2b68d3,
+        # M-26e98153f2).
+        time.sleep(0.06)
         mock_publisher.put.side_effect = OSError("zenoh link down")
         with pytest.raises(OSError):
             client.publish(hb)
         with pytest.raises(OSError):
             client.publish(hb)
 
-        time.sleep(0.06)
         assert not client.is_connected()
         assert client.session is not None  # nothing was torn down
 

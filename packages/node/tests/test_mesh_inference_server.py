@@ -111,10 +111,31 @@ class FakeOllama:
 
 
 class PerPromptOllama(FakeOllama):
-    """Answers each prompt with its own text, so crossed replies are visible."""
+    """Answers each prompt with its own text, so crossed replies are visible.
+
+    With `overlap=n`, no call returns until n calls are in flight at once. A fake
+    that never awaits ran "concurrent" queries one after the other
+    (M-0b13360000, M-ed945eaf4e); a server that serialised generation would now
+    time the first call out instead.
+    """
+
+    def __init__(self, overlap: int = 1) -> None:
+        super().__init__()
+        self.overlap = overlap
+        self.in_flight = 0
+        self.max_in_flight = 0
+        self._all_in = asyncio.Event()
 
     async def generate(self, request: InferenceRequest) -> InferenceResponse:
         self.seen.append(request)
+        self.in_flight += 1
+        self.max_in_flight = max(self.max_in_flight, self.in_flight)
+        try:
+            if self.in_flight >= self.overlap:
+                self._all_in.set()
+            await asyncio.wait_for(self._all_in.wait(), timeout=2.0)
+        finally:
+            self.in_flight -= 1
         return InferenceResponse(model=request.model, response=f"answer to {request.prompt}")
 
 
@@ -326,7 +347,7 @@ async def test_concurrent_queries_are_answered_independently(settings: Settings)
     distinctly, and each query must get its own answer.
     """
     session = FakeSession()
-    ollama = PerPromptOllama()
+    ollama = PerPromptOllama(overlap=2)
     server = ZenohInferenceServer(settings, session, ollama)
     server.start()
 
@@ -335,6 +356,8 @@ async def test_concurrent_queries_are_answered_independently(settings: Settings)
     session.callback(first)
     session.callback(second)
     await server.wait_for_inflight(timeout=5.0)
+
+    assert ollama.max_in_flight == 2, "the two queries never overlapped"
 
     assert len(first.replies) == 1
     assert len(second.replies) == 1

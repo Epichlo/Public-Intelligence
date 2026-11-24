@@ -64,6 +64,17 @@ def create_app(cors_origins: list[str] | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
+    # `Settings` refuses `*`, and so does this: it is the function that installs
+    # the middleware, and a caller building the app directly passed `["*"]` straight
+    # through to reflected-origin credentials (M-72d4c320da, M-77b73a45b8).
+    if cors_origins and any(origin.strip() == "*" for origin in cors_origins):
+        msg = (
+            "cors_origins must not contain '*': with credentials enabled Starlette "
+            "does not send a wildcard, it reflects the caller's Origin back, allowing "
+            "every origin individually. List the origins instead."
+        )
+        raise ValueError(msg)
+
     # Not installed at all when there are no origins -- see the Scheduler's
     # create_app for why that is different from installing it with an empty list.
     if cors_origins:
