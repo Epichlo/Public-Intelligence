@@ -38,8 +38,16 @@ DENY = 2
 ALLOW = 0
 
 
+# A hook that blocks (on stdin, a git lock, a hung child) must fail the test, not
+# hang the suite (M-d04c8d59d0). Generous: the Stop hook hashes a whole tree.
+HOOK_TIMEOUT_SECONDS = 120
+
+
 def _run_hook(
-    hook: Path, payload: dict[str, object], cwd: Path | None = None
+    hook: Path,
+    payload: dict[str, object],
+    cwd: Path | None = None,
+    timeout: float = HOOK_TIMEOUT_SECONDS,
 ) -> tuple[int, str, str]:
     """Feed a hook real JSON on stdin, the way the runtime does.
 
@@ -59,6 +67,7 @@ def _run_hook(
         text=True,
         cwd=str(cwd or REPO_ROOT),
         env=env,
+        timeout=timeout,
         check=False,
     )
     return proc.returncode, proc.stdout, proc.stderr
@@ -303,6 +312,7 @@ def test_the_block_hook_fails_open_on_malformed_input() -> None:
         capture_output=True,
         text=True,
         cwd=str(REPO_ROOT),
+        timeout=HOOK_TIMEOUT_SECONDS,
         check=False,
     )
     assert proc.returncode == ALLOW, (
@@ -316,13 +326,24 @@ def test_the_block_hook_fails_open_on_malformed_input() -> None:
 # ---------------------------------------------------------------------------
 
 
+def _clean_env() -> dict[str, str]:
+    """The environment without GIT_*: run from a git hook (pre-commit, pre-push),
+    GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE point at the REAL repository, and the
+    sandbox's `git init`/`commit` would land there (M-acdf8cfb78)."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
 def _git(repo: Path, *args: str) -> None:
-    subprocess.run(["git", *args], cwd=str(repo), check=True, capture_output=True)
+    subprocess.run(["git", *args], cwd=str(repo), check=True, capture_output=True, env=_clean_env())
 
 
 @pytest.fixture
 def sandbox(tmp_path: Path) -> Path:
     """A real git repo, because the hook's whole job is reading real git state."""
+    return _make_sandbox(tmp_path)
+
+
+def _make_sandbox(tmp_path: Path) -> Path:
     repo = tmp_path / "repo"
     repo.mkdir()
     _git(repo, "init", "-q")
@@ -347,7 +368,12 @@ def sandbox(tmp_path: Path) -> Path:
 
 def _head(repo: Path) -> str:
     out = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=str(repo), capture_output=True, text=True, check=True
+        ["git", "rev-parse", "HEAD"],
+        cwd=str(repo),
+        capture_output=True,
+        text=True,
+        check=True,
+        env=_clean_env(),
     )
     return out.stdout.strip()
 
@@ -360,6 +386,7 @@ def _fingerprint(repo: Path) -> str:
         capture_output=True,
         text=True,
         check=True,
+        env=_clean_env(),
     )
     return out.stdout.strip()
 
@@ -514,6 +541,7 @@ def test_the_stop_hook_fails_open_on_malformed_input() -> None:
         capture_output=True,
         text=True,
         cwd=str(REPO_ROOT),
+        timeout=HOOK_TIMEOUT_SECONDS,
         check=False,
     )
     assert proc.returncode == ALLOW
@@ -711,3 +739,77 @@ def test_a_relative_file_path_is_resolved_against_the_callers_cwd() -> None:
 def test_resolving_paths_keeps_ordinary_commands_allowed(command: str) -> None:
     code, _out, err = _run_hook(BLOCK_HOOK, {"tool_input": {"command": command}})
     assert code == ALLOW, f"`{command}` was blocked (exit {code}): {err.strip()}"
+
+
+# ---------------------------------------------------------------------------
+# The harness around the hooks
+# ---------------------------------------------------------------------------
+
+
+def test_a_hook_that_hangs_fails_the_test_instead_of_the_suite(tmp_path: Path) -> None:
+    """M-d04c8d59d0: `_run_hook` had no timeout."""
+    stuck = tmp_path / "stuck.py"
+    stuck.write_text("import time\ntime.sleep(60)\n", encoding="utf-8")
+    with pytest.raises(subprocess.TimeoutExpired):
+        _run_hook(stuck, {}, timeout=1)
+
+
+def test_the_sandbox_ignores_an_ambient_git_dir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M-acdf8cfb78: under a git hook GIT_DIR names the real repository."""
+    decoy = tmp_path / "decoy.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(decoy)], check=True, env=_clean_env())
+    monkeypatch.setenv("GIT_DIR", str(decoy))
+    monkeypatch.setenv("GIT_WORK_TREE", str(tmp_path))
+    (tmp_path / "s").mkdir()
+    repo = _make_sandbox(tmp_path / "s")
+    assert (repo / ".git").is_dir(), "git init went to the ambient GIT_DIR"
+    assert _head(repo)
+    refs = subprocess.run(
+        ["git", "--git-dir", str(decoy), "rev-parse", "--all"],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=_clean_env(),
+    )
+    assert refs.stdout.strip() == "", "the sandbox committed into the ambient GIT_DIR"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the registered command is POSIX shell")
+@pytest.mark.parametrize("hook", ["block-protected-paths.py", "require-proof-stop.py"])
+def test_the_registered_command_runs_the_hook(hook: str, tmp_path: Path) -> None:
+    """M-db0c75b859: every other test runs the hooks with pytest's interpreter; the
+    runtime runs the command string in settings.json. Run that string, as the shell
+    would, against this repository, and get the hook's real answer from it."""
+    settings = json.loads((CLAUDE_DIR / "settings.json").read_text(encoding="utf-8"))
+    commands = [
+        entry["command"]
+        for groups in settings["hooks"].values()
+        for group in groups
+        for entry in group.get("hooks", [])
+        if hook in entry.get("command", "")
+    ]
+    assert len(commands) == 1, commands
+    env = {k: v for k, v in _clean_env().items() if k != "CLAUDE_PROJECT_DIR"}
+    env["CLAUDE_PROJECT_DIR"] = str(REPO_ROOT)
+    if hook == "block-protected-paths.py":
+        payload: dict[str, object] = {"tool_input": {"file_path": ".env"}}
+        expected = DENY
+    else:
+        payload = {"stop_hook_active": True}
+        expected = ALLOW
+    proc = subprocess.run(
+        commands[0],
+        shell=True,  # the string under test is the one the runtime runs
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        cwd=str(tmp_path),
+        env=env,
+        timeout=HOOK_TIMEOUT_SECONDS,
+        check=False,
+    )
+    assert proc.returncode == expected, (proc.returncode, proc.stderr[-1000:])
+    if expected == DENY:
+        assert "BLOCKED" in proc.stderr

@@ -28,6 +28,28 @@ def test_pydantic_ignores_the_prefixed_name_of_an_aliased_field(
     assert _Aliased().foo == "set"
 
 
+class _PlainAlias(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="Y_")
+    baz: str = Field(default="unset", alias="PLAIN_BAZ")
+
+
+def test_a_plain_alias_is_read_and_the_prefixed_name_is_not(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A plain `Field(alias=...)` is read from the alias, and pydantic copies it into
+    `validation_alias` (measured: pydantic 2.13.4), which is the only attribute the
+    helper reads. Pinned so a pydantic that stopped doing that fails here
+    (M-bf3bbf6eac)."""
+    monkeypatch.setenv("Y_BAZ", "set")
+    assert _PlainAlias().baz == "unset"
+    monkeypatch.setenv("PLAIN_BAZ", "set")
+    assert _PlainAlias().baz == "set"
+
+    names = accepted_env_names(_PlainAlias)
+    assert "PLAIN_BAZ" in names
+    assert "Y_BAZ" not in names
+
+
 def test_the_helper_does_not_accept_it_either() -> None:
     names = accepted_env_names(_Aliased)
     assert "X_FOO" not in names

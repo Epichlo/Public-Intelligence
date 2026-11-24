@@ -21,8 +21,10 @@ This is still one process on loopback. Two machines behind two NATs is ROADMAP 1
 import asyncio
 import contextlib
 import socket
+import sys
 from collections.abc import AsyncGenerator
 from typing import Any
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import zenoh
@@ -106,22 +108,36 @@ class MeshHarness:
         self.server: ZenohInferenceServer | None = None
 
     async def __aenter__(self) -> "MeshHarness":
-        endpoint = _free_endpoint()
-        self.scheduler_session = _scheduler_session(endpoint)
-        self.node_session = _node_session(endpoint)
-        # Let the TCP handshake and queryable declaration propagate through the router.
-        await asyncio.sleep(0.4)
+        # `async with` never calls __aexit__ when __aenter__ raises, so a failure
+        # after the scheduler session is listening must close what was opened, or the
+        # fixed port stays bound for the rest of the run (M-90bb62564c).
+        try:
+            endpoint = _free_endpoint()
+            self.scheduler_session = _scheduler_session(endpoint)
+            self.node_session = _node_session(endpoint)
+            # Let the TCP handshake and queryable declaration propagate through the
+            # router.
+            await asyncio.sleep(0.4)
 
-        settings = NodeSettings(node_id=NODE_ID, network_auth_token=self.token)
-        self.server = ZenohInferenceServer(settings, self.node_session, self.ollama)
-        self.server.start()
-        await asyncio.sleep(0.4)
+            settings = NodeSettings(node_id=NODE_ID, network_auth_token=self.token)
+            self.server = ZenohInferenceServer(settings, self.node_session, self.ollama)
+            self.server.start()
+            await asyncio.sleep(0.4)
+        except BaseException:
+            await self.__aexit__(None, None, None)
+            raise
         return self
 
     async def __aexit__(self, *exc: object) -> None:
-        if self.server is not None:
-            self.server.stop()
-            await self.server.wait_for_inflight(timeout=5.0)
+        try:
+            if self.server is not None:
+                self.server.stop()
+                await self.server.wait_for_inflight(timeout=5.0)
+        finally:
+            # Closed even when draining raises (M-07f13f5837).
+            await self._close_sessions()
+
+    async def _close_sessions(self) -> None:
         for session in (self.node_session, self.scheduler_session):
             if session is not None:
                 with contextlib.suppress(Exception):
@@ -330,3 +346,39 @@ async def test_an_impostor_queryable_cannot_answer_for_a_node_over_a_real_router
 
     assert excinfo.value.status == 502
     assert "forged" not in str(excinfo.value)
+
+
+# --- the harness cleans up after itself (no router needed) -------------------
+
+
+@pytest.mark.asyncio
+async def test_a_failed_setup_closes_the_session_it_already_opened(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """M-90bb62564c: a raise inside __aenter__ skips __aexit__, so the scheduler
+    session, already listening on its port, was never closed."""
+    opened = MagicMock()
+
+    def node_session_fails(_endpoint: str) -> Any:
+        raise RuntimeError("node session could not open")
+
+    monkeypatch.setattr(sys.modules[__name__], "_scheduler_session", lambda _e: opened)
+    monkeypatch.setattr(sys.modules[__name__], "_node_session", node_session_fails)
+    with pytest.raises(RuntimeError, match="could not open"):
+        async with MeshHarness(FakeOllama()):
+            pass  # pragma: no cover - never entered
+    opened.close.assert_called_once_with()
+
+
+@pytest.mark.asyncio
+async def test_sessions_are_closed_even_when_draining_raises() -> None:
+    """M-07f13f5837: a timeout in wait_for_inflight skipped the closing loop."""
+    harness = MeshHarness(FakeOllama())
+    harness.node_session, harness.scheduler_session = MagicMock(), MagicMock()
+    server = MagicMock()
+    server.wait_for_inflight = AsyncMock(side_effect=TimeoutError("still draining"))
+    harness.server = server
+    with pytest.raises(TimeoutError):
+        await harness.__aexit__(None, None, None)
+    harness.node_session.close.assert_called_once_with()
+    harness.scheduler_session.close.assert_called_once_with()
