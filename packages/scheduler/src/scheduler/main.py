@@ -221,6 +221,17 @@ def create_app(
     )
     app.state.api_docs = api_docs
 
+    # `Settings` refuses `*`, and so does this: it is the function that installs
+    # the middleware, and a caller building the app directly passed `["*"]` straight
+    # through to reflected-origin credentials (M-72d4c320da, M-77b73a45b8).
+    if cors_origins and any(origin.strip() == "*" for origin in cors_origins):
+        msg = (
+            "cors_origins must not contain '*': with credentials enabled Starlette "
+            "does not send a wildcard, it reflects the caller's Origin back, allowing "
+            "every origin individually. List the origins instead."
+        )
+        raise ValueError(msg)
+
     # No origins means the middleware is NOT installed, rather than installed with
     # an empty list. No CORS headers at all is the honest expression of "no
     # cross-origin access"; an empty allow_origins still answers preflights and

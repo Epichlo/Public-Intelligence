@@ -109,6 +109,18 @@ def test_a_wrong_operator_token_cannot_mint(client: TestClient) -> None:
     assert response.status_code == 403
 
 
+def test_the_operator_token_without_the_fleet_token_cannot_mint(client: TestClient) -> None:
+    """Both credentials are required. A wrong or empty fleet token beside a valid
+    operator token must be refused by the fleet check itself (M-d8bc20c197)."""
+    for fleet in ("wrong-fleet-token", ""):
+        response = client.post(
+            "/v1/credentials",
+            json={"tenant_id": "acme"},
+            headers={"X-Network-Auth-Token": fleet, "X-Operator-Token": OPERATOR},
+        )
+        assert response.status_code == 401, response.text
+
+
 def test_a_requester_jwt_cannot_mint_more_credentials(
     client: TestClient, keys: tuple[Path, str]
 ) -> None:
@@ -202,7 +214,9 @@ def test_an_excessive_lifetime_is_capped_not_honoured(client: TestClient) -> Non
     claims = jwt.decode(token, options={"verify_signature": False})
 
     lifetime_hours = (claims["exp"] - claims["iat"]) / 3600
-    assert lifetime_hours <= 720 + 1
+    # Capped to the maximum, not cut to something shorter: an upper bound alone
+    # passed a token that expired in an hour (M-b25f44a6f7).
+    assert lifetime_hours == pytest.approx(720, abs=1 / 60)
 
 
 def test_unknown_fields_are_refused_rather_than_ignored(client: TestClient) -> None:

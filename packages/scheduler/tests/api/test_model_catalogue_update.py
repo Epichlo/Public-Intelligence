@@ -68,6 +68,7 @@ async def test_update_leaves_hardware_alone(client: AsyncClient) -> None:
     back to the self-asserted figures matchmaking used to score against.
     """
     await register(client, make_node("n1", vram=24.0, ram_total_gb=64.0, models=["llama3"]))
+    before = (await client.get("/nodes/n1", headers=OPERATOR)).json()
 
     response = await client.put(
         "/nodes/n1/models",
@@ -83,6 +84,12 @@ async def test_update_leaves_hardware_alone(client: AsyncClient) -> None:
     assert body["available_models"] == ["mistral-7b"]
     assert body["gpu"]["vram_total_gb"] == 24.0
     assert body["ram_total_gb"] == 64.0
+    # Every field the request tried to restate, not two of them (M-fb532c3505).
+    assert body["gpu"]["name"] == before["gpu"]["name"] != "FAKE 9090"
+    assert body["gpu"]["vram_available_gb"] == before["gpu"]["vram_available_gb"] != 999.0
+    stored = (await client.get("/nodes/n1", headers=OPERATOR)).json()
+    assert stored["gpu"] == before["gpu"]
+    assert stored["ram_total_gb"] == 64.0
 
 
 @pytest.mark.anyio
@@ -106,6 +113,29 @@ async def test_update_requires_authentication(client: AsyncClient) -> None:
     )
 
     assert response.status_code in (401, 403)
+
+    unchanged = await client.get("/nodes/n1", headers=OPERATOR)
+    assert unchanged.json()["available_models"] == ["llama3"]
+
+
+@pytest.mark.anyio
+async def test_update_without_any_fleet_token_is_refused(client: AsyncClient) -> None:
+    """A missing header is not a wrong one: a check reading `None` as "nothing to
+    compare" would fail open for exactly the request that sent nothing
+    (M-2cecee6717). 401 is the fleet-token dependency answering; the route's own
+    identity check would answer 403, so this tells the two apart."""
+    await register(client, make_node("n1", models=["llama3"]))
+    # A per-request dict only adds to the client's default headers; the default
+    # has to come off the client itself for the request to carry none.
+    fleet = client.headers.pop("X-Network-Auth-Token")
+    try:
+        for sent in ({}, {"X-Network-Auth-Token": ""}):
+            response = await client.put(
+                "/nodes/n1/models", json={"available_models": ["mistral-7b"]}, headers=sent
+            )
+            assert response.status_code == 401, response.text
+    finally:
+        client.headers["X-Network-Auth-Token"] = fleet
 
     unchanged = await client.get("/nodes/n1", headers=OPERATOR)
     assert unchanged.json()["available_models"] == ["llama3"]

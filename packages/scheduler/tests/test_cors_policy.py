@@ -10,6 +10,12 @@ against that.
 See specs/close-the-open-http-surface.md.
 """
 
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -179,3 +185,54 @@ def test_the_starlette_behaviour_this_fix_assumes_is_still_true() -> None:
 
     assert response.headers["access-control-allow-origin"] == HOSTILE
     assert response.headers["access-control-allow-credentials"] == "true"
+
+
+def test_create_app_refuses_a_wildcard_too() -> None:
+    """`Settings` refuses `*`, but every app in this file is built by injecting
+    origins into `create_app`, which took `["*"]` without a word (M-77b73a45b8)."""
+    for origins in (["*"], [FRIENDLY, " * "]):
+        with pytest.raises(ValueError, match="reflect"):
+            create_app(cors_origins=origins)
+
+
+_PROBE = """\
+import json, sys
+from fastapi.testclient import TestClient
+import scheduler.main
+response = TestClient(scheduler.main.app).get("/health", headers={"Origin": sys.argv[1]})
+print(json.dumps({k.lower(): v for k, v in response.headers.items()}))
+"""
+
+
+def _deployed_headers(tmp_path: Path, origin: str, configured: str) -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SCHEDULER_")}
+    env.update(
+        SCHEDULER_NETWORK_AUTH_TOKEN="test-auth-token",
+        SCHEDULER_CORS_ALLOW_ORIGINS=configured,
+        SCHEDULER_DATABASE_PATH=str(tmp_path / "state.db"),
+        # Keeps the deployed Settings from reading a host .env, as under pytest.
+        PYTEST_CURRENT_TEST="deployed-app-probe",
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", _PROBE, origin],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr[-2000:]
+    headers: dict[str, str] = json.loads(proc.stdout.strip().splitlines()[-1])
+    return headers
+
+
+def test_the_deployed_app_takes_its_origins_from_settings(tmp_path: Path) -> None:
+    """Every other test injects origins into `create_app`. This one imports the
+    module-level `app` uvicorn serves, configured only through the environment, so a
+    deployed app that dropped `Settings.cors_allow_origins` fails here
+    (M-aec0a81b2b)."""
+    allowed = _deployed_headers(tmp_path, FRIENDLY, FRIENDLY)
+    assert allowed.get("access-control-allow-origin") == FRIENDLY, allowed
+    refused = _deployed_headers(tmp_path, HOSTILE, FRIENDLY)
+    assert refused.get("access-control-allow-origin") != HOSTILE, refused

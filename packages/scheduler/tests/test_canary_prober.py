@@ -197,11 +197,17 @@ async def test_an_unexpected_exception_does_not_kill_the_loop(
     recovers. The loop must log, keep running, and record the eventual pass.
     """
     calls = {"n": 0}
+    never = asyncio.Event()
 
     async def fake_infer(**kwargs: Any) -> dict[str, str]:
         calls["n"] += 1
         if calls["n"] <= 2:
             raise RuntimeError("exploded")
+        if verifier.state_for("n1").passes > 0:
+            # Once a pass is recorded, every later probe parks until stop() cancels
+            # it, so the loop's 0.01 s interval cannot record a second pass before
+            # the test reads the first (M-ca1326830f).
+            await never.wait()
         return {"model": kwargs["model"], "response": "Paris"}
 
     monkeypatch.setattr("scheduler.core.canary.infer_once", fake_infer)
