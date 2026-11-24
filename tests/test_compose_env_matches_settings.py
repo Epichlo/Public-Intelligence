@@ -70,6 +70,11 @@ def _compose_env() -> dict[str, list[str]]:
                 services[current].append(name)
         elif in_env and line and not line.startswith("      "):
             in_env = False
+        elif in_env and line.strip() and not line.strip().startswith("#"):
+            # Mapping form (`NAME: value`), a quoted entry, anything else: this
+            # parser reads only `- NAME=value`, and skipping what it cannot read
+            # would let an unread variable through every check (M-22bedadffc).
+            pytest.fail(f"unparsed environment entry under {current!r}: {line.strip()!r}")
     return services
 
 
@@ -139,7 +144,9 @@ def test_the_compose_file_configures_a_gateway_key() -> None:
         "does not read -- silently ignored, exactly the NODE_ID class of defect."
     )
     value = env["SCHEDULER_JWT_PUBLIC_KEY"]
-    assert value.startswith("${"), (
+    # Exactly the variable, with at most an empty default: `${VAR:-<a PEM>}` starts
+    # with `${` too and ships a hardcoded key (M-0057d9250b).
+    assert re.fullmatch(r"\$\{SCHEDULER_JWT_PUBLIC_KEY(:?-)?\}", value), (
         f"SCHEDULER_JWT_PUBLIC_KEY is hardcoded in docker-compose.test.yml "
         f"({value!r}). C4 forbids keys of unknown provenance: the public half must "
         f"come from the operator's environment (scripts/mint_token.py mints it)."
@@ -215,7 +222,8 @@ def test_every_service_image_builds_from_a_context_that_has_shared() -> None:
             f"public-intelligence-shared"
         )
 
-    assert re.search(r"COPY packages/shared ", text), (
+    # A real instruction line, not a comment that mentions one (M-ac8d8ab950).
+    assert re.search(r"^\s*COPY packages/shared ", text, re.MULTILINE), (
         "no build copies packages/shared into its context staging, so pip resolves "
         "public-intelligence-shared from the index and fails"
     )

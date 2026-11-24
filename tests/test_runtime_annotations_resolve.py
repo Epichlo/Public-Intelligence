@@ -86,6 +86,15 @@ def test_every_annotation_resolves_on_any_interpreter(package_name: str) -> None
     for module_name in _modules_of(package_name):
         module = importlib.import_module(module_name)
 
+        # Annotated module-level variables (`_X: Foo = ...`) are evaluated by
+        # get_type_hints(module), and only there: the loop below visits functions and
+        # classes, so an unresolvable variable annotation went unchecked
+        # (M-2e07481a4c).
+        try:
+            typing.get_type_hints(module)
+        except NameError as e:
+            unresolved[f"{module_name} (module variables)"] = str(e)
+
         for attr_name, obj in vars(module).items():
             # Private names are NOT skipped: the regression this file exists for was
             # in the private helper `openai._meter`, which the old `startswith("_")`

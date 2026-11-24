@@ -83,7 +83,16 @@ def test_no_registered_nodes_fires() -> None:
     from watch_scheduler import Thresholds, evaluate
 
     result = evaluate(
-        _metrics(nodes_registered=0, requests_in_window=0, failure_ratio_in_window=0.0),
+        # A consistent empty window: no requests, so no failures and no per-node
+        # traffic either. The default fixture's 1 failure out of 0 requests let a rule
+        # that also needed a failure pass here (M-3fba3bb2f2).
+        _metrics(
+            nodes_registered=0,
+            requests_in_window=0,
+            requests_failed_in_window=0,
+            failure_ratio_in_window=0.0,
+            requests_by_node_in_window={},
+        ),
         Thresholds(),
         breaches={},
     )
@@ -147,6 +156,9 @@ def _run_once(url: str) -> tuple[int, dict[str, object]]:
         text=True,
         cwd=str(REPO_ROOT),
         check=False,
+        # A watcher that never returns fails here instead of hanging the suite
+        # (M-d368887589). Its own request timeout is 10 s.
+        timeout=60,
     )
     line = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else "{}"
     return proc.returncode, json.loads(line)
@@ -461,3 +473,43 @@ def test_one_failed_poll_does_not_end_the_watch_loop(
         watch_scheduler.main(["--watch", "--url", "http://s", "--interval", "0"])
     states = [json.loads(line)["state"] for line in capsys.readouterr().out.splitlines()]
     assert states == ["error", "ok"]
+
+
+def test_the_once_note_is_on_a_successful_poll_too() -> None:
+    """The note was only checked on the unreachable path, so a watcher adding it
+    only there passed (M-58c4584a55). A healthy single poll cannot debounce either."""
+
+    class Healthy(_Recorder):
+        seen: ClassVar[list[dict[str, str]]] = []
+
+    server = _serve(Healthy)
+    try:
+        code, payload = _run_once(f"http://127.0.0.1:{server.server_address[1]}")
+    finally:
+        server.shutdown()
+    assert payload.get("state") == "ok", payload
+    assert code == 0
+    assert "debounce" in str(payload.get("note", "")).lower(), payload
+
+
+@pytest.mark.parametrize("status_code", [401, 403])
+def test_a_refused_credential_is_unauthorised_over_http(status_code: int) -> None:
+    """classify_http_error was tested alone, so a fetch that mapped every HTTPError
+    to `unreachable` passed (M-e2657fd398). This goes through the real HTTP path."""
+    import watch_scheduler
+
+    class Refuses(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(status_code)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *_args: object) -> None:
+            return None
+
+    server = _serve(Refuses)
+    try:
+        url = f"http://127.0.0.1:{server.server_address[1]}"
+        assert watch_scheduler.fetch(url, "t", 2.0) == (None, "unauthorised")
+    finally:
+        server.shutdown()

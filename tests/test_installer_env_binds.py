@@ -57,16 +57,24 @@ def _written_names(text: str) -> set[str]:
     write, so a name that appears in only one of the two is itself a finding -- and
     the cheapest way to cover both is not to distinguish them.
 
-    Shell and PowerShell locals are skipped. `local NODE_ID_VAL=...` is a variable
-    inside install.sh, not a line in anyone's .env, and flagging it would be a false
-    positive -- which is the failure mode that gets a checker switched off.
+    Shell locals are skipped, and only the local itself: `local NODE_ID_VAL=...` is a
+    variable inside install.sh, not a line in anyone's .env, and flagging it would be a
+    false positive -- which is the failure mode that gets a checker switched off. The
+    rest of the line is still read, because skipping it whole let `local v; echo
+    "NODE_X=1" >> .env` through (M-7d4dcff3f4). `export` is not a local: it puts the
+    name in the environment the node starts with. PowerShell `$NODE_X = ...` locals
+    are not matched, by the `$` before them.
+
+    The name may be lowercase or spaced from `=` (`node_x = 1`): python-dotenv and
+    pydantic-settings read both, so the checker must too (M-c0baeebc19).
     """
     names: set[str] = set()
     for raw in text.splitlines():
-        line = raw.strip()
-        if re.match(r"^(local|export|declare|readonly)\s", line):
-            continue
-        names.update(m.group(1).upper() for m in re.finditer(r"\b(NODE_[A-Z0-9_]+)=", line))
+        line = re.sub(r"^(local|declare|readonly)\s+(?:-\w+\s+)*\w+=?", "", raw.strip())
+        names.update(
+            m.group(1).upper()
+            for m in re.finditer(r"(?<![$\w])(NODE_[A-Z0-9_]+)\s*=", line, re.IGNORECASE)
+        )
     return names
 
 

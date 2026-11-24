@@ -169,6 +169,27 @@ async def test_the_node_client_sends_two_different_secrets() -> None:
     assert headers["X-Network-Auth-Token"] == FLEET_TOKEN
     assert headers["X-Node-Credential"] == "secret-belonging-to-a"
 
+    # Registration is the call whose credential the Scheduler stores; unregister alone
+    # passed for a client that left the header off POST /nodes/register (M-b37ed67fcd).
+    from node.models.node_info import NodeInfo
+
+    info = NodeInfo(
+        node_id="node-a",
+        hostname="node-a",
+        region="local",
+        ip_address="127.0.0.1",
+        cpu_cores=4,
+        ram_total_gb=8.0,
+    )
+    transport.request.return_value = httpx.Response(
+        201, request=httpx.Request("POST", "http://scheduler:8080/nodes/register")
+    )
+    assert await SchedulerClient(settings, client=transport).register(info) is True
+    sent = transport.request.call_args
+    assert sent.args[:2] == ("POST", "http://scheduler:8080/nodes/register"), sent
+    assert sent.kwargs["headers"]["X-Network-Auth-Token"] == FLEET_TOKEN
+    assert sent.kwargs["headers"]["X-Node-Credential"] == "secret-belonging-to-a"
+
 
 @pytest.mark.anyio
 async def test_one_secret_configured_still_sends_it_as_both() -> None:

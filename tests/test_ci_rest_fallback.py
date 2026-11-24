@@ -26,6 +26,7 @@ import io
 import json
 import sys
 import urllib.error
+import urllib.parse
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -128,6 +129,9 @@ def test_fallback_reports_green_when_gh_is_absent(monkeypatch: pytest.MonkeyPatc
     # It must have asked about THIS repo, not some guessed slug.
     url, _headers = calls[0]
     assert "/repos/example/public-intelligence/actions/runs" in url
+    # The path alone would pass for any host; the token goes to GitHub over TLS only.
+    parts = urllib.parse.urlsplit(url)
+    assert (parts.scheme, parts.netloc) == ("https", "api.github.com"), url
 
 
 def test_fallback_reports_red_when_the_api_sees_a_failed_head_run(
@@ -372,16 +376,21 @@ class _FakeResponse:
 
 def test_http_get_returns_body_on_success(monkeypatch: pytest.MonkeyPatch) -> None:
     # The transport is the module's no-redirect opener, not urllib.request.urlopen.
-    monkeypatch.setattr(
-        generate_status._OPENER,
-        "open",
-        lambda request, timeout=None: _FakeResponse(b'{"ok": true}', status=200),
-    )
+    timeouts: list[object] = []
+
+    def fake_open(request: Any, timeout: object = None) -> _FakeResponse:
+        timeouts.append(timeout)
+        return _FakeResponse(b'{"ok": true}', status=200)
+
+    monkeypatch.setattr(generate_status._OPENER, "open", fake_open)
 
     code, body = generate_status._http_get("https://api.github.com/x", {})
 
     assert code == 200
     assert '"ok"' in body
+    # The fake's default is None, so a call with no timeout would pass the two
+    # asserts above and hang the generator on a silent network (M-a702213e6d).
+    assert timeouts == [generate_status.REST_TIMEOUT_SECONDS], timeouts
 
 
 def test_http_get_maps_http_errors_to_their_code_and_body(
