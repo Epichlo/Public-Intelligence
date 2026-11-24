@@ -16,7 +16,10 @@ param(
     # admission mechanism and install.sh gained --invite-code; this file did not,
     # so a Windows host was refused by any Scheduler that had issued one and had to
     # append the line to .env by hand.
-    [string]$InviteCode = "",
+    # The environment is the quiet path for both secrets, as in install.sh: a
+    # parameter is kept in PSReadLine's history file and shown in a process
+    # listing (M-0e0182bae2). Passing one still works, and is warned about below.
+    [string]$InviteCode = $(if ($env:INVITE_CODE) { $env:INVITE_CODE } else { "" }),
 
     # The operator's shared ADMISSION secret. /nodes/register is guarded by
     # verify_auth_token, which compares this against the Scheduler's own token --
@@ -32,10 +35,23 @@ param(
     # -FleetToken is the accurate name; -NetworkAuthToken is kept as an alias
     # because it is what the parameter was called when it shipped.
     [Alias("FleetToken")]
-    [string]$NetworkAuthToken = ""
+    [string]$NetworkAuthToken = $(if ($env:NETWORK_AUTH_TOKEN) { $env:NETWORK_AUTH_TOKEN } else { "" })
 )
 
 $ErrorActionPreference = "Stop"
+
+# Same warning install.sh gives (M-79cdf85a40): keyed on the parameter having been
+# passed, so a value that came from the environment says nothing. A foreach
+# statement, not Where-Object: inside a pipeline script block $PSBoundParameters is
+# that block's own (empty) dictionary, not this script's.
+$SecretParams = @()
+foreach ($Name in @('NetworkAuthToken', 'InviteCode')) {
+    if ($PSBoundParameters.ContainsKey($Name)) { $SecretParams += $Name }
+}
+if ($SecretParams) {
+    Write-Host "[WARN] -$($SecretParams -join ', -') put a secret on the command line, where shell history and the process list can show it." -ForegroundColor Yellow
+    Write-Host "[WARN] Prefer the environment: set `$env:NETWORK_AUTH_TOKEN and `$env:INVITE_CODE before running this script." -ForegroundColor Yellow
+}
 
 # PowerShell's $ErrorActionPreference does NOT trap a native command's exit code.
 # Without this, pip could fail and the script would continue to print

@@ -656,3 +656,34 @@ def test_windows_rerun_keeps_configured_bootstrap_routers() -> None:
     assert re.match(r"if \(\$BootstrapRouter\.Count -gt 0\) \{\s*$", text[guard:call]), (
         "install.ps1 rewrites NODE_BOOTSTRAP_ROUTERS on every re-run, resetting it to []"
     )
+
+
+@pytest.mark.parametrize(
+    ("param", "env_name"),
+    [("NetworkAuthToken", "NETWORK_AUTH_TOKEN"), ("InviteCode", "INVITE_CODE")],
+)
+def test_the_windows_secrets_can_come_from_the_environment(param: str, env_name: str) -> None:
+    """install.sh reads both secrets from the environment and warns when they arrive
+    as arguments (M-79cdf85a40). install.ps1 took them only as parameters, which
+    PSReadLine keeps in its history file and a process listing shows (M-0e0182bae2).
+    Static, like the rest of this file: no PowerShell runs here.
+    """
+    declaration = re.search(rf"^\s*\[string\]\${param}\s*=\s*(.+)$", _windows(), flags=re.MULTILINE)
+    assert declaration, f"install.ps1 no longer declares -{param}"
+    assert f"$env:{env_name}" in declaration.group(1), (
+        f"-{param} has no environment default, so the only way to pass it is the command line"
+    )
+
+
+def test_the_windows_installer_warns_when_a_secret_is_passed_as_a_parameter() -> None:
+    """The parameter still works -- written-down command lines use it -- but says so."""
+    code = "\n".join(ln for ln in _windows().splitlines() if not ln.lstrip().startswith("#"))
+    for param in ("NetworkAuthToken", "InviteCode"):
+        assert f"'{param}'" in code, f"the parameter warning does not cover -{param}"
+    # In the script's own scope: inside a Where-Object/ForEach-Object script block
+    # $PSBoundParameters is that block's empty dictionary, so the warning never fired.
+    assert re.search(
+        r"foreach \(\$Name in [^\n]*\)\s*\{\s*\n\s*if \(\$PSBoundParameters\.ContainsKey\(\$Name\)\)",
+        code,
+    ), "the warning must key on the parameter having been passed, read in the script's scope"
+    assert "Where-Object { $PSBoundParameters" not in code
