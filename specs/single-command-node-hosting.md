@@ -10,6 +10,13 @@ curl -fsSL https://raw.githubusercontent.com/Epichlo/Public-Intelligence/main/sc
   --scheduler-url https://scheduler.example --fleet-token TOKEN --invite-code CODE
 ```
 
+*(2026-11-25 note for M-61a7ee07fb: do not copy this form. Flags put the fleet token
+and invite code on the command line of every process that receives them. Since then
+the secrets travel in the environment -- `read -rs NETWORK_AUTH_TOKEN; read -rs
+INVITE_CODE; export NETWORK_AUTH_TOKEN INVITE_CODE` before the one-liner --
+`bootstrap.sh` hands them to the installer that way, and `install.sh` warns when one
+arrives on argv (`tests/test_installer_secrets_stay_off_argv.py`).)*
+
 That one line fetches the project, installs it, and leaves a **running node daemon**.
 It is the on-ramp the "self-host on hardware you own" pitch needs — today there is a
 one-command *installer*, but not one-command *hosting*.
