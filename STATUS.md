@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-24 15:20 UTC
+**Generated:** 2026-11-25 18:02 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 822 | 0 | 0 | 10.55s |
-| Node | PASS | 506 | 0 | 0 | 10.94s |
-| Root E2E | PASS | 788 | 0 | 0 | 258.00s |
-| **Total** | **PASSING** | **2116** | **0** | **0** | |
+| Scheduler | PASS | 833 | 0 | 0 | 11.00s |
+| Node | PASS | 519 | 0 | 0 | 9.19s |
+| Root E2E | PASS | 800 | 0 | 0 | 251.21s |
+| **Total** | **PASSING** | **2152** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,10 +26,10 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `c76044b` fix(install.ps1): read the fleet token and invite code from the environment; 13 medium spec rows (10 fixed, 3 wont_fix)
-- **Author / date:** Atharv Deshpande — 2026-11-24 20:36:25 +0530
+- **Last commit:** `6a3eeb3` docs(remediation): 15 medium spec rows (1 fixed, 10 not_reproduced, 4 wont_fix)
+- **Author / date:** Atharv Deshpande — 2026-11-25 23:20:58 +0530
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 552
+- **Total commits:** 560
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
 - **Working tree:** 3 uncommitted change(s)
 
@@ -42,7 +42,7 @@ Reproduce:
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (c76044bf). The most recent run covers a40d99f2, which is 255 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (6a3eeb36). The most recent run covers a40d99f2, which is 263 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts

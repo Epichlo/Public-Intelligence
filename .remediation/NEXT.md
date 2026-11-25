@@ -1158,6 +1158,65 @@ treats a graceful undeclare and an abrupt drop as one DELETE, so no router mutan
 separates them), M-1db40179b1 / M-6051621146 (Zenoh backpressure harness),
 M-32a814470b. The `.env` Read deny is still root-only.
 
+2026-11-25 session (STEP 0 verifier FAIL: model-row citations, request paths reading the
+global Settings; medium test and doc rows). Commits e4c575b (STEP 0), 9907e2f, 3a379e6 (tests), 66bdb3b, 8ddd71a, dae691e, 6a3eeb3 (docs; dae691e also widens the bandit step), plus this commit (35 tool re-citations, NEXT.md, STATUS.md). fixes.jsonl: 168 rows
+appended (`git diff a0abac5 --numstat -- .remediation/fixes.jsonl`): 39 STEP 0
+re-citations (37 ids), 94 model outcomes (one per id) and 35 tool re-citations.
+- STEP 0: `.remediation/scripts/recheck_model_citations.py` re-checks every
+  `path:N` / `path:N-M` in closed model rows (file exists, in bounds, a snippet written
+  with the citation within 10 lines; the row's own snippet for wont_fix/not_reproduced
+  rows near their own line). First run 131 mismatches; after grammar fixes 36; 39 rows
+  appended; 0. tests/test_audit_recheck_model_citations.py (11 tests; six script mutants
+  killed; the first run found a real gap: a bare `:N.` ending a sentence was skipped).
+  M-cc24ce0056 now cites install.ps1:466 and :545-552. **Run it with recheck_tool_rows
+  at the end of every round** (top of this file). Bounds alone cannot see a moved line:
+  older evidence without a backtick snippet is only bounds-checked.
+- Request paths read the injected Settings (verifier finding): `get_mesh_client` is a
+  dependency taking Settings (mesh timeouts), `/v1/chat/completions` takes it by
+  Depends, `POST /v1/credentials` reads the key path and the TTL cap from the injected
+  Settings, and the node's telemetry/control routes read node_id and build Runtime from
+  it. Grep of both services: the remaining `get_settings()` calls are startup only
+  (lifespan, build_store, build_rate_limiter, module-level app, ZenohRouter init).
+  Red on HEAD src: scheduler 4, node 2; single-site mutants killed.
+- Medium test rows, 33: **22 fixed, 7 not_reproduced, 4 wont_fix** (node and
+  scheduler 17, experimental 16). Every fix but the two comment-only corrections
+  (M-56104d9a98, M-88322a5716) was seen passing under a mutation on the HEAD test and
+  failing on the new one (/tmp/pi_work/mut.py: mutant in place, HEAD copy of the test
+  vs the new one, source restored byte-identical). Defects found in tests: the node
+  settings tests left a patched Settings cached for the rest of the session
+  (`node-test-123`); the experimental bytes test packed big-endian with no PITP header,
+  which the engine decodes as native order, so it was decoding garbage.
+- Medium doc rows, 61: **10 fixed, 29 not_reproduced, 22 wont_fix**:
+  .agents/explorer_survey_1 (12), .agents/explorer_1 (9), .agents/explorer_3 (9),
+  docs/historical (8), specs (23). Dated notes in place; docs/historical/README.md's
+  false-claims table gained three rows. One real gate gap found from a doc row: the
+  bandit step never scanned packages/shared/src (M-c7877ecd8d; verify.sh now does,
+  tests/test_bandit_scans_every_package.py red first on the HEAD script).
+- Left open on purpose, new this round: M-c1343d1cbd (Scheduler `POST /infer` serves
+  any fleet-token holder, i.e. any node, with no tenant or metering -- needs a decision
+  like D10/D11 did for reads); M-eae49d1a6a, M-3da2ebb4a9, M-0ecb4acca9, M-933cdb0bda
+  (experimental Raft test: a mutant gave HEAD failed / new passed, timing-dependent, so
+  no assertion was kept without a reliable red); M-ef7c9132b5, M-9d3fffc63a,
+  M-1b5d637d18 (experimental transport, same Zenoh harness as M-1db40179b1).
+- Local only: `pip check` in .venv reports public-intelligence-shared 0.1.0 installed
+  against the ==1.0.0 pin -- stale editable metadata on this machine; re-run the
+  install line in CLAUDE.md to refresh it.
+
+Gates: PASS 33 on e4c575b, 9907e2f, 3a379e6, 66bdb3b, 8ddd71a, dae691e, 6a3eeb3. This commit is covered by the final gate.
+recheck_tool_rows.py after the last code commit: 35 mismatches (all line moves from this
+round's edits), 35 rows appended, re-run `checked 536 closed tool rows: 0 mismatch(es)`.
+recheck_model_citations.py: `checked 1431 citations in 1516 closed model rows: 0 mismatch(es)`.
+
+Measured after (ledger.jsonl, same classifier as 2026-11-17):
+- tests: medium **13 open, 89 unresolved, 0 disputed** (was 43 / 89 / 3).
+- docs: medium **135 open, 81 unresolved, 21 disputed** (was 196 / 81 / 21).
+- shipped and everything else: unchanged.
+
+Not done: the remaining 13 / 89 / 0 medium test rows and 135 / 81 / 21 medium doc rows (the
+89 unresolved test rows were not started); M-c6791e8e03 still skipped (.env.example).
+Still open from earlier: M-4db89c517a, M-9f0ce6c371, M-1db40179b1 / M-6051621146,
+M-32a814470b. The `.env` Read deny is still root-only.
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.
