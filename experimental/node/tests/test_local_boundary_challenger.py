@@ -20,6 +20,12 @@ except ImportError:
     LOCAL_BOUNDARY_AVAILABLE = False
 
 
+def _greedy(engine: Any, h: list[float]) -> int:
+    """argmax over the LM head of the last hidden vector, computed independently."""
+    logits = [sum(w * x for w, x in zip(row, h, strict=True)) for row in engine.lm_head_matrix]
+    return max(range(engine.vocab_size), key=lambda i: logits[i])
+
+
 @pytest.fixture
 def dummy_local_engine() -> Any:
     """Fixture to instantiate LocalBoundaryEngine if available."""
@@ -54,7 +60,11 @@ async def test_embed_prompt_shape_and_dtype() -> None:
     assert len(payload.shape) == 3
     assert payload.shape[0] == 1
     assert payload.shape[2] == 128
-    assert payload.shape[1] > 0
+    # One position per token of THIS prompt, and values that depend on it
+    # (M-cb3ce8f09a: `shape[1] > 0` tied nothing to the input).
+    assert payload.shape[1] == len(engine._tokenize(prompt))
+    other = engine.embed_prompt("an entirely different request")
+    assert other.data != payload.data
 
     # Data must be flat 1D list of floats equal to seq_len * hidden_dim
     assert isinstance(payload.data, list)
@@ -101,7 +111,11 @@ async def test_unembed_logits_temperature_sampling() -> None:
 
     seq_len = 5
     hidden_dim = 128
-    activations = [random.uniform(-1.0, 1.0) for _ in range(seq_len * hidden_dim)]
+    # Seeded, and scaled so the top logit stands clear of the next: low temperature
+    # must then reproduce the argmax, which a sampler ignoring temperature does not.
+    rng = random.Random(5)
+    activations = [20.0 * rng.uniform(-1.0, 1.0) for _ in range(seq_len * hidden_dim)]
+    argmax = _greedy(engine, activations[-hidden_dim:])
 
     activation_payload = TensorPayload(
         task_id="task_m2_unembed_test",
@@ -123,12 +137,21 @@ async def test_unembed_logits_temperature_sampling() -> None:
     assert 0 <= t_id_1 < 1000
     assert t_id_1 == t_id_2
     assert t_text_1 == t_text_2
+    # ...and it is the argmax of the logits, not merely repeatable (M-7cdfe7e2a4).
+    assert t_id_1 == argmax
 
-    # 2. Test positive temperatures (0.7, 1.0, 2.0)
-    for temp in [0.7, 1.0, 2.0]:
-        tid, ttext = engine.unembed_logits(activation_payload, temperature=temp)
-        assert isinstance(tid, int)
-        assert isinstance(ttext, str)
+    # 2. Positive temperatures sample, and the temperature is used (M-84601f1872):
+    # near zero every draw is the argmax; very high, draws spread across the vocab.
+    state = random.getstate()
+    random.seed(1234)
+    try:
+        cold = [engine.unembed_logits(activation_payload, temperature=0.02)[0] for _ in range(30)]
+        hot = [engine.unembed_logits(activation_payload, temperature=500.0)[0] for _ in range(30)]
+    finally:
+        random.setstate(state)
+    assert cold == [argmax] * 30, cold
+    assert len(set(hot)) > 10, hot
+    for tid in hot:
         assert 0 <= tid < 1000
 
 
@@ -141,7 +164,8 @@ async def test_unembed_logits_bytes_payload() -> None:
     engine = LocalBoundaryEngine(vocab_size=1000, hidden_dim=128)
 
     hidden_dim = 128
-    float_vector = [random.uniform(-1.0, 1.0) for _ in range(hidden_dim)]
+    rng = random.Random(9)
+    float_vector = [rng.uniform(-1.0, 1.0) for _ in range(hidden_dim)]
     packed_bytes = struct.pack(f"{hidden_dim}f", *float_vector)
 
     payload = TensorPayload(
@@ -155,10 +179,12 @@ async def test_unembed_logits_bytes_payload() -> None:
         dtype="float32",
     )
 
-    token_id, token_text = engine.unembed_logits(payload, temperature=1.0)
+    # Greedy, so the decoded floats are visible: the packed vector must pick the
+    # token its own floats pick (M-28ac42b1a0: type and range only, at temperature 1).
+    token_id, token_text = engine.unembed_logits(payload, temperature=0.0)
     assert isinstance(token_id, int)
     assert isinstance(token_text, str)
-    assert 0 <= token_id < 1000
+    assert token_id == _greedy(engine, float_vector)
 
 
 @pytest.mark.anyio

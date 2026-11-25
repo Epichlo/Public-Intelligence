@@ -147,3 +147,9 @@ def test_local_boundary_unembed_logits_sampling() -> None:
     assert 0 <= tid1 < 1000
     assert tid1 == tid2
     assert text1 == text2
+
+    # The LM-head projection and argmax, computed independently (M-585f457410).
+    logits = [
+        sum(w * x for w, x in zip(row, h_data, strict=True)) for row in boundary.lm_head_matrix
+    ]
+    assert tid1 == max(range(boundary.vocab_size), key=lambda i: logits[i])

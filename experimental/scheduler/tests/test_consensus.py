@@ -51,7 +51,9 @@ async def test_consensus_leader_election_and_replication(
     r2 = NodeRegistry()
     r3 = NodeRegistry()
 
-    # Configure Zenoh to connect locally without wide-area mesh scouting to be fast
+    # Default Zenoh config: peer mode with multicast scouting on, which is how the
+    # three in-process engines find each other. (Corrected 2026-11-25, M-88322a5716:
+    # this said the config connected locally without scouting; it never did.)
     config = zenoh.Config()
 
     c1 = RaftConsensusEngine("sched-1", r1, config)
