@@ -14,6 +14,7 @@ skipped test into an entry in the receipt's `skipped` list, prefixed UNVERIFIED.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -80,14 +81,28 @@ def test_a_clean_run_reports_nothing(tmp_path: Path) -> None:
     assert result.stdout == ""
 
 
+def _refused(result: subprocess.CompletedProcess[str], why: str) -> None:
+    """The script's own refusal, not any non-zero exit.
+
+    A bare `returncode != 0` passed before vitest_skips.py existed, because
+    `python missing.py` exits 2. Assert the script's exit code and its message, so
+    this fails against a tree without the fix.
+    """
+    assert result.returncode == 1, (result.returncode, result.stderr)
+    assert result.stdout == ""
+    assert result.stderr.startswith("vitest_skips: cannot read "), result.stderr
+    assert why in result.stderr, result.stderr
+
+
 def test_a_missing_or_inconsistent_report_fails_closed(tmp_path: Path) -> None:
-    assert _run(tmp_path / "absent.json").returncode != 0
+    _refused(_run(tmp_path / "absent.json"), "No such file")
     garbled = tmp_path / "garbled.json"
     garbled.write_text("{not json", encoding="utf-8")
-    assert _run(garbled).returncode != 0
+    _refused(_run(garbled), "Expecting property name")
     # vitest counted a skip the per-test results do not show: refuse to guess.
-    assert (
-        _run(_report(tmp_path, [{"fullName": "ok", "status": "passed"}], pending=1)).returncode != 0
+    _refused(
+        _run(_report(tmp_path, [{"fullName": "ok", "status": "passed"}], pending=1)),
+        "report counts 1 skipped tests but lists 0",
     )
 
 
@@ -105,3 +120,78 @@ def test_the_lan_checks_say_why_they_skip() -> None:
     source = PROCESSES_TEST.read_text(encoding="utf-8")
     assert "skipIf(LAN" not in source, "a bare skipIf skips without a reason"
     assert "meta.unverified" in source
+
+
+def _gate_functions() -> str:
+    """The summary helpers verify.sh defines, cut out so they can run on their own."""
+    source = VERIFY.read_text(encoding="utf-8")
+    start, end = "# >>> gate summary helpers", "# <<< gate summary helpers"
+    assert start in source and end in source, "verify.sh lost its summary helpers"
+    return source.split(start, 1)[1].split(end, 1)[0]
+
+
+def _bash(script: str) -> str:
+    result = subprocess.run(
+        ["bash", "-c", _gate_functions() + script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout
+
+
+def test_a_step_with_skipped_tests_is_not_a_plain_pass() -> None:
+    # VERIFY.md: a check you could not run is UNVERIFIED, never PASS. The step whose
+    # tests skipped says so in the receipt, not just in `skipped`.
+    out = _bash(
+        'RECEIPT_STEPS=(\'{"step":"ruff check","result":"pass"}\' '
+        '\'{"step":"website tests","result":"pass"}\')\n'
+        'mark_step_unverified "website tests" 2\n'
+        'printf "%s\\n" "${RECEIPT_STEPS[@]}"\n'
+    )
+    assert out.splitlines() == [
+        '{"step":"ruff check","result":"pass"}',
+        '{"step":"website tests","result":"pass (2 UNVERIFIED)"}',
+    ]
+    # A failed step stays FAIL, and no skips means nothing changes.
+    out = _bash(
+        'RECEIPT_STEPS=(\'{"step":"website tests","result":"FAIL"}\')\n'
+        'mark_step_unverified "website tests" 3\n'
+        'printf "%s\\n" "${RECEIPT_STEPS[@]}"\n'
+    )
+    assert out.splitlines() == ['{"step":"website tests","result":"FAIL"}']
+    out = _bash(
+        'RECEIPT_STEPS=(\'{"step":"website tests","result":"pass"}\')\n'
+        'mark_step_unverified "website tests" 0\n'
+        'printf "%s\\n" "${RECEIPT_STEPS[@]}"\n'
+    )
+    assert out.splitlines() == ['{"step":"website tests","result":"pass"}']
+
+
+def test_the_summary_says_pass_with_n_unverified_and_lists_them() -> None:
+    out = _bash(
+        "PASSED=(a b c)\n"
+        "SKIPPED=('UNVERIFIED: website test x > lan peer' 'shellcheck')\n"
+        "print_pass_summary abcdef0123 false\n"
+    )
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", out)
+    first = plain.splitlines()[0]
+    assert first.startswith("PASS with 2 UNVERIFIED"), plain
+    assert "commit abcdef01" in first
+    assert "UNVERIFIED: website test x > lan peer" in plain
+    assert "- shellcheck" in plain
+    # With nothing skipped it is a plain PASS.
+    out = _bash("PASSED=(a)\nSKIPPED=()\nprint_pass_summary abcdef0123 false\n")
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", out)
+    assert plain.splitlines()[0].startswith("PASS  1 checks"), plain
+    assert "UNVERIFIED" not in plain
+
+
+def test_the_gate_marks_the_website_step_and_keeps_the_verdict_pass() -> None:
+    source = VERIFY.read_text(encoding="utf-8")
+    after = source.split("scripts/vitest_skips.py", 1)[1].split("# --- security", 1)[0]
+    assert 'mark_step_unverified "website tests"' in after
+    assert "print_pass_summary" in source.split("# --- summary", 1)[1]
+    # The receipt's verdict stays "pass": the Stop hook's contract (D14).
+    assert 'VERDICT="pass"' in source

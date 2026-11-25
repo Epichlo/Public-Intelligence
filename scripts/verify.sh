@@ -81,6 +81,45 @@ run_step() {
     return 0
 }
 
+# >>> gate summary helpers
+# VERIFY.md: "A check you could not run is UNVERIFIED, never PASS." A step whose own
+# tests skipped is recorded as `pass (N UNVERIFIED)`, and the summary says
+# `PASS with N UNVERIFIED` and lists them. The receipt's `verdict` stays "pass" --
+# the Stop hook's contract (D14) -- and its `skipped` list names every one.
+# tests/test_gate_reports_vitest_skips.py cuts these out by their markers and runs them.
+
+# Mark step NAME, if it passed, as having COUNT tests that did not run.
+mark_step_unverified() {
+    local name="$1" count="$2" i
+    [ "$count" -gt 0 ] || return 0
+    for i in "${!RECEIPT_STEPS[@]}"; do
+        if [ "${RECEIPT_STEPS[$i]}" = "{\"step\":\"$name\",\"result\":\"pass\"}" ]; then
+            RECEIPT_STEPS[i]="{\"step\":\"$name\",\"result\":\"pass ($count UNVERIFIED)\"}"
+        fi
+    done
+}
+
+# The summary for a run with no failures. Args: commit, dirty (true|false).
+print_pass_summary() {
+    local sha="$1" dirty="$2" s
+    local tree=""
+    [ "$dirty" = "true" ] && tree=" (dirty tree)"
+    if [ ${#SKIPPED[@]} -eq 0 ]; then
+        printf '\033[32mPASS\033[0m  %d checks  commit %s%s\n' "${#PASSED[@]}" "${sha:0:8}" "$tree"
+    else
+        printf '\033[33mPASS with %d UNVERIFIED\033[0m  %d checks  commit %s%s\n' \
+            "${#SKIPPED[@]}" "${#PASSED[@]}" "${sha:0:8}" "$tree"
+    fi
+    [ "$dirty" = "true" ] && printf '      receipt covers HEAD, but the tree has uncommitted changes\n'
+    if [ ${#SKIPPED[@]} -gt 0 ]; then
+        printf '\033[33m      %d check(s) DID NOT RUN, so they are UNVERIFIED, not passed:\033[0m\n' "${#SKIPPED[@]}"
+        for s in "${SKIPPED[@]}"; do printf '        - %s\n' "$s"; done
+        printf '      this PASS is weaker than a CI PASS, which runs all of them\n'
+    fi
+    return 0
+}
+# <<< gate summary helpers
+
 printf '\033[1mverify\033[0m  mode=%s  python=%s\n' "$MODE" "$("$PY" -V 2>&1)"
 
 # --- lint ------------------------------------------------------------------
@@ -298,9 +337,14 @@ if [ -d "$WEBSITE_DIR/node_modules" ]; then
     run_step "website tests" npm --prefix "$WEBSITE_DIR" run --silent test -- \
         --reporter=default --reporter=json --outputFile.json="$VITEST_JSON"
     if VITEST_SKIPS="$("$PY" -I "$REPO_ROOT/scripts/vitest_skips.py" "$VITEST_JSON")"; then
+        WEBSITE_UNVERIFIED=0
         while IFS= read -r skip; do
-            if [ -n "$skip" ]; then SKIPPED+=("$skip"); fi
+            if [ -n "$skip" ]; then
+                SKIPPED+=("$skip")
+                WEBSITE_UNVERIFIED=$((WEBSITE_UNVERIFIED + 1))
+            fi
         done <<<"$VITEST_SKIPS"
+        mark_step_unverified "website tests" "$WEBSITE_UNVERIFIED"
     else
         FAILED+=("website test skip report")
         RECEIPT_STEPS+=("{\"step\":\"website test skip report\",\"result\":\"FAIL\"}")
@@ -400,14 +444,7 @@ mkdir -p "$REPO_ROOT/zones/verified"
 # --- summary ---------------------------------------------------------------
 printf '\n\033[1m────────────────────────────────────────\033[0m\n'
 if [ ${#FAILED[@]} -eq 0 ]; then
-    printf '\033[32mPASS\033[0m  %d checks  commit %s%s\n' \
-        "${#PASSED[@]}" "${SHA:0:8}" "$([ "$DIRTY" = "true" ] && echo ' (dirty tree)')"
-    [ "$DIRTY" = "true" ] && printf '      receipt covers HEAD, but the tree has uncommitted changes\n'
-    if [ ${#SKIPPED[@]} -gt 0 ]; then
-        printf '\033[33m      %d check(s) DID NOT RUN:\033[0m %s\n' \
-            "${#SKIPPED[@]}" "$(IFS=', '; echo "${SKIPPED[*]}")"
-        printf '      this PASS is weaker than a CI PASS, which runs all of them\n'
-    fi
+    print_pass_summary "$SHA" "$DIRTY"
     exit 0
 fi
 printf '\033[31mFAIL\033[0m  %d of %d checks failed:\n' "${#FAILED[@]}" "$(( ${#FAILED[@]} + ${#PASSED[@]} ))"
