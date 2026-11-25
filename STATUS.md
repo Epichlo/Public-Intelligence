@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-24 14:39 UTC
+**Generated:** 2026-11-24 15:44 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 862 | 0 | 0 | 33.30s |
-| Node | PASS | 474 | 0 | 0 | 7.88s |
-| Root E2E | PASS | 929 | 0 | 0 | 192.84s |
-| **Total** | **PASSING** | **2265** | **0** | **0** | |
+| Scheduler | PASS | 862 | 0 | 0 | 33.21s |
+| Node | PASS | 474 | 0 | 0 | 10.59s |
+| Root E2E | PASS | 936 | 0 | 0 | 194.61s |
+| **Total** | **PASSING** | **2272** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,17 +26,17 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `0d71b0f` test: max_tokens reaches Ollama as num_predict over the HTTP dial too
-- **Author / date:** Atharv Deshpande — 2026-11-24 20:05:47 +0530
+- **Last commit:** `1b2abb1` fix(gate): a website test that skips is UNVERIFIED in the receipt
+- **Author / date:** Atharv Deshpande — 2026-11-24 21:10:27 +0530
 - **Branch:** dev/v1-completion
-- **Total commits:** 521
+- **Total commits:** 524
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
 - **Working tree:** clean
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (0d71b0fa). The most recent run covers a40d99f2, which is 224 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (1b2abb1a). The most recent run covers a40d99f2, which is 227 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts
