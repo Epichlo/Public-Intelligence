@@ -7,8 +7,8 @@ import { exposureOf, isSameOriginLoopbackRequest, socketProofHolds } from "@/lib
  * The gate for every `/api` route.
  *
  * Each route under `app/api` is a proxy that attaches a server-side credential to
- * what it forwards -- SCHEDULER_NETWORK_AUTH_TOKEN, SCHEDULER_OPERATOR_TOKEN and
- * the playground credential to the Scheduler, NODE_AUTH_TOKEN to the host Node
+ * what it forwards -- the fleet token, the operator token and the playground
+ * credential to the Scheduler, the node's control token to the host Node
  * (which can start and stop the local runtime). None of them authenticates the
  * visitor, so whoever can reach them is the operator.
  *
@@ -42,8 +42,9 @@ import { exposureOf, isSameOriginLoopbackRequest, socketProofHolds } from "@/lib
  * peers, which is the one place the peer address is actually visible.
  *
  * And every credentialed route makes the same decision again for itself, through
- * the same helper (`@/lib/socket-proof-gate`, D18 item 6), so this gate is the
- * first layer and not the only one.
+ * the same helper (`@/lib/socket-proof-gate`, D18 item 6), and the only module
+ * that reads a secret (`@/lib/credentials.server`) checks it again in every getter,
+ * so this gate is the first layer and not the only one.
  *
  * X-Forwarded-* headers are deliberately not consulted: they are client-written.
  */

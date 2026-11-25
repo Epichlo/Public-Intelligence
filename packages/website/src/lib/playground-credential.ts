@@ -7,7 +7,7 @@
  *
  * Where it comes from, in order:
  *
- * 1. `SCHEDULER_PLAYGROUND_JWT`, if the operator set one. Their choice wins.
+ * 1. The operator's own playground JWT, if they set one. Their choice wins.
  * 2. Otherwise the Scheduler's own issuance endpoint, `POST /v1/credentials`,
  *    called with the fleet token and the operator token that coordinator setup
  *    already wrote to `.env.local`. The body is fixed in
@@ -18,7 +18,15 @@
  *    and a leaked token is dead within the hour.
  * 3. Otherwise null: no fallback. A host's dashboard has no operator token (D10),
  *    so on a host this is always the answer.
+ *
+ * Every secret comes from `@/lib/credentials.server`, whose getters check the
+ * request's socket proof themselves (D18 item 6). `playgroundCredential(request)`
+ * asks them first, before it looks at its cache, so not even a token this module
+ * already holds is handed out for a request without a proof: it throws
+ * `NoSocketProof`.
  */
+import { getFleetToken, getOperatorToken, getPlaygroundJwt } from "@/lib/credentials.server";
+
 import REQUEST_BODY from "./playground-credential-request.json";
 
 /** Renew this long before expiry, so a request never leaves with a dying token. */
@@ -71,12 +79,13 @@ async function issue(operatorToken: string, fleetToken: string): Promise<string>
  * dashboard has no fallback. Throws `PlaygroundIssuanceError` when issuance fails;
  * a failure is not cached.
  */
-export async function playgroundCredential(): Promise<string | null> {
-  const explicit = process.env.SCHEDULER_PLAYGROUND_JWT;
+export async function playgroundCredential(request: Pick<Request, "headers">): Promise<string | null> {
+  // First, before the cache: these throw NoSocketProof for an unproved request.
+  const explicit = getPlaygroundJwt(request);
   if (explicit) return explicit;
 
-  const operatorToken = process.env.SCHEDULER_OPERATOR_TOKEN;
-  const fleetToken = process.env.SCHEDULER_NETWORK_AUTH_TOKEN;
+  const operatorToken = getOperatorToken(request);
+  const fleetToken = getFleetToken(request);
   if (!operatorToken || !fleetToken) return null;
 
   if (cached && Date.now() < cached.renewAt) return cached.token;
@@ -92,7 +101,7 @@ export async function playgroundCredential(): Promise<string | null> {
  * answers 401 to it: after a signing-key rotation the token is worthless, and
  * keeping it would turn the rest of its hour into 401s. Matching on the token
  * means a stale 401 cannot evict a newer token another request already fetched.
- * An explicit SCHEDULER_PLAYGROUND_JWT is never cached, so there is nothing to drop.
+ * An explicit operator-supplied JWT is never cached, so there is nothing to drop.
  */
 export function forgetPlaygroundCredential(token: string): void {
   if (cached?.token === token) cached = null;

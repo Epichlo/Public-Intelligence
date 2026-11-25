@@ -194,6 +194,12 @@ def test_the_website_reads_every_name_it_writes(name: str) -> None:
     for source in WEBSITE_SRC.rglob("*.ts"):
         if ".test." not in source.name:
             read.update(re.findall(r"process\.env\.([A-Z_]+)", source.read_text(encoding="utf-8")))
+    # Secrets are read in one place only, by name from SECRET_ENV_NAMES (D18 item 6),
+    # so a name there counts as read only if that module really indexes the env by it.
+    credentials = (WEBSITE_SRC / "lib" / "credentials.server.ts").read_text(encoding="utf-8")
+    assert "process.env[SECRET_ENV_NAMES[role]]" in credentials
+    table = credentials.split("export const SECRET_ENV_NAMES", 1)[1].split("} as const", 1)[0]
+    read.update(re.findall(r'"([A-Z_]+)"', table))
 
     assert name in read, f"the website does not read {name}"
 

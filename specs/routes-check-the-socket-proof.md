@@ -21,7 +21,7 @@ has no LAN address, the gate's `skipped` list says so.
       The constant-time compare stays in `socketProofValid` (`timingSafeEqual`).
 - [ ] Every exported handler under `src/app/api/` that reads a secret env var or
       calls a credential helper calls one of the two before the first such use.
-- [ ] `src/app/api/route-proof-inventory.test.ts` parses every `route.ts` with the
+- [ ] (Superseded by specs/credentials-behind-the-socket-proof.md.) `src/app/api/route-proof-inventory.test.ts` parses every `route.ts` with the
       TypeScript compiler, follows its imports to find credential helpers, and fails
       on any handler that touches a credential before the proof call, any credential
       use outside an exported handler, and an inventory that finds no routes.

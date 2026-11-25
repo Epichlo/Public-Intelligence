@@ -51,18 +51,24 @@ environment. Only the socket can.**
 5. **Host, Origin and Referer stay, as a CSRF check only.** On a loopback-bound
    dashboard the operator's own browser can still be aimed at it by a hostile page or
    a DNS-rebinding name. Those headers still refuse that. They never admit anyone.
-6. **Every credentialed route enforces the proof itself, as a second layer.** The
-   middleware is the first gate, not the only one. Each handler under `src/app/api/`
-   that reads or forwards a credential calls `src/lib/socket-proof-gate.ts` before it
-   touches one: `refuseWithoutSocketProof(request)` (403 unless items 2 and 5 both
-   hold) or, in the chat route, `socketProofHolds(request)` around the playground
-   fallback. The helper fails closed on any exception. A middleware matcher that
-   missed a path, or a framework change that skipped middleware, would no longer
-   hand out the fleet, operator or node token. `src/app/api/route-proof-inventory.
-   test.ts` parses every route and its imports with the TypeScript compiler and fails
-   when a handler touches a credential before that call;
+6. **Every credentialed route enforces the proof itself, as a second layer, and
+   no code can reach a secret without a proved request.** The middleware is the
+   first gate, not the only one. Each handler under `src/app/api/` returns early on
+   `refuseWithoutSocketProof(request)` from `src/lib/socket-proof-gate.ts` (403
+   unless items 2 and 5 both hold), or in the chat route asks `socketProofHolds`
+   around the playground fallback. Behind that early return is the capability
+   design (amended 2026-11-25, below): `src/lib/credentials.server.ts` is the only
+   module in the website that reads a secret, and every getter it exports takes
+   the `Request` and calls `socketProofHolds` itself, throwing `NoSocketProof`
+   without one. A route that dropped its early return, a helper that read a token
+   before the check, or a middleware matcher that missed a path gets an exception,
+   not the fleet, operator, node or playground credential.
+   `src/credential-boundary.test.ts` fails when any other file names a secret
+   variable or reaches the environment as a whole;
+   `src/lib/credentials.server.test.ts` calls every getter without a proof;
    `src/app/api/routes-refuse-without-proof.test.ts` calls each handler directly,
-   without middleware or proof, and observes nothing forwarded.
+   without middleware or proof, observes nothing forwarded, and fails if a route
+   file of any extension is missing from its table.
 
 ## What it costs
 
@@ -96,7 +102,8 @@ environment. Only the socket can.**
 - `packages/website/src/app/api/chat/completions/route.ts`: the fallback asks
   `socketProofHolds`, not the headers.
 - `packages/website/src/lib/socket-proof-gate.ts` (item 6), called by every
-  credentialed route and by the middleware.
+  credentialed route, by the middleware, and by every getter in
+  `packages/website/src/lib/credentials.server.ts`, the only reader of secrets.
 - Tests: `src/dashboard-server.test.ts` (default bind, LAN peer with forged headers
   over a real socket, proof stamping and stripping), `src/dashboard-processes.test.ts`
   (a real `next build`, then real `next start` and `server.mjs` processes against a
@@ -121,3 +128,55 @@ Next's middleware is on the Node.js runtime (`config.runtime = "nodejs"`) and ru
 `server.mjs`'s own process, so it reads the same `globalThis` slot; the committed
 process test proves that under a real build, and a by-hand run proved it under
 `server.mjs --dev`.
+
+## Amendment, 2026-11-25: the structure holds the secrets, not a syntax check
+
+Item 6 was first enforced by an AST ratchet, `route-proof-inventory.test.ts`, that
+asked of every `route.ts` whether each handler called the proof helper *before* it
+touched a credential. The independent verifier returned FAIL on it with four
+lint-clean ways past: a `route.js` was never inventoried; a nested function
+declared after the guard but called before it passed the position check;
+`export { x } from` re-exports were not followed; and only a literal
+`process.env` was recognised, so `globalThis.process.env.X`,
+`import { env } from "node:process"` and `const p = process; p.env.X` all read a
+secret unseen. Each could be patched, and each patch would invite the next
+spelling. The behaviour was right throughout; the ratchet was a model of the
+syntax, and syntax has no end.
+
+**So the secrets moved behind a capability.** `src/lib/credentials.server.ts`
+holds `SECRET_ENV_NAMES` (fleet, operator, node, playground) and is the only file
+that reads them. Its getters (`getFleetToken`, `getOperatorToken`, `getNodeToken`,
+`getPlaygroundJwt`, and `schedulerHeaders`, `nodeHeaders`, `nodeAuthHint` built
+on them) take the request and check its proof first; `playgroundCredential` asks
+them before it consults its cache. There is no call that yields a secret for an
+unproved request. The module refuses to load in a browser, and no `"use client"`
+module may import it, directly or transitively (we use that check and a runtime
+guard rather than the `server-only` package, which is not a dependency here).
+
+**And the ratchet became two checks with nothing to model**, in
+`src/credential-boundary.test.ts`, over every file under `src/` and the website's
+root files, of every extension:
+
+- **(a) Secret names.** No file but the credential module contains the name of
+  a secret variable, or a string literal that is a `_`-aligned fragment of one.
+  A variable cannot be read without its name being written, so this covers every
+  spelling of `process`, any helper shape and any file extension at once.
+- **(b) Raw environment access.** Outside the credential module, `server.mjs` and
+  `src/lib/dashboard-exposure.mjs` (non-secret config readers that take
+  `process.env` whole as a default parameter), `process` may appear only as
+  `process.env.NAME` or `process.env["NAME"]`, directly or via `globalThis`. A
+  computed key, `Object.keys(process.env)`, a spread, an alias, `node:process`
+  and `globalThis["process"]` all fail.
+
+Test files are exempt from both, because they set these variables up; in
+exchange no shipped file may import a test file or `import()` a computed
+specifier. Each of the verifier's bypasses, and a `route.js` that reads a secret,
+is planted in a copy of the real source by the same test file, which asserts the
+checks go red on every one.
+
+**Accepted residual, under D14's scope.** A name split inside a segment
+(`"TOK" + "EN"`), re-cased at run time, or assembled from character codes is not
+caught by (a). These checks guard against honest mistakes and lazy code, not a
+hostile author, who could equally edit the test. The backstops are the behaviour
+tests, which call every route without a proof and see nothing forwarded, the
+independent verifier, and review of the diff.

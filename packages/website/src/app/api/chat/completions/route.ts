@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { PLAYGROUND_SETUP_HINT } from "@/lib/credentials.server";
 import {
   PlaygroundIssuanceError,
   forgetPlaygroundCredential,
@@ -46,13 +47,13 @@ export async function POST(request: Request) {
     // Authorization header is unauthenticated and must be rejected here rather
     // than forwarded under a fallback identity.
     //
-    // The fallback used to read SCHEDULER_NETWORK_AUTH_TOKEN, which is the FLEET
+    // The fallback used to read the fleet token, which is the FLEET
     // SHARED SECRET -- the value of the `X-Network-Auth-Token` header used by node
     // registration, the read surface and credential issuance. The gateway wants an
     // RS256 JWT here, so that branch could never have authenticated anything, and
     // while failing it put a fleet-wide credential into an Authorization header on
     // every unauthenticated request. Two credentials with two trust levels had been
-    // given one name. SCHEDULER_PLAYGROUND_JWT is what it was always describing.
+    // given one name. The playground JWT is what it was always describing.
     //
     // The caller's own header wins, so a deployment with a fallback configured does
     // not silently run every request as the operator -- which would collapse
@@ -74,7 +75,7 @@ export async function POST(request: Request) {
       let fallback: string | null = null;
       if (socketProofHolds(request)) {
         try {
-          fallback = await playgroundCredential();
+          fallback = await playgroundCredential(request);
         } catch (error: unknown) {
           if (!(error instanceof PlaygroundIssuanceError)) throw error;
           return NextResponse.json(
@@ -96,16 +97,7 @@ export async function POST(request: Request) {
             { status: 401 }
           );
         }
-        return NextResponse.json(
-          {
-            detail:
-              "Missing Authorization header. Supply a Bearer RS256 JWT in the " +
-              "playground's token field. On the operator's own machine the dashboard " +
-              "obtains one itself when SCHEDULER_OPERATOR_TOKEN is configured; " +
-              "it never does so for a visitor from another machine.",
-          },
-          { status: 401 }
-        );
+        return NextResponse.json({ detail: PLAYGROUND_SETUP_HINT }, { status: 401 });
       }
       headers["Authorization"] = `Bearer ${fallback}`;
       fallbackSent = fallback;

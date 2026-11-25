@@ -2,23 +2,24 @@ import { NextResponse } from "next/server";
 
 import { refuseWithoutSocketProof } from "@/lib/socket-proof-gate";
 
-import { nodeAuthHint, nodeHeaders, nodeUrl } from "@/lib/node-api";
+import { nodeAuthHint, nodeHeaders } from "@/lib/credentials.server";
+import { nodeUrl } from "@/lib/node-api";
 
 export async function GET(request: Request) {
-  // D18, second layer: the middleware already checked, and this route checks again
-  // before it reads any credential. See @/lib/socket-proof-gate.
+  // D18, second layer: the middleware already checked, and this route refuses
+  // again here. The credential getters check the proof a third time themselves.
   const refused = refuseWithoutSocketProof(request);
   if (refused) return refused;
   try {
     const upstreamUrl = `${nodeUrl()}/api/v1/sandbox/logs/stream`;
 
     const upstreamRes = await fetch(upstreamUrl, {
-      headers: nodeHeaders(),
+      headers: nodeHeaders(request),
       cache: "no-store",
     });
 
     if (!upstreamRes.ok || !upstreamRes.body) {
-      const hint = nodeAuthHint(upstreamRes.status);
+      const hint = nodeAuthHint(request, upstreamRes.status);
       const errText = hint ?? (await upstreamRes.text());
       return NextResponse.json(
         { detail: errText || "Sandbox log stream failed" },

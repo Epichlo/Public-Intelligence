@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 
 import { refuseWithoutSocketProof } from "@/lib/socket-proof-gate";
 
-import { nodeAuthHint, nodeHeaders, nodeUrl } from "@/lib/node-api";
+import { nodeAuthHint, nodeHeaders } from "@/lib/credentials.server";
+import { nodeUrl } from "@/lib/node-api";
 
 export async function POST(request: Request) {
-  // D18, second layer: the middleware already checked, and this route checks again
-  // before it reads any credential. See @/lib/socket-proof-gate.
+  // D18, second layer: the middleware already checked, and this route refuses
+  // again here. The credential getters check the proof a third time themselves.
   const refused = refuseWithoutSocketProof(request);
   if (refused) return refused;
   try {
@@ -15,12 +16,12 @@ export async function POST(request: Request) {
 
     const response = await fetch(upstreamUrl, {
       method: "POST",
-      headers: nodeHeaders({ "Content-Type": "application/json" }),
+      headers: nodeHeaders(request, { "Content-Type": "application/json" }),
       body: JSON.stringify(body),
       cache: "no-store",
     });
 
-    const hint = nodeAuthHint(response.status);
+    const hint = nodeAuthHint(request, response.status);
     if (hint) {
       return NextResponse.json({ detail: hint }, { status: 401 });
     }

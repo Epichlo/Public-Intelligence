@@ -11,7 +11,15 @@
  * secret configured, and ask the only question that matters: did any secret reach
  * the (stubbed) upstream? A positive control per route proves the stub would have
  * seen it, so a pass is not a pass about a handler that forwards nothing anyway.
+ *
+ * The table below is checked against the filesystem: a route file of any
+ * extension (`route.js` too) that is not in it fails, so a new route cannot
+ * escape these tests by not being listed.
  */
+import { readdirSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PROOF_HEADER, PROOF_SLOT, installSocketProof } from "@/lib/dashboard-exposure.mjs";
@@ -47,6 +55,33 @@ const CREDENTIALED: Array<[string, Handler, string, string, string | undefined]>
   ["GET /api/node/telemetry", nodeTelemetry.GET, "GET", "/api/node/telemetry", undefined],
   ["GET /api/sandbox/logs/stream", sandboxLogs.GET, "GET", "/api/sandbox/logs/stream", undefined],
 ];
+
+/** Every route module this file exercises, by its directory under app/api. */
+const COVERED = [
+  "chat/completions",
+  "models",
+  "node/contribution",
+  "node/control",
+  "node/telemetry",
+  "sandbox/logs/stream",
+  "status",
+  "telemetry/all",
+  "usage",
+];
+
+function routeFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((entry) => {
+    const path = join(dir, entry);
+    if (statSync(path).isDirectory()) return routeFiles(path);
+    return /^route\.[cm]?[jt]sx?$/.test(entry) ? [path] : [];
+  });
+}
+
+it("covers every route file under app/api, of every extension", () => {
+  const api = fileURLToPath(new URL(".", import.meta.url));
+  const found = routeFiles(api).map((file) => relative(api, file).split("\\").join("/"));
+  expect(found.sort()).toEqual(COVERED.map((dir) => `${dir}/route.ts`).sort());
+});
 
 let proof = "";
 let upstreamSaw: string[] = [];

@@ -20,8 +20,10 @@ import { PROOF_HEADER, exposureRefusal, requestExposure } from "@/lib/dashboard-
  *    the CSRF and DNS-rebinding check for a socket that is already local.
  *
  * Fails closed: anything unexpected, including an exception while deciding, is a
- * refusal. `src/app/api/route-proof-inventory.test.ts` fails if a route touches a
- * credential before calling one of these.
+ * refusal. And it is not the only line of defence inside a handler: the one module
+ * that reads secrets, `@/lib/credentials.server`, calls `socketProofHolds` again in
+ * every getter, and `src/credential-boundary.test.ts` fails if any other file names
+ * a secret or reaches the environment as a whole.
  */
 
 /** Hostnames that mean this machine. Compared after lower-casing and unbracketing IPv6. */

@@ -5,7 +5,9 @@
  * operator token `.env.local` already holds, keeps it in memory and renews it
  * before it expires. Nothing is written to disk and nothing reaches the browser.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { provedRequest, withdrawProof } from "@/testing/proved-request";
 
 import REQUEST_BODY from "./playground-credential-request.json";
 
@@ -30,7 +32,15 @@ function configure() {
   process.env.SCHEDULER_OPERATOR_TOKEN = "operator-secret";
 }
 
+/** A request server.mjs proved: the getters in credentials.server demand one (D18 item 6). */
+let req: Request;
+
+beforeEach(() => {
+  req = provedRequest();
+});
+
 afterEach(() => {
+  withdrawProof();
   vi.unstubAllGlobals();
   vi.resetModules();
   vi.useRealTimers();
@@ -47,7 +57,7 @@ describe("playgroundCredential", () => {
     vi.stubGlobal("fetch", spy);
 
     const { playgroundCredential } = await import("./playground-credential");
-    expect(await playgroundCredential()).toBe("minted-1");
+    expect(await playgroundCredential(req)).toBe("minted-1");
 
     const [url, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("http://scheduler.test/v1/credentials");
@@ -70,13 +80,13 @@ describe("playgroundCredential", () => {
     vi.stubGlobal("fetch", spy);
 
     const { playgroundCredential } = await import("./playground-credential");
-    expect(await playgroundCredential()).toBe("minted-1");
+    expect(await playgroundCredential(req)).toBe("minted-1");
     vi.advanceTimersByTime(49 * 60_000);
-    expect(await playgroundCredential()).toBe("minted-1");
+    expect(await playgroundCredential(req)).toBe("minted-1");
     expect(spy).toHaveBeenCalledTimes(1);
 
     vi.advanceTimersByTime(60_000); // 50 minutes in: ten left
-    expect(await playgroundCredential()).toBe("minted-2");
+    expect(await playgroundCredential(req)).toBe("minted-2");
     expect(spy).toHaveBeenCalledTimes(2);
   });
 
@@ -86,7 +96,7 @@ describe("playgroundCredential", () => {
     vi.stubGlobal("fetch", spy);
 
     const { playgroundCredential } = await import("./playground-credential");
-    const [a, b] = await Promise.all([playgroundCredential(), playgroundCredential()]);
+    const [a, b] = await Promise.all([playgroundCredential(req), playgroundCredential(req)]);
 
     expect([a, b]).toEqual(["minted-1", "minted-1"]);
     expect(spy).toHaveBeenCalledTimes(1);
@@ -105,13 +115,13 @@ describe("playgroundCredential", () => {
     const { playgroundCredential, PlaygroundIssuanceError } = await import(
       "./playground-credential"
     );
-    const failure = await playgroundCredential().catch((e: unknown) => e);
+    const failure = await playgroundCredential(req).catch((e: unknown) => e);
     expect(failure).toBeInstanceOf(PlaygroundIssuanceError);
     expect(String((failure as Error).message)).toContain("503");
     expect(String((failure as Error).message)).not.toContain("operator-secret");
     expect(String((failure as Error).message)).not.toContain("fleet-secret");
 
-    expect(await playgroundCredential()).toBe("minted-2");
+    expect(await playgroundCredential(req)).toBe("minted-2");
   });
 
   it("refuses a response that is not a token", async () => {
@@ -121,7 +131,7 @@ describe("playgroundCredential", () => {
     const { playgroundCredential, PlaygroundIssuanceError } = await import(
       "./playground-credential"
     );
-    await expect(playgroundCredential()).rejects.toBeInstanceOf(PlaygroundIssuanceError);
+    await expect(playgroundCredential(req)).rejects.toBeInstanceOf(PlaygroundIssuanceError);
   });
 
   it("prefers an explicitly configured SCHEDULER_PLAYGROUND_JWT and issues nothing", async () => {
@@ -131,7 +141,7 @@ describe("playgroundCredential", () => {
     vi.stubGlobal("fetch", spy);
 
     const { playgroundCredential } = await import("./playground-credential");
-    expect(await playgroundCredential()).toBe("pasted-jwt");
+    expect(await playgroundCredential(req)).toBe("pasted-jwt");
     expect(spy).not.toHaveBeenCalled();
   });
 
@@ -141,7 +151,23 @@ describe("playgroundCredential", () => {
     vi.stubGlobal("fetch", spy);
 
     const { playgroundCredential } = await import("./playground-credential");
-    expect(await playgroundCredential()).toBeNull();
+    expect(await playgroundCredential(req)).toBeNull();
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("reads nothing and hands out nothing for a request without a socket proof, cached or not", async () => {
+    configure();
+    const spy = vi.fn(async () => issuance("minted-1"));
+    vi.stubGlobal("fetch", spy);
+    const { playgroundCredential } = await import("./playground-credential");
+    const { NoSocketProof } = await import("@/lib/credentials.server");
+    expect(await playgroundCredential(req)).toBe("minted-1");
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    const unproved = new Request("http://localhost:3000/api", { headers: { host: "localhost:3000" } });
+    await expect(playgroundCredential(unproved)).rejects.toBeInstanceOf(NoSocketProof);
+    withdrawProof();
+    await expect(playgroundCredential(req)).rejects.toBeInstanceOf(NoSocketProof);
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 });

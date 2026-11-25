@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { schedulerHeaders } from "@/lib/credentials.server";
 import { refuseWithoutSocketProof } from "@/lib/socket-proof-gate";
 
 /**
@@ -13,8 +14,8 @@ import { refuseWithoutSocketProof } from "@/lib/socket-proof-gate";
  * fleet-wide tail.
  */
 export async function GET(request: Request) {
-  // D18, second layer: the middleware already checked, and this route checks again
-  // before it reads any credential. See @/lib/socket-proof-gate.
+  // D18, second layer: the middleware already checked, and this route refuses
+  // again here. The credential getters check the proof a third time themselves.
   const refused = refuseWithoutSocketProof(request);
   if (refused) return refused;
   try {
@@ -24,13 +25,9 @@ export async function GET(request: Request) {
       ? `${schedulerUrl}/nodes/${encodeURIComponent(nodeId)}/usage`
       : `${schedulerUrl}/usage`;
 
-    const token = process.env.SCHEDULER_NETWORK_AUTH_TOKEN;
-    const headers: Record<string, string> = {};
-    if (token) headers["X-Network-Auth-Token"] = token;
-    // Decision D11: dashboard reads need the operator's token as well. Server-only
-    // env (never NEXT_PUBLIC_*), so it stays on the server like the fleet token.
-    const operatorToken = process.env.SCHEDULER_OPERATOR_TOKEN;
-    if (operatorToken) headers["X-Operator-Token"] = operatorToken;
+    // Decision D11: dashboard reads need the operator's token as well as the fleet
+    // token. Both come from @/lib/credentials.server, for this proved request only.
+    const headers = schedulerHeaders(request, { operator: true });
 
     const response = await fetch(upstreamUrl, {
       cache: "no-store",

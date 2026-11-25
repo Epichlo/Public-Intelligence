@@ -181,7 +181,7 @@ export function ContributionSummary({ nodeId }: { nodeId: string }) {
           // nothing, which is a different and wrong statement.
           setError(
             res.status === 401
-              ? "not authorised (the dashboard's NODE_AUTH_TOKEN does not match the node)"
+              ? "not authorised (the dashboard's node control token does not match the node)"
               : res.status === 502
                 ? "unavailable (the node could not read it from the Scheduler)"
                 : `unavailable (${res.status})`

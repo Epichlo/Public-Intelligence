@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 
+import { schedulerHeaders } from "@/lib/credentials.server";
 import { refuseWithoutSocketProof } from "@/lib/socket-proof-gate";
 
 export async function GET(request: Request) {
-  // D18, second layer: the middleware already checked, and this route checks again
-  // before it reads any credential. See @/lib/socket-proof-gate.
+  // D18, second layer: the middleware already checked, and this route refuses
+  // again here. The credential getters check the proof a third time themselves.
   const refused = refuseWithoutSocketProof(request);
   if (refused) return refused;
   try {
@@ -13,13 +14,11 @@ export async function GET(request: Request) {
 
     // `/v1/models` sits behind the same Scheduler credential as every other read
     // this dashboard proxies, but this route forwarded no auth header -- the only
-    // one that didn't. With SCHEDULER_NETWORK_AUTH_TOKEN configured, telemetry,
+    // one that didn't. With the fleet token configured, telemetry,
     // usage and status all authenticated while models 401'd, and
     // model-selector.tsx swallowed the rejection and showed hardcoded guesses
     // instead of the fleet's real catalogue.
-    const token = process.env.SCHEDULER_NETWORK_AUTH_TOKEN;
-    const headers: Record<string, string> = {};
-    if (token) headers["X-Network-Auth-Token"] = token;
+    const headers = schedulerHeaders(request, { operator: false });
 
     const response = await fetch(upstreamUrl, {
       cache: "no-store",

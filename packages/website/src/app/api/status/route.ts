@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { schedulerHeaders } from "@/lib/credentials.server";
 import { refuseWithoutSocketProof } from "@/lib/socket-proof-gate";
 
 const schedulerUrl = () => (process.env.SCHEDULER_URL ?? "http://localhost:8000").replace(/\/$/, "");
@@ -20,17 +21,13 @@ async function fetchJson(url: string, headers: HeadersInit = {}) {
 }
 
 export async function GET(request: Request) {
-  // D18, second layer: the middleware already checked, and this route checks again
-  // before it reads any credential. See @/lib/socket-proof-gate.
+  // D18, second layer: the middleware already checked, and this route refuses
+  // again here. The credential getters check the proof a third time themselves.
   const refused = refuseWithoutSocketProof(request);
   if (refused) return refused;
-  const token = process.env.SCHEDULER_NETWORK_AUTH_TOKEN;
-  const headers: Record<string, string> = {};
-  if (token) headers["X-Network-Auth-Token"] = token;
-  // Decision D11: `/status` needs the operator's token as well. Server-only env
-  // (never NEXT_PUBLIC_*). Not sent on the POST below, which is not a dashboard read.
-  const operatorToken = process.env.SCHEDULER_OPERATOR_TOKEN;
-  if (operatorToken) headers["X-Operator-Token"] = operatorToken;
+  // Decision D11: `/status` needs the operator's token as well. Not sent on the
+  // POST below, which is not a dashboard read.
+  const headers = schedulerHeaders(request, { operator: true });
 
   const [scheduler, node] = await Promise.all([
     fetchJson(`${schedulerUrl()}/status`, headers).catch((error: unknown) => ({
@@ -54,13 +51,11 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  // D18, second layer: the middleware already checked, and this route checks again
-  // before it reads any credential. See @/lib/socket-proof-gate.
+  // D18, second layer: the middleware already checked, and this route refuses
+  // again here. The credential getters check the proof a third time themselves.
   const refused = refuseWithoutSocketProof(request);
   if (refused) return refused;
-  const token = process.env.SCHEDULER_NETWORK_AUTH_TOKEN;
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (token) headers["X-Network-Auth-Token"] = token;
+  const headers = schedulerHeaders(request, { operator: false, extra: { "Content-Type": "application/json" } });
 
   try {
     const payload = await request.json();
