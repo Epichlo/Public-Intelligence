@@ -23,7 +23,9 @@ def get_registry(request: Request) -> NodeRegistry:
     return registry
 
 
-def get_mesh_client(request: Request) -> MeshInferenceClient | None:
+def get_mesh_client(
+    request: Request, settings: Annotated[Settings, Depends(get_settings)]
+) -> MeshInferenceClient | None:
     """Build a mesh inference client over the Scheduler's Zenoh session.
 
     Returns None when the Scheduler has no session -- `ZenohRouter.start` swallows a
@@ -31,6 +33,9 @@ def get_mesh_client(request: Request) -> MeshInferenceClient | None:
 
     `app.state.mesh_client`, if set, wins. That is the seam tests use to drive dispatch
     without standing up a router.
+
+    A dependency, with `settings` injected: it read the global `get_settings()` for
+    the mesh timeouts while the routes using it read the injected Settings.
     """
     override = getattr(request.app.state, "mesh_client", None)
     if override is not None:
@@ -41,7 +46,6 @@ def get_mesh_client(request: Request) -> MeshInferenceClient | None:
     if session is None:
         return None
 
-    settings = get_settings()
     return MeshInferenceClient(
         session,
         timeout=settings.mesh_inference_timeout_seconds,

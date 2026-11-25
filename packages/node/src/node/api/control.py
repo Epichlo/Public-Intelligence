@@ -3,13 +3,14 @@
 import asyncio
 import json
 from collections.abc import AsyncGenerator
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from node.api.auth import verify_node_auth
+from node.core.configuration import Settings, get_settings
 from node.core.runtime import sandbox_log_buffer
 from node.telemetry.collector import TelemetryCollector
 
@@ -52,17 +53,21 @@ class NodeTelemetryResponse(BaseModel):
     response_model=NodeTelemetryResponse,
     summary="Get real-time local node hardware telemetry and P2P state",
 )
-async def get_node_telemetry(fastapi_request: Request) -> NodeTelemetryResponse:
-    """Retrieve real-time host hardware metrics and P2P connection status."""
+async def get_node_telemetry(
+    fastapi_request: Request, settings: Annotated[Settings, Depends(get_settings)]
+) -> NodeTelemetryResponse:
+    """Retrieve real-time host hardware metrics and P2P connection status.
+
+    With no runtime, the node id comes from the injected Settings, not a
+    `get_settings()` call inside the route (which ignored a dependency override).
+    """
     runtime = getattr(fastapi_request.app.state, "runtime", None)
 
     node_id = "unknown-node"
     if runtime is not None and getattr(runtime, "settings", None) is not None:
         node_id = runtime.settings.node_id
     else:
-        from node.core.configuration import get_settings
-
-        node_id = get_settings().node_id
+        node_id = settings.node_id
 
     collector = TelemetryCollector()
     metrics = await collector.collect()
@@ -96,8 +101,13 @@ async def get_node_telemetry(fastapi_request: Request) -> NodeTelemetryResponse:
 async def control_node(
     payload: NodeControlRequest,
     fastapi_request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> NodeControlResponse:
-    """Trigger host node runtime start/stop execution sequence."""
+    """Trigger host node runtime start/stop execution sequence.
+
+    A runtime built here is built from the injected Settings, like every other
+    request-time read.
+    """
     action = payload.action.strip().lower()
     if action not in ("start", "stop"):
         raise HTTPException(
@@ -107,10 +117,9 @@ async def control_node(
 
     runtime = getattr(fastapi_request.app.state, "runtime", None)
     if runtime is None:
-        from node.core.configuration import get_settings
         from node.runtime import Runtime
 
-        runtime = Runtime(get_settings())
+        runtime = Runtime(settings)
         fastapi_request.app.state.runtime = runtime
 
     if action == "start" and not runtime.is_running:

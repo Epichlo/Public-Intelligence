@@ -122,11 +122,8 @@ def test_an_encrypted_signing_key_is_a_503_not_a_crash(tmp_path: Path) -> None:
     path.write_bytes(pem)
 
     settings = Settings(jwt_private_key_path=str(path))
-    with (
-        patch.object(credentials_module, "get_settings", return_value=settings),
-        pytest.raises(HTTPException) as caught,
-    ):
-        credentials_module._signing_key(credentials_module.KID_PRIMARY)
+    with pytest.raises(HTTPException) as caught:
+        credentials_module._signing_key(credentials_module.KID_PRIMARY, settings)
     assert caught.value.status_code == 503
 
 
@@ -138,11 +135,10 @@ def test_a_key_type_the_backend_cannot_load_is_a_503_not_a_crash(tmp_path: Path)
     settings = Settings(jwt_private_key_path=str(path))
     refused = UnsupportedAlgorithm("key type not supported by this backend")
     with (
-        patch.object(credentials_module, "get_settings", return_value=settings),
         patch.object(credentials_module.serialization, "load_pem_private_key", side_effect=refused),
         pytest.raises(HTTPException) as caught,
     ):
-        credentials_module._signing_key(credentials_module.KID_PRIMARY)
+        credentials_module._signing_key(credentials_module.KID_PRIMARY, settings)
     assert caught.value.status_code == 503
 
 

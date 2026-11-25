@@ -1,0 +1,174 @@
+"""`.remediation/scripts/recheck_model_citations.py` catches model-row citations gone stale.
+
+M-cc24ce0056 cited install.ps1 :450 and :529-536 when the code was at :466 and
+:545-552. Both were in bounds, so only a snippet recorded with the citation could show
+the line was wrong. These tests pin each judgement on a small tree of their own.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+import pytest
+
+SCRIPT = (
+    Path(__file__).resolve().parent.parent
+    / ".remediation"
+    / "scripts"
+    / "recheck_model_citations.py"
+)
+
+
+def _load() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("audit_recheck_model_citations", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+R = _load()
+
+# install.ps1 with the daemon start at line 40 and filler around it.
+PS1 = [f"# filler {n}" for n in range(1, 80)]
+PS1[39] = "    -WorkingDirectory $NodeDir -WindowStyle Hidden -PassThru `"
+DOC = [f"text {n}" for n in range(1, 30)]
+DOC[9] = "Settings read env_file from the working directory."
+
+
+@pytest.fixture
+def tree(tmp_path: Path) -> tuple[Path, list[str]]:
+    (tmp_path / "install.ps1").write_text("\n".join(PS1) + "\n", encoding="utf-8")
+    (tmp_path / "specs").mkdir()
+    (tmp_path / "specs" / "doc.md").write_text("\n".join(DOC) + "\n", encoding="utf-8")
+    for pkg in ("node", "scheduler"):
+        d = tmp_path / "packages" / pkg
+        d.mkdir(parents=True)
+        lines = 5 if pkg == "node" else 50
+        (d / "main.py").write_text("x = 1\n" * lines, encoding="utf-8")
+    files = [
+        "install.ps1",
+        "specs/doc.md",
+        "packages/node/main.py",
+        "packages/scheduler/main.py",
+    ]
+    return tmp_path, files
+
+
+def _row(evidence: str, state: str = "wont_fix", **extra: Any) -> dict[str, Any]:
+    row = {
+        "id": "M-1",
+        "lens": "contract",
+        "state": state,
+        "file": "specs/doc.md",
+        "line": 10,
+        "snippet": "Settings read env_file",
+        "fix_evidence": evidence,
+    }
+    row.update(extra)
+    return row
+
+
+def _problems(tree: tuple[Path, list[str]], *rows: dict[str, Any]) -> list[str]:
+    repo, files = tree
+    _, _, problems = R.check_rows(rows, files=files, repo=repo)
+    return list(problems)
+
+
+def test_an_in_bounds_line_whose_snippet_moved_is_a_mismatch(tree: Any) -> None:
+    # The M-cc24ce0056 shape: :30 exists, but the cited code is ten-plus lines away.
+    stale = _row("install.ps1:25 `-WorkingDirectory $NodeDir` starts the daemon.")
+    (problem,) = _problems(tree, stale)
+    assert "install.ps1:25" in problem and "not within 10 lines" in problem
+    assert _problems(tree, _row("install.ps1:40 `-WorkingDirectory $NodeDir` starts it.")) == []
+
+
+def test_a_snippet_before_a_parenthesised_citation_is_checked(tree: Any) -> None:
+    assert _problems(tree, _row("`-WorkingDirectory $NodeDir` (install.ps1:5)"))
+    assert _problems(tree, _row("`-WorkingDirectory $NodeDir` (install.ps1:41)")) == []
+
+
+def test_a_snippet_may_elide_with_dots(tree: Any) -> None:
+    assert _problems(tree, _row("install.ps1:40 `-WorkingDirectory ... -PassThru`")) == []
+    assert _problems(tree, _row("install.ps1:40 `-PassThru ... -WorkingDirectory`"))
+
+
+def test_out_of_bounds_and_missing_files_are_mismatches(tree: Any) -> None:
+    (oob,) = _problems(tree, _row("install.ps1:75-90 is the block."))
+    assert "out of bounds" in oob
+    (missing,) = _problems(tree, _row("See gone.py:3 for it."))
+    assert "no such file" in missing
+    assert _problems(tree, _row("install.ps1:0 is not a line."))
+
+
+def test_a_bare_line_binds_to_the_file_last_named(tree: Any) -> None:
+    # install.ps1 is named without a line, then cited bare.
+    (problem,) = _problems(tree, _row("install.ps1 starts the daemon (:120) here."))
+    assert "install.ps1:120" in problem
+    assert _problems(tree, _row("install.ps1 starts the daemon (:40) here.")) == []
+    assert _problems(tree, _row("install.ps1 starts it, at :50-55, and now :60.")) == []
+    assert _problems(tree, _row("install.ps1 starts it at :99.")) != []
+
+
+def test_history_is_not_checked(tree: Any) -> None:
+    for text in (
+        "install.ps1:40 (was :450).",
+        "It was install.ps1:900 before.",
+        "scanned at 677bc94 install.ps1:900 in start()",
+        "install.ps1:900 at 677bc94 held it.",
+        "recorded :900",
+    ):
+        assert _problems(tree, _row(text)) == [], text
+
+
+def test_hosts_and_urls_are_not_citations(tree: Any) -> None:
+    text = "http://localhost:8000/x, example.com:443, ::1%x, 127.0.0.1:8080, scheduler:8000"
+    assert _problems(tree, _row(text)) == []
+
+
+def test_the_rows_own_snippet_must_be_near_its_own_citation(tree: Any) -> None:
+    assert _problems(tree, _row("specs/doc.md:10 is accurate.")) == []
+    (problem,) = _problems(tree, _row("specs/doc.md:12 is accurate.", snippet="not in the doc"))
+    assert "row's snippet" in problem
+    # A fixed row's snippet is the code that changed; it is not expected to be there.
+    fixed = _row("specs/doc.md:12 is fixed.", state="fixed", snippet="not in the doc")
+    assert _problems(tree, fixed) == []
+    # A snippet written on the citation supersedes the row's.
+    superseded = _row("specs/doc.md:10 `env_file from the working`", snippet="not in the doc")
+    assert _problems(tree, superseded) == []
+    # A citation of the own file far from the row's line is about something else.
+    assert _problems(tree, _row("specs/doc.md:25 is context.", snippet="not in the doc")) == []
+
+
+def test_a_partial_name_holds_if_one_of_its_files_fits(tree: Any) -> None:
+    # packages/node/main.py has 5 lines, packages/scheduler/main.py 50.
+    assert _problems(tree, _row("main.py:30 builds the app.")) == []
+    (problem,) = _problems(tree, _row("main.py:60 builds the app."))
+    assert "out of bounds" in problem
+
+
+def test_open_and_tool_rows_are_not_checked(tree: Any) -> None:
+    assert _problems(tree, _row("gone.py:3", state="open")) == []
+    assert _problems(tree, _row("gone.py:3", lens="tool")) == []
+
+
+def test_main_reports_and_exits_nonzero_on_a_mismatch(
+    tree: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, files = tree
+    ledger = tmp_path / "ledger.jsonl"
+    import json
+
+    ledger.write_text(json.dumps(_row("install.ps1:900")) + "\n", encoding="utf-8")
+    monkeypatch.setattr(R, "REPO", repo)
+    monkeypatch.setattr(R, "tracked_files", lambda repo=repo: files)
+    real = R.check_rows
+    monkeypatch.setattr(R, "check_rows", lambda rows: real(rows, files=files, repo=repo))
+    assert R.main(["--ledger", str(ledger)]) == 1
+    out = capsys.readouterr().out
+    assert "MISMATCH M-1" in out and "1 mismatch(es)" in out

@@ -1,13 +1,22 @@
 # NEXT
 
-## End of every round: re-check the tool rows (required)
+## End of every round: re-check the tool rows and the model citations (required)
 
 After the **last code commit** of a round, and before the final docs commit and gate:
 
 ```bash
 .venv/bin/python .remediation/scripts/build_ledger.py
 .venv/bin/python .remediation/scripts/recheck_tool_rows.py
+.venv/bin/python .remediation/scripts/recheck_model_citations.py
 ```
+
+Both must print `0 mismatch(es)`. `recheck_model_citations.py` (added 2026-11-25,
+after M-cc24ce0056 cited install.ps1 :450 and :529-536 for code at :466 and :545-552)
+checks every `path:N` / `path:N-M` in a closed model row's evidence: the file exists,
+the lines are in bounds, and a snippet recorded with the citation is within 10 lines
+of it. Bounds alone cannot catch a moved line, so **write the snippet**:
+``install.ps1:466 `-WorkingDirectory $NodeDir` `` (a backtick span right after the
+citation, or right before a parenthesised one). Grammar in the script's docstring.
 
 It re-runs ruff, bandit or mypy --strict for every closed tool row (`wont_fix`,
 `not_reproduced`, `fixed`) on the current tree. It fails when a `wont_fix` is no

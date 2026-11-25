@@ -123,14 +123,17 @@ class CredentialResponse(BaseModel):
     kid: str
 
 
-def _signing_key(kid: str) -> Any:
+def _signing_key(kid: str, settings: Settings) -> Any:
     """Load the configured private key for `kid`, or explain why it cannot.
 
     The private key lives on the operator's disk and is referenced by path rather
     than by value: putting a PEM in an environment variable is how private keys end
     up in process listings, crash dumps and log aggregators.
+
+    `settings` is the request's injected Settings, not the global: the route's
+    operator check read the injected one while the key path and the TTL cap came
+    from `get_settings()`.
     """
-    settings = get_settings()
     path = (
         settings.jwt_private_key_path
         if kid == KID_PRIMARY
@@ -166,7 +169,9 @@ def _signing_key(kid: str) -> Any:
     status_code=status.HTTP_201_CREATED,
     summary="Issue a requester credential (operator only)",
 )
-async def issue_credential(payload: CredentialRequest) -> CredentialResponse:
+async def issue_credential(
+    payload: CredentialRequest, settings: Annotated[Settings, Depends(get_settings)]
+) -> CredentialResponse:
     """Mint an RS256 JWT a developer can use against `/v1/chat/completions`."""
     if payload.kid not in (KID_PRIMARY, KID_SECONDARY):
         raise HTTPException(
@@ -174,7 +179,6 @@ async def issue_credential(payload: CredentialRequest) -> CredentialResponse:
             detail=f"Unknown kid '{payload.kid}'.",
         )
 
-    settings = get_settings()
     # Capped rather than rejected: an operator asking for a year gets the maximum
     # and is told, which is friendlier than a 422 and cannot be argued into a
     # longer-lived token by a client that sends a bigger number.
@@ -195,7 +199,7 @@ async def issue_credential(payload: CredentialRequest) -> CredentialResponse:
             "iat": now,
             "exp": expires_at,
         },
-        _signing_key(payload.kid),
+        _signing_key(payload.kid, settings),
         algorithm="RS256",
         headers={"kid": payload.kid},
     )

@@ -18,6 +18,7 @@ from scheduler.api.ingress import verify_jwt
 from scheduler.api.nodes import get_mesh_client
 from scheduler.core.config import Settings, get_settings
 from scheduler.core.credit_ledger import CreditLedger
+from scheduler.core.mesh_inference_client import MeshInferenceClient
 from scheduler.core.metering import UsageMeter, UsageRecord
 from scheduler.core.node_dispatch import (
     NodeDispatchError,
@@ -88,12 +89,15 @@ async def create_chat_completion(
     req_data: ChatCompletionRequest,
     jwt_claims: Annotated[dict[str, Any], Depends(verify_jwt)],
     settings: Annotated[Settings, Depends(get_settings)],
+    mesh_client: Annotated[MeshInferenceClient | None, Depends(get_mesh_client)],
 ) -> ChatCompletionResponse | StreamingResponse:
     """Create a chat completion for the provided prompt and parameters.
 
     `settings` is the dependency, not a `get_settings()` call: the route read the
     global for split inference and dispatch while its own dependencies read the
-    injected one, so a request could see two settings objects (M-7763bcc197).
+    injected one, so a request could see two settings objects (M-7763bcc197). The mesh
+    client is a dependency for the same reason: built inside the route, it took its
+    timeouts from the global.
     """
     tenant_id = jwt_claims.get("tenant_id")
     if not tenant_id:
@@ -231,7 +235,6 @@ async def create_chat_completion(
         # installer-provisioned node -- and by dialling its HTTP /infer otherwise. Transport
         # selection and credentials both live in scheduler/core/node_dispatch.py, shared with
         # schedule.py so the two proxy paths cannot drift apart.
-        mesh_client = get_mesh_client(request)
         prompt_text = messages_to_prompt(req_data.messages)
 
         # Handle Non-Streaming (stream=False)
