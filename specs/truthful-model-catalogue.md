@@ -100,6 +100,16 @@ already uses whenever the setting is unset — i.e. by default, today.
       node's `available_models`. The read-modify-write happens inside
       `NodeRegistry`'s lock via a new `set_available_models`, not as a
       `get()`-then-`update()` pair across an await.
+      *(2026-11-25 note for M-733787e1cb: no longer fleet-token-only. Since
+      M-b9bdbb4ba7 the route also requires that node's own `X-Node-Credential`
+      (or the token it registered with) and answers 403 otherwise, so one node
+      cannot rewrite another's catalogue -- `packages/scheduler/src/scheduler/api/nodes.py`
+      `update_node_models`.)*
+      *(2026-11-25 note for M-91c94b2ed6: a 404 on the push is a failed push like
+      any other -- logged, `catalogue_synced` stays False, retried next interval
+      (`packages/node/src/node/runtime.py` `_publish_model_catalogue`). Recovery from
+      a Scheduler that forgot the node is the heartbeat's 404, which re-registers,
+      and registration reconciles the catalogue.)*
 - [x] `GET /v1/models` reflects a pushed catalogue: pull-then-refresh makes a new
       model appear, rm-then-refresh makes it disappear. Covered by a Scheduler
       test driving the endpoint.

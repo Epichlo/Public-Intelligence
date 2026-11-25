@@ -407,7 +407,11 @@ fi
 # -ll gates on MEDIUM and above only. This codebase legitimately shells out
 # (nvidia-smi, ioreg, docker, git) and wraps optional hardware probes in broad
 # try/except, which bandit flags at LOW as B404/B603/B607/B110.
-run_step "bandit" "$PY" -m bandit -r ./packages/node/src ./packages/scheduler/src -x tests -ll -q
+# packages/shared/src too: pi_shared runs inside both services (mesh auth and
+# protocol), and the step had kept the two-package list from before it existed
+# (found 2026-11-25 from M-c7877ecd8d, the same gap for an earlier shared copy).
+run_step "bandit" "$PY" -m bandit -r ./packages/node/src ./packages/scheduler/src \
+    ./packages/shared/src -x tests -ll -q
 
 # --- installer -------------------------------------------------------------
 # `case` rather than `[ "$x" != "MINGW64_NT"* ]`: test(1) compares literally and

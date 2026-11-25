@@ -68,6 +68,12 @@ by the same test, so the encoding is genuinely ours to state.
 - [x] `PLW1514` is enabled in both packages, and only that preview rule is.
 - [x] A `read_text()` or `open()` with no encoding anywhere in `packages/` fails
       the gate. Verified by introducing one.
+      *(2026-11-25 note for M-244db77206: overstated. PLW1514 flags `open()` and a
+      `read_text()` whose receiver ruff can type as a `Path`; measured with ruff
+      --preview on a probe, it does not flag `p.read_text()` on an unannotated
+      parameter, or on a name assigned from another Path variable. "Any" should
+      read "any `open()`, and any `read_text()` on a receiver ruff can see is a
+      Path".)*
 - [x] The 7 existing `tests/` lint errors and 2 encoding violations are fixed.
 - [x] Both packages' `[tool.ruff]` blocks remain byte-identical
       (`tests/test_source_parity.py` still passes).
