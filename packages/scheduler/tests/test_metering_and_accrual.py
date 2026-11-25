@@ -85,9 +85,11 @@ def client(key_pair: tuple[rsa.RSAPrivateKey, str]) -> TestClient:
         # one test would trip.
         rate_limiter=TokenBucketLimiter(capacity=100, refill_rate=100.0),
     )
-    # The read surface is guarded by the fleet credential, and `verify_auth_token`
-    # is a no-op when none is configured -- so without this the 401 tests would pass
-    # for the wrong reason on an unconfigured app.
+    # The read surface is guarded by the fleet credential. `verify_auth_token` fails
+    # CLOSED when none is configured (every request 401s), so without this override
+    # the 401 tests would pass for the wrong reason and the 200 tests could not pass
+    # at all. (Corrected 2026-11-25, M-56104d9a98: this said "a no-op when none is
+    # configured", which stopped being true when the fail-open default was removed.)
     app.dependency_overrides[get_settings] = lambda: Settings(
         network_auth_token=FLEET_TOKEN, operator_token=OPERATOR_TOKEN
     )

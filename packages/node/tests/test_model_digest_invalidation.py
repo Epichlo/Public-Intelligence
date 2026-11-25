@@ -30,14 +30,14 @@ def _runtime_with_cache() -> tuple[Runtime, CompletionCache]:
     return runtime, cache
 
 
-def _catalogue(digest: str) -> list[ModelInfo]:
+def _catalogue(digest: str, context_length: int = 8192) -> list[ModelInfo]:
     # Two tags, so a per-tag drop can be told apart from clearing the whole memo.
     return [
         ModelInfo(
             name="mistral:latest",
             size_gb=4.1,
             family="mistral",
-            context_length=8192,
+            context_length=context_length,
             digest=digest,
         ),
         ModelInfo(
@@ -71,6 +71,26 @@ async def test_a_digest_change_drops_that_tags_memoized_completions() -> None:
 async def test_an_unchanged_digest_keeps_the_memo_warm() -> None:
     runtime, cache = _runtime_with_cache()
     runtime.ollama_client.list_models = AsyncMock(return_value=_catalogue("sha256:aaa"))
+    await runtime._refresh_model_catalogue()
+
+    cache.insert("mistral:latest", "What is 2+2?", "still valid")
+    await runtime._refresh_model_catalogue()
+
+    assert cache.lookup("mistral:latest", "What is 2+2?") == "still valid"
+
+
+@pytest.mark.anyio
+async def test_the_digest_alone_decides_not_the_catalogue_object() -> None:
+    """A fresh catalogue, equal digests, other metadata changed: the memo stays.
+
+    The test above hands back the same list object twice, so an identity or
+    whole-record comparison would pass it too (M-a25782639e). Here every refresh
+    builds new objects, and the tag's context length moves while its digest does not.
+    """
+    runtime, cache = _runtime_with_cache()
+    runtime.ollama_client.list_models = AsyncMock(
+        side_effect=[_catalogue("sha256:aaa"), _catalogue("sha256:aaa", context_length=32768)]
+    )
     await runtime._refresh_model_catalogue()
 
     cache.insert("mistral:latest", "What is 2+2?", "still valid")

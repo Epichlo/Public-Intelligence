@@ -191,6 +191,33 @@ async def test_detect_gpu_uses_real_collector_by_default() -> None:
     assert 0.0 <= gpu.vram_available_gb <= gpu.vram_total_gb
 
 
+@pytest.mark.anyio
+async def test_detect_gpu_builds_a_telemetry_collector_when_given_none() -> None:
+    """The default path really constructs and reads `TelemetryCollector`.
+
+    The test above only checks invariants a cpu-only stub also satisfies
+    (M-885da982a2). This one swaps the class the default path imports and requires
+    its reading to come back as the profile.
+    """
+    built: list[object] = []
+
+    class _Recording(_FakeCollector):
+        def __init__(self) -> None:
+            super().__init__(_nvidia(name="Default Path GPU", total_gb=16.0, free_gb=6.0))
+            built.append(self)
+
+    with (
+        patch("node.telemetry.collector.TelemetryCollector", _Recording),
+        patch("node.core.hardware.detect_apple_silicon_hardware", _no_apple_silicon),
+    ):
+        gpu = await detect_gpu()
+
+    assert len(built) == 1
+    assert gpu.name == "Default Path GPU"
+    assert gpu.vram_total_gb == pytest.approx(16.0, abs=0.01)
+    assert gpu.vram_available_gb == pytest.approx(6.0, abs=0.01)
+
+
 def test_detect_ram_total_gb_matches_psutil() -> None:
     """Total RAM is read from the host, not the hardcoded 16.0 it used to return."""
     expected = psutil.virtual_memory().total / GIB

@@ -54,6 +54,11 @@ async def test_the_container_is_locked_down(calls: list[tuple[str, ...]]) -> Non
     run = next(c for c in calls if c[:2] == ("docker", "run"))
     argv = " ".join(run)
     for flag in (
+        # The network pin lives here, not only in the Docker integration test, whose
+        # nonzero-exit check also passes on a host that cannot reach 8.8.8.8 and is
+        # skipped where Docker is absent (M-bf4122b0c0).
+        "--network none",
+        "--memory 512m",
         "--cap-drop ALL",
         "--security-opt no-new-privileges",
         "--pids-limit",

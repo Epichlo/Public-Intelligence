@@ -122,7 +122,58 @@ def test_the_runtime_no_longer_imports_the_split_transport() -> None:
     import inspect
 
     text = inspect.getsource(__import__("node.runtime", fromlist=["x"]))
-    assert "core.transport" not in text, (
-        "node/runtime.py imports node.core.transport again -- that module is cut "
-        "from v1 and its last live caller was the unauthenticated tensor listener."
+    found = _transport_imports(text)
+    assert not found, (
+        f"node/runtime.py imports the split transport again ({found}) -- that module "
+        "is cut from v1 and its last live caller was the unauthenticated tensor listener."
     )
+
+
+def _transport_imports(source: str) -> list[str]:
+    """Every way `source` names a `transport` module: import forms and dynamic loads.
+
+    A substring check for "core.transport" missed `from node.core import transport`,
+    `from .core import transport` and `importlib.import_module(...)` (M-8627d39ec9).
+    """
+    import ast
+
+    hits: list[str] = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            hits += [a.name for a in node.names if a.name.split(".")[-1] == "transport"]
+        elif isinstance(node, ast.ImportFrom):
+            module = node.module or ""
+            if module.split(".")[-1] == "transport":
+                hits.append(f"from {'.' * node.level}{module}")
+            hits += [
+                f"from {'.' * node.level}{module} import {a.name}"
+                for a in node.names
+                if a.name == "transport"
+            ]
+        elif (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and "." in node.value
+            and node.value.split(".")[-1] == "transport"
+        ):
+            hits.append(repr(node.value))
+    return hits
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "import node.core.transport",
+        "from node.core import transport",
+        "from .core import transport",
+        "from node.core.transport import BackpressuredStreamRouter",
+        "import importlib\nmod = importlib.import_module('node.core.transport')",
+        "def lazy():\n    from node.core import transport\n    return transport",
+    ],
+)
+def test_the_import_check_sees_every_import_form(line: str) -> None:
+    assert _transport_imports(line), line
+
+
+def test_the_import_check_ignores_unrelated_names() -> None:
+    assert not _transport_imports("import asyncio\nfrom node.core import runtime\nx = 'transport'")

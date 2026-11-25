@@ -216,6 +216,36 @@ class TestThreadSafety:
         assert len(errors) == 0
         assert await registry.count() == 100
 
+    async def test_concurrent_registrations_of_one_id_admit_exactly_one(self, gpu: GPUInfo):
+        """Two registrations of the SAME id race; one wins, one is refused.
+
+        The test above uses 100 distinct ids and a registry with no store, so
+        register() never awaits inside its check-then-act and would pass without a
+        lock (M-d597c30b24, M-5d62dba0f1). A store that yields on every save opens the
+        gap between "is it registered?" and "register it".
+        """
+
+        class YieldingStore:
+            def __init__(self) -> None:
+                self.saved: list[str] = []
+
+            async def save_node(self, node: Node) -> None:
+                await asyncio.sleep(0)
+                self.saved.append(node.node_id)
+
+        store = YieldingStore()
+        registry = NodeRegistry(store=store)  # type: ignore[arg-type]
+        outcomes = await asyncio.gather(
+            *(registry.register(_make_node("same-id", gpu)) for _ in range(5)),
+            return_exceptions=True,
+        )
+
+        refused = [o for o in outcomes if isinstance(o, ValueError)]
+        assert len(refused) == 4, outcomes
+        assert all("already registered" in str(o) for o in refused)
+        assert store.saved == ["same-id"]
+        assert await registry.count() == 1
+
     async def test_concurrent_register_and_read(self, gpu: GPUInfo):
         registry = NodeRegistry()
         # Pre-register some nodes

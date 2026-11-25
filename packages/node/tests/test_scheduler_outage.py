@@ -249,19 +249,27 @@ async def test_retry_sleep_is_jittered(
     scheduler_client.register.side_effect = [SchedulerError("down")] * 6 + [True]
 
     bounds: list[tuple[float, float]] = []
+    drawn: list[float] = []
 
     def spy(low: float, high: float) -> float:
         bounds.append((low, high))
-        return low
+        # A point strictly inside the interval, distinct per call, so the sleep can
+        # be matched to the draw (M-5e36aabed3: the sleep was a bare mock before).
+        drawn.append(round(high * 0.37 + len(drawn) * 0.001, 6))
+        return drawn[-1]
 
+    sleep = AsyncMock()
     with (
-        patch("node.runtime.async_sleep", AsyncMock()),
+        patch("node.runtime.async_sleep", sleep),
         patch("node.runtime.random.uniform", spy),
     ):
         await asyncio.wait_for(runtime._registration_retry_loop(), timeout=5.0)
 
     assert all(low == 0.0 for low, _ in bounds), "jitter must be able to fire immediately"
     assert [high for _, high in bounds] == [1.0, 2.0, 4.0, 5.0, 5.0, 5.0, 5.0]
+    assert [c.args[0] for c in sleep.await_args_list] == drawn, (
+        "the loop must sleep for the jittered draw, not the interval"
+    )
 
 
 @pytest.mark.anyio
@@ -368,18 +376,42 @@ async def test_nothing_is_sent_while_registration_is_outstanding(
     running them while pending would log an error every interval and say nothing
     the retry loop is not already handling.
     """
-    runtime = build_runtime(settings, scheduler_client, ollama_client)
-    runtime.is_running = True
-    runtime.registration_status = "pending"
+    # Everything a send needs is in place -- node_info, metrics, a catalogue that
+    # differs from what was advertised -- so only the registration status can be what
+    # keeps the loops quiet (M-0cc87bbc9b). The positive control below proves the same
+    # set-up does send once registered.
+    for status, sends in (("pending", False), ("registered", True)):
+        scheduler_client.reset_mock()
+        runtime = build_runtime(settings, scheduler_client, ollama_client)
+        runtime.is_running = True
+        runtime.registration_status = status
+        runtime.node_info = MagicMock(available_models=[])
+        ollama_client.list_models = AsyncMock(
+            return_value=[
+                ModelInfo(name="llama3-8b", size_gb=4.7, family="llama", context_length=8192)
+            ]
+        )
 
-    with patch("node.runtime.async_sleep", AsyncMock(side_effect=[None, asyncio.CancelledError])):
-        await runtime._heartbeat_loop()
+        with (
+            patch("node.runtime.detect_host_metrics", AsyncMock()) as metrics,
+            patch(
+                "node.runtime.async_sleep",
+                AsyncMock(side_effect=[None, asyncio.CancelledError]),
+            ),
+        ):
+            metrics.return_value.cpu_utilization = 1.0
+            metrics.return_value.ram_available_gb = 1.0
+            metrics.return_value.gpu_utilization = 1.0
+            metrics.return_value.vram_available_gb = 1.0
+            await runtime._heartbeat_loop()
 
-    with patch("node.runtime.async_sleep", AsyncMock(side_effect=[None, asyncio.CancelledError])):
-        await runtime._model_refresh_loop()
+        with patch(
+            "node.runtime.async_sleep", AsyncMock(side_effect=[None, asyncio.CancelledError])
+        ):
+            await runtime._model_refresh_loop()
 
-    scheduler_client.heartbeat.assert_not_awaited()
-    scheduler_client.update_models.assert_not_awaited()
+        assert (scheduler_client.heartbeat.await_count > 0) is sends, status
+        assert (scheduler_client.update_models.await_count > 0) is sends, status
 
 
 # --- what the API reports during a degraded start ----------------------------
