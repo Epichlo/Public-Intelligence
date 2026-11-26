@@ -25,6 +25,7 @@ decision with no consequence in the tree is a decision that was not really made.
 | D13 | Does the Scheduler believe whatever answers a mesh query? | No: nodes sign every reply; unsigned or invalid is a 502 | [D13](D13-signed-mesh-replies.md) |
 | D14 | What does the Stop hook defend against? | Honest or lazy sessions, stale bundles, accidental env differences -- not an agent that edits `.git/`, the hooks or settings | [D14](D14-what-the-stop-hook-defends.md) |
 | D19 | May the Scheduler dial a node over plain HTTP? | Only on the local network (D12's rule, one shared copy); otherwise refused, and the node is reached over the mesh. Numbered D15 until 2026-11-24 | [D19](D19-no-plaintext-dial-off-the-lan.md) |
+| D20 | Who may call the Scheduler's `POST /infer`? | A requester with a JWT, as for `/v1/chat/completions`; and since it duplicated the gateway, it is removed: 410 Gone with a pointer. The fleet token alone is 401 | [D20](D20-infer-needs-a-requester.md) |
 
 ## How to read these
 

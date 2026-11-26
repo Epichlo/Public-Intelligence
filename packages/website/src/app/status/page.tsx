@@ -31,7 +31,7 @@ type StatusPayload = {
   node_configured: boolean;
 };
 
-type ProbeResult = { node_id: string; result: { model: string; response: string } };
+type ProbeResult = { result: { model: string; response: string } };
 
 function State({ value }: { value: string | boolean | undefined }) {
   const label = typeof value === "boolean" ? (value ? "Connected" : "Unavailable") : value ?? "Unknown";
@@ -171,7 +171,7 @@ export default function StatusPage() {
             <button type="submit" className="bg-foreground px-4 py-2 text-sm font-medium text-background transition-opacity hover:opacity-80">Run inference probe</button>
           </form>
           {probeError && <p className="border-l border-red-400 pl-4 text-sm text-muted-foreground">{probeError}</p>}
-          {probe && <div className="space-y-2 border border-border/40 p-4 text-sm"><p className="font-mono text-xs text-[#86EFAC]">Node: {probe.node_id}</p><p className="whitespace-pre-wrap text-muted-foreground">{probe.result.response}</p></div>}
+          {probe && <div className="space-y-2 border border-border/40 p-4 text-sm"><p className="font-mono text-xs text-[#86EFAC]">Model: {probe.result.model}</p><p className="whitespace-pre-wrap text-muted-foreground">{probe.result.response}</p></div>}
         </section>
       </article>
     </PageShell>

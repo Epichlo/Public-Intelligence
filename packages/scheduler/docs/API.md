@@ -131,14 +131,12 @@ If no eligible node is found or registered, returns HTTP 404 Not Found.
 
 POST /infer
 
-Select an eligible node and forward one non-streaming inference request to its
-Node API. Returns the selected `node_id` and the Node's inference result.
+**Removed (D20, 2026-11-26).** It served any fleet-token holder, which is every node,
+with no tenant or metering. Use `POST /v1/chat/completions`.
 
-Headers: `X-Network-Auth-Token` (required, as for `/schedule`).
-Request body: `{"model": str, "prompt": str}` (`stream` may only be `false`).
-If no eligible node is found, returns HTTP 404 Not Found.
-
-If the Node is unavailable, returns HTTP 502 Bad Gateway.
+Headers: `Authorization: Bearer <JWT>`, the same requester credential as
+`/v1/chat/completions`. Without one, or with only `X-Network-Auth-Token`, 401. With
+one, always **410 Gone** with a pointer; no node is selected and nothing runs.
 
 ---
 

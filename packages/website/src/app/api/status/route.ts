@@ -47,22 +47,42 @@ export async function GET() {
   });
 }
 
+/**
+ * The inference probe. Decision D20: it goes through `/v1/chat/completions` as a
+ * requester -- tenant-scoped, rate-limited and metered like any other request --
+ * because the Scheduler's `/infer`, which took the fleet token, is gone. The
+ * credential follows the chat proxy's rule: the caller's own Authorization header,
+ * else SCHEDULER_PLAYGROUND_JWT, else 401. Never the fleet token.
+ */
 export async function POST(request: Request) {
-  const token = process.env.SCHEDULER_NETWORK_AUTH_TOKEN;
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (token) headers["X-Network-Auth-Token"] = token;
+  const authHeader = request.headers.get("authorization");
+  const jwt = process.env.SCHEDULER_PLAYGROUND_JWT;
+  const authorization = authHeader ?? (jwt ? `Bearer ${jwt}` : null);
+  if (!authorization) {
+    return NextResponse.json(
+      {
+        detail:
+          "The inference probe needs a requester credential: configure " +
+          "SCHEDULER_PLAYGROUND_JWT with a token from POST /v1/credentials.",
+      },
+      { status: 401 },
+    );
+  }
 
   try {
-    const payload = await request.json();
-    const response = await fetch(`${schedulerUrl()}/infer`, {
+    const { model, prompt } = await request.json();
+    const response = await fetch(`${schedulerUrl()}/v1/chat/completions`, {
       method: "POST",
-      headers,
-      body: JSON.stringify(payload),
+      headers: { "Content-Type": "application/json", Authorization: authorization },
+      body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], stream: false }),
       cache: "no-store",
       signal: AbortSignal.timeout(60000),
     });
     const body = await response.json();
-    return NextResponse.json(body, { status: response.status });
+    if (!response.ok) return NextResponse.json(body, { status: response.status });
+    return NextResponse.json({
+      result: { model: body.model, response: body.choices?.[0]?.message?.content ?? "" },
+    });
   } catch (error: unknown) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Inference request failed" },

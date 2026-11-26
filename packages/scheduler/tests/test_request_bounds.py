@@ -10,7 +10,7 @@ import pytest
 from pydantic import ValidationError
 
 from scheduler.api.batch import BatchItemRequest
-from scheduler.models.inference import MAX_MODEL_NAME_CHARS, MAX_PROMPT_CHARS, InferenceRequest
+from scheduler.models.inference import MAX_MODEL_NAME_CHARS, MAX_PROMPT_CHARS
 from scheduler.models.openai import MAX_MESSAGES, ChatCompletionRequest
 
 HUGE = "x" * (MAX_PROMPT_CHARS + 1)
@@ -66,14 +66,6 @@ def test_the_combined_message_content_is_bounded() -> None:
     messages = [{"role": "user", "content": half}, {"role": "user", "content": half}]
     with pytest.raises(ValidationError, match="combined message content"):
         ChatCompletionRequest.model_validate(chat(messages=messages))
-
-
-def test_the_proxy_infer_prompt_and_model_are_bounded() -> None:
-    with pytest.raises(ValidationError):
-        InferenceRequest(model="llama3", prompt=HUGE)
-    with pytest.raises(ValidationError):
-        InferenceRequest(model=LONG_MODEL, prompt="hi")
-    assert InferenceRequest(model="llama3", prompt="x" * MAX_PROMPT_CHARS)
 
 
 def test_the_batch_prompt_and_model_are_bounded() -> None:

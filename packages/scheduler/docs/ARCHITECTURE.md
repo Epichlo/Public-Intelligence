@@ -135,7 +135,7 @@ Defined in src/scheduler/api/heartbeat.py. Mounted in src/scheduler/main.py.
 
 Thin edge proxy router exposing `/api/v1/tasks/submit`:
 - Asymmetric `RS256` JWT token signature validation.
-- In-memory `TokenBucketLimiter` per `tenant_id` (defaults: burst 5, refill 0.5/s, set by `SCHEDULER_RATE_LIMIT_CAPACITY` / `SCHEDULER_RATE_LIMIT_REFILL_PER_SECOND`; over quota is HTTP 429). The same JWT check and limiter guard `/v1/chat/completions`. `/schedule` and `/infer` take the fleet token instead, and are not rate-limited.
+- In-memory `TokenBucketLimiter` per `tenant_id` (defaults: burst 5, refill 0.5/s, set by `SCHEDULER_RATE_LIMIT_CAPACITY` / `SCHEDULER_RATE_LIMIT_REFILL_PER_SECOND`; over quota is HTTP 429). The same JWT check and limiter guard `/v1/chat/completions`. `/schedule` takes the fleet token instead, and is not rate-limited. `/infer` was removed by D20: it takes the JWT and answers 410.
 
 ---
 
@@ -174,13 +174,14 @@ Prioritizes high historical reliability, minimal queue depth, and low CPU load. 
 
 Thin endpoint exposing the scheduling capabilities to clients.
 
-Endpoints: POST /schedule and POST /infer.
+Endpoint: POST /schedule. (POST /infer was removed by D20; it answers 410 Gone and points at `/v1/chat/completions`.)
 
 Accepts a model request (`ScheduleRequest`) and invokes the `Scheduler` algorithm via dependency injection. Returns a `ScheduleResponse` (`node_id`, `hostname`, `ip_address`, `region`; no credential) on success, or raises HTTP 404 (Not Found) if no eligible nodes are found.
 
-`POST /infer` selects a node using the same scheduling algorithm and forwards
-the request to that node's HTTP inference API. The Scheduler remains a routing
-and coordination layer; it does not execute model inference locally.
+Inference goes through `POST /v1/chat/completions`, which selects a node with the
+same algorithm and forwards the request over the mesh or the node's HTTP API. The
+Scheduler remains a routing and coordination layer; it does not execute model
+inference locally.
 
 Defined in src/scheduler/api/schedule.py. Mounted in src/scheduler/main.py.
 
@@ -192,7 +193,7 @@ Defined in src/scheduler/api/schedule.py. Mounted in src/scheduler/main.py.
 - Pipeline Parallelism
 - Geographic Scheduling
 - Adaptive Model Placement
-- Per-requester authentication on `/schedule` and `/infer` (they take the fleet token)
+- Per-requester authentication on `/schedule` (it takes the fleet token; `/infer` is gone, D20)
 - Persistent Database
 - Metrics Dashboard
 - Distributed KV Cache

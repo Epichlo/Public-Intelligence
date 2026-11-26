@@ -6,7 +6,7 @@ per-app configuration) reaches its auth check and not its behaviour. The verifie
 found three such paths after M-7763bcc197 fixed the first:
 
 * the mesh client's timeouts (`api/nodes.py get_mesh_client`, used by
-  `/v1/chat/completions` and `/infer`);
+  `/v1/chat/completions`; `/infer` also used it until D20 removed the route);
 * the signing key path and the TTL cap of `POST /v1/credentials`.
 
 Each test overrides Settings by dependency only, with values the global default does
@@ -124,18 +124,15 @@ def _bearer(key: rsa.RSAPrivateKey) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-@pytest.mark.parametrize("route", ["/v1/chat/completions", "/infer"])
+# `/infer` was the second caller until D20 removed it.
 def test_the_mesh_client_takes_its_timeouts_from_the_injected_settings(
-    key: rsa.RSAPrivateKey, route: str
+    key: rsa.RSAPrivateKey,
 ) -> None:
     client = _app(key, _settings())
     _RecordingMeshClient.built = []
-    if route == "/infer":
-        body: dict[str, Any] = {"model": "llama3", "prompt": "hi"}
-        headers = {"X-Network-Auth-Token": FLEET}
-    else:
-        body = {"model": "llama3", "messages": [{"role": "user", "content": "hi"}]}
-        headers = _bearer(key)
+    route = "/v1/chat/completions"
+    body: dict[str, Any] = {"model": "llama3", "messages": [{"role": "user", "content": "hi"}]}
+    headers = _bearer(key)
     with (
         patch("scheduler.api.nodes.MeshInferenceClient", _RecordingMeshClient),
         patch("httpx.AsyncClient.post", new=AsyncMock(return_value=_ok())),

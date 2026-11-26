@@ -6,22 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from scheduler.api.auth import verify_auth_token
-from scheduler.api.nodes import get_mesh_client, get_registry
-from scheduler.core.config import Settings, get_settings
-from scheduler.core.mesh_inference_client import MeshInferenceClient
-from scheduler.core.node_dispatch import NodeDispatchError, infer_once
-from scheduler.models.inference import InferenceRequest, InferenceResponse
+from scheduler.api.ingress import verify_jwt
+from scheduler.api.nodes import get_registry
 from scheduler.registry.node_registry import NodeRegistry
 from scheduler.scheduler.algorithm import Scheduler
 
 router = APIRouter(tags=["schedule"])
-
-
-class InferenceProxyResponse(BaseModel):
-    """Inference result returned with the selected node identity."""
-
-    node_id: str
-    result: InferenceResponse
 
 
 class ScheduleRequest(BaseModel):
@@ -79,43 +69,22 @@ async def schedule_request(
 
 @router.post(
     "/infer",
-    response_model=InferenceProxyResponse,
-    dependencies=[Depends(verify_auth_token)],
+    status_code=status.HTTP_410_GONE,
+    dependencies=[Depends(verify_jwt)],
 )
-async def proxy_inference(
-    request: InferenceRequest,
-    http_request: Request,
-    registry: Annotated[NodeRegistry, Depends(get_registry)],
-    settings: Annotated[Settings, Depends(get_settings)],
-    mesh_client: Annotated[MeshInferenceClient | None, Depends(get_mesh_client)],
-) -> InferenceProxyResponse:
-    """Select a node and forward one inference request to it.
+async def infer_is_gone() -> None:
+    """Removed by D20. Use `POST /v1/chat/completions`.
 
-    Routes over the Zenoh mesh when the node has been seen there, which is the only way to
-    reach a node behind NAT, and dials its HTTP API otherwise. Transport selection and
-    credentials live in `scheduler/core/node_dispatch.py`, shared with the OpenAI gateway --
-    keeping the two in step is why it is not inlined here.
+    It served anyone holding the fleet token, which every admitted node holds (D9),
+    with no tenant, rate limit or metering, and it duplicated the gateway, which does
+    all three. It takes the gateway's requester credential, so the fleet token alone
+    is a 401, and it reads no body and dispatches nothing.
     """
-    scheduler = Scheduler(registry, canary=getattr(http_request.app.state, "canary", None))
-    try:
-        node = await scheduler.select_node(request.model)
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-
-    try:
-        result = await infer_once(
-            registry=registry,
-            settings=settings,
-            mesh_client=mesh_client,
-            node_id=node.node_id,
-            ip_address=node.ip_address,
-            model=request.model,
-            prompt=request.prompt,
-        )
-    except NodeDispatchError as exc:
-        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
-
-    return InferenceProxyResponse(
-        node_id=node.node_id,
-        result=InferenceResponse.model_validate(result),
+    raise HTTPException(
+        status_code=status.HTTP_410_GONE,
+        detail=(
+            "POST /infer was removed (docs/decisions/D20-infer-needs-a-requester.md). "
+            "Use POST /v1/chat/completions with a requester credential from "
+            "POST /v1/credentials."
+        ),
     )

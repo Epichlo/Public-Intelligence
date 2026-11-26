@@ -249,6 +249,15 @@ is never logged. To fix it, look at the file that log line names:
 Issuance only reads the key when a request arrives, so the first sign of a bad key
 is that 503, not a startup error.
 
+**Changes on 2026-11-26:**
+
+- **The Scheduler's `POST /infer` is gone (D20).** It served any fleet-token holder,
+  which is every node, with no tenant or metering. It now takes the requester JWT and
+  answers 410 Gone with a pointer to `/v1/chat/completions`; the fleet token alone is
+  401. The website's inference probe uses `/v1/chat/completions` and needs
+  `SCHEDULER_PLAYGROUND_JWT` (a token from `POST /v1/credentials`). The node's own
+  `/infer` is unchanged.
+
 **Changes on 2026-11-12:**
 
 - **`POST /infer` answers 422 to `"stream": true`.** It returns one JSON object and
