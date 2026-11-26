@@ -230,7 +230,7 @@ start_node() {
             break
         fi
         if command -v curl >/dev/null 2>&1 \
-            && curl -fsS -m 2 "http://${probe_host}:${PORT}/health" >/dev/null 2>&1; then
+            && curl --noproxy "*" -fsS -m 2 "http://${probe_host}:${PORT}/health" >/dev/null 2>&1; then
             break
         fi
         sleep 1
@@ -268,7 +268,7 @@ report_registration() {
     if command -v curl >/dev/null 2>&1; then
         # No -f: a node that has not registered answers 503, and that body is the
         # one that says why. With -f curl discarded it and this printed "unknown".
-        ready=$(curl -sS -m 3 "http://${probe_host}:${PORT}/health/ready" 2>/dev/null || true)
+        ready=$(curl --noproxy "*" -sS -m 3 "http://${probe_host}:${PORT}/health/ready" 2>/dev/null || true)
     fi
     if [[ "$ready" != *'"scheduler_registered"'* ]]; then
         echo "Registration: unknown (could not read http://${probe_host}:${PORT}/health/ready)."

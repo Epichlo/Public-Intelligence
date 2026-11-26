@@ -28,6 +28,7 @@ decision with no consequence in the tree is a decision that was not really made.
 | D16 | What does the gateway answer for a model no node serves? | 404 `model_not_found` when nodes are registered and none lists it; 503 when it is listed but unservable, or the fleet is empty | [D16](D16-unknown-model-is-404.md) |
 | D17 | Where does the playground's credential come from? | The dashboard's server asks the Scheduler for a one-hour `playground` token with the operator token, in memory only | [D17](D17-the-playgrounds-credential.md) |
 | D18 | How does the dashboard know a request is local? | From the socket, never the headers: it binds 127.0.0.1, serves credentials only on a loopback bind, and remote mode disables them | [D18](D18-the-dashboard-trusts-its-socket-not-its-headers.md) |
+| D21 | Does local traffic honour HTTP_PROXY? | Never: a `host_is_local` destination is dialled directly (httpx `trust_env=False`, urllib `LocalDirectProxyHandler`, curl `--noproxy`); remote URLs still honour it | [D21](D21-local-traffic-is-never-proxied.md) |
 
 ## How to read these
 

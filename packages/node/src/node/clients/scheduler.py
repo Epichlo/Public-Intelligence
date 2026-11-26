@@ -5,6 +5,7 @@ from http import HTTPStatus
 from typing import Any
 
 import httpx
+from pi_shared.locality import trust_env_for
 
 from node.core.configuration import Settings
 from node.models import Heartbeat, ModelInfo, NodeInfo
@@ -139,7 +140,11 @@ class SchedulerClient:
                 )
                 response.raise_for_status()
             else:
-                async with httpx.AsyncClient(timeout=self.timeout) as client:
+                # A local Scheduler is never reached through HTTP_PROXY; a remote
+                # https one still is, so a host behind a corporate proxy works (D21).
+                async with httpx.AsyncClient(
+                    timeout=self.timeout, trust_env=trust_env_for(url)
+                ) as client:
                     response = await client.request(method, url, json=json_data, headers=headers)
                     response.raise_for_status()
         except httpx.HTTPStatusError as e:

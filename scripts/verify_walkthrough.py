@@ -45,6 +45,12 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+try:
+    from pi_shared.locality import LocalDirectProxyHandler
+except ImportError:  # outside the venv: the module is stdlib-only, so load it in place
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "packages/shared/src"))
+    from pi_shared.locality import LocalDirectProxyHandler
+
 ROOT = Path(__file__).resolve().parent.parent
 SPOOF_MODEL = "ci-test-model"
 NODE_ID = "walkthrough-node"
@@ -52,6 +58,9 @@ NODE_ID = "walkthrough-node"
 # line carries the marker. tests/test_v1_walkthrough.py holds both to spoof_ollama.py.
 SPOOF_FAIL_MIDWAY = "[spoof-ollama:fail-midway]"
 SPOOF_FAILURE_MARKER = "/spoof/models/blob-7f3a"
+# urlopen's opener, except loopback never goes through HTTP_PROXY (D21): every
+# request here is to a process this script started on 127.0.0.1.
+_OPENER = urllib.request.build_opener(LocalDirectProxyHandler())
 
 
 class StepFailedError(Exception):
@@ -81,7 +90,7 @@ def http(
     if data is not None:
         request.add_header("Content-Type", "application/json")
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
+        with _OPENER.open(request, timeout=timeout) as response:
             return response.status, response.read().decode("utf-8")
     except urllib.error.HTTPError as error:
         return error.code, error.read().decode("utf-8", errors="replace")
@@ -118,7 +127,7 @@ def read_stream(url: str, token: str, model: str, prompt: str) -> tuple[str, boo
     chunks = 0
     saw_done = False
     try:
-        with urllib.request.urlopen(request, timeout=120) as response:  # nosec B310
+        with _OPENER.open(request, timeout=120) as response:
             for raw in response:
                 line = raw.decode("utf-8").strip()
                 if not line.startswith("data:"):
@@ -176,7 +185,7 @@ def read_broken_stream(url: str, token: str, model: str, prompt: str) -> dict[st
     )
     seen: dict[str, Any] = {"status": 0, "text": "", "error": None, "saw_done": False, "raw": ""}
     try:
-        with urllib.request.urlopen(request, timeout=120) as response:  # nosec B310
+        with _OPENER.open(request, timeout=120) as response:
             seen["status"] = response.status
             seen["raw"] = response.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as error:

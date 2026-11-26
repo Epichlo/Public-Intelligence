@@ -7,6 +7,7 @@ from collections.abc import AsyncGenerator
 from typing import Any
 
 import ollama
+from pi_shared.locality import trust_env_for
 
 from node.core.configuration import Settings
 from node.models import InferenceRequest, InferenceResponse, ModelInfo
@@ -44,8 +45,12 @@ class OllamaClient:
         self.host = settings.ollama_host
         # ollama.AsyncClient passes extra kwargs to httpx, whose default here is no
         # timeout at all: a wedged Ollama hung every call through this client.
+        # trust_env: a local Ollama is never reached through HTTP_PROXY (D21) --
+        # through a corporate proxy the call broke and the prompt left the host.
         self.client = client or ollama.AsyncClient(
-            host=self.host, timeout=settings.ollama_request_timeout_seconds
+            host=self.host,
+            timeout=settings.ollama_request_timeout_seconds,
+            trust_env=trust_env_for(self.host),
         )
         self._health_timeout = settings.ollama_health_timeout_seconds
         # Resolved context lengths, keyed by model digest. `list()` is now called on

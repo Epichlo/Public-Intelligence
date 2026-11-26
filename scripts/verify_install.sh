@@ -64,7 +64,7 @@ with_deadline() {
     wait "$pid"
 }
 
-answers() { curl -fsS -m 2 "http://127.0.0.1:$1/health" >/dev/null 2>&1; }
+answers() { curl --noproxy "*" -fsS -m 2 "http://127.0.0.1:$1/health" >/dev/null 2>&1; }
 
 printf 'copying the working tree to %s\n' "$WORK"
 
@@ -217,7 +217,7 @@ if ! with_deadline 300 bash -c 'cd "$1" && NODE_PORT="$2" bash ./install.sh --st
 fi
 
 HEALTHY=""
-if curl -fsS --retry 25 --retry-delay 1 --retry-connrefused -m 60 \
+if curl --noproxy "*" -fsS --retry 25 --retry-delay 1 --retry-connrefused -m 60 \
         "http://127.0.0.1:${START_PORT}/health" >/dev/null 2>&1; then
     HEALTHY=1
 fi

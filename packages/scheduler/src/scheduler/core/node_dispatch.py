@@ -24,6 +24,7 @@ from typing import Any
 
 import httpx
 import structlog
+from pi_shared.locality import trust_env_for
 
 from scheduler.core.mesh_inference_client import MeshNodeError, MeshUnavailableError
 
@@ -224,7 +225,9 @@ async def _http_infer_once(
     headers = {"X-Network-Auth-Token": token} if token else {}
     payload = _payload(model, prompt, stream=False, max_tokens=max_tokens)
 
-    async with httpx.AsyncClient(timeout=60.0) as client:
+    # A node on the local network is never dialled through HTTP_PROXY: the payload
+    # is the requester's prompt (D21).
+    async with httpx.AsyncClient(timeout=60.0, trust_env=trust_env_for(url)) as client:
         try:
             response = await client.post(url, json=payload, headers=headers)
         except httpx.RequestError as e:
@@ -391,7 +394,9 @@ async def _open_http_stream(
     # outlive this function: the TokenStream's aclose() exits the stack.
     stack = AsyncExitStack()
     try:
-        client = await stack.enter_async_context(httpx.AsyncClient(timeout=60.0))
+        client = await stack.enter_async_context(
+            httpx.AsyncClient(timeout=60.0, trust_env=trust_env_for(url))
+        )
         response = await stack.enter_async_context(
             client.stream("POST", url, json=payload, headers=headers)
         )
