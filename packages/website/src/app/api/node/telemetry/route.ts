@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { refuseWithoutSocketProof } from "@/lib/socket-proof-gate";
+import { refusalForNoSocketProof, refuseWithoutSocketProof } from "@/lib/socket-proof-gate";
 
 import { nodeAuthHint, nodeHeaders } from "@/lib/credentials.server";
 import { nodeUrl } from "@/lib/node-api";
@@ -28,6 +28,8 @@ export async function GET(request: Request) {
     const data = await response.json();
     return NextResponse.json(data);
   } catch (error: unknown) {
+    const refusal = refusalForNoSocketProof(error, request);
+    if (refusal) return refusal;
     return NextResponse.json(
       {
         node_id: "unknown",

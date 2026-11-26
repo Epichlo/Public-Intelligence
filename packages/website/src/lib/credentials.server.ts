@@ -20,7 +20,9 @@
  * Next never inlines a non-`NEXT_PUBLIC_` variable into a client bundle anyway; the
  * guard is so that a mistake is an error, not an empty string.
  */
-import { socketProofHolds } from "@/lib/socket-proof-gate";
+import { NoSocketProof, socketProofHolds } from "@/lib/socket-proof-gate";
+
+export { NoSocketProof };
 
 function assertServer(): void {
   if (typeof window !== "undefined" || typeof document !== "undefined") {
@@ -47,12 +49,10 @@ export const SECRET_ENV_NAMES = Object.freeze({
 
 export type SecretRole = keyof typeof SECRET_ENV_NAMES;
 
-/** A getter was called for a request without a valid socket proof. */
-export class NoSocketProof extends Error {
-  constructor() {
-    super("refused: this request carries no socket proof, so no credential is read for it");
-  }
-}
+/**
+ * `NoSocketProof`, re-exported above, is what every getter throws without a proof.
+ * Routes map it to 403 with `refusalForNoSocketProof` from the gate module.
+ */
 
 /**
  * The secret for `role`, or null when it is not configured. Throws `NoSocketProof`

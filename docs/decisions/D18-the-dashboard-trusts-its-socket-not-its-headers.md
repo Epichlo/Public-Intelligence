@@ -62,13 +62,17 @@ environment. Only the socket can.**
    the `Request` and calls `socketProofHolds` itself, throwing `NoSocketProof`
    without one. A route that dropped its early return, a helper that read a token
    before the check, or a middleware matcher that missed a path gets an exception,
-   not the fleet, operator, node or playground credential.
+   not the fleet, operator, node or playground credential. Every route maps that
+   exception to the same 403 the early return gives, through
+   `refusalForNoSocketProof` in `socket-proof-gate.ts` (amended 2026-11-26: seven
+   routes answered 502 and `/api/status` an unhandled 500).
    `src/credential-boundary.test.ts` fails when any other file names a secret
    variable or reaches the environment as a whole;
    `src/lib/credentials.server.test.ts` calls every getter without a proof;
    `src/app/api/routes-refuse-without-proof.test.ts` calls each handler directly,
    without middleware or proof, observes nothing forwarded, and fails if a route
-   file of any extension is missing from its table.
+   file of any extension is missing from its table; it also mocks every early
+   return away and requires each route to answer 403 and forward nothing.
 
 ## What it costs
 

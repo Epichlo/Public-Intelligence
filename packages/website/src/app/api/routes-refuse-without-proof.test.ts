@@ -24,6 +24,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PROOF_HEADER, PROOF_SLOT, installSocketProof } from "@/lib/dashboard-exposure.mjs";
 
+/**
+ * Lets a test remove every route's `refuseWithoutSocketProof` early return at
+ * once, as if each handler had been written without it. Everything else in the
+ * gate module, `socketProofHolds` included, stays real, so what is left is the
+ * credential getters' own check and the routes' handling of `NoSocketProof`.
+ */
+const earlyReturn = vi.hoisted(() => ({ removed: false }));
+vi.mock("@/lib/socket-proof-gate", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/socket-proof-gate")>();
+  return {
+    ...real,
+    refuseWithoutSocketProof: (request: Request) => (earlyReturn.removed ? null : real.refuseWithoutSocketProof(request)),
+  };
+});
+
 import * as chat from "./chat/completions/route";
 import * as models from "./models/route";
 import * as contribution from "./node/contribution/route";
@@ -116,6 +131,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  earlyReturn.removed = false;
   delete (globalThis as Record<symbol, unknown>)[PROOF_SLOT];
   vi.unstubAllGlobals();
   for (const name of [...Object.keys(SECRETS), "SCHEDULER_URL", "NODE_URL", "DASHBOARD_ALLOW_REMOTE"]) {
@@ -170,6 +186,30 @@ describe.each(CREDENTIALED)("%s called directly, without the middleware", (_name
   });
 
   it("does forward with a valid proof (positive control: the stub would have seen it)", async () => {
+    proof = installSocketProof();
+    await handler(request(method, path, body, { host: "localhost:3000", [PROOF_HEADER]: proof }));
+
+    expect(leaked().length).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * Every early return removed: the getters throw `NoSocketProof`, and each route
+ * must turn that into the same 403 the early return gives, through the shared
+ * helper, not a 502 or an unhandled 500 -- and still forward nothing.
+ */
+describe.each(CREDENTIALED)("%s with its early return removed", (_name, handler, method, path, body) => {
+  it.each(UNPROVED)("answers 403 and forwards nothing: %s", async (_case, arrange) => {
+    earlyReturn.removed = true;
+    const response = await handler(request(method, path, body, arrange()));
+
+    expect(response.status).toBe(403);
+    expect(upstreamSaw).toEqual([]);
+    expect(await response.text()).not.toMatch(/SECRET-route/);
+  });
+
+  it("still forwards with a valid proof (the removal is real, and the route works without it)", async () => {
+    earlyReturn.removed = true;
     proof = installSocketProof();
     await handler(request(method, path, body, { host: "localhost:3000", [PROOF_HEADER]: proof }));
 

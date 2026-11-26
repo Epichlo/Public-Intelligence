@@ -103,3 +103,29 @@ export function refuseWithoutSocketProof(request: Pick<Request, "headers">): Nex
       : exposureRefusal(exposure);
   return NextResponse.json({ detail }, { status: 403 });
 }
+
+/**
+ * A credential getter was called for a request without a valid socket proof.
+ * Defined here, not in `@/lib/credentials.server` (which re-exports it), so the
+ * helper below can recognise it without importing the module that holds secrets.
+ */
+export class NoSocketProof extends Error {
+  constructor() {
+    super("refused: this request carries no socket proof, so no credential is read for it");
+  }
+}
+
+/**
+ * The 403 for an `error` that is `NoSocketProof`, or null for any other error.
+ * Every credentialed route calls this first in its `catch`, so a route that lost
+ * its early return still answers exactly as the early return would: the same
+ * status and the same detail, never a 502 that reads like an upstream failure.
+ */
+export function refusalForNoSocketProof(error: unknown, request: Pick<Request, "headers">): NextResponse | null {
+  if (!(error instanceof NoSocketProof)) return null;
+  return (
+    refuseWithoutSocketProof(request) ??
+    // The proof holds now but did not when the getter ran: still a refusal.
+    NextResponse.json({ detail: error.message }, { status: 403 })
+  );
+}

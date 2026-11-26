@@ -7,7 +7,7 @@ import {
   playgroundCredential,
 } from "@/lib/playground-credential";
 import { exposureRefusal } from "@/lib/dashboard-exposure.mjs";
-import { exposureOf, socketProofHolds } from "@/lib/socket-proof-gate";
+import { exposureOf, refusalForNoSocketProof, socketProofHolds } from "@/lib/socket-proof-gate";
 
 /**
  * Deadline for the upstream connection to answer with response headers.
@@ -179,6 +179,10 @@ export async function POST(request: Request) {
     const data = await upstreamRes.json();
     return NextResponse.json(data, { status: upstreamRes.status });
   } catch (error: unknown) {
+    // Only reachable if the proof stopped holding between the check above and the
+    // getter; the answer is the shared 403, as in every other route.
+    const refusal = refusalForNoSocketProof(error, request);
+    if (refusal) return refusal;
     return NextResponse.json(
       { detail: error instanceof Error ? error.message : "Chat completion proxy error" },
       { status: 502 }

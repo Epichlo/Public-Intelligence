@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { schedulerHeaders } from "@/lib/credentials.server";
-import { refuseWithoutSocketProof } from "@/lib/socket-proof-gate";
+import { refusalForNoSocketProof, refuseWithoutSocketProof } from "@/lib/socket-proof-gate";
 
 export async function GET(request: Request) {
   // D18, second layer: the middleware already checked, and this route refuses
@@ -35,6 +35,8 @@ export async function GET(request: Request) {
     const data = await response.json();
     return NextResponse.json(data);
   } catch (error: unknown) {
+    const refusal = refusalForNoSocketProof(error, request);
+    if (refusal) return refusal;
     return NextResponse.json(
       { detail: error instanceof Error ? error.message : "All telemetry fetch error" },
       { status: 502 }

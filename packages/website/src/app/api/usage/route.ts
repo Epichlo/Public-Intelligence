@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { schedulerHeaders } from "@/lib/credentials.server";
-import { refuseWithoutSocketProof } from "@/lib/socket-proof-gate";
+import { refusalForNoSocketProof, refuseWithoutSocketProof } from "@/lib/socket-proof-gate";
 
 /**
  * Proxy for the Scheduler's usage endpoints (ROADMAP 3.4).
@@ -42,6 +42,8 @@ export async function GET(request: Request) {
 
     return NextResponse.json(await response.json());
   } catch (error: unknown) {
+    const refusal = refusalForNoSocketProof(error, request);
+    if (refusal) return refusal;
     return NextResponse.json(
       { detail: error instanceof Error ? error.message : "Usage fetch error" },
       { status: 502 }
