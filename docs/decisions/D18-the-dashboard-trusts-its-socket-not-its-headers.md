@@ -154,8 +154,14 @@ module may import it, directly or transitively (we use that check and a runtime
 guard rather than the `server-only` package, which is not a dependency here).
 
 **And the ratchet became two checks with nothing to model**, in
-`src/credential-boundary.test.ts`, over every file under `src/` and the website's
-root files, of every extension:
+`src/credential-boundary.test.ts`, over every file under `src/`, `server.mjs`,
+and every root-level file of the website matching `next.config.*`, `middleware.*`,
+`instrumentation.*`, `postcss.config.*`, `tailwind.config.*` or `*.config.*`, of
+any extension. The root files are found by that pattern, not listed (amended
+2026-11-26: a fixed list missed `next.config.js` and `.mjs`, which Next prefers
+over `.ts`). Those config files also may not set `env:` or `publicRuntimeConfig`
+with a secret-looking name, a spread, a computed key or a non-literal value,
+because Next inlines both into the client bundle:
 
 - **(a) Secret names.** No file but the credential module contains the name of
   a secret variable, or a string literal that is a `_`-aligned fragment of one.

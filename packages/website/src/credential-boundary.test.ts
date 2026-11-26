@@ -10,9 +10,12 @@
  * and every spelling of `process.env` but the literal one). These checks ask
  * something that has no spelling to get wrong:
  *
- * (a) **Secret names.** No file under `src/` or the website root, of any
+ * (a) **Secret names.** No file under `src/`, `server.mjs`, or root-level file
+ *     matching `ROOT_CONFIG_PATTERN` (next.config.*, middleware.*,
+ *     instrumentation.*, postcss.config.*, tailwind.config.*, *.config.*), of any
  *     extension, contains the NAME of a secret env var, except the credential
- *     module. A variable cannot be read without its name being written somewhere,
+ *     module. Those root config files also may not set `env:` or
+ *     `publicRuntimeConfig` with a secret-looking name (`rootConfigViolations`). A variable cannot be read without its name being written somewhere,
  *     so this covers `globalThis.process.env.X`, `env` from `node:process`, an
  *     aliased `process`, a computed key built from a literal, a `route.js`, and a
  *     helper in any shape. Names split into string fragments on a `_` boundary are
@@ -49,8 +52,28 @@ import { SECRET_ENV_NAMES } from "@/lib/credentials.server";
 const WEBSITE = fileURLToPath(new URL("..", import.meta.url));
 const SECRETS = Object.values(SECRET_ENV_NAMES);
 const CODE_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"]);
-/** The website-root files that run in the dashboard's process or its build. */
-const ROOT_FILES = ["server.mjs", "next.config.ts", "eslint.config.mjs", "postcss.config.mjs", "vitest.config.mts"];
+/**
+ * Root-level files Next or the build reads, by pattern rather than by list: Next
+ * prefers `next.config.js` and `.mjs` over `.ts`, so a fixed list of the files that
+ * exist today misses the one that would win. `*.config.*` covers postcss, tailwind,
+ * eslint, vitest and anything added later; middleware and instrumentation may sit
+ * at the root as well as under src/.
+ */
+const ROOT_CONFIG_PATTERN = /^(next\.config|middleware|instrumentation|postcss\.config|tailwind\.config)\.[^/]+$|^[^/]+\.config\.[^/]+$/;
+/** The dashboard's own launcher, which is not a config file but runs every request. */
+const ROOT_LAUNCHER = "server.mjs";
+
+/** Every root-level file the checks cover: the launcher and every config match. */
+function rootFiles(root: string): string[] {
+  return readdirSync(root).filter((name) => {
+    if (name !== ROOT_LAUNCHER && !ROOT_CONFIG_PATTERN.test(name)) return false;
+    try {
+      return statSync(join(root, name)).isFile();
+    } catch {
+      return false;
+    }
+  });
+}
 
 /** Paths relative to the website root. */
 const CREDENTIAL_MODULE = "src/lib/credentials.server.ts";
@@ -73,14 +96,7 @@ function walk(dir: string): string[] {
 /** Every file the checks cover, relative to `root` with forward slashes. */
 function inventory(root: string): string[] {
   const src = walk(join(root, "src")).map((file) => relative(root, file));
-  const top = ROOT_FILES.filter((name) => {
-    try {
-      return statSync(join(root, name)).isFile();
-    } catch {
-      return false;
-    }
-  });
-  return [...src, ...top].map((rel) => rel.split(sep).join("/"));
+  return [...src, ...rootFiles(root)].map((rel) => rel.split(sep).join("/"));
 }
 
 function scriptKind(rel: string): ts.ScriptKind {
@@ -311,6 +327,75 @@ function secretLookingEnvViolations(root: string, files = packageCodeFiles(root)
   return out;
 }
 
+/** Config keys whose values Next inlines into the client bundle. */
+const CLIENT_INLINED_KEYS = new Set(["env", "publicRuntimeConfig"]);
+
+/** The key of an object-literal member, or null when it is computed. */
+function memberName(member: ts.ObjectLiteralElementLike): string | null {
+  if (ts.isSpreadAssignment(member)) return null;
+  const name = member.name;
+  if (!name) return null;
+  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name) || ts.isPrivateIdentifier(name)) return name.text;
+  if (ts.isComputedPropertyName(name) && isStringValue(name.expression)) return (name.expression as ts.StringLiteral).text;
+  return null;
+}
+
+/**
+ * Root config files (next.config.*, middleware.*, instrumentation.*,
+ * postcss.config.*, tailwind.config.*, *.config.*) may not set `env:` or
+ * `publicRuntimeConfig` with a secret-looking name. A spread, a computed key or a
+ * value that is not an object literal hides the names, so each fails closed. A
+ * listed secret's name in any of them is (a)'s finding: they are in its inventory.
+ * A non-code config file fails on any secret-looking UPPER_SNAKE name in its text.
+ */
+function rootConfigViolations(root: string): string[] {
+  const out: string[] = [];
+  for (const rel of rootFiles(root)) {
+    if (rel === ROOT_LAUNCHER || isTest(rel)) continue;
+    if (!isCode(rel)) {
+      const text = readFileSync(join(root, rel), "utf8");
+      for (const match of text.match(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g) ?? []) {
+        if (SECRET_LOOKING.test(match)) out.push(`${rel} names the secret-looking ${match}`);
+      }
+      continue;
+    }
+    const sf = parse(root, rel);
+    const where = (node: ts.Node) => `${rel}:${sf.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
+    const checkValue = (key: string, value: ts.Expression, at: ts.Node) => {
+      const v = unwrap(value);
+      if (!ts.isObjectLiteralExpression(v)) {
+        out.push(`${where(at)} sets ${key} to something other than an object literal, so its names cannot be checked`);
+        return;
+      }
+      for (const member of v.properties) {
+        const name = memberName(member);
+        if (name === null) out.push(`${where(member)} has a spread or computed key in ${key}`);
+        else if (SECRET_LOOKING.test(name)) out.push(`${where(member)} inlines the secret-looking ${name} through ${key}`);
+      }
+    };
+    const visit = (node: ts.Node) => {
+      if (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) {
+        const key = memberName(node);
+        if (key && CLIENT_INLINED_KEYS.has(key)) {
+          if (ts.isPropertyAssignment(node)) checkValue(key, node.initializer, node);
+          else out.push(`${where(node)} sets ${key} from a variable, so its names cannot be checked`);
+        }
+      } else if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+        const left = unwrap(node.left);
+        const key = ts.isPropertyAccessExpression(left)
+          ? left.name.text
+          : ts.isElementAccessExpression(left) && isStringValue(left.argumentExpression)
+            ? (left.argumentExpression as ts.StringLiteral).text
+            : null;
+        if (key && CLIENT_INLINED_KEYS.has(key)) checkValue(key, node.right, node);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+  }
+  return out;
+}
+
 type Edge = { specifier: string; node: ts.Node };
 
 /** Every module specifier a file names: imports, re-exports, import(), require(). */
@@ -430,6 +515,13 @@ describe("the credential boundary (D18 item 6)", () => {
     expect(secretLookingEnvViolations(WEBSITE)).toEqual([]);
   });
 
+  it("root config files inline no secret-looking name into the client bundle", () => {
+    expect(rootFiles(WEBSITE).sort()).toEqual(
+      expect.arrayContaining(["eslint.config.mjs", "next.config.ts", "postcss.config.mjs", "server.mjs", "vitest.config.mts"])
+    );
+    expect(rootConfigViolations(WEBSITE)).toEqual([]);
+  });
+
   it("(c, d) no client module reaches the credentials, and nothing shipped imports a test", () => {
     expect(importViolations(WEBSITE, files)).toEqual([]);
   });
@@ -454,13 +546,8 @@ describe("the boundary catches what the AST ratchet missed", () => {
   function plantedCopy(plant: Record<string, string>): string {
     const root = join(scratch, `copy-${(n += 1)}`);
     cpSync(join(WEBSITE, "src"), join(root, "src"), { recursive: true });
-    for (const name of ROOT_FILES) {
-      try {
-        cpSync(join(WEBSITE, name), join(root, name));
-      } catch {
-        // absent root file
-      }
-    }
+    mkdirSync(root, { recursive: true });
+    for (const name of rootFiles(WEBSITE)) cpSync(join(WEBSITE, name), join(root, name));
     for (const [rel, source] of Object.entries(plant)) {
       mkdirSync(dirname(join(root, rel)), { recursive: true });
       writeFileSync(join(root, rel), source);
@@ -473,6 +560,7 @@ describe("the boundary catches what the AST ratchet missed", () => {
     ...rawEnvViolations(root),
     ...importViolations(root),
     ...secretLookingEnvViolations(root),
+    ...rootConfigViolations(root),
   ];
   // Built at run time so this file does not itself name a secret in a way the
   // fragment check would have to special-case. Test files are exempt anyway.
@@ -555,6 +643,28 @@ export async function GET(request: Request) {
       "src/lib/uses-test.ts": `import { t } from "./sneaky.test";\nexport const x = t;\nexport const y = (m: string) => import(m);`,
     });
     expect(importViolations(root)).toHaveLength(2);
+  });
+
+  // Root config files: next.config.js and .mjs take precedence over .ts, and `env:`
+  // inlines a value into the client bundle. None of these may slip past a fixed list.
+  it.each([
+    ["next.config.js naming a listed secret", "next.config.js", `module.exports = { env: { X: process.env.${OPERATOR} } };`],
+    ["next.config.mjs inlining a secret-looking name through env:", "next.config.mjs", `export default { env: { SIGNING_KEY: "k" } };`],
+    ["next.config.mjs spreading into env:", "next.config.mjs", `const extra = {};\nexport default { env: { ...extra } };`],
+    ["next.config.js with a non-literal env:", "next.config.js", `const values = {};\nmodule.exports = { env: values };`],
+    ["next.config.js assigning config.env", "next.config.js", `const config = {};\nconfig.env = { ADMIN_TOKEN: "x" };\nmodule.exports = config;`],
+    ["next.config.cjs with publicRuntimeConfig", "next.config.cjs", `module.exports = { publicRuntimeConfig: { apiSecret: "s" } };`],
+    ["a root middleware.js naming a secret", "middleware.js", `export const t = () => process.env.${NODE};`],
+    ["a root instrumentation.ts naming a secret", "instrumentation.ts", `export function register() { return process.env.${NODE}; }`],
+    ["a tailwind.config.ts naming a secret", "tailwind.config.ts", `export default { content: [], theme: { extend: { x: "${OPERATOR}" } } };`],
+    ["any other *.config.* file", "playwright.config.mjs", `export default { use: { extraHTTPHeaders: { t: process.env.${OPERATOR} } } };`],
+  ])("goes red on %s, without help from (e)", (_name, rel, source) => {
+    const root = plantedCopy({ [rel]: source });
+    expect([...secretNameViolations(root), ...rootConfigViolations(root)].length).toBeGreaterThan(0);
+  });
+
+  it("still allows a root config with a non-secret env:", () => {
+    expect(all(plantedCopy({ "next.config.mjs": `export default { env: { BUILD_LABEL: "v1" } };` }))).toEqual([]);
   });
 
   /** The real file at `rel` with `extra` appended, planted in a copy. */
