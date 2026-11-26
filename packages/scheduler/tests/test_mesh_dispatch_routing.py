@@ -125,8 +125,8 @@ def _register_node(mesh_reachable: bool) -> None:
     # Set directly, like `_nodes` and `_heartbeats` above: this helper is synchronous
     # and the public setter became async when it grew a store write (ROADMAP 2.1).
     registry._node_tokens[NODE_ID] = NODE_TOKEN
-    # `/infer` selects through `Scheduler.select_node`, which ignores nodes with no
-    # heartbeat, so one is needed for that route to reach dispatch at all.
+    # A live heartbeat, as a real node would have. It was added for `/infer`, whose
+    # `Scheduler.select_node` ignores nodes without one; that route is gone (D20).
     registry._heartbeats[NODE_ID] = Heartbeat(
         node_id=NODE_ID,
         timestamp=datetime.now(UTC),

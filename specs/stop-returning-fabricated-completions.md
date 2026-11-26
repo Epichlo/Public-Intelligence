@@ -81,6 +81,10 @@ that the field is absent so the claim cannot drift back.
 - [x] **No response body on any path contains `LocalBoundaryEngine` output.**
       Covered by a test that greps the module for the `token_` prefix its
       detokeniser emits and asserts no endpoint can produce it.
+      Since ROADMAP C2 the stronger reason is the quarantine: the engine lives only
+      in `experimental/`, and `tests/test_experimental_is_quarantined.py` fails if
+      any shipping module imports from there. *Added 2026-11-26 (M-250b9b6f1d): the
+      grep alone covered one module, not every path.*
 - [x] An ordinary (non-split) request is unaffected — same status, same dispatch.
       Covered by the existing gateway tests continuing to pass.
 - [x] `openai.py` no longer imports `LocalBoundaryEngine` or the tensor transport

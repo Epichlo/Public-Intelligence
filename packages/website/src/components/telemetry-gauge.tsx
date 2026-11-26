@@ -202,10 +202,6 @@ export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
           </div>
           <div className="mt-3 space-y-2 text-xs">
             <div className="flex justify-between font-mono">
-              <span className="text-muted-foreground">HMAC Signature:</span>
-              <span className="text-emerald-400 font-semibold">SHA-256 VERIFIED</span>
-            </div>
-            <div className="flex justify-between font-mono">
               <span className="text-muted-foreground">Staleness Boundary:</span>
               <span className={aeadVerified ? "text-foreground" : "text-red-400"}>
                 {heartbeat.aeadLabel}
@@ -213,7 +209,9 @@ export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
             </div>
             <div className="flex justify-between font-mono">
               <span className="text-muted-foreground">Payload Counter:</span>
-              <span className="text-foreground">{telemetry.telemetry_count || 1} frames</span>
+              <span className="text-foreground">
+                {telemetry.telemetry_count ? `${telemetry.telemetry_count} frames` : "—"}
+              </span>
             </div>
           </div>
         </div>
@@ -263,15 +261,7 @@ export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
           <div className="mt-3 space-y-2 text-xs font-mono">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Transport Protocol:</span>
-              <span className="text-foreground">Zenoh / SharedMem IPC</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Gossip Scouting:</span>
-              <span className="text-emerald-400">ENABLED</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Flow Control:</span>
-              <span className="text-foreground">Sliding Window WAN</span>
+              <span className="text-foreground">Zenoh</span>
             </div>
           </div>
         </div>
