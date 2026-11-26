@@ -167,6 +167,15 @@ root files, of every extension:
   `process.env.NAME` or `process.env["NAME"]`, directly or via `globalThis`. A
   computed key, `Object.keys(process.env)`, a spread, an alias, `node:process`
   and `globalThis["process"]` all fail.
+- **(e) Secret-looking names** (added 2026-11-26, after the verifier's second
+  FAIL: `process.env.SCHEDULER_ADMIN_TOKEN` passed (a), which knows only the
+  listed names). No code file anywhere in `packages/website` outside the
+  credential module, `node_modules` and `.next` reads an env var whose name
+  matches `/(TOKEN|SECRET|KEY|JWT|PASSWORD|CREDENTIAL|PRIVATE)/i` unless the
+  explicit `NON_SECRET_ENV_NAMES` allowlist names it. Every secret-looking
+  variable the credential module reads must be in `SECRET_ENV_NAMES`, and its
+  only computed read is `process.env[SECRET_ENV_NAMES[...]]`, so the list cannot
+  drift from what is read.
 
 Test files are exempt from both, because they set these variables up; in
 exchange no shipped file may import a test file or `import()` a computed

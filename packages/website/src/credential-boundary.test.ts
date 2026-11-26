@@ -31,6 +31,11 @@
  * (d) **Tests stay out of the bundle.** Test files (`*.test.*`) are exempt from
  *     (a) and (b) because they set these variables up; in exchange no other file
  *     may import one, and no other file may `import()` a computed specifier.
+ * (e) **Secret-looking names.** (a) knows only the names in `SECRET_ENV_NAMES`, so
+ *     a new secret nobody listed passed it. No code file anywhere in the package,
+ *     outside the credential module, reads an env var whose name matches
+ *     `SECRET_LOOKING` unless `NON_SECRET_ENV_NAMES` lists it; and the credential
+ *     module's own reads must all be in `SECRET_ENV_NAMES`, so the list cannot drift.
  */
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -186,6 +191,126 @@ function rawEnvViolations(root: string, files = inventory(root)): string[] {
   return out;
 }
 
+/** What a secret's name looks like. A name matching this is a secret unless listed below. */
+const SECRET_LOOKING = /(TOKEN|SECRET|KEY|JWT|PASSWORD|CREDENTIAL|PRIVATE)/i;
+/**
+ * Env vars whose names look secret but are not, each with its reason. Empty today:
+ * nothing the website reads outside the credential module matches the pattern.
+ * Adding a name here is a claim reviewed in the diff, not a way to quiet the check.
+ */
+const NON_SECRET_ENV_NAMES = new Set<string>([]);
+/** Directories under the website that are not its source. */
+const NOT_SOURCE = new Set(["node_modules", ".next", ".git"]);
+
+/** Every code file anywhere under the website package, relative, forward slashes. */
+function packageCodeFiles(root: string): string[] {
+  const visit = (dir: string): string[] =>
+    readdirSync(dir).flatMap((entry) => {
+      const path = join(dir, entry);
+      if (statSync(path).isDirectory()) return NOT_SOURCE.has(entry) ? [] : visit(path);
+      return [relative(root, path).split(sep).join("/")];
+    });
+  return visit(root).filter(isCode);
+}
+
+/** `x` with parentheses, `as` casts and `!` peeled off. */
+function unwrap(node: ts.Expression): ts.Expression {
+  let current = node;
+  while (ts.isParenthesizedExpression(current) || ts.isAsExpression(current) || ts.isNonNullExpression(current) || ts.isSatisfiesExpression(current)) {
+    current = current.expression;
+  }
+  return current;
+}
+
+/** Whether `node` is an environment object: `<anything>.env`, `<anything>["env"]`, or a bare `env`. */
+function isEnvObject(node: ts.Expression): boolean {
+  const e = unwrap(node);
+  if (ts.isIdentifier(e)) return e.text === "env";
+  if (ts.isPropertyAccessExpression(e)) return e.name.text === "env";
+  if (ts.isElementAccessExpression(e)) return isStringValue(e.argumentExpression, "env");
+  return false;
+}
+
+type EnvRead = { name: string | null; node: ts.Node };
+
+/**
+ * Every environment read in a file: `env.NAME`, `env["NAME"]`, and names
+ * destructured from an environment object. `name` is null for a computed key.
+ */
+function envReads(sf: ts.SourceFile): EnvRead[] {
+  const reads: EnvRead[] = [];
+  const fromPattern = (pattern: ts.BindingName, init: ts.Expression | undefined) => {
+    if (!init || !ts.isObjectBindingPattern(pattern) || !isEnvObject(init)) return;
+    for (const element of pattern.elements) {
+      const key = element.propertyName ?? element.name;
+      if (ts.isIdentifier(key) || ts.isStringLiteral(key)) reads.push({ name: key.text, node: element });
+      else reads.push({ name: null, node: element });
+    }
+  };
+  const visit = (node: ts.Node) => {
+    if (ts.isPropertyAccessExpression(node) && isEnvObject(node.expression)) {
+      reads.push({ name: node.name.text, node });
+    } else if (ts.isElementAccessExpression(node) && isEnvObject(node.expression)) {
+      const arg = node.argumentExpression;
+      reads.push({ name: isStringValue(arg) ? (arg as ts.StringLiteral).text : null, node });
+    } else if (ts.isVariableDeclaration(node) || ts.isParameter(node)) {
+      fromPattern(node.name, node.initializer);
+    } else if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isObjectLiteralExpression(node.left)) {
+      // `({ X } = process.env)`
+      if (isEnvObject(node.right)) {
+        for (const p of node.left.properties) {
+          const key = ts.isShorthandPropertyAssignment(p) || ts.isPropertyAssignment(p) ? p.name : undefined;
+          reads.push({ name: key && (ts.isIdentifier(key) || ts.isStringLiteral(key)) ? key.text : null, node: p });
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return reads;
+}
+
+/** `SECRET_ENV_NAMES[...]`: the one computed key the credential module may use. */
+const isSecretNamesLookup = (node: ts.Expression) => {
+  const e = unwrap(node);
+  return ts.isElementAccessExpression(e) && ts.isIdentifier(e.expression) && e.expression.text === "SECRET_ENV_NAMES";
+};
+
+/**
+ * (e) Secret-looking names. Outside the credential module, anywhere in the website
+ * package, no code reads an env var whose name looks secret unless it is listed in
+ * NON_SECRET_ENV_NAMES. Inside it, every secret-looking literal read is in
+ * SECRET_ENV_NAMES and the only computed read is `process.env[SECRET_ENV_NAMES[...]]`,
+ * so the list (a) polices cannot drift from what is actually read.
+ */
+function secretLookingEnvViolations(root: string, files = packageCodeFiles(root)): string[] {
+  const out: string[] = [];
+  const listed = new Set<string>(SECRETS);
+  for (const rel of files) {
+    if (isTest(rel)) continue;
+    const sf = parse(root, rel);
+    const where = (node: ts.Node) => `${rel}:${sf.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
+    const inModule = rel === CREDENTIAL_MODULE;
+    for (const read of envReads(sf)) {
+      if (read.name === null) {
+        const arg = ts.isElementAccessExpression(read.node) ? read.node.argumentExpression : undefined;
+        if (inModule && !(arg && isSecretNamesLookup(arg))) {
+          out.push(`${where(read.node)} reads the environment with a computed key other than SECRET_ENV_NAMES[...]`);
+        }
+        // Outside the module, (b) already fails a computed key where it can occur.
+        continue;
+      }
+      if (!SECRET_LOOKING.test(read.name)) continue;
+      if (inModule) {
+        if (!listed.has(read.name)) out.push(`${where(read.node)} reads ${read.name}, which is not in SECRET_ENV_NAMES`);
+      } else if (!NON_SECRET_ENV_NAMES.has(read.name)) {
+        out.push(`${where(read.node)} reads the secret-looking ${read.name} outside ${CREDENTIAL_MODULE}`);
+      }
+    }
+  }
+  return out;
+}
+
 type Edge = { specifier: string; node: ts.Node };
 
 /** Every module specifier a file names: imports, re-exports, import(), require(). */
@@ -301,6 +426,10 @@ describe("the credential boundary (D18 item 6)", () => {
     expect(rawEnvViolations(WEBSITE, files)).toEqual([]);
   });
 
+  it("(e) nothing reads a secret-looking env var it should not, and the credential module reads only its list", () => {
+    expect(secretLookingEnvViolations(WEBSITE)).toEqual([]);
+  });
+
   it("(c, d) no client module reaches the credentials, and nothing shipped imports a test", () => {
     expect(importViolations(WEBSITE, files)).toEqual([]);
   });
@@ -339,7 +468,12 @@ describe("the boundary catches what the AST ratchet missed", () => {
     return root;
   }
 
-  const all = (root: string) => [...secretNameViolations(root), ...rawEnvViolations(root), ...importViolations(root)];
+  const all = (root: string) => [
+    ...secretNameViolations(root),
+    ...rawEnvViolations(root),
+    ...importViolations(root),
+    ...secretLookingEnvViolations(root),
+  ];
   // Built at run time so this file does not itself name a secret in a way the
   // fragment check would have to special-case. Test files are exempt anyway.
   const OPERATOR = SECRET_ENV_NAMES.operator;
@@ -386,6 +520,16 @@ export async function GET(request: Request) {
     ["a name joined from parts", "src/lib/leak.ts", `export const t = () => process.env[["SCHEDULER", "OPERATOR", "TOKEN"].join("_")];`],
     ["a .cjs helper", "src/lib/leak.cjs", `module.exports = () => process.env.${OPERATOR};`],
     ["a .jsx component", "src/components/leak.jsx", `export const Leak = () => <p>{process.env.${OPERATOR}}</p>;`],
+    // (e) A secret nobody has listed yet: the regression the verifier found.
+    [
+      "an unlisted secret-looking variable in a route",
+      "src/app/api/leak/route.ts",
+      `export async function GET() { return new Response(process.env.SCHEDULER_ADMIN_TOKEN); }`,
+    ],
+    ["an unlisted secret-looking variable, bracketed", "src/lib/leak.ts", `export const t = () => process.env["DB_PASSWORD"];`],
+    ["an unlisted secret-looking variable via globalThis", "src/lib/leak.ts", `export const t = () => globalThis.process.env.SIGNING_KEY;`],
+    ["an unlisted secret-looking variable outside src/", "scripts/leak.mjs", `export const t = () => process.env.SCHEDULER_ADMIN_TOKEN;`],
+    ["a NEXT_PUBLIC_ secret, which Next inlines into the client", "src/components/leak.tsx", `export const k = process.env.NEXT_PUBLIC_API_KEY;`],
   ])("goes red on %s", (_name, rel, source) => {
     expect(all(plantedCopy({ [rel]: source })).length).toBeGreaterThan(0);
   });
@@ -411,6 +555,33 @@ export async function GET(request: Request) {
       "src/lib/uses-test.ts": `import { t } from "./sneaky.test";\nexport const x = t;\nexport const y = (m: string) => import(m);`,
     });
     expect(importViolations(root)).toHaveLength(2);
+  });
+
+  /** The real file at `rel` with `extra` appended, planted in a copy. */
+  const appended = (rel: string, extra: string) =>
+    plantedCopy({ [rel]: `${readFileSync(join(WEBSITE, rel), "utf8")}\n${extra}\n` });
+
+  it.each([
+    ["server.mjs reading a secret-looking name off its env parameter", "server.mjs", `export const t = (env = process.env) => env.ADMIN_PASSWORD;`],
+    ["server.mjs destructuring one from process.env", "server.mjs", `export const { SCHEDULER_ADMIN_TOKEN } = process.env;`],
+    [
+      "dashboard-exposure.mjs reading one bracketed",
+      "src/lib/dashboard-exposure.mjs",
+      `export const t = (env = process.env) => env["SESSION_SECRET"];`,
+    ],
+  ])("(e) goes red on %s, an allowlisted raw-environment reader", (_name, rel, extra) => {
+    expect(secretLookingEnvViolations(appended(rel, extra)).length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["a literal secret-looking read missing from SECRET_ENV_NAMES", `export const admin = () => process.env.SCHEDULER_ADMIN_TOKEN;`],
+    ["a computed read other than SECRET_ENV_NAMES[role]", `export const any = (k: string) => process.env[k];`],
+  ])("(e) goes red when the credential module drifts: %s", (_name, extra) => {
+    expect(secretLookingEnvViolations(appended(CREDENTIAL_MODULE, extra)).length).toBeGreaterThan(0);
+  });
+
+  it("(e) the credential module as committed reads only SECRET_ENV_NAMES (the control)", () => {
+    expect(secretLookingEnvViolations(plantedCopy({}))).toEqual([]);
   });
 
   it("still allows a literal non-secret config read, through globalThis too", () => {
