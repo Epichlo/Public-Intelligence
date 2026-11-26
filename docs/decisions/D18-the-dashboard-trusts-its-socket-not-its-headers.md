@@ -153,7 +153,7 @@ unproved request. The module refuses to load in a browser, and no `"use client"`
 module may import it, directly or transitively (we use that check and a runtime
 guard rather than the `server-only` package, which is not a dependency here).
 
-**And the ratchet became two checks with nothing to model**, in
+**And the ratchet became checks with nothing to model**, in
 `src/credential-boundary.test.ts`, over every file under `src/`, `server.mjs`,
 and every root-level file of the website matching `next.config.*`, `middleware.*`,
 `instrumentation.*`, `postcss.config.*`, `tailwind.config.*` or `*.config.*`, of
@@ -165,8 +165,11 @@ because Next inlines both into the client bundle:
 
 - **(a) Secret names.** No file but the credential module contains the name of
   a secret variable, or a string literal that is a `_`-aligned fragment of one.
-  A variable cannot be read without its name being written, so this covers every
-  spelling of `process`, any helper shape and any file extension at once.
+  Reading one variable by name needs that name written somewhere, so this covers
+  every spelling of `process`, any helper shape and any file extension at once.
+  It does not prevent reading the environment without a name: that is what (b)
+  (the environment as a whole) and (f) (`.env` files, `@next/env`, child
+  processes) are for.
 - **(b) Raw environment access.** Outside the credential module, `server.mjs` and
   `src/lib/dashboard-exposure.mjs` (non-secret config readers that take
   `process.env` whole as a default parameter), `process` may appear only as
@@ -183,15 +186,39 @@ because Next inlines both into the client bundle:
   only computed read is `process.env[SECRET_ENV_NAMES[...]]`, so the list cannot
   drift from what is read.
 
-Test files are exempt from both, because they set these variables up; in
+- **(f) Indirect reads** (added 2026-11-26). Outside the credential module, and
+  including the allowlisted raw-environment readers: no `readFileSync`,
+  `readFile` or `createReadStream` whose arguments hold a path literal containing
+  `.env`; no import or `require` of `@next/env` (or `dotenv`) and no
+  `loadEnvConfig` call; and no `child_process` call that is handed `process.env`
+  or `env`, or given no `env` option at all, since a child inherits the whole
+  environment unless handed an explicit one.
+
+Test files are exempt from all of them, because they set these variables up; in
 exchange no shipped file may import a test file or `import()` a computed
 specifier. Each of the verifier's bypasses, and a `route.js` that reads a secret,
 is planted in a copy of the real source by the same test file, which asserts the
 checks go red on every one.
 
-**Accepted residual, under D14's scope.** A name split inside a segment
-(`"TOK" + "EN"`), re-cased at run time, or assembled from character codes is not
-caught by (a). These checks guard against honest mistakes and lazy code, not a
+**What is prevented, then.** A file other than the credential module cannot read
+a listed secret by writing its name (a), cannot read an unlisted secret-looking
+variable by writing its name (e), cannot take the environment whole (b), and
+cannot reach it through a `.env` file, `@next/env` or a child process by any of
+the spellings in (f).
+
+**Accepted residuals, under D14's scope**, listed explicitly. None is caught by
+(a)–(f):
+
+- a variable name assembled from fragments split inside a segment
+  (`"TOK" + "EN"`), or re-cased at run time;
+- a name assembled from character codes (`String.fromCharCode(...)`);
+- a dynamic `require`: (d) fails a computed `import()` or `require()` in a
+  shipped file, but a `require` reached under another name (`module.require`,
+  `createRequire(...)(x)`) is not modelled;
+- a `.env` path assembled at run time, or an `fs` / `child_process` function
+  reached under a name (f) does not follow.
+
+These checks guard against honest mistakes and lazy code, not a
 hostile author, who could equally edit the test. The backstops are the behaviour
 tests, which call every route without a proof and see nothing forwarded, the
 independent verifier, and review of the diff.
