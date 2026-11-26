@@ -38,6 +38,18 @@ appear within WINDOW of at least one such citation. A snippet written on the cit
 supersedes the row's (the text may since have been edited by another row's fix). A `fixed`
 row's snippet is the code that was changed, so it is not expected to be there.
 
+**Rows appended after the marker are strict.** Every fixes.jsonl row from line
+STRICT_FROM_LINE on (the file had STRICT_FROM_LINE - 1 lines when this was added,
+2026-11-26, after a round cited control.py:19 for code at :20 and only bounds were
+checked) must carry a snippet on every citation, and the snippet must appear within
+STRICT_WINDOW lines of it. A tool-row citation may put its function between the line
+and the snippet: ``path.py:N in func() (`snippet`)``. Older rows stay as above: a
+citation without a snippet is bounds-checked only.
+
+**A citation out of the repo is external, not checkable.** A path that normalises to
+outside the repo (``../website-PublicIntelligence/...``) is reported as external and
+skipped, so the verdict is the same in a worktree as in the main checkout.
+
 Every mismatch is printed; exit 1 if there are any. Not part of `scripts/verify.sh`
 for the same reason as `recheck_tool_rows.py`: it audits remediation evidence, not the
 product. Run both at the end of every round, after the last code commit.
@@ -49,6 +61,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -60,6 +73,10 @@ from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
 LEDGER = REPO / ".remediation" / "ledger.jsonl"
+FIXES = REPO / ".remediation" / "fixes.jsonl"
+# The first fixes.jsonl line (1-based) whose citations must all carry a snippet.
+STRICT_FROM_LINE = 2659
+STRICT_WINDOW = 3
 CLOSED = ("wont_fix", "not_reproduced", "fixed")
 WINDOW = 10
 EXTENSIONS = (
@@ -94,7 +111,7 @@ _HISTORY = re.compile(
 # A path token, optionally with a line or range. Not part of a URL, host or larger word.
 _NAMED = re.compile(rf"(?<![\w./:@-])({_PATH})(?::(\d+)(?:-(\d+))?)?(?![\w-])")
 _BARE = re.compile(r"(?:\(|\bat |\bnow |, |\band )(:)(\d+)(?:-(\d+))?(?![\d:%\w]|\.\d)")
-_AFTER = re.compile(r"\s*\(?`([^`]+)`")
+_AFTER = re.compile(r"\s*(?:in [\w.<>]+\(\)\s*)?\(?`([^`]+)`")
 _BEFORE = re.compile(r"`([^`]+)`\s*\($")
 
 
@@ -171,6 +188,12 @@ def candidates(name: str, files: list[str], repo: Path) -> list[str]:
     return [str(lib)] if "/" in name and lib.is_file() else []
 
 
+def external(name: str) -> bool:
+    """The written path leaves the repo, so this tree cannot check it. Decided on the
+    text alone, so a worktree and the main checkout agree."""
+    return name.startswith("/") or os.path.normpath(name).split(os.sep)[0] == ".."
+
+
 def _shared(a: str, b: str) -> int:
     n = 0
     for x, y in zip(a.split("/"), b.split("/"), strict=False):
@@ -186,6 +209,16 @@ def check_rows(
     repo: Path = REPO,
 ) -> tuple[int, int, list[str]]:
     """Return (rows checked, citations checked, mismatch messages)."""
+    n_rows, n_cites, problems, _ = check_rows_external(rows, files, repo)
+    return n_rows, n_cites, problems
+
+
+def check_rows_external(
+    rows: Iterable[dict[str, Any]],
+    files: list[str] | None = None,
+    repo: Path = REPO,
+) -> tuple[int, int, list[str], list[str]]:
+    """Return (rows checked, citations checked, mismatch messages, external citations)."""
     if files is None:
         files = tracked_files(repo)
     cache: dict[str, list[str]] = {}
@@ -203,6 +236,7 @@ def check_rows(
 
     n_rows = n_cites = 0
     problems: list[str] = []
+    outside: list[str] = []
     for r in rows:
         if r.get("lens") == "tool" or r.get("state") not in CLOSED or not r.get("fix_evidence"):
             continue
@@ -213,6 +247,9 @@ def check_rows(
         for c in citations(r["fix_evidence"]):
             n_cites += 1
             cited = f"{c.name}:{c.start}" + (f"-{c.end}" if c.end != c.start else "")
+            if external(c.name):
+                outside.append(cited)
+                continue
             cands = candidates(c.name, files, repo)
             if not cands:
                 problems.append(f"{tag}: cites {cited}: no such file in the tree")
@@ -253,19 +290,77 @@ def check_rows(
                 f"{tag}: the row's snippet `{_norm(snip)[:60]}` is not within {WINDOW} "
                 f"lines of its own-file citation(s) {at}"
             )
-    return n_rows, n_cites, problems
+    return n_rows, n_cites, problems, outside
+
+
+def check_new_fixes(
+    fixes: Iterable[dict[str, Any]],
+    files: list[str] | None = None,
+    repo: Path = REPO,
+    start: int = 1,
+) -> list[str]:
+    """Mismatches in fixes.jsonl rows that are strict: every citation needs a snippet
+    within STRICT_WINDOW lines. `start` is the fixes.jsonl line of the first row."""
+    if files is None:
+        files = tracked_files(repo)
+    cache: dict[str, list[str]] = {}
+
+    def lines(path: str) -> list[str]:
+        if path not in cache:
+            cache[path] = (repo / path).read_text(encoding="utf-8", errors="replace").splitlines()
+        return cache[path]
+
+    problems: list[str] = []
+    for n, fix in enumerate(fixes, start):
+        tag = f"fixes.jsonl:{n} {fix['id']}"
+        for c in citations(fix.get("evidence", "")):
+            cited = f"{c.name}:{c.start}" + (f"-{c.end}" if c.end != c.start else "")
+            if external(c.name):
+                continue
+            if c.snippet is None:
+                problems.append(f"{tag}: cites {cited} with no snippet")
+                continue
+            cands = candidates(c.name, files, repo)
+            if not cands:
+                problems.append(f"{tag}: cites {cited}: no such file in the tree")
+                continue
+            fits = [p for p in cands if 1 <= c.start <= c.end <= len(lines(p))]
+            if not fits:
+                problems.append(f"{tag}: cites {cited}: out of bounds")
+                continue
+            snip = c.snippet
+
+            def near(p: str, a: int = c.start, b: int = c.end, s: str = snip) -> bool:
+                body = lines(p)
+                lo, hi = max(0, a - 1 - STRICT_WINDOW), min(len(body), b + STRICT_WINDOW)
+                return matches(s, " ".join(body[lo:hi]))
+
+            if not any(near(p) for p in fits):
+                problems.append(
+                    f"{tag}: cites {cited} with `{snip}`, not within {STRICT_WINDOW} lines of it"
+                )
+    return problems
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--ledger", type=Path, default=LEDGER)
+    ap.add_argument("--fixes", type=Path, default=FIXES)
     args = ap.parse_args(argv)
     rows = [json.loads(ln) for ln in args.ledger.read_text(encoding="utf-8").splitlines() if ln]
-    n_rows, n_cites, problems = check_rows(rows)
+    files = tracked_files(REPO)
+    n_rows, n_cites, problems, outside = check_rows_external(rows, files=files, repo=REPO)
+    fixes = [json.loads(ln) for ln in args.fixes.read_text(encoding="utf-8").splitlines()]
+    new = fixes[STRICT_FROM_LINE - 1 :]
+    problems += check_new_fixes(new, files=files, repo=REPO, start=STRICT_FROM_LINE)
     for p in problems:
         print(f"MISMATCH {p}")
+    for x in outside:
+        print(f"EXTERNAL {x}: outside the repo, not checkable, skipped")
     print(
-        f"checked {n_cites} citations in {n_rows} closed model rows: {len(problems)} mismatch(es)"
+        f"checked {n_cites} citations in {n_rows} closed model rows, and {len(new)} "
+        f"strict fixes.jsonl rows from line {STRICT_FROM_LINE}: {len(outside)} external, "
+        f"{len(problems)} mismatch(es)"
     )
     return 1 if problems else 0
 

@@ -181,17 +181,27 @@ def test_credentials_sign_with_the_injected_key_path(
 
 
 def test_credentials_cap_the_ttl_at_the_injected_maximum(
-    key: rsa.RSAPrivateKey, tmp_path: Path
+    key: rsa.RSAPrivateKey, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert get_settings().credential_max_ttl_hours != 2
-    client = _app(
-        key, _settings(jwt_private_key_path=_pem(tmp_path, key), credential_max_ttl_hours=2)
-    )
-    response = client.post(
-        "/v1/credentials",
-        json={"tenant_id": "t-1", "ttl_hours": 100},
-        headers={"X-Network-Auth-Token": FLEET, "X-Operator-Token": OPERATOR},
-    )
+    # The global Settings get a valid key path too, so a route that read the key path
+    # globally would still sign: this test then fails on the cap and only the cap. With
+    # no global key path, reverting the route to `get_settings()` failed with 503 on
+    # the key before the cap was reached, so the cap was never isolated.
+    pem = _pem(tmp_path, key)
+    monkeypatch.setenv("SCHEDULER_JWT_PRIVATE_KEY_PATH", pem)
+    get_settings.cache_clear()
+    try:
+        assert get_settings().jwt_private_key_path == pem
+        assert get_settings().credential_max_ttl_hours != 2
+        client = _app(key, _settings(jwt_private_key_path=pem, credential_max_ttl_hours=2))
+        response = client.post(
+            "/v1/credentials",
+            json={"tenant_id": "t-1", "ttl_hours": 100},
+            headers={"X-Network-Auth-Token": FLEET, "X-Operator-Token": OPERATOR},
+        )
+    finally:
+        monkeypatch.delenv("SCHEDULER_JWT_PRIVATE_KEY_PATH")
+        get_settings.cache_clear()
     assert response.status_code == 201, response.text
     claims = jwt.decode(
         response.json()["token"],

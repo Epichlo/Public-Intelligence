@@ -169,6 +169,77 @@ def test_main_reports_and_exits_nonzero_on_a_mismatch(
     monkeypatch.setattr(R, "tracked_files", lambda repo=repo: files)
     real = R.check_rows
     monkeypatch.setattr(R, "check_rows", lambda rows: real(rows, files=files, repo=repo))
-    assert R.main(["--ledger", str(ledger)]) == 1
+    fixes = tmp_path / "fixes.jsonl"
+    fixes.write_text("", encoding="utf-8")
+    assert R.main(["--ledger", str(ledger), "--fixes", str(fixes)]) == 1
     out = capsys.readouterr().out
     assert "MISMATCH M-1" in out and "1 mismatch(es)" in out
+
+
+def test_a_citation_out_of_the_repo_is_external_and_skipped(tree: Any, tmp_path: Path) -> None:
+    # M-152da858a7 cites ../website-PublicIntelligence/...; whether that sibling exists
+    # must not decide the verdict, or a worktree and the main checkout disagree.
+    repo, files = tree
+    text = "../website-PublicIntelligence/src/app/page.tsx:85 sends it."
+    sibling = repo.parent / "website-PublicIntelligence" / "src" / "app"
+    assert _problems(tree, _row(text)) == []
+    sibling.mkdir(parents=True)
+    (sibling / "page.tsx").write_text("x\n", encoding="utf-8")  # 1 line: :85 is out of bounds
+    assert _problems(tree, _row(text)) == []
+    _, _, problems, external = R.check_rows_external([_row(text)], files=files, repo=repo)
+    assert problems == [] and external == ["../website-PublicIntelligence/src/app/page.tsx:85"]
+    # Inside the repo after normalising is still checked.
+    assert _problems(tree, _row("specs/../install.ps1:900 is gone."))
+
+
+def _strict(tree: tuple[Path, list[str]], *evidence: str) -> list[str]:
+    repo, files = tree
+    fixes = [{"id": "M-1", "outcome": "wont_fix", "evidence": e} for e in evidence]
+    return list(R.check_new_fixes(fixes, files=files, repo=repo))
+
+
+def test_a_new_row_citation_without_a_snippet_fails(tree: Any) -> None:
+    (problem,) = _strict(tree, "install.ps1:40 starts the daemon.")
+    assert "install.ps1:40" in problem and "no snippet" in problem
+    (bare,) = _strict(tree, "install.ps1 starts the daemon (:40).")
+    assert "no snippet" in bare
+    assert _strict(tree, "install.ps1:40 `-WorkingDirectory $NodeDir` starts it.") == []
+    assert _strict(tree, "`-WorkingDirectory $NodeDir` (install.ps1:40)") == []
+    # The tool-row shape: a function name between the citation and its snippet.
+    assert _strict(tree, "install.ps1:40 in start() (`-WorkingDirectory $NodeDir`)") == []
+
+
+def test_a_new_row_snippet_must_be_within_three_lines(tree: Any) -> None:
+    assert _strict(tree, "install.ps1:43 `-WorkingDirectory $NodeDir`") == []
+    (problem,) = _strict(tree, "install.ps1:44 `-WorkingDirectory $NodeDir`")
+    assert "not within 3 lines" in problem
+    assert _strict(tree, "install.ps1:37 `-WorkingDirectory $NodeDir`") == []
+    assert _strict(tree, "install.ps1:36 `-WorkingDirectory $NodeDir`")
+    # Missing file and out of bounds still fail; history and external are not checked.
+    assert _strict(tree, "gone.py:3 `x`")
+    assert _strict(tree, "install.ps1:900 `x`")
+    assert _strict(tree, "install.ps1:40 `-WorkingDirectory` (was :450).") == []
+    assert _strict(tree, "../elsewhere/page.tsx:85 sends it.") == []
+
+
+def test_only_rows_after_the_marker_are_strict(
+    tree: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import json
+
+    repo, files = tree
+    ledger = tmp_path / "ledger.jsonl"
+    ledger.write_text("", encoding="utf-8")
+    fixes = tmp_path / "fixes.jsonl"
+    old = {"id": "M-0", "outcome": "wont_fix", "evidence": "install.ps1:40 old, bounds only."}
+    new = {"id": "M-1", "outcome": "wont_fix", "evidence": "install.ps1:40 new, no snippet."}
+    fixes.write_text(json.dumps(old) + "\n" + json.dumps(new) + "\n", encoding="utf-8")
+    monkeypatch.setattr(R, "REPO", repo)
+    monkeypatch.setattr(R, "tracked_files", lambda repo=repo: files)
+    monkeypatch.setattr(R, "STRICT_FROM_LINE", 2)
+    args = ["--ledger", str(ledger), "--fixes", str(fixes)]
+    assert R.main(args) == 1
+    out = capsys.readouterr().out
+    assert "MISMATCH fixes.jsonl:2 M-1" in out and "M-0" not in out
+    monkeypatch.setattr(R, "STRICT_FROM_LINE", 3)
+    assert R.main(args) == 0

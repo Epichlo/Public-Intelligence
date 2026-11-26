@@ -24,6 +24,12 @@ and an unauthenticated request fails instead of silently succeeding.
       and was observed **failing before** the fix and passing after
 - [ ] An RS256 keypair is generated and a token-minting script exists, so the
       playground has a working auth path
+- [ ] The private key stays out of the repo: it is written under `.secrets/`, which
+      `.gitignore` ignores whole, with mode 0600 from creation, and the Scheduler
+      reads it by path (`SCHEDULER_JWT_PRIVATE_KEY_PATH`), never by value. *Added
+      2026-11-26 (M-e73a0268cc): the spec had not said where the key lives;
+      `scripts/mint_token.py` and `tests/test_mint_token_key_is_born_private.py`
+      already did this.*
 
 ## Out of scope
 

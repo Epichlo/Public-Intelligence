@@ -18,6 +18,14 @@ of it. Bounds alone cannot catch a moved line, so **write the snippet**:
 ``install.ps1:466 `-WorkingDirectory $NodeDir` `` (a backtick span right after the
 citation, or right before a parenthesised one). Grammar in the script's docstring.
 
+**Since 2026-11-26 a snippet is required, not optional, on new rows.** Every
+fixes.jsonl row from line 2659 (`STRICT_FROM_LINE` in the script) fails if any
+citation has no snippet, or if its snippet is not within 3 lines of the cited line.
+Older rows stay bounds-checked. Prose that mentions an old line must use the history
+grammar (`was path:N`), or it is read as a citation. A path that normalises out of the
+repo (`../website-PublicIntelligence/...`) prints as `EXTERNAL ... not checkable` and
+is skipped, the same in a worktree as in the main checkout.
+
 It re-runs ruff, bandit or mypy --strict for every closed tool row (`wont_fix`,
 `not_reproduced`, `fixed`) on the current tree. It fails when a `wont_fix` is no
 longer reported, when a `fixed` or `not_reproduced` row is still reported in its
