@@ -20,8 +20,9 @@ import type { NextConfig } from "next";
  * - Styles: the compiled Tailwind sheet from this origin, plus inline style
  *   attributes -- telemetry-gauge.tsx sizes its utilisation bars with React's
  *   style prop, which CSP governs under style-src.
- * - Fonts: next/font/google self-hosts Geist/Cormorant/JetBrains Mono at build
- *   time, so they load from this origin with no third-party font host at all.
+ * - Fonts: Geist/Cormorant/JetBrains Mono are vendored in src/app/fonts and
+ *   loaded with next/font/local, so they load from this origin with no
+ *   third-party font host at all, and the build fetches nothing.
  * - Connections: every fetch in the app targets a same-origin /api proxy route.
  *
  * **'unsafe-inline' in script-src is the one deliberate looseness.** Next's app
