@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-25 17:38 UTC
+**Generated:** 2026-11-26 08:35 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 862 | 0 | 0 | 32.74s |
-| Node | PASS | 474 | 0 | 0 | 8.86s |
-| Root E2E | PASS | 940 | 0 | 0 | 204.76s |
-| **Total** | **PASSING** | **2276** | **0** | **0** | |
+| Scheduler | PASS | 862 | 0 | 0 | 53.86s |
+| Node | PASS | 474 | 0 | 0 | 19.75s |
+| Root E2E | PASS | 941 | 0 | 0 | 340.23s |
+| **Total** | **PASSING** | **2277** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,17 +26,17 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `6165f1f` fix(website): secrets sit behind the socket proof in one module (D18 item 6, capability design)
-- **Author / date:** Atharv Deshpande — 2026-11-25 23:04:47 +0530
+- **Last commit:** `7c34fdd` fix(website): vendor the fonts so next build needs no network
+- **Author / date:** Atharv Deshpande — 2026-11-26 13:58:18 +0530
 - **Branch:** dev/v1-completion
-- **Total commits:** 527
+- **Total commits:** 533
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
 - **Working tree:** clean
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (6165f1f2). The most recent run covers a40d99f2, which is 230 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (7c34fdd5). The most recent run covers a40d99f2, which is 236 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts
