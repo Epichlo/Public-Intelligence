@@ -212,6 +212,13 @@ because Next inlines both into the client bundle:
   `.env` path held in a variable (`const P = ".env.local"; readFileSync(P)`) is
   invisible to the literal checks above, so the module itself is the boundary.
   The allowlist (`FS_ALLOWLIST`) is empty, because no shipped file reads a file.
+  Also in every shipped file (added 2026-12-05): no use of the free identifier
+  `require` other than as the callee of a direct call. A module is visible only in
+  `require("x")`, so binding the loader to another name (`const r = require;
+  r("node:fs")`), passing it (`f(require)`), `{ require }`, `(0, require)(x)`,
+  `require.main.require(x)`, `require.call(...)` and `const { require: r } = module`
+  all fail. A property name (`x.require`, `{ require: 1 }`) is not the loader and
+  passes.
 - **Non-code root configs** (a `next.config.json`, a `*.config.yaml`) fail on a
   secret-looking token in any case (`apiToken`), not only UPPER_SNAKE. Next loads
   none of these formats; the check fails closed on a file nobody should add.
@@ -236,8 +243,9 @@ the spellings in (f).
 - a name assembled from character codes (`String.fromCharCode(...)`);
 - a loader none of (d)/(f) names: (d) fails a computed `import()` or `require()`,
   and (f) fails any mention of `createRequire`/`getBuiltinModule` and any import
-  of `module`, but the CommonJS free variables (`module.require(x)`,
-  `require.main.require(x)`), `eval`, `new Function`, `process.binding("fs")`,
+  of `module`, and (f) fails `require` used other than as a direct call, but the
+  CommonJS free variable `module` (`module.require(x)`), `eval`, `new Function`,
+  `process.binding("fs")`,
   and a property key built at run time (`process["getBuilt" + "inModule"]`) are
   not modelled. Each is the only remaining way to reach `fs` or `child_process`;
 - so a `.env` file can still be read, but only through one of those loaders: the

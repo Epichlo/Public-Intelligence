@@ -481,7 +481,9 @@ function anyLiteral(node: ts.Node, test: (text: string) => boolean): boolean {
  *   child process, so none may have one; server.mjs included;
  * - importing `module`/`node:module` or `fs`/`node:fs`/`fs/promises` in any form
  *   (import, re-export, require, import()), in every shipped file including the
- *   credential module. FS_ALLOWLIST is empty.
+ *   credential module. FS_ALLOWLIST is empty;
+ * - `require` used other than as the callee of a direct call (`const r = require`),
+ *   in every shipped file, because `specifiersOf` cannot follow it (`requireNotCalled`).
  *
  * Every shipped file is covered, including the allowlisted raw-environment
  * readers: holding the environment is not licence to hand it to a child.
@@ -496,6 +498,9 @@ function indirectEnvViolations(root: string, files = packageCodeFiles(root)): st
     for (const { specifier, node } of specifiersOf(sf).edges) {
       if (MODULE_MODULES.has(specifier)) out.push(`${where(node)} imports ${specifier}, which exports createRequire`);
       if (FS_MODULES.has(specifier) && !FS_ALLOWLIST.has(rel)) out.push(`${where(node)} imports ${specifier}; no shipped website file may use fs`);
+    }
+    for (const node of requireNotCalled(sf)) {
+      out.push(`${where(node)} uses require other than as a direct call, so what it loads is invisible`);
     }
     if (rel === CREDENTIAL_MODULE) continue;
     for (const { specifier, node } of specifiersOf(sf).edges) {
@@ -521,6 +526,32 @@ function indirectEnvViolations(root: string, files = packageCodeFiles(root)): st
     };
     visit(sf);
   }
+  return out;
+}
+
+/**
+ * Every reference to the free identifier `require` that is not the callee of a direct
+ * call. `specifiersOf` sees a module only in `require("x")`, so any other use hands the
+ * loader to a name it cannot follow: `const r = require; r("node:fs")`, `f(require)`,
+ * `{ require }`, `(0, require)(x)`, `require.main.require(x)`, `require.call(...)`,
+ * `const { require: r } = module`. A property NAME (`x.require`, `{ require: 1 }`) is
+ * not a reference and passes; `module.require(x)` stays a listed residual in D18.
+ */
+function requireNotCalled(sf: ts.SourceFile): ts.Node[] {
+  const out: ts.Node[] = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isIdentifier(node) && node.text === "require") {
+      const parent = node.parent;
+      const called = ts.isCallExpression(parent) && parent.expression === node;
+      const propertyName =
+        (ts.isPropertyAccessExpression(parent) && parent.name === node) ||
+        ((ts.isPropertyAssignment(parent) || ts.isMethodDeclaration(parent) || ts.isPropertyDeclaration(parent) || ts.isPropertySignature(parent) || ts.isMethodSignature(parent)) &&
+          parent.name === node);
+      if (!called && !propertyName) out.push(node);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
   return out;
 }
 
@@ -844,6 +875,16 @@ export async function GET(request: Request) {
     ["fs dynamically imported", "src/lib/leak.ts", `export const t = async (p: string) => (await import("fs")).readFileSync(p);`],
     ["fs re-exported", "src/lib/leak.ts", `export { readFileSync } from "node:fs";`],
     ["fs imported by the credential module itself", "src/lib/credentials.server.ts", `import { readFileSync } from "node:fs";\nexport const t = (p: string) => readFileSync(p);`],
+    // The verifier's miss on 664f47d: bare `require` bound to another name, so the
+    // call `r("node:fs")` names no `require` and specifiersOf never sees it.
+    ["an aliased bare require", "src/lib/leak.cjs", `const r = require;\nmodule.exports = () => r("node:fs");`],
+    ["require handed to a function", "src/lib/leak.cjs", `const load = (f) => f("node:f" + "s");\nmodule.exports = () => load(require);`],
+    ["require in a shorthand property", "src/lib/leak.cjs", `const o = { require };\nmodule.exports = () => o.require("node:fs");`],
+    ["require through a comma expression", "src/lib/leak.cjs", `module.exports = () => (0, require)("node:fs");`],
+    ["require.main.require", "src/lib/leak.cjs", `module.exports = () => require.main.require("node:fs");`],
+    ["require.call", "src/lib/leak.cjs", `module.exports = () => require.call(null, "node:fs");`],
+    ["require destructured off module", "src/lib/leak.cjs", `const { require: r } = module;\nmodule.exports = () => r("node:fs");`],
+    ["an aliased require in the credential module itself", "src/lib/credentials.server.ts", `const r = require;\nexport const t = () => r("node:fs");`],
   ])("(f) goes red on %s", (_name, rel, source) => {
     expect(indirectEnvViolations(plantedCopy({ [rel]: source })).length).toBeGreaterThan(0);
   });
@@ -853,6 +894,13 @@ export async function GET(request: Request) {
     ["server.mjs spawning with no env option", `import { fork } from "node:child_process";\nexport const t = () => fork("./x.mjs");`],
   ])("(f) goes red on %s, though server.mjs may hold the environment", (_name, extra) => {
     expect(indirectEnvViolations(appended("server.mjs", extra)).length).toBeGreaterThan(0);
+  });
+
+  it("(f) still allows require as a property name, which is not the loader", () => {
+    const root = plantedCopy({
+      "src/lib/ok.ts": `export const a = (o: { require: string }) => o.require;\nexport const b = { require: 1 };\nexport const c = "require";`,
+    });
+    expect(indirectEnvViolations(root)).toEqual([]);
   });
 
   it("(f) still allows RegExp.exec, and .env named in prose or as process.env", () => {
