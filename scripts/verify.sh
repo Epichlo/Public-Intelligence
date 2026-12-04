@@ -382,7 +382,18 @@ if [ "$QUICK" -eq 0 ] && [ "$IS_WINDOWS" -eq 0 ] && [ -f ./install.sh ]; then
     # and checks the result imports. Its first real run found a second bug the
     # dry-run could never have caught: the node package did not declare structlog.
     # See specs/installer-actually-installs.md.
-    run_step "install.sh (real, throwaway copy)" bash ./scripts/verify_install.sh
+    # >>> installer index precheck
+    # install.sh pip-installs, so it needs a package index. Unreachable, the step is
+    # UNVERIFIED -- never PASS, never FAIL. Reachable, a failed install is a FAIL.
+    # tests/test_gate_installer_needs_an_index.py cuts this out by its markers.
+    if INDEX_SEEN="$("$PY" ./scripts/pip_index_reachable.py 2>&1)"; then
+        run_step "install.sh (real, throwaway copy)" bash ./scripts/verify_install.sh
+    else
+        printf '\n\033[33m── install.sh (real, throwaway copy) (UNVERIFIED: %s)\033[0m\n' "$INDEX_SEEN"
+        SKIPPED+=("UNVERIFIED: install.sh (real, throwaway copy): no package index reachable")
+        RECEIPT_STEPS+=("{\"step\":\"install.sh (real, throwaway copy)\",\"result\":\"UNVERIFIED: no package index reachable\"}")
+    fi
+    # <<< installer index precheck
 fi
 
 # --- evidence bundle -------------------------------------------------------
