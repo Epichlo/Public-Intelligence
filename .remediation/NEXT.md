@@ -56,6 +56,16 @@ claims. **At merge, keep both:** this branch's historical header and the dev
 branch's in-place corrections. Do not resolve the conflict by taking either side
 whole. This branch makes no further edits to those eight files.
 
+**Dashboard files changed on both branches (2026-12-04).** This branch edits, line-local:
+`packages/website/src/components/telemetry-gauge.tsx` (card title, two labels, the
+cipher badge, the eviction and dampener rows, the transport row),
+`telemetry-gauge.test.ts` (one comment), `sandbox-log-viewer.tsx` (two footer spans)
+and `src/app/dashboard/page.tsx` (one sentence), plus two new test files
+(`telemetry-gauge-labels.test.tsx` additions, `sandbox-log-viewer-labels.test.tsx`).
+dev/v1-completion also changed dashboard files. At merge, keep the dev side's
+structure and re-apply these as the rule "no constant shown as a live reading": the
+new tests say exactly what must not render.
+
 ## Decided 2026-11-22/23 (were open questions)
 
 - **API docs routes: off by default** (52698cc). `create_app(api_docs=False)` mounts no
@@ -1244,16 +1254,34 @@ M-32a814470b. The `.env` Read deny is still root-only.
   probe uses `/v1/chat/completions` as a requester (SCHEDULER_PLAYGROUND_JWT). The
   live deploy repo still posts to `/infer` and will read the 410; it is not edited
   from here.
-- **Found from doc rows, fixed in shipped code** (78a2d7f): the dashboard's status
-  cards rendered constants as readings ("SHA-256 VERIFIED", "Gossip Scouting:
+- **Found from doc rows, partly fixed in shipped code** (78a2d7f): the dashboard's
+  status cards rendered constants as readings ("SHA-256 VERIFIED", "Gossip Scouting:
   ENABLED", "Zenoh / SharedMem IPC", "Sliding Window WAN", and `telemetry_count || 1`).
+  **Correction (verifier FAIL, 2026-12-04):** 78a2d7f removed those but left four more
+  and called M-6e944eb999 fixed: a constant "AES-256-GCM" badge, "15.0s Max Idle"
+  (the Scheduler evicts at 90s by default), "Dampener Active", and a bare "Zenoh"
+  beside "Disconnected / Direct". Those are fixed in the next round's STEP 0;
+  M-6e944eb999 and M-89cc28d433 have corrected rows appended.
+- **Correction (verifier FAIL, 2026-12-04):** `test_infer_needs_a_requester_and_is_gone.py`
+  said its fixture node "could serve the request", but it had no heartbeat, so on the
+  pre-D20 route selection found no candidate and answered 404 before dispatching: the
+  "nothing dispatched" assertions were vacuous. The fixture now gives it a live
+  heartbeat; on 2df4984~1 the fleet-token test fails on `assert 1 == 0` (the old route
+  really dispatched), 3 failed / 1 passed; 4 pass on the current route.
+- **Known limit of `recheck_model_citations.py`:** strict rows are checked even after a
+  later row supersedes them, and fixes.jsonl is append-only, so a moved strict citation
+  cannot be repaired by appending a re-cite. Keep edits to strict-cited files inside the
+  3-line window (the infer test's helper went to the end of the file for this reason),
+  or decide to have the checker skip superseded strict rows.
 - Gates: PASS 33 on b3b23cf, 2df4984, 8afbe75, 78a2d7f, 2e4d85b, b8bcd43; this
   commit is covered by the final gate. After the last row:
   `checked 1690 citations in 1601 closed model rows, and 94 strict fixes.jsonl rows from
   line 2659: 0 external, 0 mismatch(es)`; recheck_tool_rows `checked 536 closed tool
   rows: 0 mismatch(es)`.
-- STEP 2 rows: see the commit messages of 8afbe75, 78a2d7f, 2e4d85b, b8bcd43 and the
-  final commit. A drafted batch of 16 agent-note rows (m2_explorer_remediation_1,
+- Rows this round (fixes.jsonl lines 2659-2752, b3b23cf..15e1144, counted from the
+  file): **94 rows: 55 wont_fix, 31 not_reproduced, 8 fixed.** The round's report said
+  57 / 33 / 9; that was wrong. Per-commit detail: the commit messages of 8afbe75,
+  78a2d7f, 2e4d85b, b8bcd43 and 15e1144. A drafted batch of 16 agent-note rows (m2_explorer_remediation_1,
   m2/m3 reviewer dispatches, m3_auditor_1, m2_worker_remediation, m3_reviewer_1/2)
   was lost with /tmp during a pause and is NOT applied; those ids are still open.
 

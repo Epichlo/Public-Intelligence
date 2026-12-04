@@ -41,12 +41,18 @@ export interface HeartbeatView {
 }
 
 /**
- * Heartbeat and AEAD status, derived only from a frame that actually arrived.
+ * Heartbeat and feed freshness, derived only from a frame that actually arrived.
  *
  * A missing (or unparseable) `last_updated` used to fall through as "arrived
  * just now", rendering an unreachable node as Healthy with its telemetry
  * claimed as signature-verified. No frame means no health and no verification:
  * both cards say so instead.
+ *
+ * `last_updated` is stamped by the dashboard when its poll of the local node's
+ * plain-HTTP `/api/v1/node/telemetry` succeeds. Nothing here checks an AEAD
+ * envelope or knows the Scheduler's eviction setting (default 90s), so the
+ * labels name poll age only. `aeadVerified` / `aeadLabel` keep their names to
+ * keep this edit line-local; they mean "last poll within 30s".
  */
 export function heartbeatView(
   lastUpdated: string | number | undefined,
@@ -74,7 +80,7 @@ export function heartbeatView(
   let label = "Healthy";
   let badgeClass = "text-emerald-400 border-emerald-500/30 bg-emerald-950/40";
   if (deltaSec > 15) {
-    label = "Stale Evicted (>15s)";
+    label = "Stale (>15s)";
     badgeClass = "text-red-400 border-red-500/30 bg-red-950/40";
   } else if (deltaSec > 5) {
     label = "Lagging (<15s)";
@@ -86,7 +92,7 @@ export function heartbeatView(
     label,
     badgeClass,
     deltaLabel: `${deltaSec.toFixed(1)} seconds`,
-    aeadLabel: aeadVerified ? "Valid (<= 30.0s)" : "Stale Replay Drop",
+    aeadLabel: aeadVerified ? "Polled (<= 30.0s ago)" : "Stale (> 30.0s ago)",
     aeadVerified,
   };
 }
@@ -194,15 +200,12 @@ export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
         <div className="rounded-xl border border-border/40 bg-card p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              AEAD Telemetry Guard
-            </span>
-            <span className="inline-flex items-center rounded-full bg-emerald-950/60 px-2 py-0.5 text-[11px] font-medium text-emerald-400 border border-emerald-500/30">
-              AES-256-GCM
+              Local Telemetry Feed
             </span>
           </div>
           <div className="mt-3 space-y-2 text-xs">
             <div className="flex justify-between font-mono">
-              <span className="text-muted-foreground">Staleness Boundary:</span>
+              <span className="text-muted-foreground">Last Poll:</span>
               <span className={aeadVerified ? "text-foreground" : "text-red-400"}>
                 {heartbeat.aeadLabel}
               </span>
@@ -232,12 +235,8 @@ export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
               <span className="text-foreground">{heartbeat.deltaLabel}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Eviction Threshold:</span>
-              <span className="text-muted-foreground">15.0s Max Idle</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Dynamic Herd:</span>
-              <span className="text-emerald-400">Dampener Active</span>
+              <span className="text-muted-foreground">Marked Stale After:</span>
+              <span className="text-muted-foreground">15.0s without a poll</span>
             </div>
           </div>
         </div>
@@ -261,7 +260,7 @@ export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
           <div className="mt-3 space-y-2 text-xs font-mono">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Transport Protocol:</span>
-              <span className="text-foreground">Zenoh</span>
+              <span className="text-foreground">{telemetry.wan_connected ? "Zenoh" : "None"}</span>
             </div>
           </div>
         </div>

@@ -40,10 +40,10 @@ describe("heartbeatView", () => {
   });
 
   it("keeps a stale-evicted frame inside the 30s AEAD window verified", () => {
-    // Two different boundaries on purpose: the registry evicts at 15s, the
-    // replay guard accepts up to 30s. A 16s frame is dead to the mesh but its
-    // signature claim is still within the verified window -- the card must
-    // not blur one boundary into the other.
+    // Two different boundaries on purpose, both this page's own: the badge
+    // turns stale after 15s without a poll, the feed row after 30s. Neither is
+    // the Scheduler's eviction (default 90s) or an AEAD check -- the dashboard
+    // polls the local node over plain HTTP and receives neither.
     expect(heartbeatView(NOW - 16_000, NOW).aeadVerified).toBe(true);
   });
 

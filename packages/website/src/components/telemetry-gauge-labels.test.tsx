@@ -46,3 +46,50 @@ describe("TelemetryGauges", () => {
     expect(html).toContain("No Frames Yet");
   });
 });
+
+/**
+ * The verifier's FAIL on 78a2d7f: four more constants survived that commit.
+ *
+ * The dashboard reads the LOCAL node's `/api/v1/node/telemetry` over plain HTTP
+ * JSON and stamps `last_updated` itself at fetch time. It verifies no AEAD
+ * envelope, it never sees the Scheduler's eviction setting (90s by default,
+ * `node_stale_after_seconds`, not 15s), it receives nothing about a herd
+ * dampener, and `wan_connected: false` means there is no Zenoh session. So
+ * "AES-256-GCM", "15.0s Max Idle", "Dampener Active", "Stale Evicted" and a
+ * bare "Zenoh" beside "Disconnected / Direct" were all claims the page had not
+ * measured.
+ */
+describe("TelemetryGauges claims only what it receives", () => {
+  const NOW = Date.now();
+
+  it("claims no encryption, eviction, dampener or transport when disconnected", () => {
+    const html = renderToStaticMarkup(<TelemetryGauges telemetry={DISCONNECTED} />);
+    for (const claim of [
+      "AES-256-GCM",
+      "AEAD",
+      "Max Idle",
+      "Evict",
+      "Dampener",
+      "Zenoh",
+      "Valid",
+      "Replay",
+    ]) {
+      expect(html).not.toContain(claim);
+    }
+  });
+
+  it("does not call a stale local poll an eviction or an AEAD verdict", () => {
+    const stale = { ...DISCONNECTED, last_updated: NOW - 40_000 };
+    const html = renderToStaticMarkup(<TelemetryGauges telemetry={stale} />);
+    for (const claim of ["Evict", "AEAD", "Replay", "AES-256-GCM"]) {
+      expect(html).not.toContain(claim);
+    }
+    expect(html).toContain("Stale");
+  });
+
+  it("names the transport only when the node reports a live Zenoh session", () => {
+    const connected = { ...DISCONNECTED, wan_connected: true, last_updated: NOW };
+    const html = renderToStaticMarkup(<TelemetryGauges telemetry={connected} />);
+    expect(html).toContain("Zenoh");
+  });
+});

@@ -10,6 +10,7 @@ refused before anything is said about the route.
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 
@@ -22,6 +23,7 @@ from fastapi.testclient import TestClient
 from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.core.config import Settings, get_settings
 from scheduler.main import create_app
+from scheduler.models.heartbeat import Heartbeat
 from scheduler.models.node import GPUInfo, Node
 
 FLEET = "fleet-token-d20"
@@ -42,7 +44,7 @@ def client(key: rsa.RSAPrivateKey) -> TestClient:
     )
     app = create_app(jwt_public_key=public)
     app.dependency_overrides[get_settings] = lambda: Settings(network_auth_token=FLEET)
-    # A node that could serve the request, so a route that still dispatched would.
+    # A node that could serve the request, with a live heartbeat (see _live_heartbeat).
     app.state.registry._nodes["n1"] = Node(
         node_id="n1",
         hostname="h",
@@ -53,6 +55,7 @@ def client(key: rsa.RSAPrivateKey) -> TestClient:
         ram_total_gb=32.0,
         available_models=["llama3"],
     )
+    asyncio.run(app.state.registry.update_heartbeat(_live_heartbeat("n1")))
     return TestClient(app)
 
 
@@ -73,8 +76,8 @@ def test_the_fleet_token_alone_is_refused(client: TestClient) -> None:
     dispatch = AsyncMock()
     with patch("httpx.AsyncClient.post", new=dispatch):
         response = client.post("/infer", json=BODY, headers={"X-Network-Auth-Token": FLEET})
-    assert response.status_code == 401, response.text
     assert dispatch.await_count == 0
+    assert response.status_code == 401, response.text
 
 
 def test_no_credential_is_refused(client: TestClient) -> None:
@@ -87,9 +90,9 @@ def test_a_requester_is_told_the_route_is_gone_and_nothing_runs(
     dispatch = AsyncMock()
     with patch("httpx.AsyncClient.post", new=dispatch):
         response = client.post("/infer", json=BODY, headers=_bearer(key))
+    assert dispatch.await_count == 0
     assert response.status_code == 410, response.text
     assert "/v1/chat/completions" in response.json()["detail"]
-    assert dispatch.await_count == 0
 
 
 def test_any_body_gets_the_pointer_not_a_validation_error(
@@ -99,3 +102,23 @@ def test_any_body_gets_the_pointer_not_a_validation_error(
     # to go instead of reading a 422 about a schema that no longer matters.
     for body in ({**BODY, "stream": True}, {}):
         assert client.post("/infer", json=body, headers=_bearer(key)).status_code == 410
+
+
+def _live_heartbeat(node_id: str) -> Heartbeat:
+    """A fresh heartbeat, so the fixture node is a real dispatch candidate.
+
+    Without one, node selection on the pre-D20 route found no candidate and answered
+    404 before anything dispatched, so "nothing dispatched" proved nothing. With it,
+    the old route reaches httpx: the fleet-token test fails on `dispatch.await_count`
+    (1 != 0), which is why the dispatch count is asserted before the status.
+    """
+    return Heartbeat(
+        node_id=node_id,
+        timestamp=datetime.now(tz=UTC),
+        status="online",
+        queue_length=0,
+        cpu_utilization=0.0,
+        ram_available_gb=16.0,
+        gpu_utilization=0.0,
+        vram_available_gb=20.0,
+    )

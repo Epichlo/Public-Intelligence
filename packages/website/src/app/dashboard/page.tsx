@@ -80,7 +80,7 @@ export default function DashboardPage() {
             Host Contributor Dashboard
           </h1>
           <p className="mt-2 text-base text-muted-foreground">
-            Monitor real-time host hardware telemetry, control background runtime execution, verify AEAD encryption status, and view Docker sandbox container logs.
+            Monitor real-time host hardware telemetry, control background runtime execution, and view Docker sandbox container logs.
           </p>
         </div>
 
