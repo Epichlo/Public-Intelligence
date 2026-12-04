@@ -33,6 +33,11 @@ dependencies = [
     # scripts/verify_install.sh; ratcheted by tests/test_declared_dependencies.py.
     "httpx>=0.27.0",
     "structlog>=24.1.0",
+    # Not imported here: a cap on fastapi's own dependency. opentelemetry-api 1.46.0
+    # made `get_logger`'s arguments keyword-only; fastapi 0.165.1 still passes them
+    # positionally, so every request 500s with a TypeError. Found by the gate's real
+    # installer step on a fresh resolve. Lift when fastapi passes them by keyword.
+    "opentelemetry-api<1.46",
 ]
 
 [project.optional-dependencies]
