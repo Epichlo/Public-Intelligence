@@ -414,8 +414,23 @@ const FS_PATH_OPS = new Set([
   "realpathSync", "realpath", "watch", "watchFile",
 ]);
 const CHILD_PROCESS_MODULES = new Set(["child_process", "node:child_process"]);
-/** Ways to load a module that `specifiersOf` cannot see, so any use of them fails. */
+/**
+ * Ways to load a module that `specifiersOf` cannot see. Any MENTION fails -- an
+ * identifier (an import specifier, a destructured key, a property access) or a
+ * string literal -- not only a call, so an alias (`createRequire as cr`) or a
+ * value taken without calling it (`const g = process.getBuiltinModule`) fails too.
+ */
 const HIDDEN_LOADERS = new Set(["getBuiltinModule", "createRequire"]);
+/** `module` exports createRequire, so no shipped file may import it in any form. */
+const MODULE_MODULES = new Set(["module", "node:module"]);
+/**
+ * No shipped file may import fs in any form: a path held in a variable
+ * (`const P = ".env.local"; readFileSync(P)`) is invisible to a literal check, so
+ * the module itself is the boundary. Files that genuinely need fs are listed here;
+ * no shipped file does, so the list is empty.
+ */
+const FS_MODULES = new Set(["fs", "node:fs", "fs/promises", "node:fs/promises"]);
+const FS_ALLOWLIST = new Set<string>([]);
 /**
  * A `.env` FILE path inside a string: `.env`, `.env.local`, `../.env`, `cat .env.local`.
  * Not `process.env` or `x.env` -- the character before the dot must not be part of a
@@ -461,9 +476,12 @@ function anyLiteral(node: ts.Node, test: (text: string) => boolean): boolean {
  *   however it was obtained;
  * - any use of `child_process`: a string literal naming the module, however it is
  *   then loaded (import, require, import(), a bare `require(...).execSync`), and any
- *   call to `getBuiltinModule` or `createRequire`, which load a module by a name
- *   this check cannot see. No shipped website file needs a child process, so none
- *   may have one; server.mjs included.
+ *   mention of `getBuiltinModule` or `createRequire` (identifier or string), which
+ *   load a module by a name this check cannot see. No shipped website file needs a
+ *   child process, so none may have one; server.mjs included;
+ * - importing `module`/`node:module` or `fs`/`node:fs`/`fs/promises` in any form
+ *   (import, re-export, require, import()), in every shipped file including the
+ *   credential module. FS_ALLOWLIST is empty.
  *
  * Every shipped file is covered, including the allowlisted raw-environment
  * readers: holding the environment is not licence to hand it to a child.
@@ -471,15 +489,24 @@ function anyLiteral(node: ts.Node, test: (text: string) => boolean): boolean {
 function indirectEnvViolations(root: string, files = packageCodeFiles(root)): string[] {
   const out: string[] = [];
   for (const rel of files) {
-    if (rel === CREDENTIAL_MODULE || isTest(rel)) continue;
+    if (isTest(rel)) continue;
     const sf = parse(root, rel);
     const where = (node: ts.Node) => `${rel}:${sf.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
+    // Module bans apply to EVERY shipped file, the credential module included.
+    for (const { specifier, node } of specifiersOf(sf).edges) {
+      if (MODULE_MODULES.has(specifier)) out.push(`${where(node)} imports ${specifier}, which exports createRequire`);
+      if (FS_MODULES.has(specifier) && !FS_ALLOWLIST.has(rel)) out.push(`${where(node)} imports ${specifier}; no shipped website file may use fs`);
+    }
+    if (rel === CREDENTIAL_MODULE) continue;
     for (const { specifier, node } of specifiersOf(sf).edges) {
       if (isEnvLoaderModule(specifier)) out.push(`${where(node)} loads ${specifier}, which reads .env files into the environment`);
     }
     const visit = (node: ts.Node) => {
       if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && CHILD_PROCESS_MODULES.has(node.text)) {
         out.push(`${where(node)} names child_process, which no shipped website file may use`);
+      }
+      if ((ts.isIdentifier(node) || ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && HIDDEN_LOADERS.has(node.text)) {
+        out.push(`${where(node)} mentions ${node.text}, which loads a module this check cannot see`);
       }
       if (ts.isCallExpression(node)) {
         const name = calleeName(node);
@@ -489,7 +516,6 @@ function indirectEnvViolations(root: string, files = packageCodeFiles(root)): st
           out.push(`${where(node)} passes a .env file path to ${name ?? "a call"}`);
         }
         if (name === "loadEnvConfig") out.push(`${where(node)} calls loadEnvConfig`);
-        if (name && HIDDEN_LOADERS.has(name)) out.push(`${where(node)} calls ${name}, which loads a module this check cannot see`);
       }
       ts.forEachChild(node, visit);
     };
@@ -804,6 +830,20 @@ export async function GET(request: Request) {
     ["linkSync of a joined .env path", "src/lib/leak.ts", `import { linkSync } from "node:fs";\nimport { join } from "node:path";\nexport const t = () => linkSync(join(process.cwd(), ".env"), "public/x");`],
     ["fs.promises.cp of .env.local", "src/lib/leak.ts", `import { promises } from "node:fs";\nexport const t = () => promises.cp(".env.local", "public/x");`],
     ["readFileSync of .ENV.local, which a case-insensitive disk resolves", "src/lib/leak.ts", `import { readFileSync } from "node:fs";\nexport const t = () => readFileSync(".ENV.local", "utf8");`],
+    // The verifier's misses on 2272bb8: an aliased createRequire, and a .env path
+    // held in a variable. `module` and `fs` are now banned as imports outright.
+    ["child_process through an aliased createRequire", "src/lib/leak.ts", `import { createRequire as cr } from "node:module";\nexport const t = () => cr(import.meta.url)("child_pro" + "cess");`],
+    ["createRequire destructured from require(module) under another name", "src/lib/leak.cjs", `const { createRequire: cr } = require("module");\nmodule.exports = () => cr(__filename)("child_pro" + "cess");`],
+    ["a namespace import of node:module", "src/lib/leak.ts", `import * as m from "node:module";\nexport const t = () => m;`],
+    ["a dynamic import of module", "src/lib/leak.ts", `export const t = async () => (await import("module")).default;`],
+    ["getBuiltinModule taken as a value, not called", "src/lib/leak.ts", `const g = process.getBuiltinModule;\nexport const t = () => g("child_pro" + "cess");`],
+    ["getBuiltinModule reached by a string key", "src/lib/leak.ts", `export const t = () => (process as any)["getBuiltinModule"]("f" + "s");`],
+    ["a .env path held in a variable", "src/lib/leak.ts", `import { readFileSync } from "node:fs";\nconst P = ".env.local";\nexport const t = () => readFileSync(P);`],
+    ["fs/promises imported with no .env in sight", "src/lib/leak.ts", `import { readFile } from "fs/promises";\nexport const t = (p: string) => readFile(p);`],
+    ["fs required", "src/lib/leak.cjs", `const fs = require("node:fs");\nmodule.exports = (p) => fs.readFileSync(p);`],
+    ["fs dynamically imported", "src/lib/leak.ts", `export const t = async (p: string) => (await import("fs")).readFileSync(p);`],
+    ["fs re-exported", "src/lib/leak.ts", `export { readFileSync } from "node:fs";`],
+    ["fs imported by the credential module itself", "src/lib/credentials.server.ts", `import { readFileSync } from "node:fs";\nexport const t = (p: string) => readFileSync(p);`],
   ])("(f) goes red on %s", (_name, rel, source) => {
     expect(indirectEnvViolations(plantedCopy({ [rel]: source })).length).toBeGreaterThan(0);
   });
@@ -815,9 +855,9 @@ export async function GET(request: Request) {
     expect(indirectEnvViolations(appended("server.mjs", extra)).length).toBeGreaterThan(0);
   });
 
-  it("(f) still allows RegExp.exec, a non-.env read, and .env named in prose or as process.env", () => {
+  it("(f) still allows RegExp.exec, and .env named in prose or as process.env", () => {
     const root = plantedCopy({
-      "src/lib/ok.ts": `import { readFileSync } from "node:fs";\nexport const b = () => /x/.exec("x");\nexport const c = () => readFileSync("package.json", "utf8");\nexport const d = () => console.warn("set SCHEDULER_URL in process.env");\nexport const e = (o: { env: string }) => String(o.env);`,
+      "src/lib/ok.ts": `export const b = () => /x/.exec("x");\nexport const d = () => console.warn("set SCHEDULER_URL in process.env");\nexport const e = (o: { env: string }) => String(o.env);\nexport const f = (o: { module: string }) => o.module;`,
     });
     expect(indirectEnvViolations(root)).toEqual([]);
   });

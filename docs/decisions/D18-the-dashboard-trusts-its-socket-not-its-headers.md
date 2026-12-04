@@ -199,8 +199,19 @@ because Next inlines both into the client bundle:
   and **no `child_process` at all**: any string literal naming the module fails,
   however it is then loaded (an unbound `require("node:child_process").execSync`
   binds no name, which is how the per-call env check was bypassed), as does any
-  `getBuiltinModule` or `createRequire` call. No shipped website file needs a
-  child process, `server.mjs` included, so nothing is allowlisted.
+  *mention* of `getBuiltinModule` or `createRequire` -- an identifier (import
+  specifier, alias source, destructured key, property access, a value taken
+  without calling it) or a string literal (`process["getBuiltinModule"]`), not
+  only a call. No shipped website file needs a child process, `server.mjs`
+  included, so nothing is allowlisted.
+- **(f), module bans** (added 2026-12-05). In **every** shipped file, the
+  credential module included: no import, re-export, `require` or `import()` of
+  `module`/`node:module` (it exports `createRequire`, so
+  `import { createRequire as cr }` failed nothing before) or of
+  `fs`/`node:fs`/`fs/promises`/`node:fs/promises`. The fs ban is structural: a
+  `.env` path held in a variable (`const P = ".env.local"; readFileSync(P)`) is
+  invisible to the literal checks above, so the module itself is the boundary.
+  The allowlist (`FS_ALLOWLIST`) is empty, because no shipped file reads a file.
 - **Non-code root configs** (a `next.config.json`, a `*.config.yaml`) fail on a
   secret-looking token in any case (`apiToken`), not only UPPER_SNAKE. Next loads
   none of these formats; the check fails closed on a file nobody should add.
@@ -223,12 +234,14 @@ the spellings in (f).
 - a variable name assembled from fragments split inside a segment
   (`"TOK" + "EN"`), or re-cased at run time;
 - a name assembled from character codes (`String.fromCharCode(...)`);
-- a dynamic `require`: (d) fails a computed `import()` or `require()` in a
-  shipped file, and (f) fails `createRequire` and `getBuiltinModule`, but a loader
-  reached under yet another name (`module.require(x)`, `eval`, `new Function`)
-  with a module name built at run time is not modelled;
-- a `.env` path assembled at run time from pieces none of which looks like one
-  (`"." + "env"`), or an `fs` function reached under a name (f) does not list.
+- a loader none of (d)/(f) names: (d) fails a computed `import()` or `require()`,
+  and (f) fails any mention of `createRequire`/`getBuiltinModule` and any import
+  of `module`, but the CommonJS free variables (`module.require(x)`,
+  `require.main.require(x)`), `eval`, `new Function`, `process.binding("fs")`,
+  and a property key built at run time (`process["getBuilt" + "inModule"]`) are
+  not modelled. Each is the only remaining way to reach `fs` or `child_process`;
+- so a `.env` file can still be read, but only through one of those loaders: the
+  path checks no longer matter for code that imports `fs`, because none may.
 
 These checks guard against honest mistakes and lazy code, not a
 hostile author, who could equally edit the test. The backstops are the behaviour
