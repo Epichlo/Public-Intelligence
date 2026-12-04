@@ -173,8 +173,13 @@ def test_the_scheduler_healthcheck_needs_nothing_the_image_lacks() -> None:
     """
     text = COMPOSE.read_text(encoding="utf-8")
 
-    # The stdlib probe the runtime image is guaranteed to serve: it has python.
-    assert "urllib.request.urlopen('http://localhost:8000/health')" in text, (
+    # The stdlib probe the runtime image is guaranteed to serve: it has python. It
+    # opens through a ProxyHandler({}) opener so no proxy in the environment routes
+    # a loopback probe (D21; tests/test_loopback_bypasses_proxy.py runs it).
+    assert (
+        "urllib.request.build_opener(urllib.request.ProxyHandler({}))"
+        ".open('http://localhost:8000/health')"
+    ) in text, (
         "the scheduler healthcheck no longer probes /health with python's stdlib; "
         "whatever replaced it must exist inside the runtime image."
     )

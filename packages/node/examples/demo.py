@@ -10,9 +10,13 @@ import time
 from typing import Any
 
 import httpx
+from pi_shared.locality import trust_env_for
 
 from node.clients import OllamaClient
 from node.core.configuration import get_settings
+
+# The node this demo starts. Local, so no proxy from the environment may route it (D21).
+NODE_URL = "http://localhost:8000"
 
 
 def log_reader(pipe: Any, prefix: str) -> None:
@@ -79,7 +83,7 @@ async def run_demo() -> None:
     # STEP 3: Wait until the Scheduler is reachable
     print(f"\n[STEP 3] Verifying Scheduler is reachable at {scheduler_url}...")
     scheduler_healthy = False
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(trust_env=trust_env_for(scheduler_url)) as client:
         try:
             resp = await client.get(f"{scheduler_url}/health")
             if resp.status_code == 200:
@@ -97,7 +101,7 @@ async def run_demo() -> None:
         print("\nWaiting for Scheduler to start...")
         while not scheduler_healthy:
             try:
-                async with httpx.AsyncClient() as client:
+                async with httpx.AsyncClient(trust_env=trust_env_for(scheduler_url)) as client:
                     resp = await client.get(f"{scheduler_url}/health")
                     if resp.status_code == 200:
                         scheduler_healthy = True
@@ -149,7 +153,7 @@ async def run_demo() -> None:
         print("Waiting for Node HTTP server to start...")
         for _ in range(30):
             try:
-                async with httpx.AsyncClient() as client:
+                async with httpx.AsyncClient(trust_env=trust_env_for(NODE_URL)) as client:
                     resp = await client.get("http://localhost:8000/health")
                     if resp.status_code == 200:
                         node_ready = True
@@ -168,7 +172,7 @@ async def run_demo() -> None:
         registered_node = None
         for _ in range(10):
             try:
-                async with httpx.AsyncClient() as client:
+                async with httpx.AsyncClient(trust_env=trust_env_for(scheduler_url)) as client:
                     resp = await client.get(f"{scheduler_url}/nodes", headers=scheduler_headers)
                     if resp.status_code == 403:
                         print(
@@ -204,7 +208,7 @@ async def run_demo() -> None:
         start_time = time.time()
         inference_succeeded = False
         try:
-            async with httpx.AsyncClient() as client:
+            async with httpx.AsyncClient(trust_env=trust_env_for(NODE_URL)) as client:
                 resp = await client.post(
                     "http://localhost:8000/infer",
                     json={"model": target_model, "prompt": prompt},
@@ -229,7 +233,7 @@ async def run_demo() -> None:
         # STEP 7: Verify heartbeats continue -- by observing one, not by sleeping and
         # announcing success, which is what this step used to do.
         print("\n[STEP 7] Verifying that heartbeats continue...")
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(trust_env=trust_env_for(NODE_URL)) as client:
             before = (await client.get("http://localhost:8000/health/ready")).json()
             await asyncio.sleep(5)
             after = (await client.get("http://localhost:8000/health/ready")).json()
@@ -258,7 +262,7 @@ async def run_demo() -> None:
         unregistered = False
         for _ in range(10):
             try:
-                async with httpx.AsyncClient() as client:
+                async with httpx.AsyncClient(trust_env=trust_env_for(scheduler_url)) as client:
                     resp = await client.get(f"{scheduler_url}/nodes", headers=scheduler_headers)
                     if resp.status_code == 200:
                         nodes = resp.json()

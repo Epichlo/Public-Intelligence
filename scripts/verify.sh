@@ -55,6 +55,21 @@ fi
 unset SCHEDULER_NETWORK_AUTH_TOKEN NETWORK_AUTH_TOKEN \
     SCHEDULER_DATABASE_PATH SCHEDULER_ZENOH_LISTEN_ENDPOINTS JWT_PUBLIC_KEY
 
+# >>> loopback bypasses proxies
+# D21 keeps product traffic to local hosts off HTTP proxies; the TESTS' own clients
+# (the openai SDK, urllib, httpx) read HTTP(S)_PROXY too, and none skips 127.0.0.1
+# unless NO_PROXY says so. Behind a proxy, or offline with a dead one, the root e2e
+# suite failed 14 times on harness traffic alone. Loopback only, added to whatever
+# the caller set: remote traffic (the installer's pip) still uses the proxy.
+# tests/test_loopback_bypasses_proxy.py cuts this out by its markers.
+_pi_no_proxy="${NO_PROXY:-${no_proxy:-}}"
+for _pi_host in 127.0.0.1 localhost ::1; do
+    case ",$_pi_no_proxy," in *",$_pi_host,"*) ;; *) _pi_no_proxy="${_pi_no_proxy:+$_pi_no_proxy,}$_pi_host" ;; esac
+done
+export NO_PROXY="$_pi_no_proxy" no_proxy="$_pi_no_proxy"
+unset _pi_no_proxy _pi_host
+# <<< loopback bypasses proxies
+
 # --- result tracking -------------------------------------------------------
 # Every step runs even after one fails, mirroring CI's `fail-fast: false`. One
 # run should show you everything that is wrong, not just the first thing.
