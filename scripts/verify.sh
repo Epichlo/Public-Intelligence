@@ -416,26 +416,42 @@ if [ "$QUICK" -eq 0 ] && [ "$IS_WINDOWS" -eq 0 ] && [ -f ./install.sh ]; then
     # and checks the result imports. Its first real run found a second bug the
     # dry-run could never have caught: the node package did not declare structlog.
     # See specs/installer-actually-installs.md.
-    # >>> installer index precheck
-    # install.sh pip-installs, so it needs a package index. The probe IS pip (same
-    # interpreter, config, credentials, CA). Exit 0: run the step, and a failed
-    # install is a FAIL. Exit 1 -- pip could not open a connection -- is the ONLY
-    # UNVERIFIED. Any other exit (TLS, 4xx, crash, unrecognised) is a FAIL.
-    # tests/test_gate_installer_needs_an_index.py cuts this out by its markers.
-    INDEX_RC=0
-    INDEX_SEEN="$("$PY" ./scripts/pip_index_reachable.py 2>&1)" || INDEX_RC=$?
-    if [ "$INDEX_RC" -eq 0 ]; then
-        run_step "install.sh (real, throwaway copy)" bash ./scripts/verify_install.sh
-    elif [ "$INDEX_RC" -eq 1 ]; then
-        printf '\n\033[33m── install.sh (real, throwaway copy) (UNVERIFIED: %s)\033[0m\n' "$INDEX_SEEN"
-        SKIPPED+=("UNVERIFIED: install.sh (real, throwaway copy): no package index reachable")
-        RECEIPT_STEPS+=("{\"step\":\"install.sh (real, throwaway copy)\",\"result\":\"UNVERIFIED: no package index reachable\"}")
-    else
-        printf '\n\033[31m── install.sh (real, throwaway copy) (FAIL: %s)\033[0m\n' "$INDEX_SEEN"
-        FAILED+=("install.sh (real, throwaway copy)")
-        RECEIPT_STEPS+=("{\"step\":\"install.sh (real, throwaway copy)\",\"result\":\"FAIL\"}")
-    fi
-    # <<< installer index precheck
+    # >>> installer step
+    # Fails closed. install.sh pip-installs, so this step needs a package index, and
+    # offline it FAILS -- there is no UNVERIFIED path. Three rounds of probes that tried
+    # to tell "offline" from "broken" each reported a real install failure as
+    # UNVERIFIED (specs/installer-index-probe-is-pip.md). On failure the diagnostic
+    # says whether pip looked unable to reach an index; it never changes the verdict.
+    # tests/test_gate_installer_fails_closed.py cuts this out by its markers.
+    # shellcheck disable=SC2329  # invoked by name: run_step -> installer_step -> this
+    installer_diagnostic() {
+        local log="$1" seen
+        printf '\n\033[31m── why the installer step FAILED (information only; the verdict is FAIL either way)\033[0m\n'
+        seen="$(grep -E -i -m 3 'connection broken by|NewConnectionError|Failed to establish a new connection|ProxyError|Cannot connect to proxy|RemoteDisconnected|Connection aborted|Connection reset|BadStatusLine|Temporary failure in name resolution|nodename nor servname|Name or service not known|Network is unreachable|timed out|Could not fetch URL' "$log")"
+        if [ -n "$seen" ]; then
+            printf '   pip appeared unable to reach a package index:\n'
+            printf '%s\n' "$seen" | cut -c1-300 | sed 's/^/     /'
+        else
+            printf "   nothing in the installer's output looks like a network failure\n"
+        fi
+        printf '   This step needs package-index access. Offline, this step FAILS; run the gate\n'
+        printf '   online, or with PIP_INDEX_URL pointing at a reachable mirror.\n'
+        printf "   last 20 lines of the installer's output:\n"
+        tail -n 20 "$log" | sed 's/^/     /'
+    }
+    # shellcheck disable=SC2329  # invoked by name: run_step -> installer_step -> this
+    installer_step() {
+        local log rc
+        log="$(mktemp 2>/dev/null || mktemp -t pi-install-log)" || return 1
+        { [ -n "$log" ] && [ -f "$log" ]; } || return 1
+        bash ./scripts/verify_install.sh 2>&1 | tee "$log"
+        rc="${PIPESTATUS[0]}"
+        [ "$rc" -eq 0 ] || installer_diagnostic "$log"
+        rm -f "$log"
+        return "$rc"
+    }
+    run_step "install.sh (real, throwaway copy)" installer_step
+    # <<< installer step
 fi
 
 # --- evidence bundle -------------------------------------------------------

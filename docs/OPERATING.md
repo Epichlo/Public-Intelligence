@@ -326,6 +326,16 @@ installed (ROADMAP 2.3). Adding `*` to the allowlist is a startup error on purpo
 with credentials enabled, Starlette reflects the caller's own origin rather than
 sending a wildcard, so `*` is not "permissive", it is "every origin, with credentials".
 
+## Running the gate (`./scripts/verify.sh`) needs a package index
+
+The full gate ends by running `install.sh` for real against a throwaway copy of the
+tree, and `install.sh` pip-installs. Without a reachable package index that step
+FAILS, and so does the gate: there is no "offline, skipped" outcome, because every
+attempt to tell an outage from a broken install also, somewhere, reported a broken
+install as skipped. When it fails, the gate says whether pip looked unable to reach
+an index and shows the end of pip's output. Run it online, or set `PIP_INDEX_URL`
+(and `PIP_EXTRA_INDEX_URL`, if you use one) to a mirror the machine can reach.
+
 ## What this software does not have
 
 Stated so you do not discover it by needing it:

@@ -28,6 +28,15 @@ green run here is the same green CI will produce.
 
 Paste the real tail of each run, including the counts line.
 
+**The full gate needs package-index access.** Its last step runs `install.sh` for real,
+which pip-installs. That step is PASS or FAIL, never UNVERIFIED: offline, or behind a
+proxy that cannot reach an index, it FAILS, and the gate's verdict is FAIL. The gate
+prints a diagnostic saying whether pip appeared unable to reach an index, with the
+end of its output; it is information and does not change the verdict. The honest fix
+is to run the gate online, or with `PIP_INDEX_URL` pointing at a reachable mirror --
+not to read the FAIL as "offline, so fine". (`--quick` skips the installer and says
+so; it is a tight loop, not a verdict.) See `specs/installer-index-probe-is-pip.md`.
+
 - [ ] The gate runs to completion and prints PASS
 - [ ] Pass/fail counts recorded below, copied from actual output
 - [ ] Any new test added by this change is named here, and was **observed failing
