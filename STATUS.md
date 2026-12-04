@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-11-26 08:35 UTC
+**Generated:** 2026-12-04 08:29 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 862 | 0 | 0 | 53.86s |
-| Node | PASS | 474 | 0 | 0 | 19.75s |
-| Root E2E | PASS | 941 | 0 | 0 | 340.23s |
-| **Total** | **PASSING** | **2277** | **0** | **0** | |
+| Scheduler | PASS | 862 | 0 | 0 | 33.15s |
+| Node | PASS | 474 | 0 | 0 | 8.75s |
+| Root E2E | PASS | 959 | 0 | 0 | 211.53s |
+| **Total** | **PASSING** | **2295** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,17 +26,17 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `7c34fdd` fix(website): vendor the fonts so next build needs no network
-- **Author / date:** Atharv Deshpande — 2026-11-26 13:58:18 +0530
+- **Last commit:** `155b70d` fix(website): D18 (f) bans child_process outright and any .env path in a call
+- **Author / date:** Atharv Deshpande — 2026-12-04 13:55:01 +0530
 - **Branch:** dev/v1-completion
-- **Total commits:** 533
+- **Total commits:** 537
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
 - **Working tree:** clean
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (7c34fdd5). The most recent run covers a40d99f2, which is 236 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (155b70d9). The most recent run covers a40d99f2, which is 240 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts
