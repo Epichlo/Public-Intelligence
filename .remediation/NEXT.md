@@ -1225,6 +1225,47 @@ Not done: the remaining 13 / 89 / 0 medium test rows and 135 / 81 / 21 medium do
 Still open from earlier: M-4db89c517a, M-9f0ce6c371, M-1db40179b1 / M-6051621146,
 M-32a814470b. The `.env` Read deny is still root-only.
 
+## Round 2026-11-26 / 12-04 (verifier FAIL on line citations, D20, medium rows)
+
+- **STEP 0, citations made checkable** (b3b23cf). `recheck_model_citations.py` now
+  requires a snippet on every citation in fixes.jsonl rows from line 2659
+  (`STRICT_FROM_LINE`), matched within 3 lines; older rows stay bounds-checked. A path
+  that normalises out of the repo prints `EXTERNAL ... not checkable` and is skipped,
+  so a worktree agrees with the main checkout. Four tests red first; three script
+  mutants killed. Corrected rows: M-9aab1095b9, M-abcc1023d8, M-d288ac4a41
+  (control.py:20), M-11848efafa (:188-189), M-2675e7f340 re-cited; M-e73a0268cc
+  relabelled **fixed** (the spec now says where the private key lives; .gitignore:13).
+  The TTL-cap test gives the global Settings a valid key path too, so it fails on the
+  cap alone (pre-fix src, cap read globally, cap removed: all red on the cap).
+  **Known limit:** a 3-line window would not have caught control.py:19 vs :20 by
+  itself; the snippet catches moved code, not an off-by-one inside the window.
+- **STEP 1, D20** (2df4984). The Scheduler's `POST /infer` takes the gateway's JWT and
+  answers 410 Gone with a pointer; the fleet token alone is 401. The website's status
+  probe uses `/v1/chat/completions` as a requester (SCHEDULER_PLAYGROUND_JWT). The
+  live deploy repo still posts to `/infer` and will read the 410; it is not edited
+  from here.
+- **Found from doc rows, fixed in shipped code** (78a2d7f): the dashboard's status
+  cards rendered constants as readings ("SHA-256 VERIFIED", "Gossip Scouting:
+  ENABLED", "Zenoh / SharedMem IPC", "Sliding Window WAN", and `telemetry_count || 1`).
+- Gates: PASS 33 on b3b23cf, 2df4984, 8afbe75, 78a2d7f, 2e4d85b, b8bcd43; this
+  commit is covered by the final gate. After the last row:
+  `checked 1690 citations in 1601 closed model rows, and 94 strict fixes.jsonl rows from
+  line 2659: 0 external, 0 mismatch(es)`; recheck_tool_rows `checked 536 closed tool
+  rows: 0 mismatch(es)`.
+- STEP 2 rows: see the commit messages of 8afbe75, 78a2d7f, 2e4d85b, b8bcd43 and the
+  final commit. A drafted batch of 16 agent-note rows (m2_explorer_remediation_1,
+  m2/m3 reviewer dispatches, m3_auditor_1, m2_worker_remediation, m3_reviewer_1/2)
+  was lost with /tmp during a pause and is NOT applied; those ids are still open.
+
+Measured after (ledger.jsonl, same classifier as 2026-11-17):
+- tests: medium **12 open, 88 unresolved, 0 disputed** (was 13 / 89 / 0).
+- docs: medium **53 open, 81 unresolved, 20 disputed** (was 135 / 81 / 21).
+
+Not done: the remaining open / unresolved / disputed medium test and doc rows above
+(the 88 unresolved test rows were not started); M-c6791e8e03 still skipped. Still open
+from earlier: M-4db89c517a, M-9f0ce6c371, M-1db40179b1 / M-6051621146, M-32a814470b,
+the experimental Raft/transport test rows. The `.env` Read deny is still root-only.
+
 - Phase 1: all 4,167 dispatches read; escalations answered; clean-unit resampling
   found a hole, answered by re-reading all 571 empty code/test pairs. 802 empty pairs
   over agent notes / historical docs were NOT re-read: a recorded known gap.
