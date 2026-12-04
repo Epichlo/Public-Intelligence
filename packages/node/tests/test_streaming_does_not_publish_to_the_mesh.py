@@ -112,7 +112,8 @@ def _stream(client: TestClient) -> str:
         json={"model": "llama3", "prompt": "What is the capital of France?", "stream": True},
     )
     assert response.status_code == 200, response.text
-    return response.text
+    text: str = response.text
+    return text
 
 
 def test_generated_tokens_are_never_published_to_the_mesh(

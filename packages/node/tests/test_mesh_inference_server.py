@@ -152,7 +152,9 @@ def settings() -> Settings:
 
 async def _drain(server: ZenohInferenceServer, query: FakeQuery) -> None:
     """Deliver one query and wait for the server to finish answering it."""
-    server._session.callback(query)  # type: ignore[attr-defined]
+    session = server._session
+    assert session is not None
+    session.callback(query)
     await server.wait_for_inflight(timeout=5.0)
 
 

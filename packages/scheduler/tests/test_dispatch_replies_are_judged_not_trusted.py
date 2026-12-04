@@ -72,8 +72,7 @@ async def test_a_200_that_is_not_a_json_object_is_a_dispatch_error(
     monkeypatch: pytest.MonkeyPatch, body: bytes
 ) -> None:
     monkeypatch.setattr(
-        node_dispatch.httpx,
-        "AsyncClient",
+        "scheduler.core.node_dispatch.httpx.AsyncClient",
         _transport(lambda request: httpx.Response(200, content=body)),
     )
     with pytest.raises(NodeDispatchError) as raised:
@@ -102,8 +101,7 @@ async def test_a_transport_error_mid_stream_is_a_dispatch_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        node_dispatch.httpx,
-        "AsyncClient",
+        "scheduler.core.node_dispatch.httpx.AsyncClient",
         _transport(lambda request: httpx.Response(200, stream=_BreaksMidStream())),
     )
     stream = await node_dispatch._open_http_stream(

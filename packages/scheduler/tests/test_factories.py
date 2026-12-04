@@ -19,7 +19,7 @@ def test_busy_is_a_saturated_heartbeat() -> None:
 def test_busy_with_an_explicit_figure_is_refused(field: str) -> None:
     """`busy=True` used to overwrite these silently (M-6473dd0c94)."""
     with pytest.raises(ValueError, match=field):
-        make_heartbeat(busy=True, **{field: 3})
+        make_heartbeat(busy=True, **{field: 3})  # type: ignore[arg-type]  # name is parametrized
 
 
 def test_explicit_figures_are_kept_when_not_busy() -> None:

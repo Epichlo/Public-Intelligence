@@ -15,7 +15,6 @@ from unittest.mock import patch
 
 import pytest
 
-from node.telemetry import collector as collector_module
 from node.telemetry.collector import TelemetryCollector
 
 
@@ -75,9 +74,9 @@ async def test_each_field_comes_from_its_own_source() -> None:
         return gpu
 
     with (
-        patch.object(collector_module.psutil, "cpu_percent", return_value=17.5),
-        patch.object(collector_module.psutil, "cpu_count", return_value=12),
-        patch.object(collector_module.psutil, "virtual_memory", return_value=memory),
+        patch("node.telemetry.collector.psutil.cpu_percent", return_value=17.5),
+        patch("node.telemetry.collector.psutil.cpu_count", return_value=12),
+        patch("node.telemetry.collector.psutil.virtual_memory", return_value=memory),
         patch.object(TelemetryCollector, "collect_gpu_metrics", fake_gpu),
     ):
         metrics = await TelemetryCollector().collect()

@@ -21,7 +21,7 @@ from scheduler.main import create_app
 FLEET = {"X-Network-Auth-Token": "fleet-secret"}
 
 
-def _node(node_id: str) -> dict:
+def _node(node_id: str) -> dict[str, object]:
     return {
         "node_id": node_id,
         "hostname": f"host-{node_id}",
@@ -119,7 +119,7 @@ async def test_a_catalogue_update_for_an_unknown_node_is_still_404(client: Async
     assert r.status_code == 404
 
 
-def _hb(node_id: str) -> dict:
+def _hb(node_id: str) -> dict[str, object]:
     from datetime import UTC, datetime
 
     return {

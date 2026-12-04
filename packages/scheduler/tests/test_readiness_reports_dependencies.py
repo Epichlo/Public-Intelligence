@@ -11,12 +11,13 @@ that the process is up.
 
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
 import zenoh
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from scheduler.core import zenoh_router as zenoh_router_module
 from scheduler.core.config import Settings
 from scheduler.main import create_app
 from scheduler.persistence.sqlite_store import SQLiteStore
@@ -32,12 +33,12 @@ def test_a_failed_zenoh_open_is_not_ready_but_still_alive(monkeypatch: pytest.Mo
     def refuse(_config: object) -> object:
         raise zenoh.ZError("Address already in use")
 
-    monkeypatch.setattr(zenoh_router_module.zenoh, "open", refuse)
+    monkeypatch.setattr("scheduler.core.zenoh_router.zenoh.open", refuse)
     lifespan_settings = Settings(network_auth_token="t", canary_check_interval_seconds=3600.0)
     monkeypatch.setattr("scheduler.main.get_settings", lambda: lifespan_settings)
 
     with TestClient(create_app()) as client:
-        assert client.app.state.zenoh_router.session is None
+        assert cast(FastAPI, client.app).state.zenoh_router.session is None
         assert client.get("/health").status_code == 200
         ready = client.get("/health/ready")
 

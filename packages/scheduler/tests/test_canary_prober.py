@@ -16,12 +16,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any
+from typing import Any, cast
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from scheduler.core.canary import CANARIES, CanaryProber, CanaryVerifier
+from scheduler.core.canary import CANARIES, Canary, CanaryProber, CanaryVerifier
 from scheduler.core.config import Settings
 from scheduler.core.node_dispatch import NodeDispatchError
 from scheduler.core.zenoh_router import ZenohRouter
@@ -336,7 +337,7 @@ async def test_lifespan_starts_and_stops_the_prober(
 
     app = create_app()
     with TestClient(app) as client:
-        prober: CanaryProber = client.app.state.canary_prober
+        prober: CanaryProber = cast(FastAPI, client.app).state.canary_prober
         task = prober._task
         assert task is not None
         assert not task.done()
@@ -355,7 +356,7 @@ class TestShotgunAnswersFail:
     SHOTGUN = "paris 4 cold blue"
 
     @pytest.mark.parametrize("canary", CANARIES)
-    def test_a_reply_holding_every_answer_fails_each_canary(self, canary) -> None:
+    def test_a_reply_holding_every_answer_fails_each_canary(self, canary: Canary) -> None:
         from scheduler.core.canary import score
 
         assert score(canary, self.SHOTGUN) is False

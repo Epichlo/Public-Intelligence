@@ -82,11 +82,12 @@ def _client(**state: Any) -> TestClient:
 
 
 def _call(client: TestClient, token: str) -> int:
-    return client.post(
+    code: int = client.post(
         "/v1/chat/completions",
         json={"model": "llama3", "messages": [{"role": "user", "content": "hi"}]},
         headers={"Authorization": f"Bearer {token}"},
     ).status_code
+    return code
 
 
 # --- failing closed --------------------------------------------------------

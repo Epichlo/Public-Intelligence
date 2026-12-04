@@ -43,7 +43,7 @@ def make_node(node_id: str = NODE_ID) -> Node:
     )
 
 
-def heartbeat_payload(node_id: str = NODE_ID) -> dict:
+def heartbeat_payload(node_id: str = NODE_ID) -> dict[str, object]:
     return {
         "node_id": node_id,
         "timestamp": datetime.now(tz=UTC).isoformat(),
@@ -56,7 +56,7 @@ def heartbeat_payload(node_id: str = NODE_ID) -> dict:
     }
 
 
-def telemetry_payload(node_id: str = NODE_ID, **extra) -> dict:
+def telemetry_payload(node_id: str = NODE_ID, **extra: object) -> dict[str, object]:
     return {
         "node_id": node_id,
         "timestamp": datetime.now(tz=UTC).isoformat(),

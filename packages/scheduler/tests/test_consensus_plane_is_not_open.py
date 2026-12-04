@@ -32,8 +32,10 @@ from __future__ import annotations
 import ast
 import inspect
 from pathlib import Path
+from typing import cast
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from scheduler.core import zenoh_router
@@ -173,5 +175,7 @@ def test_the_app_still_starts_and_serves_without_it(monkeypatch: pytest.MonkeyPa
     )
     monkeypatch.setattr("scheduler.main.get_settings", lambda: settings)
     with TestClient(app) as client:
-        assert client.app.state.canary_prober is not None  # the lifespan ran to the end
+        assert (
+            cast(FastAPI, client.app).state.canary_prober is not None
+        )  # the lifespan ran to the end
         assert client.get("/health").status_code == 200

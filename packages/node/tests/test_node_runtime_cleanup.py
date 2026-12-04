@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -67,6 +68,6 @@ async def test_a_failed_start_tears_down_what_it_had_started() -> None:
 
     assert runtime.is_running is False
     assert runtime.registration_status == "failed"
-    runtime.zenoh_client.stop.assert_called_once()
+    cast(MagicMock, runtime.zenoh_client).stop.assert_called_once()
     assert runtime.telemetry_emitter is None
-    runtime.scheduler_client.unregister.assert_awaited_once_with("node-cleanup")
+    cast(AsyncMock, runtime.scheduler_client).unregister.assert_awaited_once_with("node-cleanup")

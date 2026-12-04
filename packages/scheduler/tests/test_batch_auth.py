@@ -16,12 +16,13 @@ See specs/close-the-open-http-surface.md.
 """
 
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
@@ -64,10 +65,10 @@ def seed_batch(client: TestClient, batch_id: str, tenant_id: str) -> None:
     do; only the fabricated `results` payload is omitted, since none of these tests
     assert on it.
     """
-    jobs = getattr(client.app.state, "batch_jobs", None)
+    jobs = getattr(cast(FastAPI, client.app).state, "batch_jobs", None)
     if jobs is None:
         jobs = {}
-        client.app.state.batch_jobs = jobs
+        cast(FastAPI, client.app).state.batch_jobs = jobs
     jobs[batch_id] = {
         "tenant_id": tenant_id,
         "response": {
@@ -141,7 +142,7 @@ def test_a_well_formed_token_that_does_not_verify_is_rejected(
     }
     stranger = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     wrong_key = jwt.encode(claims, stranger, algorithm="RS256")
-    unsigned = jwt.encode(claims, None, algorithm="none")
+    unsigned = jwt.encode(claims, "", algorithm="none")  # PyJWT reads "" as no key
     expired = jwt.encode(
         {**claims, "exp": datetime.now(UTC) - timedelta(minutes=5)},
         key_pair[0],  # the TRUSTED key: only the expiry is wrong

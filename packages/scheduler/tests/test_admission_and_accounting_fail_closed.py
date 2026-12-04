@@ -22,19 +22,20 @@ import sqlite3
 import time
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from structlog.testing import capture_logs
 
 from scheduler.api import credentials as credentials_module
 from scheduler.api import openai as openai_module
+from scheduler.api.ingress import KID_PRIMARY
 from scheduler.core.config import Settings, get_settings
 from scheduler.core.invites import hash_code
 from scheduler.main import create_app
@@ -72,23 +73,23 @@ def _register(client: TestClient, code: str | None = None) -> Any:
 
 def test_registration_without_an_invite_registry_is_refused() -> None:
     client = _client()
-    del client.app.state.invites
+    del cast(FastAPI, client.app).state.invites
     response = _register(client)
     assert response.status_code == 503, response.text
-    assert asyncio.run(client.app.state.registry.get("node-1")) is None
+    assert asyncio.run(cast(FastAPI, client.app).state.registry.get("node-1")) is None
 
 
 def test_a_failed_credential_save_undoes_the_registration() -> None:
     client = _client()
-    code, _ = asyncio.run(client.app.state.invites.issue(label="t"))
-    registry = client.app.state.registry
+    code, _ = asyncio.run(cast(FastAPI, client.app).state.invites.issue(label="t"))
+    registry = cast(FastAPI, client.app).state.registry
     registry.set_node_token = AsyncMock(side_effect=OSError("database is locked"))
 
     response = _register(client, code)
 
     assert response.status_code == 500
     assert asyncio.run(registry.get("node-1")) is None, "registered with no credential"
-    fresh = client.app.state.invites._invites[hash_code(code)]
+    fresh = cast(FastAPI, client.app).state.invites._invites[hash_code(code)]
     assert fresh.uses == 0, "the refund and the registry disagree"
 
 
@@ -97,8 +98,8 @@ def test_a_failed_rollback_is_logged_and_the_save_error_still_surfaces() -> None
     # credential. That must be visible in the log, and the original failure must
     # still be what the caller sees.
     client = _client()
-    code, _ = asyncio.run(client.app.state.invites.issue(label="t"))
-    registry = client.app.state.registry
+    code, _ = asyncio.run(cast(FastAPI, client.app).state.invites.issue(label="t"))
+    registry = cast(FastAPI, client.app).state.registry
     registry.set_node_token = AsyncMock(side_effect=OSError("database is locked"))
     registry.unregister = AsyncMock(side_effect=OSError("still locked"))
 
@@ -123,7 +124,7 @@ def test_an_encrypted_signing_key_is_a_503_not_a_crash(tmp_path: Path) -> None:
 
     settings = Settings(jwt_private_key_path=str(path))
     with pytest.raises(HTTPException) as caught:
-        credentials_module._signing_key(credentials_module.KID_PRIMARY, settings)
+        credentials_module._signing_key(KID_PRIMARY, settings)
     assert caught.value.status_code == 503
 
 
@@ -135,10 +136,10 @@ def test_a_key_type_the_backend_cannot_load_is_a_503_not_a_crash(tmp_path: Path)
     settings = Settings(jwt_private_key_path=str(path))
     refused = UnsupportedAlgorithm("key type not supported by this backend")
     with (
-        patch.object(credentials_module.serialization, "load_pem_private_key", side_effect=refused),
+        patch("scheduler.api.credentials.serialization.load_pem_private_key", side_effect=refused),
         pytest.raises(HTTPException) as caught,
     ):
-        credentials_module._signing_key(credentials_module.KID_PRIMARY, settings)
+        credentials_module._signing_key(KID_PRIMARY, settings)
     assert caught.value.status_code == 503
 
 

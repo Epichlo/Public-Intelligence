@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import MutableMapping
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -32,7 +33,6 @@ from fastapi.testclient import TestClient
 
 from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.core import mesh_inference_client as mic
-from scheduler.core import node_dispatch
 from scheduler.core.config import Settings, get_settings
 from scheduler.core.node_dispatch import NodeDispatchError, open_inference_stream
 from scheduler.core.rate_limiter import TokenBucketLimiter
@@ -146,7 +146,7 @@ def _slow_meter(app: FastAPI) -> None:
 
 async def _wait_for_record(app: FastAPI) -> list[Any]:
     for _ in range(100):
-        records = app.state.usage_meter.recent()
+        records: list[Any] = app.state.usage_meter.recent()
         if records:
             return records
         await asyncio.sleep(0.01)
@@ -181,7 +181,7 @@ async def _drive(
         await first_token_out.wait()
         return {"type": "http.disconnect"}
 
-    async def send(message: dict[str, Any]) -> None:
+    async def send(message: MutableMapping[str, Any]) -> None:
         if message["type"] == send_fails_on and (
             send_fails_on == "http.response.start"
             or fail_body_containing in message.get("body", b"")
@@ -346,7 +346,7 @@ def _http_node(monkeypatch: pytest.MonkeyPatch, handler: Any) -> MagicMock:
     def _client_with_transport(**kwargs: Any) -> httpx.AsyncClient:
         return real(transport=httpx.MockTransport(handler), **kwargs)
 
-    monkeypatch.setattr(node_dispatch.httpx, "AsyncClient", _client_with_transport)
+    monkeypatch.setattr("scheduler.core.node_dispatch.httpx.AsyncClient", _client_with_transport)
     registry = MagicMock()
     registry.is_mesh_reachable.return_value = False
     registry.get_node_token.return_value = "node-token"

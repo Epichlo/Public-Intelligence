@@ -348,6 +348,15 @@ run_step "mypy (scheduler, win32)" "$PY" -m mypy "${SCHEDULER_MYPY[@]}" packages
 # mypy path; the file says why.
 run_step "mypy (tests)" "$PY" -m mypy --config-file tests/mypy.ini tests
 
+# The package test suites, under each package's own strict config -- the one its src
+# is held to. These were never type-checked: the first run found 216 errors in the
+# scheduler's tests (with its `tests.*` override, which switched disallow_untyped_defs
+# off, removed) and 74 in the node's. All were fixed; there is no allowlist.
+# tests/test_mypy_checks_every_test_suite.py fails if a suite drops out of the gate,
+# is checked with an --exclude, or its package config loosens mypy for tests.
+run_step "mypy (node tests)"      "$PY" -m mypy "${NODE_MYPY[@]}" packages/node/tests
+run_step "mypy (scheduler tests)" "$PY" -m mypy "${SCHEDULER_MYPY[@]}" packages/scheduler/tests
+
 # --- tests -----------------------------------------------------------------
 # Branch coverage, reported not gated: the point is seeing which branches a
 # change left unexecuted, which is how an untested regex and an untested except

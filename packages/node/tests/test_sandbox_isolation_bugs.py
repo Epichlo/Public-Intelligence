@@ -13,7 +13,6 @@ from typing import Any
 
 import pytest
 
-from node.core import runtime
 from node.core.runtime import WorktreeManager
 
 
@@ -53,7 +52,7 @@ async def test_a_timed_out_sandbox_removes_its_container(monkeypatch: pytest.Mon
         calls.append(args)
         return Proc(args)
 
-    monkeypatch.setattr(runtime.asyncio, "create_subprocess_exec", fake_exec)
+    monkeypatch.setattr("node.core.runtime.asyncio.create_subprocess_exec", fake_exec)
     manager = WorktreeManager(repo_path=".")
     manager._worktrees["b"] = "/tmp/wt-b"
     monkeypatch.setattr(WorktreeManager, "SANDBOX_TIMEOUT_SECONDS", 0.05)

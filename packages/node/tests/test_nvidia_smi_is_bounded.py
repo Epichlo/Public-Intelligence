@@ -27,7 +27,7 @@ async def test_a_hung_nvidia_smi_returns_the_fallback_and_is_killed(
     # the leftover check below could never find it and would pass vacuously.
     fake.write_text("#!/bin/sh\nwhile :; do sleep 1; done\n")
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
-    monkeypatch.setattr(collector_mod.shutil, "which", lambda name: str(fake))
+    monkeypatch.setattr("node.telemetry.collector.shutil.which", lambda name: str(fake))
     monkeypatch.setattr(collector_mod, "NVIDIA_SMI_TIMEOUT_SECONDS", 0.3)
 
     started = time.monotonic()

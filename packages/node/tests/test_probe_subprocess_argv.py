@@ -68,9 +68,9 @@ def test_apple_silicon_probe_uses_resolved_sysctl_with_timeout(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     rec = _Recorder({"machdep.cpu.brand_string": "Apple M2", "hw.memsize": str(16 * 1024**3)})
-    monkeypatch.setattr(apple_silicon.sys, "platform", "darwin")
+    monkeypatch.setattr("node.core.apple_silicon.sys.platform", "darwin")
     monkeypatch.setattr(shutil, "which", _which)
-    monkeypatch.setattr(apple_silicon.subprocess, "run", rec.run)
+    monkeypatch.setattr("node.core.apple_silicon.subprocess.run", rec.run)
 
     result = apple_silicon.detect_apple_silicon_hardware()
 
@@ -82,7 +82,7 @@ def test_a_missing_probe_binary_falls_back_without_spawning(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     rec = _Recorder({})
-    monkeypatch.setattr(apple_silicon.sys, "platform", "darwin")
+    monkeypatch.setattr("node.core.apple_silicon.sys.platform", "darwin")
     monkeypatch.setattr(shutil, "which", lambda _name: None)
     monkeypatch.setattr(subprocess, "run", rec.run)
 
@@ -96,9 +96,9 @@ def test_a_hung_apple_silicon_probe_is_logged_not_swallowed(
     def hang(argv: Any, **_kwargs: Any) -> Any:
         raise subprocess.TimeoutExpired(argv, 5)
 
-    monkeypatch.setattr(apple_silicon.sys, "platform", "darwin")
+    monkeypatch.setattr("node.core.apple_silicon.sys.platform", "darwin")
     monkeypatch.setattr(shutil, "which", _which)
-    monkeypatch.setattr(apple_silicon.subprocess, "run", hang)
+    monkeypatch.setattr("node.core.apple_silicon.subprocess.run", hang)
 
     with caplog.at_level(logging.DEBUG):
         result = apple_silicon.detect_apple_silicon_hardware()
@@ -130,8 +130,8 @@ async def test_a_failing_nvidia_smi_is_logged_not_swallowed(
     async def boom(*_a: Any, **_k: Any) -> Any:
         raise PermissionError("nvidia-smi not executable")
 
-    monkeypatch.setattr(collector_mod.shutil, "which", lambda _n: "/usr/bin/nvidia-smi")
-    monkeypatch.setattr(collector_mod.asyncio, "create_subprocess_exec", boom)
+    monkeypatch.setattr("node.telemetry.collector.shutil.which", lambda _n: "/usr/bin/nvidia-smi")
+    monkeypatch.setattr("node.telemetry.collector.asyncio.create_subprocess_exec", boom)
 
     with caplog.at_level(logging.DEBUG):
         gpu = await collector_mod.TelemetryCollector().collect_gpu_metrics()

@@ -1,6 +1,6 @@
 """Integration tests for OpenAI REST API Gateway and Telemetry Endpoints."""
 
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Iterator
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -38,7 +38,7 @@ def key_pair() -> tuple[rsa.RSAPrivateKey, str]:
 
 
 @pytest.fixture(autouse=True)
-def setup_test_app(key_pair: tuple[rsa.RSAPrivateKey, str]) -> MagicMock:
+def setup_test_app(key_pair: tuple[rsa.RSAPrivateKey, str]) -> Iterator[MagicMock]:
     """Configure FastAPI app state with test keys, mock consensus engine, and mock node.
 
     `app` is module-level and shared by every file in the suite, so everything set
@@ -213,10 +213,10 @@ def test_openai_chat_completion_streaming(
     mock_response.aiter_lines = mock_aiter_lines
 
     class MockStreamContext:
-        async def __aenter__(self):
+        async def __aenter__(self) -> MagicMock:
             return mock_response
 
-        async def __aexit__(self, exc_type, exc_val, exc_tb):
+        async def __aexit__(self, *exc: object) -> None:
             pass
 
     with patch.object(httpx.AsyncClient, "stream", return_value=MockStreamContext()) as mock_stream:

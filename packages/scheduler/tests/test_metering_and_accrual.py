@@ -16,13 +16,14 @@ from __future__ import annotations
 
 import time as _real_time
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock, patch
 
 import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
@@ -144,7 +145,7 @@ def test_a_completed_request_is_metered(client: TestClient, auth: dict[str, str]
     ):
         assert _complete(client, auth).status_code == 200
 
-    records = client.app.state.usage_meter.recent()
+    records = cast(FastAPI, client.app).state.usage_meter.recent()
     assert len(records) == 1
 
     record = records[0]
@@ -163,7 +164,7 @@ def test_the_serving_node_is_credited(client: TestClient, auth: dict[str, str]) 
     VRAM-hours over a real elapsed duration, so pinning a value would pin the speed
     of the test machine.
     """
-    ledger = client.app.state.ledger
+    ledger = cast(FastAPI, client.app).state.ledger
     assert ledger.balances().get(NODE_ID, 0.0) == 0.0
 
     with patch(
@@ -190,7 +191,7 @@ def test_a_host_is_credited_even_when_the_wall_clock_is_too_coarse_to_move(
     only one whose clock is coarse enough to reveal it. A host fast enough to
     serve a request inside one tick was credited nothing on every platform.
     """
-    ledger = client.app.state.ledger
+    ledger = cast(FastAPI, client.app).state.ledger
     assert ledger.balances().get(NODE_ID, 0.0) == 0.0
 
     with (
@@ -227,7 +228,7 @@ def test_the_recorded_duration_survives_a_frozen_wall_clock(
     ):
         assert _complete(client, auth).status_code == 200
 
-    records = client.app.state.usage_meter.recent()
+    records = cast(FastAPI, client.app).state.usage_meter.recent()
     assert len(records) == 1
     assert records[0].duration_seconds > 0.0, (
         "duration_seconds is 0.0 under a frozen wall clock -- it is being "
@@ -250,13 +251,13 @@ def test_a_failed_dispatch_credits_nobody(client: TestClient, auth: dict[str, st
     ):
         assert _complete(client, auth).status_code == 502
 
-    assert client.app.state.ledger.balances().get(NODE_ID, 0.0) == 0.0
+    assert cast(FastAPI, client.app).state.ledger.balances().get(NODE_ID, 0.0) == 0.0
 
     # The failure must also be RECORDED, not merely uncredited. Asserting only the
     # zero balance let a mutation removing the `and succeeded` guard survive, because
     # nothing was metered on this path at all -- the request raised before reaching
     # the meter, so `UsageRecord.succeeded=False` was documented but unreachable.
-    records = client.app.state.usage_meter.recent()
+    records = cast(FastAPI, client.app).state.usage_meter.recent()
     assert len(records) == 1, "a failed dispatch must still be metered"
     assert records[0].succeeded is False
     assert records[0].node_id == NODE_ID
@@ -288,11 +289,11 @@ def test_a_streamed_request_is_metered_when_the_stream_ends(
 
     assert "Paris" in body
 
-    records = client.app.state.usage_meter.recent()
+    records = cast(FastAPI, client.app).state.usage_meter.recent()
     assert len(records) == 1
     assert records[0].node_id == NODE_ID
     assert records[0].succeeded is True
-    assert client.app.state.ledger.balances()[NODE_ID] > 0.0
+    assert cast(FastAPI, client.app).state.ledger.balances()[NODE_ID] > 0.0
 
     # The count must come from the GENERATED TEXT, not from the SSE frames wrapping
     # it. "Paris is the capital" is 20 characters, so ~5 tokens at this estimator's
@@ -318,7 +319,9 @@ def test_metering_failure_does_not_fail_the_request(
     record, logged loudly. This is the behaviour that keeps a metering bug from
     becoming an outage.
     """
-    client.app.state.usage_meter.record = AsyncMock(side_effect=RuntimeError("disk full"))
+    cast(FastAPI, client.app).state.usage_meter.record = AsyncMock(
+        side_effect=RuntimeError("disk full")
+    )
 
     with patch(
         "scheduler.api.openai.infer_once",
@@ -329,7 +332,7 @@ def test_metering_failure_does_not_fail_the_request(
     assert response.status_code == 200
     assert "Paris" in response.text
     # Otherwise this passes for a gateway that never meters at all (M-197080c980).
-    client.app.state.usage_meter.record.assert_awaited_once()
+    cast(FastAPI, client.app).state.usage_meter.record.assert_awaited_once()
 
 
 def test_a_hosts_totals_are_reported_for_their_node_only(
@@ -342,7 +345,7 @@ def test_a_hosts_totals_are_reported_for_their_node_only(
     ):
         _complete(client, auth)
 
-    meter = client.app.state.usage_meter
+    meter = cast(FastAPI, client.app).state.usage_meter
     assert meter.totals_for_node(NODE_ID)["requests"] == 1.0
     assert meter.totals_for_node("some-other-node")["requests"] == 0.0
 
@@ -384,7 +387,7 @@ def test_usage_responses_state_that_their_totals_are_windowed(
     than no counter, so every windowed figure is labelled at the point of use."""
     fleet = client.get("/usage", headers=OPERATOR_READ).json()
     assert fleet["window"] == "recent"
-    assert fleet["window_size"] == client.app.state.usage_meter.MAX_RECENT
+    assert fleet["window_size"] == cast(FastAPI, client.app).state.usage_meter.MAX_RECENT
 
     metrics = client.get("/metrics", headers=OPERATOR_READ).json()
     assert metrics["window"] == "recent"

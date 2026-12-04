@@ -44,7 +44,7 @@ def test_text_content_parts_are_joined() -> None:
 )
 def test_content_a_text_model_cannot_take_is_refused(content: object) -> None:
     with pytest.raises(ValidationError):
-        ChatMessage(role="user", content=content)  # type: ignore[arg-type]
+        ChatMessage(role="user", content=content)
 
 
 def test_uvicorn_lines_go_through_the_json_formatter(capsys: pytest.CaptureFixture[str]) -> None:

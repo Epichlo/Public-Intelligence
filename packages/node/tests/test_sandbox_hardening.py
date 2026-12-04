@@ -18,7 +18,6 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from node.core import runtime
 from node.core.runtime import WorktreeManager
 from node.models.inference import InferenceRequest
 
@@ -41,7 +40,7 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, ...]]:
         seen.append(args)
         return Proc()
 
-    monkeypatch.setattr(runtime.asyncio, "create_subprocess_exec", fake_exec)
+    monkeypatch.setattr("node.core.runtime.asyncio.create_subprocess_exec", fake_exec)
     return seen
 
 
@@ -145,7 +144,7 @@ async def test_a_directory_owned_by_someone_else_is_refused(
     path.mkdir()
     try:
         real_uid = os.getuid()
-        monkeypatch.setattr(runtime.os, "getuid", lambda: real_uid + 1)
+        monkeypatch.setattr("node.core.runtime.os.getuid", lambda: real_uid + 1)
         with pytest.raises(RuntimeError):
             await WorktreeManager(repo_path=".").create_worktree(branch)
         assert calls == []

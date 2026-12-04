@@ -31,8 +31,7 @@ def test_used_is_total_minus_available_on_every_platform(
     gib = 1024**3
     monkeypatch.setattr(sys, "platform", platform)
     monkeypatch.setattr(
-        telemetry.psutil,
-        "virtual_memory",
+        "node.core.telemetry.psutil.virtual_memory",
         lambda: SimpleNamespace(total=64 * gib, available=40 * gib),
     )
 
@@ -49,7 +48,7 @@ def test_a_failed_read_is_zero_and_says_so(
     def broken() -> Any:
         raise OSError("no /proc")
 
-    monkeypatch.setattr(telemetry.psutil, "virtual_memory", broken)
+    monkeypatch.setattr("node.core.telemetry.psutil.virtual_memory", broken)
     with caplog.at_level(logging.WARNING, logger=telemetry.logger.name):
         assert telemetry.get_ram_usage_bytes() == 0
     assert "RAM" in caplog.text

@@ -42,7 +42,7 @@ def token(aud: Any = JWT_AUDIENCE, iss: Any = JWT_ISSUER, exp: Any = "default") 
 def status_for(tok: str) -> int:
     app = create_app()
     app.state.jwt_public_key = PUBLIC_PEM
-    return (
+    code: int = (
         TestClient(app)
         .post(
             "/v1/chat/completions",
@@ -51,6 +51,7 @@ def status_for(tok: str) -> int:
         )
         .status_code
     )
+    return code
 
 
 def test_a_token_for_the_gateway_from_the_scheduler_gets_past_auth() -> None:

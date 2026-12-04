@@ -12,16 +12,17 @@ from scheduler.models.node import MAX_RAM_GB, MAX_VRAM_GB, NodeStatus
 class TestNodeStatus:
     """Tests for the NodeStatus enum."""
 
-    def test_values(self):
-        assert NodeStatus.ONLINE == "online"
-        assert NodeStatus.OFFLINE == "offline"
-        assert NodeStatus.BUSY == "busy"
-        assert NodeStatus.UNKNOWN == "unknown"
+    def test_values(self) -> None:
+        # The str-mixin equality is the property under test; mypy cannot see it.
+        assert NodeStatus.ONLINE == "online"  # type: ignore[comparison-overlap]
+        assert NodeStatus.OFFLINE == "offline"  # type: ignore[comparison-overlap]
+        assert NodeStatus.BUSY == "busy"  # type: ignore[comparison-overlap]
+        assert NodeStatus.UNKNOWN == "unknown"  # type: ignore[comparison-overlap]
 
-    def test_member_count(self):
+    def test_member_count(self) -> None:
         assert len(NodeStatus) == 4
 
-    def test_is_string(self):
+    def test_is_string(self) -> None:
         assert isinstance(NodeStatus.ONLINE, str)
 
 
@@ -32,7 +33,7 @@ class TestHeartbeat:
     def now(self) -> datetime:
         return datetime.now(tz=UTC)
 
-    def test_valid_construction(self, now: datetime):
+    def test_valid_construction(self, now: datetime) -> None:
         heartbeat = Heartbeat(
             node_id="node-001",
             timestamp=now,
@@ -66,7 +67,7 @@ class TestHeartbeat:
             ("vram_available_gb", MAX_VRAM_GB),
         ],
     )
-    def test_boundary_values_are_accepted(self, now: datetime, field: str, value: float):
+    def test_boundary_values_are_accepted(self, now: datetime, field: str, value: float) -> None:
         """The bounds are inclusive. A CPU-only node heartbeats 0 GB of VRAM, and a
         saturated one 100% (M-bba127f258); gt/lt would refuse both."""
         fields: dict[str, object] = {
@@ -80,7 +81,7 @@ class TestHeartbeat:
         heartbeat = Heartbeat(node_id="node-001", timestamp=now, status=NodeStatus.ONLINE, **fields)
         assert getattr(heartbeat, field) == value
 
-    def test_negative_queue_length_rejected(self, now: datetime):
+    def test_negative_queue_length_rejected(self, now: datetime) -> None:
         with pytest.raises(ValidationError):
             Heartbeat(
                 node_id="node-001",
@@ -93,7 +94,7 @@ class TestHeartbeat:
                 vram_available_gb=12.0,
             )
 
-    def test_negative_cpu_utilization_rejected(self, now: datetime):
+    def test_negative_cpu_utilization_rejected(self, now: datetime) -> None:
         with pytest.raises(ValidationError):
             Heartbeat(
                 node_id="node-001",
@@ -106,7 +107,7 @@ class TestHeartbeat:
                 vram_available_gb=12.0,
             )
 
-    def test_cpu_utilization_greater_than_100_rejected(self, now: datetime):
+    def test_cpu_utilization_greater_than_100_rejected(self, now: datetime) -> None:
         with pytest.raises(ValidationError):
             Heartbeat(
                 node_id="node-001",
@@ -119,7 +120,7 @@ class TestHeartbeat:
                 vram_available_gb=12.0,
             )
 
-    def test_negative_ram_available_rejected(self, now: datetime):
+    def test_negative_ram_available_rejected(self, now: datetime) -> None:
         with pytest.raises(ValidationError):
             Heartbeat(
                 node_id="node-001",
@@ -132,7 +133,7 @@ class TestHeartbeat:
                 vram_available_gb=12.0,
             )
 
-    def test_negative_gpu_utilization_rejected(self, now: datetime):
+    def test_negative_gpu_utilization_rejected(self, now: datetime) -> None:
         with pytest.raises(ValidationError):
             Heartbeat(
                 node_id="node-001",
@@ -145,7 +146,7 @@ class TestHeartbeat:
                 vram_available_gb=12.0,
             )
 
-    def test_gpu_utilization_greater_than_100_rejected(self, now: datetime):
+    def test_gpu_utilization_greater_than_100_rejected(self, now: datetime) -> None:
         with pytest.raises(ValidationError):
             Heartbeat(
                 node_id="node-001",
@@ -158,7 +159,7 @@ class TestHeartbeat:
                 vram_available_gb=12.0,
             )
 
-    def test_negative_vram_available_rejected(self, now: datetime):
+    def test_negative_vram_available_rejected(self, now: datetime) -> None:
         with pytest.raises(ValidationError):
             Heartbeat(
                 node_id="node-001",

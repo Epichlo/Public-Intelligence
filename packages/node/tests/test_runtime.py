@@ -288,7 +288,7 @@ async def test_telemetry_emitter_lifecycle() -> None:
         assert "gpu_utilization" not in metrics
         assert "vram_usage_bytes" not in metrics
 
-        sub.undeclare()
+        sub.undeclare()  # type: ignore[no-untyped-call]  # zenoh leaves it unannotated
 
 
 @pytest.mark.anyio

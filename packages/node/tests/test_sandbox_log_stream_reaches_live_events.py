@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-from typing import Any
+from collections.abc import AsyncGenerator
+from typing import Any, cast
 
 import pytest
 
@@ -28,14 +29,14 @@ async def _first_event_after(buffer: SandboxLogBuffer, message: str) -> dict[str
         _ConnectedRequest(),  # type: ignore[arg-type]
         max_events=1,
     )
-    body = response.body_iterator
-    first = asyncio.ensure_future(body.__anext__())  # type: ignore[union-attr]
+    body = cast(AsyncGenerator[str | bytes | memoryview[int], None], response.body_iterator)
+    first = asyncio.ensure_future(body.__anext__())
     # Let the generator subscribe and drain the (empty) backlog before publishing.
     for _ in range(5):
         await asyncio.sleep(0)
     buffer.add_log(message, stream="stderr", branch="live")
     frame = await asyncio.wait_for(first, timeout=5)
-    await body.aclose()  # type: ignore[union-attr]
+    await body.aclose()
     text = frame if isinstance(frame, str) else bytes(frame).decode()
     assert text.startswith("data: "), text
     parsed: dict[str, Any] = json.loads(text.removeprefix("data: "))

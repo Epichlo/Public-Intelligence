@@ -13,6 +13,7 @@ reject rather than serve.
 from collections.abc import Iterator
 from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -92,11 +93,16 @@ def unconfigured() -> Iterator[TestClient]:
         app.dependency_overrides.pop(get_settings, None)
 
 
-def _call(client: TestClient, method: str, path: str, body: Any, headers: dict[str, str]):
+def _call(
+    client: TestClient, method: str, path: str, body: Any, headers: dict[str, str]
+) -> httpx.Response:
     """Issue a request against a route regardless of verb."""
+    response: httpx.Response
     if method == "POST":
-        return client.post(path, json=body, headers=headers)
-    return client.get(path, headers=headers)
+        response = client.post(path, json=body, headers=headers)
+    else:
+        response = client.get(path, headers=headers)
+    return response
 
 
 @pytest.mark.parametrize(("method", "path", "body"), PROTECTED_ROUTES)

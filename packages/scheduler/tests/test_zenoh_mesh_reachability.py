@@ -11,7 +11,7 @@ telemetry emitter failed, or one seen only via its liveliness token, is still re
 import asyncio
 import time
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 import pytest
 import zenoh
@@ -158,7 +158,7 @@ async def test_liveliness_alone_no_longer_marks_the_node_reachable() -> None:
     router = _router(registry)
     router._loop = asyncio.get_running_loop()
 
-    router._on_liveliness(FakeLivelinessSample(NODE_ID, zenoh.SampleKind.PUT))
+    router._on_liveliness(cast(zenoh.Sample, FakeLivelinessSample(NODE_ID, zenoh.SampleKind.PUT)))
     await asyncio.sleep(0.05)
 
     assert registry.is_mesh_reachable(NODE_ID) is False
@@ -176,7 +176,9 @@ async def test_liveliness_delete_still_evicts_the_node() -> None:
     router.node_stale_after_seconds = 60.0
     router._last_verified_heartbeat[NODE_ID] = time.monotonic() - 3600.0
 
-    router._on_liveliness(FakeLivelinessSample(NODE_ID, zenoh.SampleKind.DELETE))
+    router._on_liveliness(
+        cast(zenoh.Sample, FakeLivelinessSample(NODE_ID, zenoh.SampleKind.DELETE))
+    )
     for _ in range(20):
         if not await registry.exists(NODE_ID):
             break

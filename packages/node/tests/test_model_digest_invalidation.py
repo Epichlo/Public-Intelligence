@@ -8,6 +8,7 @@ no change. The refresh loop now watches tag->digest and drops a tag's
 entries when its digest moves.
 """
 
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -53,14 +54,18 @@ def _catalogue(digest: str, context_length: int = 8192) -> list[ModelInfo]:
 @pytest.mark.anyio
 async def test_a_digest_change_drops_that_tags_memoized_completions() -> None:
     runtime, cache = _runtime_with_cache()
-    runtime.ollama_client.list_models = AsyncMock(return_value=_catalogue("sha256:aaa"))
+    cast(AsyncMock, runtime.ollama_client).list_models = AsyncMock(
+        return_value=_catalogue("sha256:aaa")
+    )
     await runtime._refresh_model_catalogue()
 
     cache.insert("mistral:latest", "What is 2+2?", "answer from old weights")
     cache.insert("llama3:latest", "What is 2+2?", "llama3 is unchanged")
 
     # The tag was re-pulled: same name, new digest.
-    runtime.ollama_client.list_models = AsyncMock(return_value=_catalogue("sha256:bbb"))
+    cast(AsyncMock, runtime.ollama_client).list_models = AsyncMock(
+        return_value=_catalogue("sha256:bbb")
+    )
     await runtime._refresh_model_catalogue()
 
     assert cache.lookup("mistral:latest", "What is 2+2?") is None
@@ -70,7 +75,9 @@ async def test_a_digest_change_drops_that_tags_memoized_completions() -> None:
 @pytest.mark.anyio
 async def test_an_unchanged_digest_keeps_the_memo_warm() -> None:
     runtime, cache = _runtime_with_cache()
-    runtime.ollama_client.list_models = AsyncMock(return_value=_catalogue("sha256:aaa"))
+    cast(AsyncMock, runtime.ollama_client).list_models = AsyncMock(
+        return_value=_catalogue("sha256:aaa")
+    )
     await runtime._refresh_model_catalogue()
 
     cache.insert("mistral:latest", "What is 2+2?", "still valid")
@@ -88,7 +95,7 @@ async def test_the_digest_alone_decides_not_the_catalogue_object() -> None:
     builds new objects, and the tag's context length moves while its digest does not.
     """
     runtime, cache = _runtime_with_cache()
-    runtime.ollama_client.list_models = AsyncMock(
+    cast(AsyncMock, runtime.ollama_client).list_models = AsyncMock(
         side_effect=[_catalogue("sha256:aaa"), _catalogue("sha256:aaa", context_length=32768)]
     )
     await runtime._refresh_model_catalogue()

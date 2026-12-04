@@ -22,7 +22,7 @@ def _make_unauthorized_client() -> AsyncClient:
 class TestAuthenticationEnforcement:
     """Verify that protected API endpoints enforce X-Network-Auth-Token."""
 
-    async def test_register_node_unauthorized_missing_token(self):
+    async def test_register_node_unauthorized_missing_token(self) -> None:
         async with _make_unauthorized_client() as clean_client:
             response = await clean_client.post(
                 "/nodes/register",
@@ -44,7 +44,7 @@ class TestAuthenticationEnforcement:
         assert response.status_code == 401
         assert response.json()["detail"] == "Unauthorized"
 
-    async def test_register_node_with_the_correct_token_is_admitted(self):
+    async def test_register_node_with_the_correct_token_is_admitted(self) -> None:
         """Positive control (M-dd79e1dcc0): the same client and route with the right
         token must succeed, or every rejection above could come from a server that
         rejects everything."""
@@ -70,7 +70,7 @@ class TestAuthenticationEnforcement:
         assert response.status_code == 201, response.text
         assert response.json()["node_id"] == "test-node-ok"
 
-    async def test_register_node_unauthorized_invalid_token(self):
+    async def test_register_node_unauthorized_invalid_token(self) -> None:
         async with _make_unauthorized_client() as clean_client:
             response = await clean_client.post(
                 "/nodes/register",
@@ -80,7 +80,7 @@ class TestAuthenticationEnforcement:
         assert response.status_code == 401
         assert response.json()["detail"] == "Unauthorized"  # the comparison, not "not configured"
 
-    async def test_heartbeat_unauthorized_missing_token(self):
+    async def test_heartbeat_unauthorized_missing_token(self) -> None:
         async with _make_unauthorized_client() as clean_client:
             response = await clean_client.post(
                 "/heartbeat",
@@ -98,7 +98,7 @@ class TestAuthenticationEnforcement:
         assert response.status_code == 401
         assert response.json()["detail"] == "Unauthorized"  # the comparison, not "not configured"
 
-    async def test_heartbeat_unauthorized_invalid_token(self):
+    async def test_heartbeat_unauthorized_invalid_token(self) -> None:
         async with _make_unauthorized_client() as clean_client:
             response = await clean_client.post(
                 "/heartbeat",
@@ -108,7 +108,7 @@ class TestAuthenticationEnforcement:
         assert response.status_code == 401
         assert response.json()["detail"] == "Unauthorized"  # the comparison, not "not configured"
 
-    async def test_schedule_unauthorized_missing_token(self):
+    async def test_schedule_unauthorized_missing_token(self) -> None:
         async with _make_unauthorized_client() as clean_client:
             response = await clean_client.post(
                 "/schedule",
@@ -117,7 +117,7 @@ class TestAuthenticationEnforcement:
         assert response.status_code == 401
         assert response.json()["detail"] == "Unauthorized"  # the comparison, not "not configured"
 
-    async def test_schedule_unauthorized_invalid_token(self):
+    async def test_schedule_unauthorized_invalid_token(self) -> None:
         async with _make_unauthorized_client() as clean_client:
             response = await clean_client.post(
                 "/schedule",
@@ -146,13 +146,13 @@ class TestUnconfiguredTokenFailsClosed:
         app.dependency_overrides[get_settings] = lambda: Settings(network_auth_token=None)
         return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
 
-    async def test_a_read_is_refused_when_no_token_is_configured(self):
+    async def test_a_read_is_refused_when_no_token_is_configured(self) -> None:
         async with self._client_without_token() as clean_client:
             response = await clean_client.get("/nodes")
         assert response.status_code == 401
         assert "not configured" in response.json()["detail"]
 
-    async def test_registration_is_refused_when_no_token_is_configured(self):
+    async def test_registration_is_refused_when_no_token_is_configured(self) -> None:
         body = {
             "node_id": "test-node",
             "hostname": "test-host",
@@ -207,7 +207,7 @@ class TestBlankTokenIsNotAToken:
     """
 
     @pytest.mark.parametrize("blank", ["", "   ", "\t"])
-    async def test_a_headerless_read_is_refused_when_the_token_is_blank(self, blank: str):
+    async def test_a_headerless_read_is_refused_when_the_token_is_blank(self, blank: str) -> None:
         app = create_app()
         app.dependency_overrides[get_settings] = lambda: Settings(network_auth_token=blank)
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
@@ -216,5 +216,5 @@ class TestBlankTokenIsNotAToken:
         assert "not configured" in response.json()["detail"]
 
     @pytest.mark.parametrize("blank", ["", "  "])
-    def test_settings_treat_a_blank_token_as_unset(self, blank: str):
+    def test_settings_treat_a_blank_token_as_unset(self, blank: str) -> None:
         assert Settings(network_auth_token=blank).network_auth_token is None

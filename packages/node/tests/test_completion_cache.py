@@ -32,7 +32,8 @@ def _ollama_returning(text: str) -> AsyncMock:
 def _post_infer(client: TestClient, prompt: str, model: str = "llama3-8b") -> dict[str, object]:
     response = client.post("/infer", json={"model": model, "prompt": prompt})
     assert response.status_code == 200
-    return response.json()
+    body: dict[str, object] = response.json()
+    return body
 
 
 # --- the cache itself --------------------------------------------------------

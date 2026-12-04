@@ -188,10 +188,10 @@ def test_openai_streaming_sse_chunk_format_and_termination(
     mock_response.aiter_lines = mock_aiter_lines
 
     class MockStreamContext:
-        async def __aenter__(self):
+        async def __aenter__(self) -> MagicMock:
             return mock_response
 
-        async def __aexit__(self, exc_type, exc_val, exc_tb):
+        async def __aexit__(self, *exc: object) -> None:
             pass
 
     with patch.object(httpx.AsyncClient, "stream", return_value=MockStreamContext()):
@@ -255,10 +255,10 @@ def test_openai_streaming_node_error_propagation(
     }
 
     class FailingStreamContext:
-        async def __aenter__(self):
+        async def __aenter__(self) -> None:
             raise httpx.ConnectError("Connection refused by compute node")
 
-        async def __aexit__(self, exc_type, exc_val, exc_tb):
+        async def __aexit__(self, *exc: object) -> None:
             pass
 
     with patch.object(httpx.AsyncClient, "stream", return_value=FailingStreamContext()):

@@ -41,7 +41,7 @@ def _signed(**overrides: object) -> bytes:
         "token": TOKEN,
     }
     kwargs.update(overrides)
-    return encode_request(**kwargs)  # type: ignore[arg-type]
+    return encode_request(**kwargs)
 
 
 def test_key_expression_is_per_node() -> None:

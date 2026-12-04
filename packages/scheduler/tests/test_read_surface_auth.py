@@ -13,6 +13,7 @@ See specs/authenticate-the-read-surface.md.
 
 import importlib
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
 from fastapi import APIRouter, Depends, FastAPI, WebSocket
@@ -117,7 +118,7 @@ def client_with_node(client: TestClient) -> TestClient:
         "/nodes/register", json=node.model_dump(), headers={"X-Network-Auth-Token": TOKEN}
     )
     assert response.status_code == 201
-    client.app.state.registry._telemetry["node-1"] = {"cpu_utilization": 12.0}
+    cast(FastAPI, client.app).state.registry._telemetry["node-1"] = {"cpu_utilization": 12.0}
     return client
 
 
@@ -220,7 +221,7 @@ def test_probes_still_answer_without_a_credential(client: TestClient, path: str)
     Readiness also needs a mesh session, which only the lifespan opens; one is
     stood in here so the 200 is about the credential and nothing else.
     """
-    client.app.state.zenoh_router = SimpleNamespace(session=object())
+    cast(FastAPI, client.app).state.zenoh_router = SimpleNamespace(session=object())
     assert client.get(path).status_code == 200
 
 

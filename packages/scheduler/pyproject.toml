@@ -127,7 +127,5 @@ strict = true
 warn_return_any = true
 warn_unused_configs = true
 plugins = ["pydantic.mypy"]
-
-[[tool.mypy.overrides]]
-module = "tests.*"
-disallow_untyped_defs = false
+# No `tests.*` override: the gate type-checks packages/scheduler/tests with this file,
+# at the same full strict as src and root tests/ (tests/test_mypy_checks_every_test_suite.py).

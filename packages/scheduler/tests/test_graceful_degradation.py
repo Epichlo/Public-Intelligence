@@ -16,13 +16,14 @@ from __future__ import annotations
 import json
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock, patch
 
 import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
@@ -210,7 +211,7 @@ def test_a_partial_stream_is_still_metered(
     ):
         _complete(client, auth, stream=True)
 
-    records = client.app.state.usage_meter.recent()
+    records = cast(FastAPI, client.app).state.usage_meter.recent()
     assert len(records) == 1
     assert records[0].node_id == NODE_ID
     # The work done before the failure, not merely a record: completion tokens are
@@ -272,9 +273,9 @@ def test_a_node_dying_mid_stream_is_recorded_as_a_failure_and_credits_nobody(
     ):
         _complete(client, auth, stream=True)
 
-    record = client.app.state.usage_meter.recent()[0]
+    record = cast(FastAPI, client.app).state.usage_meter.recent()[0]
     assert record.succeeded is False, "a stream that failed mid-flight was recorded as a success"
-    assert client.app.state.ledger.balances().get(NODE_ID, 0.0) == 0.0, (
+    assert cast(FastAPI, client.app).state.ledger.balances().get(NODE_ID, 0.0) == 0.0, (
         "the node was credited for a request that failed"
     )
 

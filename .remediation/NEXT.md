@@ -1303,6 +1303,37 @@ the experimental Raft/transport test rows. The `.env` Read deny is still root-on
 - `ledger.jsonl`: 6,643 rows (920 tool, 6 observed, 5,717 adjudicated). Model rows:
   open 4,799 · disputed 424 · unresolved 494.
 
+## Round 2026-12-04/05 (verifier FAIL on b3b23cf..15e1144; package tests under mypy)
+
+- **STEP 0** (24f899a): dashboard constants removed (see the corrections in the round
+  above), the D20 test's node given a live heartbeat, NEXT.md counts corrected.
+- **STEP 1, the gate type-checks both package test suites** (next commit).
+  `scripts/verify.sh` ran mypy on each package's src and on root tests/, never on
+  packages/node/tests or packages/scheduler/tests. Now `mypy (node tests)` and
+  `mypy (scheduler tests)` run under each package's own config, and the scheduler
+  config's `tests.*` override (disallow_untyped_defs = false) is removed, so both are
+  full strict like root tests/ (node keeps its `ignore_missing_imports`, which changed
+  no count). Errors fixed: **scheduler 216 in 34 files** (181 with the override, 35 more
+  without it), **node 74 in 25 files**, all to 0. **No allowlist.** Kinds of fix:
+  return/param annotations; `cast(FastAPI, client.app)` for TestClient's ASGI-typed
+  `.app`; monkeypatch / patch by dotted string instead of reaching through a module's
+  implicit re-export (`collector.psutil` -> `"node.telemetry.collector.psutil.X"`, the
+  same object); typed locals for TestClient's Any-typed responses; fixture generators
+  typed `Iterator[...]`; casts of mocks the tests built (`cast(AsyncMock,
+  runtime.ollama_client)`). Eight narrow, coded ignores were added, each with its reason
+  on the line: NodeStatus str-mixin equality (4, the property under test), a
+  parametrized kwarg name (1), pydantic-settings' `_env_file` (2), zenoh's unannotated
+  `undeclare` (1). Seven existing ignores were removed (stale, wrong code, or replaced
+  by a typed rewrite). One new `Any`: a local in a function already returning
+  `list[Any]`. Test counts unchanged: node
+  519, scheduler 831, on HEAD and after. `tests/test_mypy_checks_every_test_suite.py`
+  (red first: 2 failed on the HEAD script and config) fails if a package suite leaves
+  the gate, is checked with `--exclude`, or a package config loosens mypy for tests.
+  The gate goes from 33 to 35 checks.
+- recheck_tool_rows after STEP 1: 52 line-move mismatches, 47 re-cite rows appended
+  (one id printed twice; T-6fbc9bcf51, T-5a0990212d, T-4882e49201 snippets follow the
+  cast), then 0.
+
 ## Next: Phase 2 — fix
 
 Work from `ledger.jsonl`, never from candidates. Suggested order:

@@ -5,7 +5,10 @@ any node read every other node's telemetry, usage, canary evidence and inventory
 (M-642ca0b9d6, M-e46b9782dd, M-b410ca7d39, M-9522e4072b, M-414fefde62).
 """
 
+from typing import cast
+
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from scheduler.core.config import Settings, get_settings
@@ -49,7 +52,7 @@ def _client(settings: Settings) -> TestClient:
         "/nodes/register", json=node.model_dump(), headers={"X-Network-Auth-Token": FLEET}
     )
     assert resp.status_code == 201
-    client.app.state.registry._telemetry["node-1"] = {"cpu_utilization": 12.0}
+    cast(FastAPI, client.app).state.registry._telemetry["node-1"] = {"cpu_utilization": 12.0}
     return client
 
 

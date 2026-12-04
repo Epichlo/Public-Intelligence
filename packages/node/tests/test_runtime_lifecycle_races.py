@@ -9,7 +9,7 @@ M-facd5d768c (concurrent starts; not reproduced -- pinned here).
 """
 
 import asyncio
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -73,7 +73,7 @@ async def test_stop_during_start_starts_nothing() -> None:
         return []
 
     runtime = _runtime()
-    runtime.ollama_client.list_models = _slow_list
+    cast(AsyncMock, runtime.ollama_client).list_models = _slow_list
 
     with patch("node.runtime.detect_gpu", new=AsyncMock(return_value=_gpu())):
         starting = asyncio.create_task(runtime.start())
@@ -85,8 +85,8 @@ async def test_stop_during_start_starts_nothing() -> None:
     assert runtime.is_running is False
     assert runtime.heartbeat_task is None
     assert runtime.model_refresh_task is None
-    runtime.zenoh_client.start.assert_not_called()
-    runtime.scheduler_client.register.assert_not_called()
+    cast(MagicMock, runtime.zenoh_client).start.assert_not_called()
+    cast(AsyncMock, runtime.scheduler_client).register.assert_not_called()
 
 
 @pytest.mark.anyio
@@ -108,9 +108,9 @@ async def test_stop_during_registration_unregisters_after_it_lands() -> None:
         calls.append("unregister")
 
     runtime = _runtime()
-    runtime.ollama_client.list_models = AsyncMock(return_value=[])
-    runtime.scheduler_client.register = _slow_register
-    runtime.scheduler_client.unregister = _unregister
+    cast(AsyncMock, runtime.ollama_client).list_models = AsyncMock(return_value=[])
+    cast(AsyncMock, runtime.scheduler_client).register = _slow_register
+    cast(AsyncMock, runtime.scheduler_client).unregister = _unregister
 
     with patch("node.runtime.detect_gpu", new=AsyncMock(return_value=_gpu())):
         starting = asyncio.create_task(runtime.start())
@@ -125,12 +125,12 @@ async def test_stop_during_registration_unregisters_after_it_lands() -> None:
     assert runtime.is_running is False
     assert runtime.heartbeat_task is None
     assert runtime.model_refresh_task is None
-    runtime.zenoh_client.start.assert_not_called()
+    cast(MagicMock, runtime.zenoh_client).start.assert_not_called()
 
 
 @pytest.mark.anyio
 async def test_an_unexpected_registration_error_is_logged_and_retried(
-    caplog: pytest.LogCaptureFixture,
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     runtime = _runtime()
     runtime.is_running = True
@@ -144,7 +144,7 @@ async def test_an_unexpected_registration_error_is_logged_and_retried(
             raise RuntimeError("unexpected")
         runtime.registration_status = "registered"
 
-    runtime._attempt_registration = _attempt  # type: ignore[method-assign]
+    monkeypatch.setattr(runtime, "_attempt_registration", _attempt)
     with patch("node.runtime.async_sleep", new=AsyncMock()):
         await asyncio.wait_for(runtime._registration_retry_loop(), timeout=5.0)
 
@@ -157,13 +157,17 @@ async def test_an_unexpected_registration_error_is_logged_and_retried(
 async def test_a_repull_before_the_first_refresh_invalidates() -> None:
     cache = CompletionCache()
     runtime = _runtime(completion_cache=cache)
-    runtime.ollama_client.list_models = AsyncMock(return_value=_model("sha256:aaa"))
+    cast(AsyncMock, runtime.ollama_client).list_models = AsyncMock(
+        return_value=_model("sha256:aaa")
+    )
 
     with patch("node.runtime.detect_gpu", new=AsyncMock(return_value=_gpu())):
         await runtime.start()
     try:
         cache.insert("mistral:latest", "q", "old weights")
-        runtime.ollama_client.list_models = AsyncMock(return_value=_model("sha256:bbb"))
+        cast(AsyncMock, runtime.ollama_client).list_models = AsyncMock(
+            return_value=_model("sha256:bbb")
+        )
         await runtime._refresh_model_catalogue()
         assert cache.lookup("mistral:latest", "q") is None
     finally:
@@ -176,16 +180,20 @@ async def test_a_refresh_that_sees_no_digest_does_not_forget_the_last_one(gap: s
     cache = CompletionCache()
     runtime = _runtime(completion_cache=cache)
 
-    runtime.ollama_client.list_models = AsyncMock(return_value=_model("sha256:aaa"))
+    cast(AsyncMock, runtime.ollama_client).list_models = AsyncMock(
+        return_value=_model("sha256:aaa")
+    )
     await runtime._refresh_model_catalogue()
     cache.insert("mistral:latest", "q", "old weights")
 
-    runtime.ollama_client.list_models = AsyncMock(
+    cast(AsyncMock, runtime.ollama_client).list_models = AsyncMock(
         return_value=_model(None) if gap == "no-digest" else []
     )
     await runtime._refresh_model_catalogue()
 
-    runtime.ollama_client.list_models = AsyncMock(return_value=_model("sha256:bbb"))
+    cast(AsyncMock, runtime.ollama_client).list_models = AsyncMock(
+        return_value=_model("sha256:bbb")
+    )
     await runtime._refresh_model_catalogue()
 
     assert cache.lookup("mistral:latest", "q") is None
@@ -194,12 +202,12 @@ async def test_a_refresh_that_sees_no_digest_does_not_forget_the_last_one(gap: s
 @pytest.mark.anyio
 async def test_concurrent_starts_start_once() -> None:
     runtime = _runtime()
-    runtime.ollama_client.list_models = AsyncMock(return_value=[])
+    cast(AsyncMock, runtime.ollama_client).list_models = AsyncMock(return_value=[])
     with patch("node.runtime.detect_gpu", new=AsyncMock(return_value=_gpu())):
         await asyncio.gather(runtime.start(), runtime.start())
     try:
-        assert runtime.ollama_client.list_models.await_count == 1
-        assert runtime.scheduler_client.register.await_count == 1
+        assert cast(AsyncMock, runtime.ollama_client).list_models.await_count == 1
+        assert cast(AsyncMock, runtime.scheduler_client).register.await_count == 1
     finally:
         await runtime.stop()
 

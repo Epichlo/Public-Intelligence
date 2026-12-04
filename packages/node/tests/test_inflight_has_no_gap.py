@@ -14,7 +14,6 @@ from typing import Any
 
 import pytest
 
-from node.clients import mesh_inference_server as server_module
 from node.clients.mesh_inference_server import ZenohInferenceServer
 from node.core.configuration import Settings
 
@@ -51,7 +50,9 @@ async def test_no_snapshot_can_fall_between_schedule_and_track(
         in_the_gap.append((future in server._inflight, server._inflight_lock.locked()))
         return future
 
-    monkeypatch.setattr(server_module.asyncio, "run_coroutine_threadsafe", scheduling)
+    monkeypatch.setattr(
+        "node.clients.mesh_inference_server.asyncio.run_coroutine_threadsafe", scheduling
+    )
     await asyncio.to_thread(session.callback, _Query())
     await server.wait_for_inflight(timeout=5.0)
 

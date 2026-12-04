@@ -7,7 +7,7 @@ from httpx import AsyncClient
 from tests.factories import OPERATOR
 
 
-def _node_payload(node_id: str = "node-001") -> dict:
+def _node_payload(node_id: str = "node-001") -> dict[str, object]:
     """Build a valid node registration payload."""
     return {
         "node_id": node_id,
@@ -25,7 +25,7 @@ def _node_payload(node_id: str = "node-001") -> dict:
     }
 
 
-def _heartbeat_payload(node_id: str = "node-001", queue_length: int = 0) -> dict:
+def _heartbeat_payload(node_id: str = "node-001", queue_length: int = 0) -> dict[str, object]:
     """Build a valid heartbeat payload."""
     return {
         "node_id": node_id,
@@ -42,7 +42,7 @@ def _heartbeat_payload(node_id: str = "node-001", queue_length: int = 0) -> dict
 class TestHeartbeatAPI:
     """Tests for POST /heartbeat."""
 
-    async def test_heartbeat_success(self, client: AsyncClient):
+    async def test_heartbeat_success(self, client: AsyncClient) -> None:
         # Register a node first
         reg_response = await client.post("/nodes/register", json=_node_payload("node-1"))
         assert reg_response.status_code == 201
@@ -68,13 +68,13 @@ class TestHeartbeatAPI:
         assert stored.gpu_utilization == 45.0
         assert stored.vram_available_gb == 48.0
 
-    async def test_heartbeat_unknown_node_returns_404(self, client: AsyncClient):
+    async def test_heartbeat_unknown_node_returns_404(self, client: AsyncClient) -> None:
         hb_payload = _heartbeat_payload("unknown-node")
         response = await client.post("/heartbeat", json=hb_payload)
         assert response.status_code == 404
         assert "not found" in response.json()["detail"].lower()
 
-    async def test_heartbeat_invalid_payload_returns_422(self, client: AsyncClient):
+    async def test_heartbeat_invalid_payload_returns_422(self, client: AsyncClient) -> None:
         # Missing required fields
         response = await client.post("/heartbeat", json={"node_id": "node-1"})
         assert response.status_code == 422

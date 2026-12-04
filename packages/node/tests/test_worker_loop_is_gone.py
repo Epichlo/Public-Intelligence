@@ -106,7 +106,9 @@ def test_no_directory_under_the_package_is_a_bytecode_ghost() -> None:
     leaves the same trap, and this test -- not a person remembering the last
     incident -- is what catches it.
     """
-    package_root = Path(importlib.import_module("node").__file__).parent
+    package_file = importlib.import_module("node").__file__
+    assert package_file is not None
+    package_root = Path(package_file).parent
     ghosts = _ghost_directories(package_root)
 
     assert not ghosts, (
@@ -123,7 +125,9 @@ def test_the_ghost_walk_actually_walks_the_package() -> None:
     Pointed at the wrong root it would pass on an empty directory list -- a
     ratchet that always passes is worse than none.
     """
-    package_root = Path(importlib.import_module("node").__file__).parent
+    package_file = importlib.import_module("node").__file__
+    assert package_file is not None
+    package_root = Path(package_file).parent
     walked = [d for d in package_root.rglob("*") if d.is_dir() and d.name != "__pycache__"]
 
     seen = {d.name for d in walked}

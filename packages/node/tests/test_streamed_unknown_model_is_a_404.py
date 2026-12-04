@@ -10,7 +10,7 @@ M-89da34fc5e: taking that chunk opens Ollama's stream, so a response that is nev
 sent must still close it.
 """
 
-from collections.abc import AsyncGenerator, Iterator
+from collections.abc import AsyncGenerator, Iterator, MutableMapping
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
@@ -97,7 +97,7 @@ async def test_a_response_that_is_never_sent_still_closes_the_stream() -> None:
     async def receive() -> dict[str, Any]:
         return {"type": "http.disconnect"}
 
-    async def send(message: dict[str, Any]) -> None:
+    async def send(message: MutableMapping[str, Any]) -> None:
         raise OSError("client went away before the headers")
 
     with pytest.raises((OSError, ClientDisconnect)):  # starlette wraps the OSError

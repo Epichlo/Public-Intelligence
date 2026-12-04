@@ -7,6 +7,7 @@ readable by every local user, who could then present any node's credential
 
 import os
 import stat
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -19,7 +20,7 @@ def mode(path: Path) -> int:
 
 
 @pytest.fixture
-def permissive_umask():
+def permissive_umask() -> Iterator[None]:
     old = os.umask(0o022)
     try:
         yield

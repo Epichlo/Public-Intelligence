@@ -28,7 +28,9 @@ HONEST = {"reliability_score": 1.0, "queue_depth": 0, "cpu_utilization": 10.0}
     ],
 )
 @pytest.mark.anyio
-async def test_a_lying_busier_node_does_not_outrank_an_honest_idle_one(lie: dict) -> None:
+async def test_a_lying_busier_node_does_not_outrank_an_honest_idle_one(
+    lie: dict[str, float],
+) -> None:
     registry = NodeRegistry()
     await registry.register(make_node("honest"))
     await registry.register(make_node("liar"))
@@ -38,7 +40,9 @@ async def test_a_lying_busier_node_does_not_outrank_an_honest_idle_one(lie: dict
     # honest idle node", never better.
     registry._telemetry["liar"] = {**HONEST, "cpu_utilization": 90.0, "queue_depth": 1, **lie}
 
-    nodes = [await registry.get("honest"), await registry.get("liar")]
+    honest, liar = await registry.get("honest"), await registry.get("liar")
+    assert honest is not None and liar is not None
+    nodes = [honest, liar]
     ranked = CapabilityMatchmaker(registry).score_nodes({}, nodes)
     assert ranked[0][0].node_id == "honest", ranked
     assert all(math.isfinite(score) for _, score in ranked)

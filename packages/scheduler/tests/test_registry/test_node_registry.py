@@ -38,19 +38,19 @@ def _make_node(node_id: str, gpu: GPUInfo) -> Node:
 class TestEmptyRegistry:
     """Tests for a freshly-created registry."""
 
-    async def test_count_is_zero(self):
+    async def test_count_is_zero(self) -> None:
         registry = NodeRegistry()
         assert await registry.count() == 0
 
-    async def test_list_is_empty(self):
+    async def test_list_is_empty(self) -> None:
         registry = NodeRegistry()
         assert await registry.list() == []
 
-    async def test_get_returns_none(self):
+    async def test_get_returns_none(self) -> None:
         registry = NodeRegistry()
         assert await registry.get("nonexistent") is None
 
-    async def test_exists_returns_false(self):
+    async def test_exists_returns_false(self) -> None:
         registry = NodeRegistry()
         assert await registry.exists("nonexistent") is False
 
@@ -58,14 +58,14 @@ class TestEmptyRegistry:
 class TestRegister:
     """Tests for node registration."""
 
-    async def test_register_node(self, gpu: GPUInfo):
+    async def test_register_node(self, gpu: GPUInfo) -> None:
         registry = NodeRegistry()
         node = _make_node("1", gpu)
         await registry.register(node)
         assert await registry.count() == 1
         assert await registry.get("1") == node
 
-    async def test_register_duplicate_raises(self, gpu: GPUInfo):
+    async def test_register_duplicate_raises(self, gpu: GPUInfo) -> None:
         registry = NodeRegistry()
         node = _make_node("1", gpu)
         await registry.register(node)
@@ -76,12 +76,12 @@ class TestRegister:
 class TestExists:
     """Tests for existence checks."""
 
-    async def test_exists_after_register(self, gpu: GPUInfo):
+    async def test_exists_after_register(self, gpu: GPUInfo) -> None:
         registry = NodeRegistry()
         await registry.register(_make_node("1", gpu))
         assert await registry.exists("1") is True
 
-    async def test_not_exists_after_unregister(self, gpu: GPUInfo):
+    async def test_not_exists_after_unregister(self, gpu: GPUInfo) -> None:
         registry = NodeRegistry()
         await registry.register(_make_node("1", gpu))
         await registry.unregister("1")
@@ -91,13 +91,13 @@ class TestExists:
 class TestGet:
     """Tests for node retrieval."""
 
-    async def test_get_registered_node(self, gpu: GPUInfo):
+    async def test_get_registered_node(self, gpu: GPUInfo) -> None:
         registry = NodeRegistry()
         node = _make_node("1", gpu)
         await registry.register(node)
         assert await registry.get("1") == node
 
-    async def test_get_missing_node_returns_none(self):
+    async def test_get_missing_node_returns_none(self) -> None:
         registry = NodeRegistry()
         assert await registry.get("missing") is None
 
@@ -105,7 +105,7 @@ class TestGet:
 class TestList:
     """Tests for listing nodes."""
 
-    async def test_list_preserves_insertion_order(self, gpu: GPUInfo):
+    async def test_list_preserves_insertion_order(self, gpu: GPUInfo) -> None:
         registry = NodeRegistry()
         node_a = _make_node("a", gpu)
         node_b = _make_node("b", gpu)
@@ -116,7 +116,7 @@ class TestList:
         result = await registry.list()
         assert result == [node_a, node_b, node_c]
 
-    async def test_list_returns_copy(self, gpu: GPUInfo):
+    async def test_list_returns_copy(self, gpu: GPUInfo) -> None:
         registry = NodeRegistry()
         await registry.register(_make_node("1", gpu))
         list_a = await registry.list()
@@ -127,7 +127,7 @@ class TestList:
 class TestUpdate:
     """Tests for node updates."""
 
-    async def test_update_existing_node(self, gpu: GPUInfo):
+    async def test_update_existing_node(self, gpu: GPUInfo) -> None:
         registry = NodeRegistry()
         node = _make_node("1", gpu)
         await registry.register(node)
@@ -138,7 +138,7 @@ class TestUpdate:
         assert retrieved is not None
         assert retrieved.available_models == ["llama-3-70b", "mistral-7b"]
 
-    async def test_update_missing_node_raises(self, gpu: GPUInfo):
+    async def test_update_missing_node_raises(self, gpu: GPUInfo) -> None:
         registry = NodeRegistry()
         node = _make_node("missing", gpu)
         with pytest.raises(ValueError, match="Node not found: missing"):
@@ -148,14 +148,14 @@ class TestUpdate:
 class TestUnregister:
     """Tests for node removal."""
 
-    async def test_unregister_node(self, gpu: GPUInfo):
+    async def test_unregister_node(self, gpu: GPUInfo) -> None:
         registry = NodeRegistry()
         await registry.register(_make_node("1", gpu))
         await registry.unregister("1")
         assert await registry.count() == 0
         assert await registry.get("1") is None
 
-    async def test_unregister_missing_node_raises(self):
+    async def test_unregister_missing_node_raises(self) -> None:
         registry = NodeRegistry()
         with pytest.raises(ValueError, match="Node not found: missing"):
             await registry.unregister("missing")
@@ -164,7 +164,7 @@ class TestUnregister:
 class TestClear:
     """Tests for clearing the registry."""
 
-    async def test_clear_removes_all(self, gpu: GPUInfo):
+    async def test_clear_removes_all(self, gpu: GPUInfo) -> None:
         registry = NodeRegistry()
         await registry.register(_make_node("1", gpu))
         await registry.register(_make_node("2", gpu))
@@ -172,7 +172,7 @@ class TestClear:
         assert await registry.count() == 0
         assert await registry.list() == []
 
-    async def test_clear_empty_registry(self):
+    async def test_clear_empty_registry(self) -> None:
         registry = NodeRegistry()
         await registry.clear()
         assert await registry.count() == 0
@@ -181,7 +181,7 @@ class TestClear:
 class TestCount:
     """Tests for counting nodes."""
 
-    async def test_count_increments(self, gpu: GPUInfo):
+    async def test_count_increments(self, gpu: GPUInfo) -> None:
         registry = NodeRegistry()
         assert await registry.count() == 0
         await registry.register(_make_node("1", gpu))
@@ -189,7 +189,7 @@ class TestCount:
         await registry.register(_make_node("2", gpu))
         assert await registry.count() == 2
 
-    async def test_count_decrements_on_unregister(self, gpu: GPUInfo):
+    async def test_count_decrements_on_unregister(self, gpu: GPUInfo) -> None:
         registry = NodeRegistry()
         await registry.register(_make_node("1", gpu))
         await registry.register(_make_node("2", gpu))
@@ -200,7 +200,7 @@ class TestCount:
 class TestThreadSafety:
     """Basic thread-safety sanity check using asyncio."""
 
-    async def test_concurrent_register(self, gpu: GPUInfo):
+    async def test_concurrent_register(self, gpu: GPUInfo) -> None:
         registry = NodeRegistry()
         errors: list[Exception] = []
 
@@ -216,7 +216,7 @@ class TestThreadSafety:
         assert len(errors) == 0
         assert await registry.count() == 100
 
-    async def test_concurrent_registrations_of_one_id_admit_exactly_one(self, gpu: GPUInfo):
+    async def test_concurrent_registrations_of_one_id_admit_exactly_one(self, gpu: GPUInfo) -> None:
         """Two registrations of the SAME id race; one wins, one is refused.
 
         The test above uses 100 distinct ids and a registry with no store, so
@@ -246,7 +246,7 @@ class TestThreadSafety:
         assert store.saved == ["same-id"]
         assert await registry.count() == 1
 
-    async def test_concurrent_register_and_read(self, gpu: GPUInfo):
+    async def test_concurrent_register_and_read(self, gpu: GPUInfo) -> None:
         registry = NodeRegistry()
         # Pre-register some nodes
         for i in range(50):
@@ -286,7 +286,7 @@ class TestThreadSafety:
 class TestHeartbeatUpdates:
     """Tests for NodeRegistry heartbeat functionality."""
 
-    async def test_update_heartbeat_success(self, gpu: GPUInfo, now: datetime):
+    async def test_update_heartbeat_success(self, gpu: GPUInfo, now: datetime) -> None:
         registry = NodeRegistry()
         node = _make_node("1", gpu)
         await registry.register(node)
@@ -306,7 +306,7 @@ class TestHeartbeatUpdates:
         retrieved = await registry.get_heartbeat("1")
         assert retrieved == heartbeat
 
-    async def test_update_heartbeat_unknown_node_raises(self, now: datetime):
+    async def test_update_heartbeat_unknown_node_raises(self, now: datetime) -> None:
         registry = NodeRegistry()
         heartbeat = Heartbeat(
             node_id="unknown",
@@ -324,7 +324,7 @@ class TestHeartbeatUpdates:
 
     async def test_multiple_heartbeats_updates_values_and_timestamp(
         self, gpu: GPUInfo, now: datetime
-    ):
+    ) -> None:
         registry = NodeRegistry()
         node = _make_node("1", gpu)
         await registry.register(node)
@@ -366,7 +366,7 @@ class TestHeartbeatUpdates:
         assert retrieved.gpu_utilization == 99.0
         assert retrieved.vram_available_gb == 5.0
 
-    async def test_unregister_cleans_heartbeat(self, gpu: GPUInfo, now: datetime):
+    async def test_unregister_cleans_heartbeat(self, gpu: GPUInfo, now: datetime) -> None:
         registry = NodeRegistry()
         node = _make_node("1", gpu)
         await registry.register(node)
@@ -387,7 +387,7 @@ class TestHeartbeatUpdates:
         await registry.unregister("1")
         assert await registry.get_heartbeat("1") is None
 
-    async def test_unregister_cleans_telemetry(self, gpu: GPUInfo):
+    async def test_unregister_cleans_telemetry(self, gpu: GPUInfo) -> None:
         registry = NodeRegistry()
         node = _make_node("1", gpu)
         await registry.register(node)
@@ -397,7 +397,7 @@ class TestHeartbeatUpdates:
         await registry.unregister("1")
         assert "1" not in registry._telemetry
 
-    async def test_unregister_node_cleans_telemetry(self, gpu: GPUInfo):
+    async def test_unregister_node_cleans_telemetry(self, gpu: GPUInfo) -> None:
         registry = NodeRegistry()
         node = _make_node("2", gpu)
         await registry.register(node)

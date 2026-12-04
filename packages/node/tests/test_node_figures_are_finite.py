@@ -31,7 +31,7 @@ def test_heartbeat_free_memory_must_be_finite(field: str, value: float) -> None:
     }
     body[field] = value
     with pytest.raises(ValidationError):
-        Heartbeat(**body)
+        Heartbeat.model_validate(body)
 
 
 @pytest.mark.parametrize("value", ABSURD)

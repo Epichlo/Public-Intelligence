@@ -3,6 +3,7 @@
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -169,7 +170,7 @@ def test_zenoh_wan_configuration() -> None:
         assert settings.zenoh_multicast_scouting is False
 
 
-def test_legacy_utf8_bom_env_file_parses_the_real_identity(tmp_path: "object") -> None:
+def test_legacy_utf8_bom_env_file_parses_the_real_identity(tmp_path: Path) -> None:
     """A .env written with a UTF-8 BOM must not lose the node's identity.
 
     The Windows PowerShell 5.1 installer wrote the file with a BOM. Read as
@@ -179,27 +180,23 @@ def test_legacy_utf8_bom_env_file_parses_the_real_identity(tmp_path: "object") -
     `utf-8-sig` strips a leading BOM when present and reads BOM-less files
     byte-for-byte identically.
     """
-    from pathlib import Path
-
     env_path = Path(tmp_path) / ".env"
     # Explicit BOM bytes: EF BB BF, exactly what PowerShell 5.1 emitted.
     env_path.write_bytes(b"\xef\xbb\xbfNODE_ID=legacy-bom-node\nNODE_HOSTNAME=bom-host\n")
 
     with patch.dict(os.environ, {}, clear=True):
-        settings = Settings(_env_file=str(env_path))
+        settings = Settings(_env_file=str(env_path))  # type: ignore[call-arg]  # pydantic-settings init kwarg
 
     assert settings.node_id == "legacy-bom-node"
     assert settings.hostname == "bom-host"
 
 
-def test_bom_less_env_file_still_parses_identically(tmp_path: "object") -> None:
+def test_bom_less_env_file_still_parses_identically(tmp_path: Path) -> None:
     """utf-8-sig must not change the reading of normal BOM-less files."""
-    from pathlib import Path
-
     env_path = Path(tmp_path) / ".env"
     env_path.write_bytes(b"NODE_ID=plain-node\n")
 
     with patch.dict(os.environ, {}, clear=True):
-        settings = Settings(_env_file=str(env_path))
+        settings = Settings(_env_file=str(env_path))  # type: ignore[call-arg]  # pydantic-settings init kwarg
 
     assert settings.node_id == "plain-node"

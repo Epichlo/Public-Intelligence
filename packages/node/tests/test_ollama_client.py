@@ -1,6 +1,7 @@
 """Tests for the OllamaClient."""
 
 import json
+from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock, MagicMock
 
 import ollama
@@ -139,7 +140,7 @@ async def test_generate_stream_success(settings: Settings) -> None:
     """Verify that generate_stream yields formatted SSE chunks."""
     mock_client = AsyncMock()
 
-    async def mock_generator():
+    async def mock_generator() -> AsyncIterator[dict[str, object]]:
         yield {"model": "llama3-8b", "response": "chunk1", "done": False}
         yield {"model": "llama3-8b", "response": "chunk2", "done": True}
 
@@ -168,7 +169,7 @@ async def test_generate_stream_forwards_the_chunk_type_ollama_really_yields(
     """
     mock_client = AsyncMock()
 
-    async def real_chunks():
+    async def real_chunks() -> AsyncIterator[ollama.GenerateResponse]:
         yield ollama.GenerateResponse(model="llama3-8b", response="Hel", done=False)
         yield ollama.GenerateResponse(model="llama3-8b", response="lo", done=True)
 

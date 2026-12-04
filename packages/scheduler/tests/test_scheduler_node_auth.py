@@ -10,14 +10,16 @@ supplied at registration rather than a fleet-wide secret.
 """
 
 import asyncio
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
@@ -139,7 +141,7 @@ def test_registration_captures_the_node_token(client: TestClient) -> None:
     )
     assert response.status_code in (200, 201), response.text
 
-    stored = client.app.state.registry.get_node_token("node-reg-1")
+    stored = cast(FastAPI, client.app).state.registry.get_node_token("node-reg-1")
     assert stored == "reg-token-xyz", (
         "the Scheduler did not retain the node's credential from registration"
     )
@@ -184,8 +186,10 @@ def test_proxy_sends_the_node_credential(
     token for everyone (last write wins) would send the wrong one (M-4e93c42305).
     """
     private_key, _ = key_pair
-    asyncio.run(client.app.state.registry.set_node_token(NODE_ID, NODE_TOKEN))
-    asyncio.run(client.app.state.registry.set_node_token("another-node", "another-token"))
+    asyncio.run(cast(FastAPI, client.app).state.registry.set_node_token(NODE_ID, NODE_TOKEN))
+    asyncio.run(
+        cast(FastAPI, client.app).state.registry.set_node_token("another-node", "another-token")
+    )
 
     captured: dict[str, Any] = {}
 
@@ -214,7 +218,7 @@ def test_streaming_proxy_sends_the_node_credential(
 ) -> None:
     """The SSE streaming path must carry the credential too, not just JSON."""
     private_key, _ = key_pair
-    asyncio.run(client.app.state.registry.set_node_token(NODE_ID, NODE_TOKEN))
+    asyncio.run(cast(FastAPI, client.app).state.registry.set_node_token(NODE_ID, NODE_TOKEN))
 
     captured: dict[str, Any] = {}
 
@@ -231,7 +235,7 @@ def test_streaming_proxy_sends_the_node_credential(
         async def __aexit__(self, *exc: object) -> None:
             return None
 
-        async def aiter_lines(self):
+        async def aiter_lines(self) -> AsyncIterator[str]:
             yield '{"response": "hi", "done": true}'
 
     def fake_stream(self: Any, method: str, url: str, **kwargs: Any) -> FakeStream:
@@ -264,11 +268,11 @@ def test_streaming_proxy_sends_the_node_credential(
 
 def test_unregister_purges_the_token(client: TestClient) -> None:
     """A departed node's credential must not linger in the registry."""
-    asyncio.run(client.app.state.registry.set_node_token(NODE_ID, NODE_TOKEN))
-    assert client.app.state.registry.get_node_token(NODE_ID) == NODE_TOKEN
+    asyncio.run(cast(FastAPI, client.app).state.registry.set_node_token(NODE_ID, NODE_TOKEN))
+    assert cast(FastAPI, client.app).state.registry.get_node_token(NODE_ID) == NODE_TOKEN
 
-    asyncio.run(client.app.state.registry.local_unregister_node(NODE_ID))
-    assert client.app.state.registry.get_node_token(NODE_ID) is None, (
+    asyncio.run(cast(FastAPI, client.app).state.registry.local_unregister_node(NODE_ID))
+    assert cast(FastAPI, client.app).state.registry.get_node_token(NODE_ID) is None, (
         "node credential survived unregistration"
     )
 
@@ -303,11 +307,11 @@ def test_reregistration_refreshes_a_rotated_token(client: TestClient) -> None:
 
     first = client.post("/nodes/register", json=body, headers=headers)
     assert first.status_code in (200, 201)
-    assert client.app.state.registry.get_node_token("node-rotate") == "TOKEN-V1"
+    assert cast(FastAPI, client.app).state.registry.get_node_token("node-rotate") == "TOKEN-V1"
 
     again = client.post("/nodes/register", json=body, headers=headers)
     assert again.status_code == 409, "re-registration should still report the conflict"
-    assert client.app.state.registry.get_node_token("node-rotate") == "TOKEN-V1"
+    assert cast(FastAPI, client.app).state.registry.get_node_token("node-rotate") == "TOKEN-V1"
 
 
 def test_reregistration_with_an_unproven_credential_is_refused(client: TestClient) -> None:
@@ -343,7 +347,7 @@ def test_reregistration_with_an_unproven_credential_is_refused(client: TestClien
     )
 
     assert rotated.status_code == 403, rotated.text
-    assert client.app.state.registry.get_node_token("node-refuse") == "TOKEN-V1", (
+    assert cast(FastAPI, client.app).state.registry.get_node_token("node-refuse") == "TOKEN-V1", (
         "an unproven credential replaced the stored one"
     )
 
@@ -386,9 +390,9 @@ def test_a_different_credential_cannot_overwrite_an_existing_nodes_token(
     )
 
     assert hijack.status_code == 403, hijack.text
-    assert client.app.state.registry.get_node_token("node-victim") == "victim-secret", (
-        "a caller who never held the victim's credential replaced it anyway"
-    )
+    assert (
+        cast(FastAPI, client.app).state.registry.get_node_token("node-victim") == "victim-secret"
+    ), "a caller who never held the victim's credential replaced it anyway"
 
 
 def test_a_credential_cannot_be_stripped_by_a_headerless_re_registration(
@@ -423,7 +427,7 @@ def test_a_credential_cannot_be_stripped_by_a_headerless_re_registration(
     )
 
     assert stripped.status_code == 403, stripped.text
-    assert client.app.state.registry.get_node_token("node-strip") == "real-secret"
+    assert cast(FastAPI, client.app).state.registry.get_node_token("node-strip") == "real-secret"
 
 
 def test_a_record_with_no_credential_cannot_be_claimed_by_re_registering(
@@ -439,7 +443,7 @@ def test_a_record_with_no_credential_cannot_be_claimed_by_re_registering(
     against, so the answer is the same as for an unproven credential: refuse, and
     let the operator remove the record.
     """
-    registry = client.app.state.registry
+    registry = cast(FastAPI, client.app).state.registry
     orphan = Node(
         node_id="node-orphan",
         hostname="h",
@@ -473,8 +477,8 @@ def test_proxy_falls_back_to_the_fleet_wide_token(
     Covers the compatibility path for deployments that predate per-node tokens.
     """
     private_key, _ = key_pair
-    asyncio.run(client.app.state.registry.set_node_token(NODE_ID, None))
-    assert client.app.state.registry.get_node_token(NODE_ID) is None
+    asyncio.run(cast(FastAPI, client.app).state.registry.set_node_token(NODE_ID, None))
+    assert cast(FastAPI, client.app).state.registry.get_node_token(NODE_ID) is None
 
     captured: dict[str, Any] = {}
 
@@ -487,7 +491,7 @@ def test_proxy_falls_back_to_the_fleet_wide_token(
     # which only worked because the route read that global for dispatch while its
     # dependencies read the override -- two settings objects in one request
     # (M-7763bcc197, M-5077768252).
-    overrides = client.app.dependency_overrides
+    overrides = cast(FastAPI, client.app).dependency_overrides
     previous = overrides[get_settings]
     overrides[get_settings] = lambda: Settings(
         network_auth_token="fleet-wide-token", operator_token=OPERATOR_TOKEN

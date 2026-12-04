@@ -11,7 +11,7 @@ bug in place.
 """
 
 import json
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -142,7 +142,7 @@ def _register_node(mesh_reachable: bool) -> None:
 
 
 @pytest.fixture
-def client(key_pair: tuple[rsa.RSAPrivateKey, str]) -> TestClient:
+def client(key_pair: tuple[rsa.RSAPrivateKey, str]) -> Iterator[TestClient]:
     _, public_pem = key_pair
     # `app` is shared by every file in the suite: everything set here, and the
     # registry the tests fill, is put back in the teardown (M-b4c86ddcad).
@@ -231,7 +231,7 @@ class _FakeHTTPStream:
     async def __aexit__(self, *exc: object) -> None:
         return None
 
-    async def aiter_lines(self):
+    async def aiter_lines(self) -> AsyncIterator[str]:
         yield '{"response": "from http"}'
 
 

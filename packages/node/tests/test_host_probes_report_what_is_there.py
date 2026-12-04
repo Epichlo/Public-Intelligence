@@ -24,7 +24,6 @@ from node.core import apple_silicon
 from node.core import hardware as hardware_mod
 from node.core.configuration import Settings
 from node.models import InferenceRequest
-from node.telemetry import collector as collector_mod
 from node.telemetry.collector import TelemetryCollector
 
 MIB = 1024 * 1024
@@ -34,7 +33,7 @@ def _fake_nvidia_smi(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, script: st
     fake = tmp_path / "nvidia-smi"
     fake.write_text("#!/bin/sh\n" + script)
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
-    monkeypatch.setattr(collector_mod.shutil, "which", lambda name: str(fake))
+    monkeypatch.setattr("node.telemetry.collector.shutil.which", lambda name: str(fake))
     return fake
 
 
@@ -82,12 +81,12 @@ async def test_unreported_utilisation_keeps_the_card(
 
 
 def test_an_unreadable_memsize_falls_back_to_total_ram(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(apple_silicon.sys, "platform", "darwin")
-    monkeypatch.setattr(apple_silicon.shutil, "which", lambda name: "/usr/sbin/sysctl")
+    monkeypatch.setattr("node.core.apple_silicon.sys.platform", "darwin")
+    monkeypatch.setattr("node.core.apple_silicon.shutil.which", lambda name: "/usr/sbin/sysctl")
     answers = {"machdep.cpu.brand_string": "Apple M2", "hw.memsize": ""}
     monkeypatch.setattr(apple_silicon, "_sysctl", lambda _s, key: answers[key])
     monkeypatch.setattr(
-        apple_silicon.psutil, "virtual_memory", lambda: MagicMock(total=16 * 1024**3)
+        "node.core.apple_silicon.psutil.virtual_memory", lambda: MagicMock(total=16 * 1024**3)
     )
 
     profile = apple_silicon.detect_apple_silicon_hardware()

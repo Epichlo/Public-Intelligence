@@ -1,5 +1,6 @@
 """Tests for FastAPI endpoints and Inference API routes."""
 
+from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -158,7 +159,7 @@ def test_infer_generic_failure(mock_ollama_client: AsyncMock) -> None:
 def test_infer_stream_success(mock_ollama_client: AsyncMock) -> None:
     """Verify POST /infer returns chunked streaming response when stream=True."""
 
-    async def mock_stream_generator(*_args, **_kwargs):
+    async def mock_stream_generator(*_args: object, **_kwargs: object) -> AsyncIterator[str]:
         yield "data: chunk1\n\n"
         yield "data: chunk2\n\n"
 
