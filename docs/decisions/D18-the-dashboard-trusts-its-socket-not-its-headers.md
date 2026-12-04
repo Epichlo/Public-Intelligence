@@ -190,13 +190,20 @@ because Next inlines both into the client bundle:
   only computed read is `process.env[SECRET_ENV_NAMES[...]]`, so the list cannot
   drift from what is read.
 
-- **(f) Indirect reads** (added 2026-11-26). Outside the credential module, and
-  including the allowlisted raw-environment readers: no `readFileSync`,
-  `readFile` or `createReadStream` whose arguments hold a path literal containing
-  `.env`; no import or `require` of `@next/env` (or `dotenv`) and no
-  `loadEnvConfig` call; and no `child_process` call that is handed `process.env`
-  or `env`, or given no `env` option at all, since a child inherits the whole
-  environment unless handed an explicit one.
+- **(f) Indirect reads** (added 2026-11-26, tightened 2026-12-04). Outside the
+  credential module, and including the allowlisted raw-environment readers: no
+  `fs` operation -- read, copy, rename, link, symlink, open, stream -- whose
+  arguments hold a path literal containing `.env` in any case; no call of any kind
+  with a string argument naming a `.env` file path (`run("cat .env.local")`); no
+  import or `require` of `@next/env` (or `dotenv`) and no `loadEnvConfig` call;
+  and **no `child_process` at all**: any string literal naming the module fails,
+  however it is then loaded (an unbound `require("node:child_process").execSync`
+  binds no name, which is how the per-call env check was bypassed), as does any
+  `getBuiltinModule` or `createRequire` call. No shipped website file needs a
+  child process, `server.mjs` included, so nothing is allowlisted.
+- **Non-code root configs** (a `next.config.json`, a `*.config.yaml`) fail on a
+  secret-looking token in any case (`apiToken`), not only UPPER_SNAKE. Next loads
+  none of these formats; the check fails closed on a file nobody should add.
 
 Test files are exempt from all of them, because they set these variables up; in
 exchange no shipped file may import a test file or `import()` a computed
@@ -217,10 +224,11 @@ the spellings in (f).
   (`"TOK" + "EN"`), or re-cased at run time;
 - a name assembled from character codes (`String.fromCharCode(...)`);
 - a dynamic `require`: (d) fails a computed `import()` or `require()` in a
-  shipped file, but a `require` reached under another name (`module.require`,
-  `createRequire(...)(x)`) is not modelled;
-- a `.env` path assembled at run time, or an `fs` / `child_process` function
-  reached under a name (f) does not follow.
+  shipped file, and (f) fails `createRequire` and `getBuiltinModule`, but a loader
+  reached under yet another name (`module.require(x)`, `eval`, `new Function`)
+  with a module name built at run time is not modelled;
+- a `.env` path assembled at run time from pieces none of which looks like one
+  (`"." + "env"`), or an `fs` function reached under a name (f) does not list.
 
 These checks guard against honest mistakes and lazy code, not a
 hostile author, who could equally edit the test. The backstops are the behaviour

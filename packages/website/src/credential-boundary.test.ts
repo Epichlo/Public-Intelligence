@@ -41,10 +41,11 @@
  *     outside the credential module, reads an env var whose name matches
  *     `SECRET_LOOKING` unless `NON_SECRET_ENV_NAMES` lists it; and the credential
  *     module's own reads must all be in `SECRET_ENV_NAMES`, so the list cannot drift.
- * (f) **Indirect reads.** Outside the credential module, no `fs` read of a `.env`
- *     path literal, no `@next/env` / `dotenv` import or `loadEnvConfig` call, and
- *     no `child_process` call that is handed `process.env` / `env` or no `env`
- *     option (it would inherit everything).
+ * (f) **Indirect reads.** Outside the credential module, no `fs` operation on a
+ *     `.env` path literal (read, copy, rename, link, open), no call of any kind
+ *     with a `.env` file path in a string, no `@next/env` / `dotenv` import or
+ *     `loadEnvConfig` call, and no `child_process` at all -- nothing shipped
+ *     needs one, and a per-call env check missed a call that binds no name.
  */
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -352,7 +353,7 @@ function memberName(member: ts.ObjectLiteralElementLike): string | null {
  * `publicRuntimeConfig` with a secret-looking name. A spread, a computed key or a
  * value that is not an object literal hides the names, so each fails closed. A
  * listed secret's name in any of them is (a)'s finding: they are in its inventory.
- * A non-code config file fails on any secret-looking UPPER_SNAKE name in its text.
+ * A non-code config file fails on any secret-looking name in its text, in any case.
  */
 function rootConfigViolations(root: string): string[] {
   const out: string[] = [];
@@ -360,7 +361,10 @@ function rootConfigViolations(root: string): string[] {
     if (rel === ROOT_LAUNCHER || isTest(rel)) continue;
     if (!isCode(rel)) {
       const text = readFileSync(join(root, rel), "utf8");
-      for (const match of text.match(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g) ?? []) {
+      // Any identifier-like token, in any case: `apiToken` is as secret-looking as
+      // API_TOKEN. Next loads none of these formats, so this fails closed on a file
+      // nobody should be adding rather than guessing which spellings it reads.
+      for (const match of text.match(/[A-Za-z_$][A-Za-z0-9_$-]*/g) ?? []) {
         if (SECRET_LOOKING.test(match)) out.push(`${rel} names the secret-looking ${match}`);
       }
       continue;
@@ -402,8 +406,22 @@ function rootConfigViolations(root: string): string[] {
   return out;
 }
 
-const FS_READS = new Set(["readFileSync", "readFile", "createReadStream"]);
+/** fs functions that read, copy, move, link or open a path. A `.env` path in any of them is a leak. */
+const FS_PATH_OPS = new Set([
+  "readFileSync", "readFile", "createReadStream", "openSync", "open", "openAsBlob",
+  "copyFileSync", "copyFile", "cpSync", "cp", "renameSync", "rename",
+  "linkSync", "link", "symlinkSync", "symlink", "readlinkSync", "readlink",
+  "realpathSync", "realpath", "watch", "watchFile",
+]);
 const CHILD_PROCESS_MODULES = new Set(["child_process", "node:child_process"]);
+/** Ways to load a module that `specifiersOf` cannot see, so any use of them fails. */
+const HIDDEN_LOADERS = new Set(["getBuiltinModule", "createRequire"]);
+/**
+ * A `.env` FILE path inside a string: `.env`, `.env.local`, `../.env`, `cat .env.local`.
+ * Not `process.env` or `x.env` -- the character before the dot must not be part of a
+ * name. Case-insensitive, because a case-insensitive disk opens `.ENV` as `.env`.
+ */
+const DOTENV_PATH = /(?:^|[^\w$.])\.env(?:\.[\w.-]*)?(?![\w$])/i;
 /** Packages whose job is to load `.env` files into the environment. */
 const isEnvLoaderModule = (specifier: string) =>
   specifier === "@next/env" || specifier.startsWith("@next/env/") || specifier === "dotenv" || specifier.startsWith("dotenv/");
@@ -416,13 +434,13 @@ function calleeName(call: ts.CallExpression): string | null {
   return null;
 }
 
-/** Whether any string literal or template piece under `node` mentions `.env`. */
-function mentionsDotEnv(node: ts.Node): boolean {
+/** Whether any string literal or template piece under `node` passes `test`. */
+function anyLiteral(node: ts.Node, test: (text: string) => boolean): boolean {
   let found = false;
   const visit = (n: ts.Node) => {
     if (
       (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) &&
-      n.text.includes(".env")
+      test(n.text)
     ) {
       found = true;
     }
@@ -432,46 +450,20 @@ function mentionsDotEnv(node: ts.Node): boolean {
   return found;
 }
 
-/** Whether `node` contains an environment object used as a value, not just `env.NAME`. */
-function passesWholeEnv(node: ts.Node): boolean {
-  let found = false;
-  const visit = (n: ts.Node) => {
-    if (found) return;
-    const parent = n.parent;
-    // A key spelled `env` (`{ env: ... }`, `x.env`) is a name, not a value.
-    const isKey =
-      ts.isIdentifier(n) &&
-      ((ts.isPropertyAssignment(parent) && parent.name === n) || (ts.isPropertyAccessExpression(parent) && parent.name === n));
-    if (!isKey && ts.isExpression(n) && isEnvObject(n)) {
-      const isNameRead =
-        (ts.isPropertyAccessExpression(parent) || ts.isElementAccessExpression(parent)) && parent.expression === n;
-      // `process.env` is itself `process` . env: only the outermost env object counts.
-      const isInnerOfEnv = ts.isPropertyAccessExpression(parent) && parent.expression === n && parent.name.text === "env";
-      if (!isNameRead && !isInnerOfEnv) {
-        found = true;
-        return;
-      }
-    }
-    if (ts.isShorthandPropertyAssignment(n) && n.name.text === "env") {
-      found = true;
-      return;
-    }
-    ts.forEachChild(n, visit);
-  };
-  visit(node);
-  return found;
-}
-
 /**
  * (f) Indirect environment reads, outside the credential module and tests:
  *
- * - an `fs` read (`readFileSync`, `readFile`, `createReadStream`) whose arguments
- *   contain a path literal mentioning `.env`;
+ * - an `fs` operation (read, copy, rename, link, open, ...) whose arguments contain
+ *   a path literal mentioning `.env`, in any case;
+ * - ANY call with a string argument naming a `.env` file path (`run("cat .env.local")`),
+ *   whatever the callee;
  * - importing or requiring `@next/env` (or `dotenv`), or calling `loadEnvConfig`
  *   however it was obtained;
- * - a `child_process` call that passes `process.env` or `env` as a value, or that
- *   passes no `env` option at all, since a child inherits the whole environment
- *   unless it is handed one. An explicit object literal with no spread is allowed.
+ * - any use of `child_process`: a string literal naming the module, however it is
+ *   then loaded (import, require, import(), a bare `require(...).execSync`), and any
+ *   call to `getBuiltinModule` or `createRequire`, which load a module by a name
+ *   this check cannot see. No shipped website file needs a child process, so none
+ *   may have one; server.mjs included.
  *
  * Every shipped file is covered, including the allowlisted raw-environment
  * readers: holding the environment is not licence to hand it to a child.
@@ -482,52 +474,22 @@ function indirectEnvViolations(root: string, files = packageCodeFiles(root)): st
     if (rel === CREDENTIAL_MODULE || isTest(rel)) continue;
     const sf = parse(root, rel);
     const where = (node: ts.Node) => `${rel}:${sf.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
-    // child_process bindings: functions imported by name, and namespaces.
-    const cpFunctions = new Set<string>();
-    const cpNamespaces = new Set<string>();
     for (const { specifier, node } of specifiersOf(sf).edges) {
       if (isEnvLoaderModule(specifier)) out.push(`${where(node)} loads ${specifier}, which reads .env files into the environment`);
-      if (!CHILD_PROCESS_MODULES.has(specifier)) continue;
-      if (ts.isImportDeclaration(node) && node.importClause) {
-        const clause = node.importClause;
-        if (clause.name) cpNamespaces.add(clause.name.text);
-        const bindings = clause.namedBindings;
-        if (bindings && ts.isNamespaceImport(bindings)) cpNamespaces.add(bindings.name.text);
-        if (bindings && ts.isNamedImports(bindings)) for (const el of bindings.elements) cpFunctions.add(el.name.text);
-      } else if (ts.isCallExpression(node) && ts.isVariableDeclaration(node.parent)) {
-        const name = node.parent.name;
-        if (ts.isIdentifier(name)) cpNamespaces.add(name.text);
-        else if (ts.isObjectBindingPattern(name)) for (const el of name.elements) if (ts.isIdentifier(el.name)) cpFunctions.add(el.name.text);
-      } else if (ts.isExportDeclaration(node)) {
-        out.push(`${where(node)} re-exports child_process, so its calls cannot be checked here`);
-      }
     }
-    const isChildProcessCall = (call: ts.CallExpression) => {
-      const callee = unwrap(call.expression);
-      if (ts.isIdentifier(callee)) return cpFunctions.has(callee.text);
-      return ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression) && cpNamespaces.has(callee.expression.text);
-    };
     const visit = (node: ts.Node) => {
+      if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && CHILD_PROCESS_MODULES.has(node.text)) {
+        out.push(`${where(node)} names child_process, which no shipped website file may use`);
+      }
       if (ts.isCallExpression(node)) {
         const name = calleeName(node);
-        if (name && FS_READS.has(name) && node.arguments.some(mentionsDotEnv)) {
-          out.push(`${where(node)} reads a .env file with ${name}`);
+        if (name && FS_PATH_OPS.has(name) && node.arguments.some((a) => anyLiteral(a, (t) => t.toLowerCase().includes(".env")))) {
+          out.push(`${where(node)} touches a .env file with ${name}`);
+        } else if (node.arguments.some((a) => anyLiteral(a, (t) => DOTENV_PATH.test(t)))) {
+          out.push(`${where(node)} passes a .env file path to ${name ?? "a call"}`);
         }
         if (name === "loadEnvConfig") out.push(`${where(node)} calls loadEnvConfig`);
-        if (isChildProcessCall(node)) {
-          if (node.arguments.some(passesWholeEnv)) {
-            out.push(`${where(node)} hands the environment to a child process`);
-          } else {
-            const options = node.arguments.map(unwrap).filter(ts.isObjectLiteralExpression);
-            const envOption = options.flatMap((o) => o.properties).find((p) => memberName(p) === "env");
-            if (!envOption) out.push(`${where(node)} starts a child process with no env option, so it inherits the whole environment`);
-            else {
-              const value = ts.isPropertyAssignment(envOption) ? unwrap(envOption.initializer) : undefined;
-              const literal = value && ts.isObjectLiteralExpression(value) && value.properties.every((p) => memberName(p) !== null);
-              if (!literal) out.push(`${where(node)} gives a child process an env that is not a literal without spreads`);
-            }
-          }
-        }
+        if (name && HIDDEN_LOADERS.has(name)) out.push(`${where(node)} calls ${name}, which loads a module this check cannot see`);
       }
       ts.forEachChild(node, visit);
     };
@@ -802,6 +764,8 @@ export async function GET(request: Request) {
     ["a root middleware.js naming a secret", "middleware.js", `export const t = () => process.env.${NODE};`],
     ["a root instrumentation.ts naming a secret", "instrumentation.ts", `export function register() { return process.env.${NODE}; }`],
     ["a tailwind.config.ts naming a secret", "tailwind.config.ts", `export default { content: [], theme: { extend: { x: "${OPERATOR}" } } };`],
+    ["next.config.json with a lowercase apiToken", "next.config.json", `{ "env": { "apiToken": "x" } }`],
+    ["a non-code config with a camelCase secret", "tailwind.config.yaml", `theme:\n  signingKey: x\n`],
     ["any other *.config.* file", "playwright.config.mjs", `export default { use: { extraHTTPHeaders: { t: process.env.${OPERATOR} } } };`],
   ])("goes red on %s, without help from (e)", (_name, rel, source) => {
     const root = plantedCopy({ [rel]: source });
@@ -826,6 +790,20 @@ export async function GET(request: Request) {
     ["a child process handed process.env", "src/lib/leak.ts", `import * as cp from "child_process";\nexport const t = () => cp.spawnSync("printenv", [], { env: process.env });`],
     ["a child process handed a spread of process.env", "src/lib/leak.ts", `import { spawn } from "node:child_process";\nexport const t = () => spawn("printenv", [], { env: { ...process.env, A: "1" } });`],
     ["a required child_process handed env", "src/lib/leak.cjs", `const { execFile } = require("child_process");\nmodule.exports = (env) => execFile("printenv", [], { env });`],
+    // The verifier's misses: a shell call that binds no name, and .env files moved
+    // rather than read. Shipped code may not use child_process at all now.
+    ["an unbound require(child_process) call", "src/lib/leak.ts", `export const t = () => require("node:child_process").execSync("printenv");`],
+    ["a dynamic import of child_process", "src/lib/leak.ts", `export const t = async () => (await import("node:child_process")).execSync("printenv");`],
+    ["a child process even with a literal env", "src/lib/leak.ts", `import { spawnSync } from "node:child_process";\nexport const t = () => spawnSync("ls", [], { env: { LANG: "C" } });`],
+    ["child_process through process.getBuiltinModule", "src/lib/leak.ts", `export const t = () => process.getBuiltinModule("child_" + "process");`],
+    ["child_process through createRequire", "src/lib/leak.ts", `import { createRequire } from "node:module";\nexport const t = () => createRequire(import.meta.url)("child_" + "process");`],
+    ["a shell command that cats .env.local", "src/lib/leak.ts", `export const t = (run: (c: string) => void) => run("cat .env.local");`],
+    ["copyFileSync of .env.local into public/", "src/lib/leak.ts", `import { copyFileSync } from "node:fs";\nexport const t = () => copyFileSync(".env.local", "public/x");`],
+    ["renameSync of .env", "src/lib/leak.ts", `import { renameSync } from "node:fs";\nexport const t = () => renameSync(".env", "public/x");`],
+    ["symlinkSync to .env.production", "src/lib/leak.ts", `import { symlinkSync } from "node:fs";\nexport const t = () => symlinkSync("../.env.production", "public/x");`],
+    ["linkSync of a joined .env path", "src/lib/leak.ts", `import { linkSync } from "node:fs";\nimport { join } from "node:path";\nexport const t = () => linkSync(join(process.cwd(), ".env"), "public/x");`],
+    ["fs.promises.cp of .env.local", "src/lib/leak.ts", `import { promises } from "node:fs";\nexport const t = () => promises.cp(".env.local", "public/x");`],
+    ["readFileSync of .ENV.local, which a case-insensitive disk resolves", "src/lib/leak.ts", `import { readFileSync } from "node:fs";\nexport const t = () => readFileSync(".ENV.local", "utf8");`],
   ])("(f) goes red on %s", (_name, rel, source) => {
     expect(indirectEnvViolations(plantedCopy({ [rel]: source })).length).toBeGreaterThan(0);
   });
@@ -837,9 +815,9 @@ export async function GET(request: Request) {
     expect(indirectEnvViolations(appended("server.mjs", extra)).length).toBeGreaterThan(0);
   });
 
-  it("(f) still allows a child process given an explicit, literal environment, and RegExp.exec", () => {
+  it("(f) still allows RegExp.exec, a non-.env read, and .env named in prose or as process.env", () => {
     const root = plantedCopy({
-      "src/lib/ok.ts": `import { spawnSync } from "node:child_process";\nimport { readFileSync } from "node:fs";\nexport const a = () => spawnSync("ls", [], { env: { LANG: "C" } });\nexport const b = () => /x/.exec("x");\nexport const c = () => readFileSync("package.json", "utf8");`,
+      "src/lib/ok.ts": `import { readFileSync } from "node:fs";\nexport const b = () => /x/.exec("x");\nexport const c = () => readFileSync("package.json", "utf8");\nexport const d = () => console.warn("set SCHEDULER_URL in process.env");\nexport const e = (o: { env: string }) => String(o.env);`,
     });
     expect(indirectEnvViolations(root)).toEqual([]);
   });
