@@ -118,6 +118,19 @@ print_pass_summary() {
     fi
     return 0
 }
+
+# The summary for a run with failures. A FAIL does not excuse listing what did not
+# run: the skipped checks are printed here exactly as on the PASS path.
+print_fail_summary() {
+    local f s
+    printf '\033[31mFAIL\033[0m  %d of %d checks failed:\n' "${#FAILED[@]}" "$(( ${#FAILED[@]} + ${#PASSED[@]} ))"
+    for f in "${FAILED[@]}"; do printf '        - %s\n' "$f"; done
+    if [ ${#SKIPPED[@]} -gt 0 ]; then
+        printf '\033[33m      %d check(s) DID NOT RUN, so they are UNVERIFIED, not passed:\033[0m\n' "${#SKIPPED[@]}"
+        for s in "${SKIPPED[@]}"; do printf '        - %s\n' "$s"; done
+    fi
+    return 0
+}
 # <<< gate summary helpers
 
 printf '\033[1mverify\033[0m  mode=%s  python=%s\n' "$MODE" "$("$PY" -V 2>&1)"
@@ -383,15 +396,23 @@ if [ "$QUICK" -eq 0 ] && [ "$IS_WINDOWS" -eq 0 ] && [ -f ./install.sh ]; then
     # dry-run could never have caught: the node package did not declare structlog.
     # See specs/installer-actually-installs.md.
     # >>> installer index precheck
-    # install.sh pip-installs, so it needs a package index. Unreachable, the step is
-    # UNVERIFIED -- never PASS, never FAIL. Reachable, a failed install is a FAIL.
+    # install.sh pip-installs, so it needs a package index. The probe IS pip (same
+    # interpreter, config, credentials, CA). Exit 0: run the step, and a failed
+    # install is a FAIL. Exit 1 -- pip could not open a connection -- is the ONLY
+    # UNVERIFIED. Any other exit (TLS, 4xx, crash, unrecognised) is a FAIL.
     # tests/test_gate_installer_needs_an_index.py cuts this out by its markers.
-    if INDEX_SEEN="$("$PY" ./scripts/pip_index_reachable.py 2>&1)"; then
+    INDEX_RC=0
+    INDEX_SEEN="$("$PY" ./scripts/pip_index_reachable.py 2>&1)" || INDEX_RC=$?
+    if [ "$INDEX_RC" -eq 0 ]; then
         run_step "install.sh (real, throwaway copy)" bash ./scripts/verify_install.sh
-    else
+    elif [ "$INDEX_RC" -eq 1 ]; then
         printf '\n\033[33m── install.sh (real, throwaway copy) (UNVERIFIED: %s)\033[0m\n' "$INDEX_SEEN"
         SKIPPED+=("UNVERIFIED: install.sh (real, throwaway copy): no package index reachable")
         RECEIPT_STEPS+=("{\"step\":\"install.sh (real, throwaway copy)\",\"result\":\"UNVERIFIED: no package index reachable\"}")
+    else
+        printf '\n\033[31m── install.sh (real, throwaway copy) (FAIL: %s)\033[0m\n' "$INDEX_SEEN"
+        FAILED+=("install.sh (real, throwaway copy)")
+        RECEIPT_STEPS+=("{\"step\":\"install.sh (real, throwaway copy)\",\"result\":\"FAIL\"}")
     fi
     # <<< installer index precheck
 fi
@@ -458,6 +479,5 @@ if [ ${#FAILED[@]} -eq 0 ]; then
     print_pass_summary "$SHA" "$DIRTY"
     exit 0
 fi
-printf '\033[31mFAIL\033[0m  %d of %d checks failed:\n' "${#FAILED[@]}" "$(( ${#FAILED[@]} + ${#PASSED[@]} ))"
-for f in "${FAILED[@]}"; do printf '        - %s\n' "$f"; done
+print_fail_summary
 exit 1

@@ -195,3 +195,20 @@ def test_the_gate_marks_the_website_step_and_keeps_the_verdict_pass() -> None:
     assert "print_pass_summary" in source.split("# --- summary", 1)[1]
     # The receipt's verdict stays "pass": the Stop hook's contract (D14).
     assert 'VERDICT="pass"' in source
+
+
+def test_the_fail_summary_also_lists_what_did_not_run() -> None:
+    # A FAIL does not excuse hiding the UNVERIFIED checks: they print on both paths.
+    out = _bash(
+        "PASSED=(a b)\nFAILED=(c)\n"
+        "SKIPPED=('UNVERIFIED: install.sh (real, throwaway copy): no package index reachable')\n"
+        "print_fail_summary\n"
+    )
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", out)
+    assert plain.splitlines()[0].startswith("FAIL  1 of 3 checks failed"), plain
+    assert "- c" in plain
+    assert "1 check(s) DID NOT RUN" in plain
+    assert "- UNVERIFIED: install.sh (real, throwaway copy)" in plain
+    out = _bash("PASSED=(a)\nFAILED=(c)\nSKIPPED=()\nprint_fail_summary\n")
+    assert "UNVERIFIED" not in out
+    assert "print_fail_summary" in VERIFY.read_text(encoding="utf-8").split("# --- summary", 1)[1]
