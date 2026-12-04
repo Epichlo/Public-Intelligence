@@ -61,13 +61,19 @@ unset SCHEDULER_NETWORK_AUTH_TOKEN NETWORK_AUTH_TOKEN \
 # unless NO_PROXY says so. Behind a proxy, or offline with a dead one, the root e2e
 # suite failed 14 times on harness traffic alone. Loopback only, added to whatever
 # the caller set: remote traffic (the installer's pip) still uses the proxy.
+# NO_PROXY and no_proxy are both the caller's, and clients disagree on which they
+# read, so when they differ the entries of both are merged into both.
 # tests/test_loopback_bypasses_proxy.py cuts this out by its markers.
-_pi_no_proxy="${NO_PROXY:-${no_proxy:-}}"
-for _pi_host in 127.0.0.1 localhost ::1; do
-    case ",$_pi_no_proxy," in *",$_pi_host,"*) ;; *) _pi_no_proxy="${_pi_no_proxy:+$_pi_no_proxy,}$_pi_host" ;; esac
+_pi_no_proxy=""
+IFS=',' read -r -a _pi_entries <<< "${NO_PROXY:-},${no_proxy:-},127.0.0.1,localhost,::1"
+for _pi_host in "${_pi_entries[@]}"; do
+    _pi_host="${_pi_host// /}"
+    [ -n "$_pi_host" ] || continue
+    # Quoted, so an entry of `*` is a literal, not a pattern that matches anything.
+    case ",$_pi_no_proxy," in *,"$_pi_host",*) ;; *) _pi_no_proxy="${_pi_no_proxy:+$_pi_no_proxy,}$_pi_host" ;; esac
 done
 export NO_PROXY="$_pi_no_proxy" no_proxy="$_pi_no_proxy"
-unset _pi_no_proxy _pi_host
+unset _pi_no_proxy _pi_host _pi_entries
 # <<< loopback bypasses proxies
 
 # --- result tracking -------------------------------------------------------

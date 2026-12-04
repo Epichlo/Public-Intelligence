@@ -226,7 +226,11 @@ def test_a_timeout_kills_the_hung_gits_children_too(
 ) -> None:
     """Killing only the direct child left a wrapper's `sleep` running afterwards."""
     bindir = _fake_git(tmp_path, monkeypatch, 'sleep 1000 & echo $! > "$0.child"; wait')
-    monkeypatch.setattr(fp, "GIT_TIMEOUT_SECONDS", 1)
+    # 5 s, not 1: the first exec of a just-written script can stall past a second on
+    # macOS (it is scanned before it runs), and a wrapper killed before it forked its
+    # child leaves no child to check -- that was a flake, not the defect. The
+    # assertion is unchanged: the child must be dead after the timeout.
+    monkeypatch.setattr(fp, "GIT_TIMEOUT_SECONDS", 5)
     with pytest.raises(fp.GitTimeoutError):
         fp.repo_root(REPO)
     child = int((bindir / "git.child").read_text().strip())

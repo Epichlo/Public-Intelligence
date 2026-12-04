@@ -82,11 +82,27 @@ _FETCH = (
 )
 
 
-@pytest.mark.parametrize("caller_no_proxy", [None, "corp.example"])
+@pytest.mark.parametrize(
+    ("upper", "lower", "kept"),
+    [
+        (None, None, set()),
+        ("corp.example", None, {"corp.example"}),
+        (None, "corp.example", {"corp.example"}),
+        # The two spellings disagree: both lists are the caller's, so both survive,
+        # in both variables. The lowercase entries were once dropped here.
+        (
+            "corp.example,a.example",
+            "b.example,corp.example",
+            {"corp.example", "a.example", "b.example"},
+        ),
+        # A literal `*` and spaces after commas are kept as the caller meant them.
+        ("*", "a.example, b.example", {"*", "a.example", "b.example"}),
+    ],
+)
 def test_the_gate_lets_loopback_clients_past_a_proxy(
-    loopback_port: int, caller_no_proxy: str | None
+    loopback_port: int, upper: str | None, lower: str | None, kept: set[str]
 ) -> None:
-    extra = {} if caller_no_proxy is None else {"NO_PROXY": caller_no_proxy}
+    extra = {k: v for k, v in (("NO_PROXY", upper), ("no_proxy", lower)) if v is not None}
     script = (
         _gate_block()
         + 'printf "NO_PROXY=%s\\nno_proxy=%s\\n" "$NO_PROXY" "$no_proxy"\n'
@@ -106,7 +122,7 @@ def test_the_gate_lets_loopback_clients_past_a_proxy(
     values = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
     for name in ("NO_PROXY", "no_proxy"):
         entries = set(values[name].split(","))
-        expected = LOOPBACK | ({caller_no_proxy} if caller_no_proxy else set())
+        expected = LOOPBACK | kept
         # Loopback added, the caller's kept, nothing remote added.
         assert entries == expected, (name, values[name])
 
