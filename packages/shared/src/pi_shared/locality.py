@@ -22,6 +22,10 @@ import socket
 import urllib.request
 from urllib.parse import urlsplit
 
+# Every public name. The audit branch declares `__all__ = ["host_is_local"]`; this
+# list is a superset, so a merge takes this file (docs/MERGE_NOTES.md).
+__all__ = ["LocalDirectProxyHandler", "host_is_local", "trust_env_for", "url_is_local"]
+
 # Addresses that cannot leave the machine or the local network. 100.64.0.0/10
 # (CGNAT, Tailscale) is deliberately absent -- it routes across networks the operator
 # does not own.

@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-12-04 08:29 UTC
+**Generated:** 2026-12-04 20:04 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 862 | 0 | 0 | 33.15s |
-| Node | PASS | 474 | 0 | 0 | 8.75s |
-| Root E2E | PASS | 959 | 0 | 0 | 211.53s |
-| **Total** | **PASSING** | **2295** | **0** | **0** | |
+| Scheduler | PASS | 862 | 0 | 0 | 32.65s |
+| Node | PASS | 474 | 0 | 0 | 9.99s |
+| Root E2E | PASS | 980 | 0 | 0 | 222.29s |
+| **Total** | **PASSING** | **2316** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,17 +26,23 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `155b70d` fix(website): D18 (f) bans child_process outright and any .env path in a call
-- **Author / date:** Atharv Deshpande — 2026-12-04 13:55:01 +0530
+- **Last commit:** `8b7342b` fix(website): D18 (f) bans importing module and fs outright, and any mention of a hidden loader
+- **Author / date:** Atharv Deshpande — 2026-12-05 01:29:31 +0530
 - **Branch:** dev/v1-completion
-- **Total commits:** 537
+- **Total commits:** 542
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** clean
+- **Working tree:** 3 uncommitted change(s)
+
+```
+  M packages/shared/src/pi_shared/locality.py
+  ?? docs/MERGE_NOTES.md
+  ?? tests/test_locality_exports.py
+```
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (155b70d9). The most recent run covers a40d99f2, which is 240 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (8b7342b7). The most recent run covers a40d99f2, which is 245 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts
