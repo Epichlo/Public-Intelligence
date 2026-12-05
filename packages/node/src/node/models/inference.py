@@ -60,6 +60,16 @@ class InferenceRequest(BaseModel):
             "Absent means Ollama's default. The Scheduler's gateway bound."
         ),
     )
+    temperature: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=2.0,
+        strict=True,
+        description=(
+            "Sampling temperature, sent to Ollama as options.temperature. Absent means "
+            "Ollama's default. OpenAI's range, 0..2, as the gateway bounds it."
+        ),
+    )
     worktree_target_branch: str | None = Field(
         default=None,
         description="Optional branch name to map the query to a clean git worktree.",

@@ -248,6 +248,7 @@ class ZenohInferenceServer:
                 prompt=request.prompt,
                 stream=False,
                 max_tokens=request.max_tokens,
+                temperature=request.temperature,
             )
         )
         self._reply(query, encode_result(response.model, response.response, **self._keys(request)))
@@ -261,6 +262,7 @@ class ZenohInferenceServer:
                 prompt=request.prompt,
                 stream=True,
                 max_tokens=request.max_tokens,
+                temperature=request.temperature,
             )
         )
         keys = self._keys(request)

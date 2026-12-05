@@ -206,6 +206,26 @@ async def test_max_tokens_reaches_ollama_over_a_real_router() -> None:
 
 
 @pytest.mark.asyncio
+async def test_temperature_reaches_ollama_over_a_real_router() -> None:
+    """The gateway's temperature crosses the mesh, signed, to the node's Ollama call."""
+    ollama = FakeOllama(chunks=["a", "b"])
+
+    async with MeshHarness(ollama) as harness:
+        await harness.client().infer(
+            node_id=NODE_ID, token=TOKEN, model="llama3", prompt="once", temperature=0.0
+        )
+        stream = await harness.client().open_stream(
+            node_id=NODE_ID, token=TOKEN, model="llama3", prompt="streamed", temperature=1.5
+        )
+        [chunk async for chunk in stream]
+
+    assert [(r.prompt, r.stream, r.temperature) for r in ollama.seen] == [
+        ("once", False, 0.0),
+        ("streamed", True, 1.5),
+    ]
+
+
+@pytest.mark.asyncio
 async def test_an_unsigned_request_is_refused_over_a_real_router() -> None:
     """Anyone can reach the key expression; only the token holder can spend the GPU."""
     ollama = FakeOllama()

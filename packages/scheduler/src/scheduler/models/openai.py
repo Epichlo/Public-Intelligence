@@ -58,7 +58,16 @@ class ChatCompletionRequest(BaseModel):
     stream: bool = Field(
         default=False, description="If set, partial message deltas will be sent as SSE."
     )
-    temperature: float | None = Field(default=1.0, description="Sampling temperature.")
+    # Absent is the node's (Ollama's) default, not an invented 1.0 -- the same rule as
+    # `max_tokens`. strict: a bool or a numeric string is not a temperature. NaN and inf
+    # fail the bounds, so they are refused too.
+    temperature: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=2.0,
+        strict=True,
+        description="Sampling temperature, 0..2. Sent to Ollama as options.temperature.",
+    )
     max_tokens: int | None = Field(
         default=None, ge=1, le=131_072, description="Maximum number of tokens to generate."
     )

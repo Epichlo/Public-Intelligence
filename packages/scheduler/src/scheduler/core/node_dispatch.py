@@ -103,11 +103,21 @@ def node_infer_url(ip_address: str, node_api_port: int) -> str:
     return f"http://{host}:{node_api_port}/infer"
 
 
-def _payload(model: str, prompt: str, *, stream: bool, max_tokens: int | None) -> dict[str, Any]:
-    """The node's `/infer` body. `max_tokens` only when set: absent is the node's default."""
+def _payload(
+    model: str,
+    prompt: str,
+    *,
+    stream: bool,
+    max_tokens: int | None,
+    temperature: float | None = None,
+) -> dict[str, Any]:
+    """The node's `/infer` body. `max_tokens` and `temperature` only when set: absent is
+    the node's default."""
     payload: dict[str, Any] = {"model": model, "prompt": prompt, "stream": stream}
     if max_tokens is not None:
         payload["max_tokens"] = max_tokens
+    if temperature is not None:
+        payload["temperature"] = temperature
     return payload
 
 
@@ -182,6 +192,7 @@ async def infer_once(
     model: str,
     prompt: str,
     max_tokens: int | None = None,
+    temperature: float | None = None,
 ) -> dict[str, str]:
     """Run one non-streaming inference on a node, over whichever transport works.
 
@@ -204,6 +215,7 @@ async def infer_once(
                 model=model,
                 prompt=prompt,
                 max_tokens=max_tokens,
+                temperature=temperature,
             )
             logger.info("node_dispatch_mesh", node_id=node_id, model=model)
             return result
@@ -222,6 +234,7 @@ async def infer_once(
         prompt=prompt,
         token=token,
         max_tokens=max_tokens,
+        temperature=temperature,
     )
 
 
@@ -234,11 +247,12 @@ async def _http_infer_once(
     prompt: str,
     token: str | None,
     max_tokens: int | None = None,
+    temperature: float | None = None,
 ) -> dict[str, str]:
     """Dial the node's HTTP `/infer`."""
     url = node_infer_url(ip_address, settings.node_api_port)
     headers = {"X-Network-Auth-Token": token} if token else {}
-    payload = _payload(model, prompt, stream=False, max_tokens=max_tokens)
+    payload = _payload(model, prompt, stream=False, max_tokens=max_tokens, temperature=temperature)
 
     # A node on the local network is never dialled through HTTP_PROXY: the payload
     # is the requester's prompt (D21).
@@ -280,6 +294,7 @@ async def open_inference_stream(
     model: str,
     prompt: str,
     max_tokens: int | None = None,
+    temperature: float | None = None,
 ) -> TokenStream:
     """Start a streaming inference and return an iterator of token text.
 
@@ -307,6 +322,7 @@ async def open_inference_stream(
                 model=model,
                 prompt=prompt,
                 max_tokens=max_tokens,
+                temperature=temperature,
             )
             logger.info("node_dispatch_mesh_stream", node_id=node_id, model=model)
             return TokenStream(_iterate_mesh_stream(stream), stream.aclose)
@@ -323,6 +339,7 @@ async def open_inference_stream(
         prompt=prompt,
         token=token,
         max_tokens=max_tokens,
+        temperature=temperature,
     )
 
 
@@ -394,6 +411,7 @@ async def _open_http_stream(
     prompt: str,
     token: str | None,
     max_tokens: int | None = None,
+    temperature: float | None = None,
 ) -> TokenStream:
     """Open the node's streaming HTTP `/infer` and check its status before returning.
 
@@ -403,7 +421,7 @@ async def _open_http_stream(
     """
     url = node_infer_url(ip_address, settings.node_api_port)
     headers = {"X-Network-Auth-Token": token} if token else {}
-    payload = _payload(model, prompt, stream=True, max_tokens=max_tokens)
+    payload = _payload(model, prompt, stream=True, max_tokens=max_tokens, temperature=temperature)
 
     # Entered by hand rather than with `async with`, because the response must
     # outlive this function: the TokenStream's aclose() exits the stack.

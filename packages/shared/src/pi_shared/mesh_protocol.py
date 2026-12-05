@@ -62,6 +62,7 @@ __all__ = [
     "INFER_KEY_TEMPLATE",
     "MAX_CLOCK_SKEW_SECONDS",
     "MAX_PAYLOAD_BYTES",
+    "MAX_TEMPERATURE",
     "MAX_TOKENS_LIMIT",
     "NODE_ID_PATTERN",
     "NONCE_CACHE_SIZE",
@@ -88,6 +89,7 @@ import json
 import math
 import re
 import secrets
+import struct
 import threading
 import time
 from dataclasses import dataclass
@@ -109,10 +111,14 @@ NONCE_CACHE_SIZE = 4096
 # 2: length-prefixed body digest (M-2b51a5239e).
 # 3: the digest also binds `max_tokens`, so the generation cap the gateway was asked
 #    for cannot be stripped or raised by a mesh peer on the way to the node.
-PROTOCOL_VERSION = 3
+# 4: the digest also binds `temperature` (M-cfea309e1b), for the same reason.
+PROTOCOL_VERSION = 4
 
 # The largest `max_tokens` either side accepts; the gateway's own bound.
 MAX_TOKENS_LIMIT = 131_072
+
+# The largest `temperature` either side accepts: OpenAI's range is 0..2.
+MAX_TEMPERATURE = 2.0
 
 # Largest request or reply either side will parse. Checked BEFORE json.loads, because
 # parsing is work done for an unauthenticated sender: the signature can only be
@@ -153,6 +159,7 @@ class MeshInferenceRequest:
     stream: bool
     nonce: str
     max_tokens: int | None = None
+    temperature: float | None = None
 
 
 # A node id is spliced into Zenoh key expressions, where '*', '**' and '/' are
@@ -181,7 +188,13 @@ def _canonical_timestamp(timestamp: float) -> str:
     return f"{timestamp:.6f}"
 
 
-def _body_digest(model: str, prompt: str, stream: bool, max_tokens: int | None = None) -> str:
+def _body_digest(
+    model: str,
+    prompt: str,
+    stream: bool,
+    max_tokens: int | None = None,
+    temperature: float | None = None,
+) -> str:
     """Digest the parts of the request the signature must bind to.
 
     Each field is its UTF-8 bytes behind an 8-byte big-endian length, so no
@@ -191,6 +204,9 @@ def _body_digest(model: str, prompt: str, stream: bool, max_tokens: int | None =
     `stream` is rendered as 1/0 rather than Python's `True`/`False` to keep the contract
     language-independent. `max_tokens` (PROTOCOL_VERSION 3) is 8 big-endian bytes, 0 for
     none -- 0 is never a valid cap, so "no cap" and every cap have distinct digests.
+    `temperature` (PROTOCOL_VERSION 4) is one presence byte, then, when present, its
+    IEEE-754 binary64 big-endian value: 0 is a valid temperature, so absence needs its
+    own byte. It is digested as a float, so a JSON `1` and `1.0` sign alike.
     """
     digest = hashlib.sha256()
     for field in (model, prompt):
@@ -198,6 +214,10 @@ def _body_digest(model: str, prompt: str, stream: bool, max_tokens: int | None =
         digest.update(len(raw).to_bytes(8, "big") + raw)
     digest.update(b"1" if stream else b"0")
     digest.update((max_tokens or 0).to_bytes(8, "big"))
+    if temperature is None:
+        digest.update(b"\x00")
+    else:
+        digest.update(b"\x01" + struct.pack(">d", float(temperature)))
     return digest.hexdigest()
 
 
@@ -301,6 +321,15 @@ def _is_max_tokens(value: object) -> TypeGuard[int | None]:
     )
 
 
+def _is_temperature(value: object) -> TypeGuard[int | float | None]:
+    """None, or a finite int or float (not a bool) within OpenAI's 0..2."""
+    if value is None:
+        return True
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    return math.isfinite(value) and 0 <= value <= MAX_TEMPERATURE
+
+
 def _is_token(value: object) -> TypeGuard[str]:
     return isinstance(value, str) and _TOKEN.fullmatch(value) is not None
 
@@ -324,6 +353,7 @@ def build_request(
     stream: bool,
     token: str,
     max_tokens: int | None = None,
+    temperature: float | None = None,
     timestamp: float | None = None,
     nonce: str | None = None,
 ) -> dict[str, Any]:
@@ -338,6 +368,8 @@ def build_request(
         token: The target node's auth token. Used as the HMAC key only; never sent.
         max_tokens: The most tokens the node may generate, or None for its default.
             Signed, so it cannot be edited in transit.
+        temperature: Sampling temperature in 0..2, or None for the node's default.
+            Signed, like `max_tokens`.
         timestamp: Override for the request time. Tests use it to forge staleness.
         nonce: Override for the nonce. Tests use it to forge a replay.
 
@@ -349,7 +381,11 @@ def build_request(
     if not _is_max_tokens(max_tokens):
         msg = f"max_tokens must be None or an int in 1..{MAX_TOKENS_LIMIT}"
         raise ValueError(msg)
-    digest = _body_digest(model, prompt, stream, max_tokens)
+    if not _is_temperature(temperature):
+        msg = f"temperature must be None or a finite number in 0..{MAX_TEMPERATURE}"
+        raise ValueError(msg)
+    temperature = None if temperature is None else float(temperature)
+    digest = _body_digest(model, prompt, stream, max_tokens, temperature)
     return {
         "v": PROTOCOL_VERSION,
         "node_id": node_id,
@@ -357,6 +393,7 @@ def build_request(
         "prompt": prompt,
         "stream": stream,
         "max_tokens": max_tokens,
+        "temperature": temperature,
         "nonce": nonce_value,
         "timestamp": ts,
         "signature": _signature(token, node_id, nonce_value, ts, digest),
@@ -440,6 +477,7 @@ def _verify_request(
     prompt = envelope.get("prompt")
     stream = envelope.get("stream", False)
     max_tokens = envelope.get("max_tokens")
+    temperature = envelope.get("temperature")
     nonce = envelope.get("nonce")
     timestamp = envelope.get("timestamp")
     signature = envelope.get("signature")
@@ -450,6 +488,7 @@ def _verify_request(
         or not _is_text(prompt)
         or not isinstance(stream, bool)
         or not _is_max_tokens(max_tokens)
+        or not _is_temperature(temperature)
         or not _is_token(nonce)
         or not _is_timestamp(timestamp)
         or not isinstance(signature, str)
@@ -466,8 +505,13 @@ def _verify_request(
             status=401,
         )
 
+    temperature = None if temperature is None else float(temperature)
     expected = _signature(
-        token, node_id, nonce, float(timestamp), _body_digest(model, prompt, stream, max_tokens)
+        token,
+        node_id,
+        nonce,
+        float(timestamp),
+        _body_digest(model, prompt, stream, max_tokens, temperature),
     )
     # A signature that is not even a printable ASCII token is a wrong signature (401,
     # as M-32c19b8cb6 settled), checked before `.encode()`: a lone surrogate there was
@@ -489,6 +533,7 @@ def _verify_request(
         stream=stream,
         nonce=nonce,
         max_tokens=max_tokens,
+        temperature=temperature,
     )
 
 

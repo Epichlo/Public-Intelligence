@@ -120,6 +120,10 @@ class Handler(BaseHTTPRequestHandler):
             cap = options.get("num_predict") if isinstance(options, dict) else None
             if isinstance(cap, int) and not isinstance(cap, bool):
                 text = f"{text} [num_predict={cap}]"
+            # Likewise the gateway's `temperature`, as `options.temperature`.
+            temperature = options.get("temperature") if isinstance(options, dict) else None
+            if isinstance(temperature, (int, float)) and not isinstance(temperature, bool):
+                text = f"{text} [temperature={float(temperature)}]"
             fail_midway = FAIL_MIDWAY in prompt
             # Real /api/generate streams unless told `"stream": false`; reading an
             # omitted field as false served one body where NDJSON was due (M-710a0cd190).

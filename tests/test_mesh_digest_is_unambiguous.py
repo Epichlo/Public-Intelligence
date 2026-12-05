@@ -9,6 +9,7 @@ for one request verified for the other.
 from __future__ import annotations
 
 import json
+import math
 from typing import Any
 
 import pytest
@@ -46,7 +47,7 @@ def test_the_digest_change_is_a_new_protocol_version() -> None:
     a 502 -- it cannot trust the reply's text. tests/test_mesh_mixed_versions.py runs
     both directions.
     """
-    assert mp.PROTOCOL_VERSION == 3
+    assert mp.PROTOCOL_VERSION == 4
 
 
 def test_max_tokens_is_signed() -> None:
@@ -81,6 +82,65 @@ def test_a_malformed_cap_is_refused(bad: object) -> None:
     with pytest.raises(mp.MeshRequestError) as raised:
         mp.verify_request(
             json.dumps({**req, "max_tokens": bad}).encode(),
+            node_id="n",
+            token="t",
+            nonce_cache=mp.NonceCache(),
+        )
+    assert raised.value.status == 400
+
+
+def test_temperature_is_signed() -> None:
+    """PROTOCOL_VERSION 4: a mesh peer cannot strip, add or change the temperature."""
+    req = mp.build_request(
+        node_id="n", model="m", prompt="p", stream=False, token="tok", temperature=0.25
+    )
+    for forged in (None, 0.0, 0.26, 2):
+        with pytest.raises(mp.MeshRequestError):
+            mp.verify_request(
+                json.dumps({**req, "temperature": forged}).encode(),
+                node_id="n",
+                token="tok",
+                nonce_cache=mp.NonceCache(),
+            )
+    unset = mp.build_request(node_id="n", model="m", prompt="p", stream=False, token="tok")
+    with pytest.raises(mp.MeshRequestError):
+        mp.verify_request(
+            json.dumps({**unset, "temperature": 0.0}).encode(),
+            node_id="n",
+            token="tok",
+            nonce_cache=mp.NonceCache(),
+        )
+    verified = mp.verify_request(
+        json.dumps(req).encode(), node_id="n", token="tok", nonce_cache=mp.NonceCache()
+    )
+    assert verified.temperature == 0.25
+
+
+def test_a_json_integer_temperature_signs_like_its_float() -> None:
+    """A peer serialising 1 where Python wrote 1.0 still verifies: both digest a float."""
+    req = mp.build_request(
+        node_id="n", model="m", prompt="p", stream=False, token="tok", temperature=1
+    )
+    wire = json.dumps({**req, "temperature": 1}).encode()
+    assert mp.verify_request(wire, node_id="n", token="tok").temperature == 1.0
+
+
+def test_no_temperature_and_every_temperature_have_different_digests() -> None:
+    temps = (None, 0.0, 0.5, 1.0, 2.0)
+    assert len({mp._body_digest("m", "p", False, None, t) for t in temps}) == len(temps)
+
+
+@pytest.mark.parametrize("bad", [-0.01, 2.01, math.nan, math.inf, True, "0.5"])
+def test_a_malformed_temperature_is_refused(bad: object) -> None:
+    with pytest.raises(ValueError):
+        temperature: Any = bad  # deliberately the wrong type
+        mp.build_request(
+            node_id="n", model="m", prompt="p", stream=False, token="t", temperature=temperature
+        )
+    req = mp.build_request(node_id="n", model="m", prompt="p", stream=False, token="t")
+    with pytest.raises(mp.MeshRequestError) as raised:
+        mp.verify_request(
+            json.dumps({**req, "temperature": bad}).encode(),
             node_id="n",
             token="t",
             nonce_cache=mp.NonceCache(),

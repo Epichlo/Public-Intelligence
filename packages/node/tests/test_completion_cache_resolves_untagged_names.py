@@ -40,8 +40,8 @@ def test_other_tags_and_namespaced_names_stay_distinct() -> None:
 def test_lookup_and_insert_share_one_key_of_tag_prompt_and_cap() -> None:
     """Merge guard: audit resolved the tag in `lookup`, dev added `max_tokens` to
     the key. Each side alone keyed lookup differently from insert, so every entry
-    was written and never read. The key is `(_tag(model), prompt, max_tokens)` on
-    both paths."""
+    was written and never read. The key is `(_tag(model), prompt, max_tokens,
+    temperature)` on both paths (temperature since M-cfea309e1b)."""
     cache = CompletionCache()
     cache.insert("mistral", "hi", "capped", cache.generation("mistral"), max_tokens=7)
     assert cache.lookup("mistral", "hi", max_tokens=7) == "capped"
@@ -50,6 +50,9 @@ def test_lookup_and_insert_share_one_key_of_tag_prompt_and_cap() -> None:
     assert cache.lookup("mistral", "hi", max_tokens=8) is None
     cache.insert("mistral:latest", "hi", "uncapped", cache.generation("mistral"))
     assert cache.lookup("mistral", "hi") == "uncapped"
-    assert list(cache.entries) == [("mistral:latest", "hi", 7), ("mistral:latest", "hi", None)]
+    assert list(cache.entries) == [
+        ("mistral:latest", "hi", 7, None),
+        ("mistral:latest", "hi", None, None),
+    ]
     assert cache.invalidate_model("mistral") == 2
     assert cache.bytes_used == 0

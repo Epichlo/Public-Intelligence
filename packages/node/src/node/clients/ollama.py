@@ -22,14 +22,18 @@ class OllamaError(Exception):
 
 
 def _options(request: InferenceRequest) -> dict[str, Any]:
-    """Ollama's generation options for `request`: the token cap, when there is one.
+    """Ollama's generation options for `request`: the token cap and the temperature.
 
-    `max_tokens` is Ollama's `num_predict`. Nothing is sent when it is absent, so an
-    uncapped request keeps Ollama's own default rather than one invented here.
+    `max_tokens` is Ollama's `num_predict`; `temperature` is its own name. Neither is
+    sent when absent, so the request keeps Ollama's own default rather than one
+    invented here.
     """
-    if request.max_tokens is None:
-        return {}
-    return {"options": {"num_predict": request.max_tokens}}
+    options: dict[str, Any] = {}
+    if request.max_tokens is not None:
+        options["num_predict"] = request.max_tokens
+    if request.temperature is not None:
+        options["temperature"] = request.temperature
+    return {"options": options} if options else {}
 
 
 class OllamaClient:

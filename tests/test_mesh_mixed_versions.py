@@ -1,8 +1,8 @@
 """An older peer and a current one refuse each other cleanly; nothing is misparsed or retried.
 
-Written for v1/v2; since PROTOCOL_VERSION 3 (the digest binds `max_tokens`) the
-"current" side is v3 and the old one is still the v1 build below, which is the
-widest gap an operator can have.
+Written for v1/v2; since PROTOCOL_VERSION 4 (the digest binds `max_tokens` from v3
+and `temperature` from v4) the "current" side is v4 and the old one is still the v1
+build below, which is the widest gap an operator can have.
 
 PROTOCOL_VERSION 2 (M-2b51a5239e) changed the request body digest. Nodes and the
 Scheduler must be upgraded together (docs/OPERATING.md, "Upgrading"). This pins what
@@ -38,7 +38,14 @@ NODE_ID = "node-mixed"
 TOKEN = "mixed-version-token"
 
 
-def _v1_body_digest(model: str, prompt: str, stream: bool, max_tokens: int | None = None) -> str:
+def _v1_body_digest(
+    model: str,
+    prompt: str,
+    stream: bool,
+    max_tokens: int | None = None,
+    temperature: float | None = None,
+) -> str:
+    # v1 bound neither max_tokens (v3) nor temperature (v4); both are ignored here.
     material = f"{model}\0{prompt}\0{'1' if stream else '0'}"
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
 

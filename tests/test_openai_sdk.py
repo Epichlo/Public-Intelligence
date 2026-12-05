@@ -178,6 +178,26 @@ def test_max_tokens_reaches_ollama_as_num_predict(own_tenant_client: openai.Open
     assert "[num_predict=9]" in text
 
 
+def test_temperature_reaches_ollama(own_tenant_client: openai.OpenAI) -> None:
+    """The stand-in Ollama echoes the `options.temperature` it received (M-cfea309e1b).
+
+    The gateway used to accept `temperature` and forward nothing, so `0` still sampled.
+    """
+    completion = own_tenant_client.chat.completions.create(
+        model=MODEL, messages=[{"role": "user", "content": "Be exact."}], temperature=0
+    )
+    streamed = own_tenant_client.chat.completions.create(
+        model=MODEL,
+        messages=[{"role": "user", "content": "Be exact, streamed."}],
+        temperature=1.25,
+        stream=True,
+    )
+    text = "".join(c.choices[0].delta.content or "" for c in streamed if c.choices)
+
+    assert "[temperature=0.0]" in (completion.choices[0].message.content or "")
+    assert "[temperature=1.25]" in text
+
+
 def test_a_model_nobody_serves_raises_with_a_message_that_names_it(
     client: openai.OpenAI,
 ) -> None:

@@ -212,8 +212,10 @@ it is on the Scheduler logs `api_docs_enabled` at WARNING on every startup.
 changes.** `PROTOCOL_VERSION` in `pi_shared.mesh_protocol` went from 1 to 2 on
 2026-11-11 (the request body digest changed, M-2b51a5239e), and from 2 to 3 on
 2026-11-23 (the digest also signs `max_tokens`, so a mesh peer cannot strip or raise
-the generation cap). Peers on different versions cannot serve each other over the
-mesh. What you see when versions are mixed (shown for 1 and 2; 3 is the same):
+the generation cap), and from 3 to 4 on 2026-12-05 (the digest also signs
+`temperature`, which the gateway now forwards to Ollama, M-cfea309e1b). Peers on
+different versions cannot serve each other over the mesh. What you see when versions
+are mixed (shown for 1 and 2; 3 and 4 behave the same way):
 
 - **v2 Scheduler, v1 node** (or the reverse): the node logs `Rejected mesh inference
   query: Unsupported mesh protocol version: 2.` (or `1`) and answers with an unsigned

@@ -101,3 +101,22 @@ def test_max_tokens_reaches_ollama_as_num_predict_over_http(
 
     assert "[num_predict=7]" in (completion.choices[0].message.content or "")
     assert "[num_predict=9]" in text
+
+
+def test_temperature_reaches_ollama_over_http(http_network: Any, sdk: openai.OpenAI) -> None:
+    """M-cfea309e1b over the HTTP dial: the mesh is off for this Scheduler."""
+    completion = sdk.chat.completions.create(
+        model=MODEL, messages=[{"role": "user", "content": "Be exact."}], temperature=0
+    )
+    streamed = sdk.chat.completions.create(
+        model=MODEL,
+        messages=[{"role": "user", "content": "Be exact, streamed."}],
+        temperature=1.25,
+        stream=True,
+    )
+    text = "".join(c.choices[0].delta.content or "" for c in streamed if c.choices)
+
+    log = (http_network.workdir / "scheduler.log").read_text(errors="replace")
+    assert "node_dispatch_mesh" not in log, log[-2000:]
+    assert "[temperature=0.0]" in (completion.choices[0].message.content or "")
+    assert "[temperature=1.25]" in text

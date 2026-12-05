@@ -176,10 +176,19 @@ async def infer(
     # model is served verbatim from the memo, without spending the host's GPU
     # on it again. The model is part of the key: identical prompts to two
     # models are different questions.
+    #
+    # A request with temperature > 0 asks for a fresh sample every time, so it is
+    # neither served from the memo nor stored in it: a stored sample would quietly
+    # make it deterministic (specs/temperature-reaches-ollama.md). Temperature 0 and
+    # an absent temperature are memoised, under separate keys.
+    memoisable = request.temperature is None or request.temperature == 0
     generation = completion_cache.generation(request.model)
-    cached = completion_cache.lookup(request.model, request.prompt, request.max_tokens)
-    if cached is not None:
-        return InferenceResponse(model=request.model, response=cached)
+    if memoisable:
+        cached = completion_cache.lookup(
+            request.model, request.prompt, request.max_tokens, request.temperature
+        )
+        if cached is not None:
+            return InferenceResponse(model=request.model, response=cached)
 
     try:
         response = await ollama_client.generate(request)
@@ -194,13 +203,15 @@ async def infer(
             detail=str(e),
         ) from e
 
-    completion_cache.insert(
-        request.model,
-        request.prompt,
-        response.response,
-        generation,
-        max_tokens=request.max_tokens,
-    )
+    if memoisable:
+        completion_cache.insert(
+            request.model,
+            request.prompt,
+            response.response,
+            generation,
+            max_tokens=request.max_tokens,
+            temperature=request.temperature,
+        )
     return response
 
 

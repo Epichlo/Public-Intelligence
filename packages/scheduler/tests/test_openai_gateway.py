@@ -181,6 +181,8 @@ def test_openai_chat_completion_non_streaming(
         "model": "llama3",
         "prompt": "System: You are helpful.\n\nUser: Hello!\n\nAssistant:",
         "stream": False,
+        # The request asked for 0.7; it used to be dropped here (M-cfea309e1b).
+        "temperature": 0.7,
     }
 
 
