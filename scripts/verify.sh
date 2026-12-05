@@ -402,8 +402,46 @@ run_step "bandit" "$PY" -m bandit -r ./packages/node/src ./packages/scheduler/sr
 IS_WINDOWS=0
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) IS_WINDOWS=1 ;; esac
 
+# The real install does network installs, and had no bound: a stalled pip hung the
+# gate before any receipt was written (M-262c7c1bf6). It now fails after
+# VERIFY_INSTALL_DEADLINE seconds (default 1800, several times a normal run), and
+# the whole process group goes -- pip is the installer's child, not the step itself.
+# A value that is not a positive integer fails the step rather than unbounding it.
+# Ported from claude/autonomous-architecture-decision-sqtiuy (docs/MERGE_NOTES.md);
+# tests/test_gate_installer_fails_closed.py cuts this out by its markers.
+# >>> installer deadline
+VERIFY_INSTALL_DEADLINE="${VERIFY_INSTALL_DEADLINE-1800}"
+# shellcheck disable=SC2329  # invoked through run_step
+with_deadline() {  # with_deadline SECONDS CMD... -> CMD's status, or 124 on timeout
+    local secs="$1" waited=0 pid
+    shift
+    case "$secs" in
+        ''|*[!0-9]*|0) printf 'deadline %q is not a positive whole number of seconds\n' "$secs"; return 2 ;;
+    esac
+    # Job control gives the command its own process group, so the group can be
+    # killed whole. Its stdin is /dev/null, as for any background job without it.
+    set -m
+    "$@" < /dev/null &
+    pid=$!
+    set +m
+    while kill -0 "$pid" 2>/dev/null; do
+        if [ "$waited" -ge "$secs" ]; then
+            printf '\n\033[31mtimed out after %ss:\033[0m %s\n' "$secs" "$*"
+            kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null
+            sleep 2
+            kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null
+            wait "$pid" 2>/dev/null
+            return 124
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+    wait "$pid"
+}
+# <<< installer deadline
+
 if [ "$QUICK" -eq 0 ] && [ "$IS_WINDOWS" -eq 0 ] && [ -f ./install.sh ]; then
-    run_step "install.sh --dry-run" bash ./install.sh --dry-run
+    run_step "install.sh --dry-run" with_deadline "$VERIFY_INSTALL_DEADLINE" bash ./install.sh --dry-run
 
     # The dry-run above proves almost nothing on its own, and for two days it
     # proved nothing at all: EVERY step of install.sh returns early in dry-run
@@ -444,9 +482,17 @@ if [ "$QUICK" -eq 0 ] && [ "$IS_WINDOWS" -eq 0 ] && [ -f ./install.sh ]; then
         local log rc
         log="$(mktemp 2>/dev/null || mktemp -t pi-install-log)" || return 1
         { [ -n "$log" ] && [ -f "$log" ]; } || return 1
-        bash ./scripts/verify_install.sh 2>&1 | tee "$log"
+        with_deadline "$VERIFY_INSTALL_DEADLINE" bash ./scripts/verify_install.sh 2>&1 | tee "$log"
         rc="${PIPESTATUS[0]}"
-        [ "$rc" -eq 0 ] || installer_diagnostic "$log"
+        if [ "$rc" -eq 124 ]; then
+            # Not handed to installer_diagnostic: its network grep matches "timed out"
+            # and would blame the index for what was a deadline.
+            printf '\n\033[31m── the installer step timed out after %ss (VERIFY_INSTALL_DEADLINE); the verdict is FAIL\033[0m\n' "$VERIFY_INSTALL_DEADLINE"
+            printf "   last 20 lines of the installer's output:\n"
+            tail -n 20 "$log" | sed 's/^/     /'
+        elif [ "$rc" -ne 0 ]; then
+            installer_diagnostic "$log"
+        fi
         rm -f "$log"
         return "$rc"
     }

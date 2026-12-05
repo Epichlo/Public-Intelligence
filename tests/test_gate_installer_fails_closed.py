@@ -52,7 +52,9 @@ def _gate_block() -> str:
     assert block, "verify.sh lost its installer step markers"
     run_step = re.search(r"^run_step\(\) \{\n.*?^\}\n", text, re.S | re.M)
     assert run_step, "verify.sh lost run_step"
-    return run_step.group(0) + block.group(1)
+    deadline = re.search(r"# >>> installer deadline\n(.*?)# <<< installer deadline", text, re.S)
+    assert deadline, "verify.sh lost its installer deadline markers"
+    return run_step.group(0) + deadline.group(1) + block.group(1)
 
 
 def _executable(path: Path, body: str) -> Path:
