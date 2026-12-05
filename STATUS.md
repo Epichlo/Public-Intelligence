@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-12-05 16:10 UTC
+**Generated:** 2026-12-05 18:27 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 942 | 0 | 0 | 10.90s |
-| Node | PASS | 557 | 0 | 0 | 9.57s |
-| Root E2E | PASS | 1099 | 0 | 0 | 323.67s |
-| **Total** | **PASSING** | **2598** | **0** | **0** | |
+| Scheduler | PASS | 989 | 0 | 0 | 12.74s |
+| Node | PASS | 580 | 0 | 0 | 23.01s |
+| Root E2E | PASS | 1116 | 0 | 0 | 430.82s |
+| **Total** | **PASSING** | **2685** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,21 +26,21 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `fe71826` fix(merge): reconcile behaviours the two branches only met in the merge
-- **Author / date:** Atharv Deshpande — 2026-12-05 21:34:18 +0530
-- **Branch:** merge/v1-audit-and-dev
-- **Total commits:** 653
+- **Last commit:** `4d70469` docs(remediation): 9 of the 20 disputed medium doc rows
+- **Author / date:** Atharv Deshpande — 2026-12-05 23:48:44 +0530
+- **Branch:** claude/autonomous-architecture-decision-sqtiuy
+- **Total commits:** 665
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
 - **Working tree:** 1 uncommitted change(s)
 
 ```
-  M docs/MERGE_NOTES.md
+  M .remediation/NEXT.md
 ```
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (fe71826f). The most recent run covers a40d99f2, which is 356 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (4d70469b). The most recent run covers a40d99f2, which is 368 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts
@@ -49,7 +49,7 @@ _Measured, not asserted. Re-run to refresh._
 
 | Repo | Remote | Branch | Tracking |
 | --- | --- | --- | --- |
-| root | `https://github.com/Epichlo/Public-Intelligence.git` | merge/v1-audit-and-dev | **none** |
+| root | `https://github.com/Epichlo/Public-Intelligence.git` | claude/autonomous-architecture-decision-sqtiuy | origin/claude/autonomous-architecture-decision-sqtiuy |
 
 - **`.gitmodules`:** absent, which is correct — `packages/` are ordinary directories since the 2026-08-04 monorepo migration, and CI's fresh-clone job asserts this file does not come back.
 - **root venv interpreter:** Python 3.14.7

@@ -1430,6 +1430,68 @@ is real in shipped code (`ChatCompletionRequest.temperature` / `max_tokens` are
 accepted and never forwarded to the node) and needs a spec; 81 / 20 doc rows;
 M-c6791e8e03 still skipped. The `.env` Read deny is still root-only.
 
+## Round 2026-12-05 (post-merge: audit + dev/v1-completion)
+
+- **STEP 1**, one commit each, each test red first and red again with its fix removed
+  (PYTHONDONTWRITEBYTECODE=1, python -B):
+  - 3e28011 **M-cfea309e1b fixed**: `temperature` reaches Ollama as `options.temperature`
+    over HTTP and mesh, streaming and not. The gateway bounds it to 0..2 (strict; NaN/inf
+    fail the bounds) and defaults to None, not an invented 1.0. It is signed into the
+    D13 digest (presence byte + binary64), so **PROTOCOL_VERSION 3 -> 4** (OPERATING.md
+    Upgrading). Memo: the key includes temperature, and temperature > 0 is never
+    memoised (specs/temperature-reaches-ollama.md). The stand-in Ollama echoes
+    `[temperature=X]`.
+  - b6af375 **M-0b5158c955 fixed, decision D22**: the node memo is per requester. The
+    gateway sends `cache_scope = HMAC-SHA256(node token, "pi-cache-scope/v1\n" + tenant)`
+    on the HTTP dial, and an unscoped request is never memoised (fail closed). Red run:
+    tenant B got tenant A's `answer #1`. Mixed versions: an old node behind a new
+    Scheduler keeps the shared memo (D22 says so).
+  - b242709 recheck_model_citations.py refuses a shallow clone (exit 2) instead of a
+    silent HEAD-only check; tested with a real `--depth 1` clone.
+  - d9db278 TestClient helpers return a Protocol (status_code/text/headers/json()), not
+    Any: four helpers (three from fe71826, one from 89695ba). A misspelt
+    `.stauts_code` now fails strict mypy in each file.
+  - 0815e2b a scheduler test pins `trust_env=False` on both node dials (the old suite
+    passed 966 with it forced True); 7d742a2 the "AEAD Encrypted" JSX comment is gone,
+    with a source-level test; b3c484f an interrupted gate (INT/TERM to its process
+    group) kills the installer's group. The first attempt failed in the `| tee` case:
+    bash's "Terminated" report SIGPIPEd the subshell before its trap ran. PIPE is
+    ignored while waiting, and it exits 130/143 (bash 3.2 has no $BASHPID). **Only bash
+    3.2 was run here; bash 5 is CI's to show.**
+- **The merged HEAD carried 147 citation and 47 tool-row mismatches** (measured on a
+  clean 018c6a3 worktree; neither recheck is in the gate, and the merge was never
+  rechecked). b8abe94 re-cites them: 46 tool rows (today's line as the snippet), 62 model
+  rows automatically (every derived snippet reviewed, three redone by hand), and 16 by
+  hand where the code changed. Three package-doc rows go wont_fix -> fixed, because the
+  dev branch corrected the claims in place.
+- **STEP 2**: 8c3bc71 **M-8fe4c55d6c fixed in code**: advertised model names are printable
+  ASCII without whitespace, 1..256 chars, at most 1024 per node (they all land in
+  /v1/models). Plus 34 test rows (30 not_reproduced, 4 wont_fix); a probe showed
+  create_app builds fresh state per test, ASGITransport never runs the lifespan, and
+  route auth sees the override. 0cc23da settles the last 3 unresolved test rows.
+  4d70469: 9 of 20 disputed doc rows (4 fixed, 3 not_reproduced, 2 wont_fix).
+- fixes.jsonl this round (`git diff 018c6a3..HEAD`): 177 rows over 176 ids, of which 119
+  are re-cites. Outcomes across all rows: 34 fixed, 63 wont_fix, 80 not_reproduced.
+
+Gates: PASS 43 on b3c484f (full, after STEP 1). The commits after it touch only
+`packages/scheduler/src/scheduler/models/node.py` + its test (8c3bc71) and the ledger;
+the scheduler suite (989 passed), the root wire contract and walkthrough, and both
+packages' lint/mypy were run on 8c3bc71. This commit is covered by the final full gate.
+Rechecks after the last row: `checked 2052 citations in 1751 closed model rows, and 423
+strict fixes.jsonl rows from line 2659 (each at the commit that appended it, the latest of
+each of 373 ids also at the working tree): 0 external, 0 mismatch(es)`; `checked 536
+closed tool rows: 0 mismatch(es)`.
+
+Measured after (/tmp/pi_tools/count.py on ledger.jsonl, same classifier):
+- tests: medium **12 open, 0 unresolved, 0 disputed** (was 12 / 39 / 0; the 12 open are
+  the ones left open on purpose in earlier rounds).
+- docs: medium **0 open, 81 unresolved, 11 disputed** (was 1 / 81 / 20).
+
+Not done: the 81 unresolved and 11 disputed medium doc rows; the 12 open test rows;
+M-c6791e8e03 still skipped. The interrupt trap is unrun under bash 5. Neither recheck is in
+the gate, by design, so **a merge must be followed by both rechecks**: this one was not,
+and carried 194 stale citations. The `.env` Read deny is still root-only.
+
 ## Next: Phase 2 — fix
 
 Work from `ledger.jsonl`, never from candidates. Suggested order:
