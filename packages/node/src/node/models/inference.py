@@ -70,6 +70,17 @@ class InferenceRequest(BaseModel):
             "Ollama's default. OpenAI's range, 0..2, as the gateway bounds it."
         ),
     )
+    cache_scope: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=128,
+        strict=True,
+        description=(
+            "Whose request this is, as an opaque per-node pseudonym the Scheduler derives "
+            "from the tenant (D22). The completion memo is keyed on it; a request without "
+            "one is never memoised."
+        ),
+    )
     worktree_target_branch: str | None = Field(
         default=None,
         description="Optional branch name to map the query to a clean git worktree.",

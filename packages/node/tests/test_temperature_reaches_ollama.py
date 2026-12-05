@@ -86,7 +86,9 @@ def _post_all(bodies: list[dict[str, Any]]) -> list[float | None]:
         app.state.ollama_client = ollama
         app.state.completion_cache = CompletionCache()
         for body in bodies:
-            assert client.post("/infer", json=body).status_code == 200
+            # One requester (D22): an unscoped request is never memoised.
+            scoped = {**body, "cache_scope": "one-requester"}
+            assert client.post("/infer", json=scoped).status_code == 200
     return [call.args[0].temperature for call in ollama.generate.await_args_list]
 
 

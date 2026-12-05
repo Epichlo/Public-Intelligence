@@ -181,11 +181,22 @@ async def infer(
     # neither served from the memo nor stored in it: a stored sample would quietly
     # make it deterministic (specs/temperature-reaches-ollama.md). Temperature 0 and
     # an absent temperature are memoised, under separate keys.
-    memoisable = request.temperature is None or request.temperature == 0
+    #
+    # And only for a request that says whose it is (D22). Every relayed request
+    # carries this node's one token, so without `cache_scope` tenant B was served
+    # tenant A's stored answer -- showing, by content and by speed, that A asked it.
+    # No scope, no memo: fail closed.
+    memoisable = request.cache_scope is not None and (
+        request.temperature is None or request.temperature == 0
+    )
     generation = completion_cache.generation(request.model)
     if memoisable:
         cached = completion_cache.lookup(
-            request.model, request.prompt, request.max_tokens, request.temperature
+            request.model,
+            request.prompt,
+            request.max_tokens,
+            request.temperature,
+            scope=request.cache_scope,
         )
         if cached is not None:
             return InferenceResponse(model=request.model, response=cached)
@@ -211,6 +222,7 @@ async def infer(
             generation,
             max_tokens=request.max_tokens,
             temperature=request.temperature,
+            scope=request.cache_scope,
         )
     return response
 

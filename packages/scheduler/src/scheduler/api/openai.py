@@ -277,6 +277,7 @@ async def create_chat_completion(
                     prompt=prompt_text,
                     max_tokens=req_data.max_tokens,
                     temperature=req_data.temperature,
+                    requester=tenant_id,
                 )
             except NodeDispatchError as e:
                 # Metered as a FAILURE rather than not metered at all. "Which node keeps

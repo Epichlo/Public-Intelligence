@@ -31,6 +31,7 @@ decision with no consequence in the tree is a decision that was not really made.
 | D19 | May the Scheduler dial a node over plain HTTP? | Only on the local network (D12's rule, one shared copy); otherwise refused, and the node is reached over the mesh. Numbered D15 until 2026-11-24 | [D19](D19-no-plaintext-dial-off-the-lan.md) |
 | D20 | Who may call the Scheduler's `POST /infer`? | A requester with a JWT, as for `/v1/chat/completions`; and since it duplicated the gateway, it is removed: 410 Gone with a pointer. The fleet token alone is 401 | [D20](D20-infer-needs-a-requester.md) |
 | D21 | Does local traffic honour HTTP_PROXY? | Never: a `host_is_local` destination is dialled directly (httpx `trust_env=False`, urllib `LocalDirectProxyHandler`, curl `--noproxy`); remote URLs still honour it | [D21](D21-local-traffic-is-never-proxied.md) |
+| D22 | Whose answers may the node's completion memo share? | Only one requester's: the Scheduler sends a per-node HMAC pseudonym of the tenant as `cache_scope`, the memo keys on it, and an unscoped request is never memoised | [D22](D22-the-memo-is-per-tenant.md) |
 
 ## How to read these
 

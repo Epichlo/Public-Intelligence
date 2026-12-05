@@ -30,7 +30,11 @@ def _ollama_returning(text: str) -> AsyncMock:
 
 
 def _post_infer(client: TestClient, prompt: str, model: str = "llama3-8b") -> dict[str, object]:
-    response = client.post("/infer", json={"model": model, "prompt": prompt})
+    # One requester throughout: the memo is per requester and an unscoped request is
+    # never memoised (D22), which would make every test here pass for the wrong reason.
+    response = client.post(
+        "/infer", json={"model": model, "prompt": prompt, "cache_scope": "one-requester"}
+    )
     assert response.status_code == 200
     body: dict[str, object] = response.json()
     return body

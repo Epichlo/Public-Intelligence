@@ -93,10 +93,12 @@ def test_http_infer_forwards_max_tokens_and_the_memo_keys_on_it() -> None:
         app.state.ollama_client = ollama
         app.state.completion_cache = CompletionCache()
 
+        # One requester (D22): an unscoped request is never memoised.
+        scope = {"cache_scope": "one-requester"}
         for body in (
-            {"model": "llama3", "prompt": "same", "max_tokens": 7},
-            {"model": "llama3", "prompt": "same", "max_tokens": 7},
-            {"model": "llama3", "prompt": "same"},
+            {"model": "llama3", "prompt": "same", "max_tokens": 7, **scope},
+            {"model": "llama3", "prompt": "same", "max_tokens": 7, **scope},
+            {"model": "llama3", "prompt": "same", **scope},
         ):
             assert client.post("/infer", json=body).status_code == 200
 

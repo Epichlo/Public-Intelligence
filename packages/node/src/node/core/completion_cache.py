@@ -17,6 +17,10 @@ Two properties worth knowing before building on this:
   mesh server (`clients/mesh_inference_server.py`) deliberately bypasses it:
   mesh traffic includes the Scheduler's dispatch and canary probes, which
   must reach Ollama to measure anything.
+- The memo is per requester (D22): the key includes the request's
+  `cache_scope`, and the route memoises nothing for a request without one.
+  Every relayed request carries the node's one token, so without a scope one
+  tenant was served another's stored answer.
 - Identical (model, prompt) pairs are served verbatim WITHOUT contacting
   Ollama. Anything whose job is to test the model -- integrity probes,
   canaries, benchmarks -- must therefore never send a repeatable prompt:
@@ -91,7 +95,9 @@ class CompletionCache:
         # first, most-recently-used last. A wall clock cannot be used here --
         # it can step backwards under NTP correction. (The clock IS consulted
         # for TTL expiry, where an interval is what matters.)
-        self.entries: OrderedDict[tuple[str, str, int | None, float | None], _Entry] = OrderedDict()
+        self.entries: OrderedDict[tuple[str, str, int | None, float | None, str | None], _Entry] = (
+            OrderedDict()
+        )
         # Approximate footprint: len(model) + len(prompt) + len(completion) per
         # entry. Not exact object size -- close enough to bound the thing it is
         # bounding, which is prompt/completion TEXT, the only unbounded part.
@@ -114,13 +120,15 @@ class CompletionCache:
         prompt: str,
         max_tokens: int | None = None,
         temperature: float | None = None,
+        scope: str | None = None,
     ) -> str | None:
         """Return the memoized completion for this exact model, prompt, cap and
         temperature, or None.
 
         The cap is part of the key: a completion generated under `max_tokens=7` is
         not the answer to the same prompt asked without one, nor the reverse. So is
-        the temperature: a greedy (`0`) answer is not a default-sampling one.
+        the temperature: a greedy (`0`) answer is not a default-sampling one. And so
+        is the requester's `scope` (D22): tenant B is never served tenant A's answer.
 
         An entry older than the TTL is dropped and reported as a miss.
         """
@@ -128,7 +136,7 @@ class CompletionCache:
             return None
 
         model = _tag(model)
-        key = (model, prompt, max_tokens, temperature)
+        key = (model, prompt, max_tokens, temperature, scope)
         entry = self.entries.get(key)
         if entry is None:
             return None
@@ -149,6 +157,7 @@ class CompletionCache:
         generation: int | None = None,
         max_tokens: int | None = None,
         temperature: float | None = None,
+        scope: str | None = None,
     ) -> None:
         """Memoize a completed generation, evicting the oldest entry if over capacity.
 
@@ -168,7 +177,7 @@ class CompletionCache:
         model = _tag(model)
         if generation is not None and generation != self.generation(model):
             return
-        key = (model, prompt, max_tokens, temperature)
+        key = (model, prompt, max_tokens, temperature, scope)
         # A re-insert replaces the entry, so its old bytes leave the count; adding
         # without subtracting drifted bytes_used up and evicted early (M-68c86fda3b).
         previous = self.entries.pop(key, None)

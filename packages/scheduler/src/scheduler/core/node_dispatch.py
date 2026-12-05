@@ -17,6 +17,8 @@ See `specs/node-reachability.md`.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import AsyncExitStack
@@ -121,6 +123,19 @@ def _payload(
     return payload
 
 
+def _cache_scope(token: str | None, requester: str | None) -> str | None:
+    """The node's memo scope for `requester`: a per-node pseudonym, never the id (D22).
+
+    Keyed on the node's own token, so the host cannot read the tenant id out of it and
+    cannot tell that two nodes served one tenant. None without both halves, and the
+    node then memoises nothing for the request.
+    """
+    if not token or not requester:
+        return None
+    message = f"pi-cache-scope/v1\n{requester}".encode()
+    return hmac.new(token.encode("utf-8"), message, hashlib.sha256).hexdigest()
+
+
 def _node_failed(node_status: int, body: str) -> NodeDispatchError:
     """The error a requester sees when a node answers with a failure.
 
@@ -193,8 +208,12 @@ async def infer_once(
     prompt: str,
     max_tokens: int | None = None,
     temperature: float | None = None,
+    requester: str | None = None,
 ) -> dict[str, str]:
     """Run one non-streaming inference on a node, over whichever transport works.
+
+    `requester` is the tenant the answer is for. Over HTTP it scopes the node's
+    completion memo, so one tenant is never served another's stored answer (D22).
 
     Returns:
         `{"model": ..., "response": ...}`.
@@ -235,6 +254,7 @@ async def infer_once(
         token=token,
         max_tokens=max_tokens,
         temperature=temperature,
+        cache_scope=_cache_scope(token, requester),
     )
 
 
@@ -248,11 +268,14 @@ async def _http_infer_once(
     token: str | None,
     max_tokens: int | None = None,
     temperature: float | None = None,
+    cache_scope: str | None = None,
 ) -> dict[str, str]:
     """Dial the node's HTTP `/infer`."""
     url = node_infer_url(ip_address, settings.node_api_port)
     headers = {"X-Network-Auth-Token": token} if token else {}
     payload = _payload(model, prompt, stream=False, max_tokens=max_tokens, temperature=temperature)
+    if cache_scope is not None:
+        payload["cache_scope"] = cache_scope
 
     # A node on the local network is never dialled through HTTP_PROXY: the payload
     # is the requester's prompt (D21).

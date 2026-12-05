@@ -183,7 +183,11 @@ def test_openai_chat_completion_non_streaming(
         "stream": False,
         # The request asked for 0.7; it used to be dropped here (M-cfea309e1b).
         "temperature": 0.7,
+        # tenant-A's per-node memo scope (D22); test_cache_scope_is_per_tenant.py
+        # checks what it is.
+        "cache_scope": mock_post.call_args.kwargs["json"].get("cache_scope"),
     }
+    assert isinstance(mock_post.call_args.kwargs["json"]["cache_scope"], str)
 
 
 def test_openai_chat_completion_streaming(
