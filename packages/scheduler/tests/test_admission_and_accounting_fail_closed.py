@@ -41,6 +41,7 @@ from scheduler.core.invites import hash_code
 from scheduler.main import create_app
 from scheduler.models.node import GPUInfo, Node
 from scheduler.persistence.sqlite_store import SQLiteStore
+from tests.responses import HTTPResponse
 
 TOKEN = "fleet-token"
 
@@ -64,7 +65,7 @@ def _client() -> TestClient:
     return TestClient(app, raise_server_exceptions=False)
 
 
-def _register(client: TestClient, code: str | None = None) -> Any:
+def _register(client: TestClient, code: str | None = None) -> HTTPResponse:
     headers = {"X-Network-Auth-Token": TOKEN, "X-Node-Credential": "own-credential"}
     if code is not None:
         headers["X-Invite-Code"] = code

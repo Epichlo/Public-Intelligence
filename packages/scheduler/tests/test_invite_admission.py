@@ -13,7 +13,7 @@ is not "the check is missing", it is "the check is off and nobody knows".
 from __future__ import annotations
 
 import asyncio
-from typing import Any, cast
+from typing import cast
 
 import pytest
 from fastapi import FastAPI
@@ -24,6 +24,7 @@ from scheduler.core.config import Settings, get_settings
 from scheduler.core.invites import InviteRegistry, generate_code, hash_code
 from scheduler.main import create_app
 from scheduler.models.node import GPUInfo, Node
+from tests.responses import HTTPResponse
 
 TOKEN = "fleet-token"
 
@@ -48,9 +49,8 @@ def client() -> TestClient:
     return TestClient(app)
 
 
-def _register(client: TestClient, node_id: str = "node-1", code: str | None = None) -> Any:
-    # Whatever response type this TestClient returns (httpx's, or httpx2's in newer
-    # FastAPI releases); the tests read only status_code, text and json().
+def _register(client: TestClient, node_id: str = "node-1", code: str | None = None) -> HTTPResponse:
+    # httpx's or httpx2's Response, whichever this TestClient returns (tests/responses.py).
     headers = {"X-Network-Auth-Token": TOKEN}
     if code is not None:
         headers["X-Invite-Code"] = code

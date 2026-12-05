@@ -23,6 +23,7 @@ from scheduler.core.mesh_inference_client import MeshInferenceClient
 from scheduler.core.mesh_protocol import encode_chunk, encode_error
 from scheduler.main import app
 from tests import test_mesh_dispatch_routing as routing
+from tests.responses import HTTPResponse
 
 client = routing.client
 key_pair = routing.key_pair
@@ -108,7 +109,7 @@ def test_a_mesh_failure_after_the_first_token_is_not_relayed_by_a_stream(
     assert "[DONE]" not in response.text
 
 
-def _infer(client: TestClient, key_pair: Any) -> Any:
+def _infer(client: TestClient, key_pair: Any) -> HTTPResponse:
     """`/infer` with a valid requester credential. Since D20 (merged with this file's
     branch) it is 410 Gone and dispatches nothing, so the node never gets to speak."""
     private_key, _ = key_pair

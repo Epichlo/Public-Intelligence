@@ -10,8 +10,8 @@ and they pin the fail-closed behaviour: a node with no token configured must
 reject rather than serve.
 """
 
-from collections.abc import Iterator
-from typing import Any
+from collections.abc import Iterator, Mapping
+from typing import Any, Protocol
 
 import pytest
 from fastapi.testclient import TestClient
@@ -108,11 +108,31 @@ def unconfigured() -> Iterator[TestClient]:
         app.dependency_overrides.pop(get_settings, None)
 
 
-def _call(client: TestClient, method: str, path: str, body: Any, headers: dict[str, str]) -> Any:
-    """Issue a request against a route regardless of verb.
+class _Response(Protocol):
+    """What this file reads from a response, as httpx and httpx2 both define it.
 
-    `Any`: TestClient returns httpx's Response, or httpx2's in newer FastAPI releases.
+    TestClient returns httpx's Response, or httpx2's in newer FastAPI releases, and the
+    two are unrelated classes. `Any` type-checked under both, and also let a misspelt
+    attribute through. (The scheduler suite has the same Protocol in tests/responses.py;
+    the two test packages cannot import each other.)
     """
+
+    @property
+    def status_code(self) -> int: ...
+
+    @property
+    def text(self) -> str: ...
+
+    @property
+    def headers(self) -> Mapping[str, str]: ...
+
+    def json(self, **kwargs: Any) -> Any: ...
+
+
+def _call(
+    client: TestClient, method: str, path: str, body: Any, headers: dict[str, str]
+) -> _Response:
+    """Issue a request against a route regardless of verb."""
     if method == "POST":
         return client.post(path, json=body, headers=headers)
     return client.get(path, headers=headers)
