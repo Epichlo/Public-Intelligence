@@ -67,6 +67,19 @@ point of audit's edit. Keep dev's `readTelemetry` change. audit also edits
 not touch, so it merges cleanly. dev's dashboard tests (`dashboard-page.test.tsx`
 and others) then have to pass against the merged file.
 
+## 5. The installer deadline in `scripts/verify.sh`
+
+dev ported `VERIFY_INSTALL_DEADLINE` and `with_deadline` from audit
+(M-262c7c1bf6). It should resolve to the same code. **Resolution: keep one copy.**
+The function body and the variable line are byte-identical to audit's. dev's differences
+are: the `# >>> installer deadline` markers, which `tests/test_gate_installer_fails_closed.py`
+uses to cut the block out; the block sits before dev's `if`, not audit's `INSTALL_SKIP`
+`if`; and dev's fail-closed `installer_step` calls `with_deadline` inside its `tee` pipeline
+and prints a "timed out" diagnostic on 124. dev's `tests/test_gate_installer_deadline.py`
+duplicates audit's two deadline tests in `tests/test_verify_gate_records_what_it_ran.py`.
+After merging, keep audit's and drop dev's copies of those two tests. Keep dev's timeout-diagnostic
+test and its dry-run case.
+
 ## After merging
 
 Run `./scripts/verify.sh` on the merge commit. Neither branch's receipt covers the
