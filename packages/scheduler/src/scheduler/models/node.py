@@ -3,15 +3,28 @@
 import ipaddress
 import re
 from enum import StrEnum
+from typing import Annotated
 
 from pi_shared.mesh_protocol import NODE_ID_PATTERN
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
+
+from scheduler.models.inference import MAX_MODEL_NAME_CHARS
 
 # Upper bounds on self-reported hardware: far above any real host, far below what
 # breaks arithmetic. One GPU board tops out near 200 GB; this allows a large multi-GPU
 # total. Shared by Node, GPUInfo and Heartbeat.
 MAX_VRAM_GB = 4096.0
 MAX_RAM_GB = 65536.0
+
+# How many model names one node may advertise. Each goes into GET /v1/models, which
+# every requester reads; real hosts hold a handful (M-8fe4c55d6c).
+MAX_ADVERTISED_MODELS = 1024
+
+# A model name as Ollama spells one: printable ASCII, no whitespace, no control
+# characters, as long as the gateway lets a requester ask for (MAX_MODEL_NAME_CHARS).
+ModelName = Annotated[
+    str, StringConstraints(min_length=1, max_length=MAX_MODEL_NAME_CHARS, pattern=r"^[!-~]+$")
+]
 
 
 class NodeStatus(StrEnum):
@@ -76,8 +89,10 @@ class Node(BaseModel):
     ram_total_gb: float = Field(
         gt=0, le=MAX_RAM_GB, allow_inf_nan=False, description="Total RAM in gigabytes"
     )
-    available_models: list[str] = Field(
-        default_factory=list, description="Loaded model identifiers"
+    available_models: list[ModelName] = Field(
+        default_factory=list,
+        max_length=MAX_ADVERTISED_MODELS,
+        description="Loaded model identifiers",
     )
 
     @field_validator("ip_address")
@@ -109,8 +124,10 @@ class ModelCatalogueUpdate(BaseModel):
     # Required: a default of [] let a body that omitted or misspelled the field
     # unadvertise every model the node had (M-6341178050). An empty list, sent on
     # purpose, still means "serving nothing right now".
-    available_models: list[str] = Field(
-        ..., description="Model identifiers the node can currently serve"
+    available_models: list[ModelName] = Field(
+        ...,
+        max_length=MAX_ADVERTISED_MODELS,
+        description="Model identifiers the node can currently serve",
     )
 
 
