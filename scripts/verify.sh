@@ -582,6 +582,18 @@ with_deadline() {  # with_deadline SECONDS CMD... -> CMD's status, or 124 on tim
     "$@" < /dev/null &
     pid=$!
     set +m
+    # That group is also outside the terminal's foreground group, so Ctrl-C (sent to
+    # that group) stopped the gate and left the installer and its pip running. On INT
+    # or TERM, kill the installer's group, then exit 130 / 143 so the gate stops too
+    # (tests/test_gate_interrupt_kills_the_installer.py). PIPE is ignored meanwhile:
+    # in the installer step this runs in `with_deadline ... 2>&1 | tee`, tee dies of
+    # the same signal, and bash's own "Terminated" report to the dead pipe killed
+    # this shell by SIGPIPE before the trap could run.
+    # shellcheck disable=SC2064  # $pid is expanded now, on purpose
+    trap "_deadline_interrupted INT $pid" INT
+    # shellcheck disable=SC2064
+    trap "_deadline_interrupted TERM $pid" TERM
+    trap '' PIPE
     while kill -0 "$pid" 2>/dev/null; do
         if [ "$waited" -ge "$secs" ]; then
             printf '\n\033[31mtimed out after %ss:\033[0m %s\n' "$secs" "$*"
@@ -589,12 +601,29 @@ with_deadline() {  # with_deadline SECONDS CMD... -> CMD's status, or 124 on tim
             sleep 2
             kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null
             wait "$pid" 2>/dev/null
+            trap - INT TERM PIPE
             return 124
         fi
         sleep 1
         waited=$((waited + 1))
     done
-    wait "$pid"
+    local rc=0
+    wait "$pid" || rc=$?
+    trap - INT TERM PIPE
+    return "$rc"
+}
+# shellcheck disable=SC2329  # invoked by the traps in with_deadline
+_deadline_interrupted() {  # _deadline_interrupted SIGNAL PID
+    kill -TERM -- "-$2" 2>/dev/null || kill -TERM "$2" 2>/dev/null
+    sleep 1
+    kill -KILL -- "-$2" 2>/dev/null || kill -KILL "$2" 2>/dev/null
+    trap - INT TERM PIPE
+    # Exit, in the main shell or in the installer step's pipeline subshell. Not a
+    # re-raise: bash 3.2 (macOS) has no $BASHPID to raise it on.
+    case "$1" in
+        INT) exit 130 ;;
+        *) exit 143 ;;
+    esac
 }
 # <<< installer deadline
 
