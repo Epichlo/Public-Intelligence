@@ -84,3 +84,43 @@ test and its dry-run case.
 
 Run `./scripts/verify.sh` on the merge commit. Neither branch's receipt covers the
 merged tree.
+
+## Merge resolution (2026-12-05, `merge/v1-audit-and-dev`)
+
+`git merge --no-ff dev/v1-completion` (b93e563) onto audit 82ae882 conflicted in 20
+files. Merge commit `423e033`; behaviour fixes in `fe71826`.
+
+| File | Resolution |
+|---|---|
+| `packages/shared/src/pi_shared/locality.py` | dev (section 1) |
+| `packages/scheduler/src/scheduler/core/node_dispatch.py` | one import `host_is_local, trust_env_for`; audit's D19 gate; dev's `max_tokens=` with audit's `dict[str, str]` annotation |
+| `packages/scheduler/src/scheduler/main.py` | dev's `resolve_public_key(...)` for both keys plus audit's `api_docs=` |
+| `packages/node/src/node/api/control.py` | both imports |
+| `packages/node/src/node/core/configuration.py` | dev's comment (names D21) |
+| `packages/node/tests/test_worktree_manager.py` | audit's (full uuid) |
+| `packages/node/src/node/core/completion_cache.py` | `lookup` keys `(_tag(model), prompt, max_tokens)`, as `insert` already did; new test `test_lookup_and_insert_share_one_key_of_tag_prompt_and_cap`, seen failing with dev's lookup |
+| `packages/scheduler/Dockerfile`, `docker-compose.test.yml` | `build_opener(ProxyHandler({})).open('http://localhost:8000/health/ready')` |
+| `tests/test_compose_env_matches_settings.py` | asserts that whole string. Also `tests/test_loopback_bypasses_proxy.py` now requires `/health/ready`, and `tests/test_deploy_artifacts.py` requires `ProxyHandler({})` and no `urlopen(` |
+| `packages/scheduler/README.md` | dev |
+| `scripts/launch_host_node.sh` | audit's `have_curl`/`answered`/exit 3, dev's `--noproxy "*"`, and `report_registration` after the success line |
+| `docs/decisions/README.md` | every row, D15 to D21 |
+| `ROADMAP.md` | dev's v1-completion section; the status line keeps audit's "except 1.5" |
+| `STATUS.md` | regenerated |
+| `packages/website/src/app/api/status/route.ts` | GET is dev's. POST keeps dev's `refuseWithoutSocketProof` and probes `/v1/chat/completions` (D20). The credential is the caller's own Authorization header; failing that, `playgroundCredential(request)` (D17: the operator's JWT, or one minted with the operator token, both read only through `credentials.server.ts`); failing that, 401. It is never the fleet token. The probe is capped at `PLAYGROUND_MAX_TOKENS` under the server identity, and a 401 drops the cached token. Tests use `provedRequest` and add the mint path and an unproved caller (403) |
+| `packages/website/src/app/dashboard/page.tsx` | dev's subtitle |
+| `packages/website/src/components/telemetry-gauge.tsx` | dev's rows minus the `AES-256-GCM` badge and the "Eviction Threshold / 15.0s Max Idle" row; card title "Local Telemetry Feed", "Last Poll:", "Marked Stale After", and `Zenoh` only when `wan_connected` (audit). Keeps dev's "Checked by this page: no", `frameCount` and the "not reported here" rows |
+| `packages/website/src/components/sandbox-log-viewer.tsx` | dev's footer, which states the design and not a live status |
+| `scripts/verify.sh` | audit's `read_receipt` (before and after) plus dev's summary helpers; audit's `INSTALL_SKIP` plus dev's deadline markers and fail-closed `installer_step`. One `with_deadline`. 38 `run_step` sites, a superset of both parents' step names |
+
+Package docs (eight files) merged cleanly: each has audit's historical header and dev's corrections.
+
+**Fixed after the merge (`fe71826`).** Each problem came from the two sides meeting:
+
+- `GATE_CLEARS` also clears `JWT_PUBLIC_KEY_PATH{,_SECONDARY}`. Dev added those settings, and audit's every-setting test caught them.
+- Audit's strict mypy steps now cover dev's code, which dev's gate had never held to the package configs. The fixes are type fixes, plus one narrow `attr-defined` ignore for FastAPI's unlisted `StarletteHTTPException` re-export.
+- The node auth positive control (audit) lists the contribution route (dev), using a stub Scheduler client.
+- The Scheduler client test asserts both `timeout=5.0` (audit) and `trust_env=False` (D21).
+- Dev's two `/infer` cases in `test_node_text_is_not_relayed.py` now assert 410, no node text, and nothing dispatched, because D20 removed the route.
+- Dev's installer-deadline harness gained the compat-venv stubs. Its duplicates of audit's two deadline tests were dropped (section 5). The dry-run case and the timeout diagnostic stay.
+
+`--quick` was checked on the fake gate tree. It prints `PASS with 6 UNVERIFIED` and lists the root e2e runs, the website and both installer steps.
