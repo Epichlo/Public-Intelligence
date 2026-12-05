@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-12-05 10:06 UTC
+**Generated:** 2026-12-05 11:31 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 831 | 0 | 0 | 12.17s |
-| Node | PASS | 519 | 0 | 0 | 22.80s |
-| Root E2E | PASS | 808 | 0 | 0 | 269.06s |
-| **Total** | **PASSING** | **2158** | **0** | **0** | |
+| Scheduler | PASS | 831 | 0 | 0 | 11.09s |
+| Node | PASS | 519 | 0 | 0 | 9.76s |
+| Root E2E | PASS | 819 | 0 | 0 | 282.87s |
+| **Total** | **PASSING** | **2169** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,28 +26,21 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `e361497` fix(deps): cap opentelemetry-api below 1.46 for fastapi's request telemetry
-- **Author / date:** Atharv Deshpande — 2026-12-05 15:13:19 +0530
+- **Last commit:** `ae1a068` docs(remediation): 19 open medium doc rows (1 not_reproduced, 18 wont_fix)
+- **Author / date:** Atharv Deshpande — 2026-12-05 16:53:31 +0530
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 571
+- **Total commits:** 579
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** 8 uncommitted change(s)
+- **Working tree:** 1 uncommitted change(s)
 
 ```
   M .remediation/NEXT.md
-   M .remediation/fixes.jsonl
-   M .remediation/ledger.jsonl
-   M STATUS.md
-   M install.ps1
-   M install.sh
-   M tests/test_installer_reruns_do_what_they_say.py
-  ?? tests/test_installers_require_the_python_the_node_does.py
 ```
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (e3614970). The most recent run covers a40d99f2, which is 274 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (ae1a068d). The most recent run covers a40d99f2, which is 282 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts

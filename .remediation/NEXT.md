@@ -21,7 +21,10 @@ citation, or right before a parenthesised one). Grammar in the script's docstrin
 **Since 2026-11-26 a snippet is required, not optional, on new rows.** Every
 fixes.jsonl row from line 2659 (`STRICT_FROM_LINE` in the script) fails if any
 citation has no snippet, or if its snippet is not within 3 lines of the cited line.
-Older rows stay bounds-checked. Prose that mentions an old line must use the history
+Older rows stay bounds-checked. **Since 2026-12-05 each strict row is checked at the
+commit that appended it** (`git blame` on fixes.jsonl) **and the latest row per id also
+at the working tree**: a re-cite appended after a move fixes the move, and a later row
+cannot hide an earlier wrong citation. Prose that mentions an old line must use the history
 grammar (`was path:N`), or it is read as a citation. A path that normalises out of the
 repo (`../website-PublicIntelligence/...`) prints as `EXTERNAL ... not checkable` and
 is skipped, the same in a worktree as in the main checkout.
@@ -65,6 +68,15 @@ and `src/app/dashboard/page.tsx` (one sentence), plus two new test files
 dev/v1-completion also changed dashboard files. At merge, keep the dev side's
 structure and re-apply these as the rule "no constant shown as a live reading": the
 new tests say exactly what must not render.
+
+**scripts/verify.sh changed on this branch (2026-12-05), line-local.** dev/v1-completion
+also edits it. This branch adds one block right after the `compile under $other` loop
+(the `for v in 3.11 3.12` loop: `venv under`, `pytest (node|scheduler|root e2e) under`
+each older interpreter, via the new `scripts/compat_venv.sh`) and appends
+`scripts/compat_venv.sh` to the shellcheck file list. At merge, keep both sides and
+re-apply those two hunks; `tests/test_gate_runs_suites_under_older_pythons.py` says
+what they must do. The fake gate tree in `tests/test_verify_gate_records_what_it_ran.py`
+gained stubs for them (`_tree`).
 
 ## Decided 2026-11-22/23 (were open questions)
 
@@ -1370,6 +1382,53 @@ Measured after (ledger.jsonl, same classifier as 2026-11-17, rebuilt as
 Not done: the 12 / 88 / 0 test rows and 38 / 81 / 20 doc rows above; M-c6791e8e03
 still skipped; the strict citation checker's superseded-row limit (above) is a
 decision, not made. The `.env` Read deny is still root-only.
+
+## Round 2026-12-05 (verifier FAIL: 3.11/3.12 regression; citation checker)
+
+- **STEP 0** (be1409e): 889336e's `cast(AsyncGenerator[... memoryview[int] ...], ...)`
+  in packages/node/tests/test_sandbox_log_stream_reaches_live_events.py is evaluated at
+  runtime, and `memoryview` is subscriptable only from 3.14: 2 node tests failed on
+  3.11.15 (`TypeError: type 'memoryview' is not subscriptable`), reproduced here in a
+  3.11 venv. Quoted. Grep of src/tests/scripts/hooks for other 3.12+/3.14-only typing
+  (subscripted memoryview, PEP 695 `type`/generic syntax, TypeIs/ReadOnly/override,
+  newer stdlib APIs) found nothing else. **Gate gap closed:** the gate now runs the
+  node, scheduler and root suites under python3.11 and python3.12 (both installed
+  here) in cached venvs under `.venv/compat/` (`scripts/compat_venv.sh`); absent ->
+  `skipped` "(not installed)", on GitHub Actions -> `skipped` "(CI matrix leg)",
+  `--quick` skips only their root runs. `tests/test_gate_runs_suites_under_older_pythons.py`
+  (8 red on the old gate) includes planting the exact cast and running the 3.11 step
+  under a real python3.11: red, and green with it quoted. Cost: ~5 min per interpreter
+  on a full run (root suite), ~25 s on --quick. Gate 35 -> 43 checks.
+- **STEP 1** (5528a2c): recheck_model_citations.py checks each strict row at the
+  commit that appended it and the latest per id at the working tree (above).
+  `tests/test_audit_recheck_model_citations.py`: 3 new tests, all red on the old
+  checker. Two rows re-cited (M-99b81a9b2f, M-c7877ecd8d) for verify.sh lines STEP 0
+  moved.
+- **STEP 2**: medium test rows 49 settled (773c89ee 1 fixed + 20 not_reproduced;
+  daed5aa 17 not_reproduced; 4ca781c 11 not_reproduced). M-7cf4160789 fixed: both
+  registration-payload tests assert one request (a tightening; it passed on first
+  run because the code was right, so there was no red run to see). Medium doc rows 37
+  settled (ced3057 2 not_reproduced + 16 wont_fix; ae1a068 1 not_reproduced + 18
+  wont_fix), all historical .agents notes.
+
+Gates: PASS 43 on be1409e and on 5528a2c (full); PASS 38 --quick on 773c89e, daed5aa,
+4ca781c, ced3057, ae1a068 (root suites and installer skipped, recorded). This commit is
+covered by the final full gate.
+Rechecks after the last row: `checked 1929 citations in 1702 closed model rows, and 246
+strict fixes.jsonl rows from line 2659 (each at the commit that appended it, the latest
+of each of 244 ids also at the working tree): 0 external, 0 mismatch(es)`;
+`checked 536 closed tool rows: 0 mismatch(es)`.
+
+Measured after (/tmp/pi_tools/count.py on ledger.jsonl, same classifier):
+- tests: medium **12 open, 39 unresolved, 0 disputed** (was 12 / 88 / 0).
+- docs: medium **1 open, 81 unresolved, 20 disputed** (was 38 / 81 / 20).
+
+Not done: the 39 unresolved test rows (among them M-0b5158c955, the node completion
+cache shared across tenants, and M-c33a8e2dfe / the dependency-override rows, which
+need a decision or a repro, not a citation); the one open doc row M-cfea309e1b, which
+is real in shipped code (`ChatCompletionRequest.temperature` / `max_tokens` are
+accepted and never forwarded to the node) and needs a spec; 81 / 20 doc rows;
+M-c6791e8e03 still skipped. The `.env` Read deny is still root-only.
 
 ## Next: Phase 2 — fix
 
