@@ -7,10 +7,10 @@ gate for about 16 minutes, and it could stall it forever with no receipt written
 "$VERIFY_INSTALL_DEADLINE"` (default 1800s); on the deadline the whole process group
 is killed -- pip is the installer's child, not the step itself -- and the step is FAIL.
 
-The mechanism, the variable name and these tests are ported from
-`claude/autonomous-architecture-decision-sqtiuy` (its
-`tests/test_verify_gate_records_what_it_ran.py`), so the merge resolves to one copy;
-see docs/MERGE_NOTES.md. The harness is the audit branch's: the byte-identical gate
+The mechanism and the variable name came from
+`claude/autonomous-architecture-decision-sqtiuy`; since the merge there is one copy,
+and the tests this file duplicated are kept only in that branch's
+`tests/test_verify_gate_records_what_it_ran.py` (docs/MERGE_NOTES.md). The harness is the audit branch's: the byte-identical gate
 runs in a temporary tree whose `.venv/bin/python` is a stub where every check passes.
 """
 
@@ -71,6 +71,11 @@ def _tree(tmp_path: Path) -> Path:
     # missing package dirs would fail, which is not what these tests are about.
     for name in ("python3.11", "python3.12", "python3.14"):
         _executable(bin_dir / name, "#!/bin/sh\nexit 0\n")
+    # ...and the suites the gate runs under the older ones, in their cached venvs
+    # (the audit branch's step, merged in; same stubs as its harness).
+    _executable(root / "scripts" / "compat_venv.sh", "#!/bin/sh\nexit 0\n")
+    for name in ("python3.11", "python3.12"):
+        _executable(root / ".venv" / "compat" / name / "bin" / "python", "#!/bin/sh\nexit 0\n")
     return root
 
 
@@ -132,11 +137,10 @@ def test_the_harness_passes_when_every_stub_passes(tmp_path: Path) -> None:
     assert _steps(bundle)[DRY_RUN] == "pass"
 
 
-@pytest.mark.parametrize(
-    ("script", "step"),
-    [("scripts/verify_install.sh", STEP), ("install.sh", DRY_RUN)],
-    ids=["real-install", "dry-run"],
-)
+# The real-install case and the bad-deadline test lived here too; after the merge
+# they are the audit branch's copies in tests/test_verify_gate_records_what_it_ran.py
+# (docs/MERGE_NOTES.md). The dry-run case is only here.
+@pytest.mark.parametrize(("script", "step"), [("install.sh", DRY_RUN)], ids=["dry-run"])
 def test_a_stalled_installer_run_is_killed_and_fails(
     tmp_path: Path, script: str, step: str
 ) -> None:
@@ -177,11 +181,3 @@ def test_a_timed_out_install_says_so_and_does_not_blame_the_network(tmp_path: Pa
     out = result.stdout + result.stderr
     assert "the installer step timed out after 2s (VERIFY_INSTALL_DEADLINE)" in out
     assert "pip appeared unable to reach a package index" not in out
-
-
-@pytest.mark.parametrize("value", ["0", "-5", "soon", ""])
-def test_a_bad_installer_deadline_fails_the_step(tmp_path: Path, value: str) -> None:
-    root = _tree(tmp_path)
-    result = _gate(root, env={"VERIFY_INSTALL_DEADLINE": value})
-    assert result.returncode == 1, result.stdout
-    assert _steps(_bundle(root))[STEP] == "FAIL"

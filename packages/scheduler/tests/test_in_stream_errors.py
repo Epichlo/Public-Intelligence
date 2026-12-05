@@ -7,12 +7,13 @@ OpenAI-style `error` event rather than as `delta.content`.
 
 import json
 from collections.abc import AsyncGenerator, AsyncIterator
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import FastAPI
 
 from scheduler.core.node_dispatch import NodeDispatchError, _http_tokens, _iterate_mesh_stream
 from tests import test_graceful_degradation as degradation
@@ -179,6 +180,6 @@ def test_an_error_frame_from_the_node_credits_nobody(
     assert "error" in events[-1], f"no error event: {response.text!r}"
     assert "llama runner" not in response.text
     assert "[DONE]" not in events
-    record = client.app.state.usage_meter.recent(node_id=NODE_ID, limit=1)[0]
+    record = cast(FastAPI, client.app).state.usage_meter.recent(node_id=NODE_ID, limit=1)[0]
     assert record.succeeded is False
-    assert client.app.state.ledger.balances().get(NODE_ID, 0.0) == 0.0
+    assert cast(FastAPI, client.app).state.ledger.balances().get(NODE_ID, 0.0) == 0.0

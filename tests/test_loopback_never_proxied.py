@@ -276,7 +276,7 @@ def test_scheduler_stream_to_a_loopback_node_is_never_proxied(
 def test_watch_scheduler_to_a_loopback_scheduler_is_never_proxied(
     proxy: _Recorder, target: _Target
 ) -> None:
-    from watch_scheduler import fetch  # type: ignore[import-not-found]
+    from watch_scheduler import fetch
 
     payload, error = fetch(f"http://127.0.0.1:{_port(target)}", "t", 5.0)
     assert error is None, error
@@ -285,7 +285,7 @@ def test_watch_scheduler_to_a_loopback_scheduler_is_never_proxied(
 
 
 def test_verify_walkthrough_http_is_never_proxied(proxy: _Recorder, target: _Target) -> None:
-    from verify_walkthrough import http  # type: ignore[import-not-found]
+    from verify_walkthrough import http
 
     status, _ = http("GET", f"http://127.0.0.1:{_port(target)}/health", timeout=5.0)
     assert status == 200

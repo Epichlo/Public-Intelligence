@@ -108,11 +108,26 @@ def test_a_mesh_failure_after_the_first_token_is_not_relayed_by_a_stream(
     assert "[DONE]" not in response.text
 
 
-def test_a_mesh_failure_is_not_relayed_by_the_infer_route(client: TestClient) -> None:
-    routing._register_node(mesh_reachable=True)
-    app.state.mesh_client = _mesh_node_that_fails()
+def _infer(client: TestClient, key_pair: Any) -> Any:
+    """`/infer` with a valid requester credential. Since D20 (merged with this file's
+    branch) it is 410 Gone and dispatches nothing, so the node never gets to speak."""
+    private_key, _ = key_pair
+    return client.post(
+        "/infer",
+        json={"model": "llama3", "prompt": "hello"},
+        headers=routing.bearer(private_key),
+    )
 
-    _refused(client.post("/infer", json={"model": "llama3", "prompt": "hello"}), 500)
+
+def test_a_mesh_failure_is_not_relayed_by_the_infer_route(
+    client: TestClient, key_pair: Any
+) -> None:
+    routing._register_node(mesh_reachable=True)
+    mesh = _mesh_node_that_fails()
+    app.state.mesh_client = mesh
+
+    with patch.object(mesh, "infer", new=AsyncMock(side_effect=AssertionError("dispatched"))):
+        _refused(_infer(client, key_pair), 410)
 
 
 def test_the_status_a_mesh_node_reports_is_kept(
@@ -191,8 +206,12 @@ def test_an_http_failure_after_the_first_token_is_not_relayed_by_a_stream(
     assert MARKER not in response.text, f"the node's text reached the requester: {response.text}"
 
 
-def test_an_http_failure_is_not_relayed_by_the_infer_route(client: TestClient) -> None:
+def test_an_http_failure_is_not_relayed_by_the_infer_route(
+    client: TestClient, key_pair: Any
+) -> None:
     routing._register_node(mesh_reachable=False)
 
-    with patch("httpx.AsyncClient.post", new=AsyncMock(return_value=_http_failure())):
-        _refused(client.post("/infer", json={"model": "llama3", "prompt": "hello"}), 502)
+    post = AsyncMock(return_value=_http_failure())
+    with patch("httpx.AsyncClient.post", new=post):
+        _refused(_infer(client, key_pair), 410)
+    post.assert_not_called()

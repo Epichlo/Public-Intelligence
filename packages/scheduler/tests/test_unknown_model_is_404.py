@@ -5,11 +5,12 @@ model name with 503 cost three round trips and pointed the developer at the
 network. See specs/unknown-model-is-404.md.
 """
 
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import FastAPI
 
 from tests import test_graceful_degradation as degradation
 
@@ -23,7 +24,7 @@ UNKNOWN = "a-model-nobody-hosts"
 
 def _without_engine(client: Any) -> Any:
     """The registry-scan path the gateway falls back to when no engine is wired."""
-    client.app.state.scheduling_engine = None
+    cast(FastAPI, client.app).state.scheduling_engine = None
     return client
 
 
@@ -69,7 +70,7 @@ def test_a_model_that_is_listed_but_cannot_be_served_now_is_503(
     client = _app(key_pair)
 
     with patch.object(
-        client.app.state.scheduling_engine,
+        cast(FastAPI, client.app).state.scheduling_engine,
         "schedule_task",
         new=AsyncMock(side_effect=ValueError("No active nodes satisfy the task requirements.")),
     ):

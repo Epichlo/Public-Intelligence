@@ -13,9 +13,8 @@ is not "the check is missing", it is "the check is off and nobody knows".
 from __future__ import annotations
 
 import asyncio
-from typing import cast
+from typing import Any, cast
 
-import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -49,14 +48,13 @@ def client() -> TestClient:
     return TestClient(app)
 
 
-def _register(
-    client: TestClient, node_id: str = "node-1", code: str | None = None
-) -> httpx.Response:
+def _register(client: TestClient, node_id: str = "node-1", code: str | None = None) -> Any:
+    # Whatever response type this TestClient returns (httpx's, or httpx2's in newer
+    # FastAPI releases); the tests read only status_code, text and json().
     headers = {"X-Network-Auth-Token": TOKEN}
     if code is not None:
         headers["X-Invite-Code"] = code
-    response: httpx.Response = client.post("/nodes/register", json=_node(node_id), headers=headers)
-    return response
+    return client.post("/nodes/register", json=_node(node_id), headers=headers)
 
 
 # --- the fallback, and its warning -----------------------------------------

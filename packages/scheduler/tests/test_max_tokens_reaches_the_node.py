@@ -40,7 +40,7 @@ def _capture(monkeypatch: pytest.MonkeyPatch, *, stream: bool) -> list[dict[str,
         kwargs["transport"] = httpx.MockTransport(handler)
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(node_dispatch.httpx, "AsyncClient", factory)
+    monkeypatch.setattr("scheduler.core.node_dispatch.httpx.AsyncClient", factory)
     return sent
 
 

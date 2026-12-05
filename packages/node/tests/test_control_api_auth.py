@@ -13,10 +13,10 @@ reject rather than serve.
 from collections.abc import Iterator
 from typing import Any
 
-import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from node.clients.scheduler import SchedulerError
 from node.core.configuration import Settings, get_settings
 from node.main import app
 
@@ -66,7 +66,21 @@ ACCEPTED: dict[str, tuple[int, str | None]] = {
     "/api/v1/sandbox/logs/stream?max_events=1": (200, None),
     "/infer": (500, _NO_OLLAMA),
     "/models": (500, _NO_OLLAMA),
+    # Relays to the Scheduler (D15); with the stub below it is unreachable, which is
+    # the handler's own 502, past auth.
+    "/api/v1/node/contribution": (
+        502,
+        "The Scheduler could not be reached, so this node's figures are unknown.",
+    ),
 }
+
+
+class _UnreachableScheduler:
+    """Stands in for the node's Scheduler client: the contribution relay must not
+    dial whatever the default scheduler_url happens to be on the machine."""
+
+    async def contribution(self, node_id: str) -> dict[str, Any]:
+        raise SchedulerError("unreachable")
 
 
 def _settings(token: str | None) -> Settings:
@@ -94,16 +108,14 @@ def unconfigured() -> Iterator[TestClient]:
         app.dependency_overrides.pop(get_settings, None)
 
 
-def _call(
-    client: TestClient, method: str, path: str, body: Any, headers: dict[str, str]
-) -> httpx.Response:
-    """Issue a request against a route regardless of verb."""
-    response: httpx.Response
+def _call(client: TestClient, method: str, path: str, body: Any, headers: dict[str, str]) -> Any:
+    """Issue a request against a route regardless of verb.
+
+    `Any`: TestClient returns httpx's Response, or httpx2's in newer FastAPI releases.
+    """
     if method == "POST":
-        response = client.post(path, json=body, headers=headers)
-    else:
-        response = client.get(path, headers=headers)
-    return response
+        return client.post(path, json=body, headers=headers)
+    return client.get(path, headers=headers)
 
 
 @pytest.mark.parametrize(("method", "path", "body"), PROTECTED_ROUTES)
@@ -181,6 +193,7 @@ def test_valid_credential_is_accepted(
     fail downstream (no Ollama, no runtime), so this asserts only that the
     request was not turned away at the authentication layer.
     """
+    app.state.scheduler_client = _UnreachableScheduler()  # conftest restores app.state
     response = _call(configured, method, path, body, {"X-Network-Auth-Token": TOKEN})
     status, detail = ACCEPTED[path]
     assert response.status_code == status, (

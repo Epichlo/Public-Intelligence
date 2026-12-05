@@ -8,10 +8,11 @@ See specs/past-streamed-token-counts.md.
 
 import inspect
 import itertools
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock, patch
 
 from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import FastAPI
 
 from scheduler.core.credit_ledger import CreditLedger
 from tests import test_graceful_degradation as degradation
@@ -34,7 +35,7 @@ def _serve(key_pair: tuple[rsa.RSAPrivateKey, str], auth: dict[str, str], text: 
     ):
         response = degradation._complete(client, auth)
     assert response.status_code == 200, response.text
-    return client.app.state
+    return cast(FastAPI, client.app).state
 
 
 def test_the_same_machine_time_earns_the_same_credit_whatever_the_token_count(

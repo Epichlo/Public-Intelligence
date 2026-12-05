@@ -131,7 +131,7 @@ def test_the_broken_reply_check_refuses_everything_else(over: dict[str, object])
 
 def test_the_walkthrough_and_the_stand_in_agree_on_the_trigger_and_the_marker() -> None:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
-    import spoof_ollama  # type: ignore[import-not-found]
+    import spoof_ollama
 
     assert walkthrough.SPOOF_FAIL_MIDWAY == spoof_ollama.FAIL_MIDWAY
     assert walkthrough.SPOOF_FAILURE_MARKER in spoof_ollama.FAIL_MIDWAY_ERROR

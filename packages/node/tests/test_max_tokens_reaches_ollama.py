@@ -6,6 +6,8 @@ route and the Ollama client. The mesh path is pinned over a real router in
 `tests/test_mesh_inference_e2e.py`, and the whole stack in `tests/test_openai_sdk.py`.
 """
 
+from collections.abc import AsyncIterator
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -46,7 +48,7 @@ async def test_generate_sends_num_predict() -> None:
 async def test_generate_stream_sends_num_predict() -> None:
     raw = AsyncMock()
 
-    async def chunks():  # type: ignore[no-untyped-def]
+    async def chunks() -> AsyncIterator[dict[str, Any]]:
         yield {"model": "llama3", "response": "a", "done": True}
 
     raw.generate.return_value = chunks()
