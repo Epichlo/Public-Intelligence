@@ -367,9 +367,9 @@ detect_hardware() {
 check_prerequisites() {
     log_info "Verifying system prerequisites..."
 
-    # Python >= 3.10 Check
+    # Python >= 3.11 Check: the node package declares requires-python >=3.11
     if ! command -v python3 >/dev/null 2>&1; then
-        log_error "Python 3 is not installed or not in PATH. Python >= 3.10 is required."
+        log_error "Python 3 is not installed or not in PATH. Python >= 3.11 is required."
         exit 1
     fi
 
@@ -377,8 +377,8 @@ check_prerequisites() {
     PY_MAJOR=$(echo "$PY_VER" | cut -d'.' -f1)
     PY_MINOR=$(echo "$PY_VER" | cut -d'.' -f2)
 
-    if [[ "$PY_MAJOR" -lt 3 ]] || { [[ "$PY_MAJOR" -eq 3 ]] && [[ "$PY_MINOR" -lt 10 ]]; }; then
-        log_error "Python version ${PY_VER} found. Public Intelligence requires Python >= 3.10."
+    if [[ "$PY_MAJOR" -lt 3 ]] || { [[ "$PY_MAJOR" -eq 3 ]] && [[ "$PY_MINOR" -lt 11 ]]; }; then
+        log_error "Python version ${PY_VER} found. Public Intelligence requires Python >= 3.11."
         exit 1
     fi
     log_success "Python version ${PY_VER} verified."

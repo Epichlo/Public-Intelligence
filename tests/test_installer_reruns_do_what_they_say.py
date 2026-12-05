@@ -160,12 +160,12 @@ def test_a_new_node_credential_reaches_an_existing_dashboard_env(tmp_path: Path)
 PS1 = (REPO_ROOT / "install.ps1").read_text(encoding="utf-8")
 
 
-def test_windows_python_candidates_must_be_3_10_or_newer() -> None:
+def test_windows_python_candidates_must_meet_the_package_floor() -> None:
     body = PS1[PS1.index("function Test-PythonCandidate") :]
     body = body[: body.index("\n}\n")]
     assert '-like "Python 3*"' not in body
     assert re.search(r"-match\s+'\^Python 3\\\.\(\\d\+\)'", body), body
-    assert "-ge 10" in body
+    assert "-ge 11" in body  # requires-python >=3.11; was -ge 10 (M-2b652be0c2)
 
 
 def test_windows_redownload_keeps_the_node_env() -> None:

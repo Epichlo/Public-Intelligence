@@ -162,9 +162,9 @@ $PythonCmd = $null
 function Test-PythonCandidate ($cmd) {
     try {
         $res = (& $cmd --version 2>&1).ToString()
-        # 3.10+, as the error below and the package require. "Python 3*" accepted a
+        # 3.11+, as the error below and the package require. "Python 3*" accepted a
         # 3.8 that then failed inside pip (M-038d4495a1).
-        if ($res -match '^Python 3\.(\d+)') { return ([int]$Matches[1] -ge 10) }
+        if ($res -match '^Python 3\.(\d+)') { return ([int]$Matches[1] -ge 11) }
     } catch {}
     return $false
 }
@@ -190,7 +190,7 @@ if (-not $PythonCmd) {
 }
 
 if (-not $PythonCmd) {
-    Write-Host "[ERROR] Python 3.10+ is required but could not be auto-installed." -ForegroundColor Red
+    Write-Host "[ERROR] Python 3.11+ is required but could not be auto-installed." -ForegroundColor Red
     Write-Host "[ERROR] Please download & install Python 3.12 from https://www.python.org/downloads/ and check 'Add Python to PATH'." -ForegroundColor Red
     exit 1
 }

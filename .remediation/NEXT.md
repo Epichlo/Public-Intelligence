@@ -1333,6 +1333,43 @@ the experimental Raft/transport test rows. The `.env` Read deny is still root-on
 - recheck_tool_rows after STEP 1: 52 line-move mismatches, 47 re-cite rows appended
   (one id printed twice; T-6fbc9bcf51, T-5a0990212d, T-4882e49201 snippets follow the
   cast), then 0.
+- **Gate FAIL on 889336e, twice, not caused by it** (e361497): the real installer step's
+  fresh resolve got fastapi 0.165.1 + opentelemetry-api 1.46.0, and every request
+  500'd (`get_logger()` TypeError), so `install.sh --start` never saw /health. Reproduced
+  in a throwaway install; fastapi 0.164.0 fails the same way; opentelemetry-api 1.45.3
+  fixes it. `opentelemetry-api<1.46` added to both packages, lines byte-identical to
+  dev's 5be0d76. The root .venv still has fastapi 0.141.1, which is why only the
+  fresh-install step saw it. Lift the cap when fastapi passes the arguments by keyword.
+- **STEP 2, 15 medium doc rows** (final commit): **2 fixed, 3 not_reproduced, 10
+  wont_fix.** Found from a doc row and fixed in shipped code: install.sh and
+  install.ps1 accepted Python 3.10 while the node declares `requires-python >=3.11`
+  (M-2b652be0c2, M-696f42532e); `tests/test_installers_require_the_python_the_node_does.py`
+  red first (2 failed: `assert 10 == 11`), reads the floor from the package metadata.
+  install.ps1 is checked statically only (no pwsh here). An older test pinned the
+  stale floor (`test_windows_python_candidates_must_be_3_10_or_newer` asserted
+  `-ge 10`; it failed after the fix, caught by STATUS.md's root run): renamed
+  `..._must_meet_the_package_floor`, asserts `-ge 11`. not_reproduced: M-4847369307
+  (no non-container sandbox path), M-ea2a91ec3f, M-9325ed03b9 (launcher checks
+  identity; automated tests exist). wont_fix: M-1e6b3b9f23, M-00c4a0abf7, M-6e593139a0
+  (spec-disclosed probe limits; the last needs an optional gpu_utilization on the wire),
+  M-b5c8bc45eb, M-88bc83cc57, M-a512d71bc2, M-6e8b0e6ac9, M-fa563b0bb7, M-f7513574eb,
+  M-581de439a8 (historical notes).
+
+Gates: PASS 33 on 24f899a; FAIL 34/35 twice on 889336e (installer step, above); PASS 35
+on e361497. This commit is covered by the final gate.
+Rechecks after the last row: `checked 1742 citations in 1616 closed model rows, and
+158 strict fixes.jsonl rows from line 2659: 0 external, 0 mismatch(es)`;
+`checked 536 closed tool rows: 0 mismatch(es)`.
+
+Measured after (ledger.jsonl, same classifier as 2026-11-17, rebuilt as
+/tmp/pi_tools/count.py and checked to reproduce 12/88/0 and 53/81/20 on 15e1144):
+- tests: medium **12 open, 88 unresolved, 0 disputed** (unchanged; the 12 open are the
+  ones left open on purpose in earlier rounds, reasons recorded above).
+- docs: medium **38 open, 81 unresolved, 20 disputed** (was 53 / 81 / 20).
+
+Not done: the 12 / 88 / 0 test rows and 38 / 81 / 20 doc rows above; M-c6791e8e03
+still skipped; the strict citation checker's superseded-row limit (above) is a
+decision, not made. The `.env` Read deny is still root-only.
 
 ## Next: Phase 2 — fix
 

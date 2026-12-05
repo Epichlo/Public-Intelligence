@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-12-04 08:25 UTC
+**Generated:** 2026-12-05 10:06 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 831 | 0 | 0 | 20.40s |
-| Node | PASS | 519 | 0 | 0 | 10.07s |
-| Root E2E | PASS | 804 | 0 | 0 | 250.01s |
-| **Total** | **PASSING** | **2154** | **0** | **0** | |
+| Scheduler | PASS | 831 | 0 | 0 | 12.17s |
+| Node | PASS | 519 | 0 | 0 | 22.80s |
+| Root E2E | PASS | 808 | 0 | 0 | 269.06s |
+| **Total** | **PASSING** | **2158** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,23 +26,28 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `b8bcd43` docs(remediation): 19 medium agent-note rows (19 wont_fix), snippets on every citation
-- **Author / date:** Atharv Deshpande — 2026-12-04 13:44:21 +0530
+- **Last commit:** `e361497` fix(deps): cap opentelemetry-api below 1.46 for fastapi's request telemetry
+- **Author / date:** Atharv Deshpande — 2026-12-05 15:13:19 +0530
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 567
+- **Total commits:** 571
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** 3 uncommitted change(s)
+- **Working tree:** 8 uncommitted change(s)
 
 ```
   M .remediation/NEXT.md
    M .remediation/fixes.jsonl
    M .remediation/ledger.jsonl
+   M STATUS.md
+   M install.ps1
+   M install.sh
+   M tests/test_installer_reruns_do_what_they_say.py
+  ?? tests/test_installers_require_the_python_the_node_does.py
 ```
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (b8bcd435). The most recent run covers a40d99f2, which is 270 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (e3614970). The most recent run covers a40d99f2, which is 274 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts
