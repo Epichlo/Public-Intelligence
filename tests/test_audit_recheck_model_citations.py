@@ -333,3 +333,40 @@ def test_the_latest_row_is_also_checked_at_the_working_tree(
     R.main(["--ledger", str(repo / "ledger.jsonl"), "--fixes", str(repo / "fixes.jsonl")])
     (problem,) = [p for p in problems if p.startswith("MISMATCH")]
     assert "at the working tree" in problem
+
+
+def test_a_shallow_clone_fails_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """On a `--depth 1` clone `git blame` credits every line to the boundary commit.
+
+    Every strict row would then be checked at HEAD only, while the summary still said
+    "each at the commit that appended it". The history below has a row that was wrong
+    when written and reads true at HEAD. The full clone reports it (the test above).
+    The shallow clone cannot, so the checker must refuse rather than pass it.
+    """
+    import subprocess
+
+    steps = [
+        (_code(20), f"code.py:5 `{TARGET}` is a fixture."),
+        (_code(5), f"code.py:5 `{TARGET}` is a fixture (re-cited)."),
+    ]
+    assert len(_history(tmp_path, steps, monkeypatch)) == 1, "full history sees it"
+    monkeypatch.undo()
+
+    shallow = tmp_path / "shallow"
+    subprocess.run(
+        ["git", "clone", "-q", "--depth", "1", (tmp_path / "hist").as_uri(), str(shallow)],
+        check=True,
+        capture_output=True,
+        timeout=60,
+    )
+    monkeypatch.setattr(R, "REPO", shallow)
+    monkeypatch.setattr(R, "STRICT_FROM_LINE", 1)
+    code = R.main(
+        ["--ledger", str(shallow / "ledger.jsonl"), "--fixes", str(shallow / "fixes.jsonl")]
+    )
+    captured = capsys.readouterr()
+    assert code != 0
+    assert "shallow" in captured.err
+    assert "each at the commit that appended it" not in captured.out

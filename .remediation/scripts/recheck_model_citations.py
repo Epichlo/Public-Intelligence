@@ -52,7 +52,9 @@ checked against the working tree**. So appending a re-cite fixes a moved line, a
 later row cannot hide an earlier wrong citation: that row is still checked at its own
 commit. A row not yet committed is checked against the working tree only. Without
 history (fixes.jsonl untracked, or no git), every strict row is checked against the
-working tree, as before, and the summary says so.
+working tree, as before, and the summary says so. **A shallow clone is refused**
+(exit 2): there blame credits every older line to the boundary commit, so the
+per-commit check would quietly become a HEAD-only one.
 
 **A citation out of the repo is external, not checkable.** A path that normalises to
 outside the repo (``../website-PublicIntelligence/...``) is reported as external and
@@ -338,6 +340,17 @@ def _files_at(repo: Path, rev: str) -> list[str]:
     return [p for p in out.split("\0") if p]
 
 
+def is_shallow(repo: Path) -> bool:
+    """Whether `repo` is a shallow clone. On one, `git blame` credits every line older
+    than the boundary to the boundary commit, so "the commit that appended it" is HEAD
+    for most rows, and a per-commit check would silently become a HEAD-only one."""
+    try:
+        out = _git(repo, "rev-parse", "--is-shallow-repository").decode("utf-8").strip()
+    except (OSError, subprocess.CalledProcessError):
+        return False  # not a git repo: appended_at reports "no history" for that
+    return out == "true"
+
+
 def appended_at(fixes_path: Path, repo: Path = REPO) -> dict[int, str | None] | None:
     """fixes.jsonl line (1-based) -> the commit that appended it, None if uncommitted.
     None overall when the file has no history here (untracked, or not a git repo)."""
@@ -432,6 +445,16 @@ def main(argv: list[str] | None = None) -> int:
     n_rows, n_cites, problems, outside = check_rows_external(rows, files=files, repo=REPO)
     fixes = [json.loads(ln) for ln in args.fixes.read_text(encoding="utf-8").splitlines()]
     new = fixes[STRICT_FROM_LINE - 1 :]
+    if is_shallow(REPO):
+        # Fail closed: the per-commit check cannot be done here, and a HEAD-only pass
+        # would read as one. A wrong-when-written row can pass at HEAD.
+        print(
+            f"refusing: {REPO} is a shallow clone, so git blame cannot say which commit "
+            "appended each fixes.jsonl row, and the per-commit citation check cannot "
+            "run. Fetch the full history (git fetch --unshallow) and re-run.",
+            file=sys.stderr,
+        )
+        return 2
     revs = appended_at(args.fixes, REPO)
     problems += check_new_fixes(new, files=files, repo=REPO, start=STRICT_FROM_LINE, revs=revs)
     ids = {fix["id"] for fix in new}
