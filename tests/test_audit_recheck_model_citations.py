@@ -243,3 +243,93 @@ def test_only_rows_after_the_marker_are_strict(
     assert "MISMATCH fixes.jsonl:2 M-1" in out and "M-0" not in out
     monkeypatch.setattr(R, "STRICT_FROM_LINE", 3)
     assert R.main(args) == 0
+
+
+# --- superseded strict rows: each at its own commit, the latest also at HEAD ---
+
+
+def _git(repo: Path, *args: str) -> None:
+    import subprocess
+
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *args],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        timeout=60,
+    )
+
+
+def _history(
+    tmp_path: Path, steps: list[tuple[list[str], str]], monkeypatch: pytest.MonkeyPatch
+) -> list[str]:
+    """Commit each (code.py lines, appended fixes row evidence) in turn; run main()."""
+    import json
+
+    repo = tmp_path / "hist"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    (repo / "ledger.jsonl").write_text("", encoding="utf-8")
+    fixes = repo / "fixes.jsonl"
+    fixes.write_text("", encoding="utf-8")
+    for code, evidence in steps:
+        (repo / "code.py").write_text("\n".join(code) + "\n", encoding="utf-8")
+        row = {"id": "M-1", "outcome": "wont_fix", "evidence": evidence}
+        with fixes.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row) + "\n")
+        _git(repo, "add", "-A")
+        _git(repo, "commit", "-q", "-m", "step")
+    monkeypatch.setattr(R, "REPO", repo)
+    monkeypatch.setattr(R, "STRICT_FROM_LINE", 1)
+    problems: list[str] = []
+    monkeypatch.setattr("builtins.print", lambda *a, **k: problems.append(" ".join(map(str, a))))
+    R.main(["--ledger", str(repo / "ledger.jsonl"), "--fixes", str(fixes)])
+    return [p for p in problems if p.startswith("MISMATCH")]
+
+
+TARGET = "token = read_secret()"
+
+
+def _code(at: int) -> list[str]:
+    body = [f"# filler {n}" for n in range(1, 30)]
+    body[at - 1] = TARGET
+    return body
+
+
+def test_appending_a_re_cite_fixes_a_line_that_moved(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Right when written at :5; the code then moved to :20 and a re-cite was appended.
+    steps = [
+        (_code(5), f"code.py:5 `{TARGET}` is a fixture."),
+        (_code(20), f"code.py:20 `{TARGET}` is a fixture (re-cited)."),
+    ]
+    assert _history(tmp_path, steps, monkeypatch) == []
+
+
+def test_a_later_row_cannot_hide_an_earlier_wrong_citation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Wrong when written (cites :5, code at :20). A later commit moved the code to :5,
+    # so the first row now reads true at HEAD, and appended a right row: still wrong.
+    steps = [
+        (_code(20), f"code.py:5 `{TARGET}` is a fixture."),
+        (_code(5), f"code.py:5 `{TARGET}` is a fixture (re-cited)."),
+    ]
+    (problem,) = _history(tmp_path, steps, monkeypatch)
+    assert "fixes.jsonl:1 M-1 at " in problem and "not within 3 lines" in problem
+
+
+def test_the_latest_row_is_also_checked_at_the_working_tree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Right when written; the code moved in the working tree after the commit.
+    steps = [(_code(5), f"code.py:5 `{TARGET}` is a fixture.")]
+    _history(tmp_path, steps, monkeypatch)
+    (tmp_path / "hist" / "code.py").write_text("\n".join(_code(20)) + "\n", encoding="utf-8")
+    problems: list[str] = []
+    monkeypatch.setattr("builtins.print", lambda *a, **k: problems.append(" ".join(map(str, a))))
+    repo = tmp_path / "hist"
+    R.main(["--ledger", str(repo / "ledger.jsonl"), "--fixes", str(repo / "fixes.jsonl")])
+    (problem,) = [p for p in problems if p.startswith("MISMATCH")]
+    assert "at the working tree" in problem

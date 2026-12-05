@@ -46,6 +46,14 @@ STRICT_WINDOW lines of it. A tool-row citation may put its function between the 
 and the snippet: ``path.py:N in func() (`snippet`)``. Older rows stay as above: a
 citation without a snippet is bounds-checked only.
 
+**Each strict row is checked against the tree it was written about**, the commit that
+appended its line to fixes.jsonl (``git blame``), and **the latest row per id is also
+checked against the working tree**. So appending a re-cite fixes a moved line, and a
+later row cannot hide an earlier wrong citation: that row is still checked at its own
+commit. A row not yet committed is checked against the working tree only. Without
+history (fixes.jsonl untracked, or no git), every strict row is checked against the
+working tree, as before, and the summary says so.
+
 **A citation out of the repo is external, not checkable.** A path that normalises to
 outside the repo (``../website-PublicIntelligence/...``) is reported as external and
 skipped, so the verdict is the same in a worktree as in the main checkout.
@@ -66,7 +74,7 @@ import re
 import subprocess
 import sys
 import sysconfig
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -175,11 +183,14 @@ def tracked_files(repo: Path = REPO) -> list[str]:
     return [p for p in proc.stdout.decode("utf-8").split("\0") if p]
 
 
-def candidates(name: str, files: list[str], repo: Path) -> list[str]:
+def candidates(
+    name: str, files: list[str], repo: Path, is_file: Callable[[str], bool] | None = None
+) -> list[str]:
     """Files the written name can mean: the repo path, else every tracked file ending in
     it, else (for a library citation such as ``starlette/middleware/cors.py``) the file
-    in the interpreter's site-packages."""
-    if (repo / name).is_file():
+    in the interpreter's site-packages. `is_file` answers for a revision other than
+    the working tree."""
+    if (is_file or (lambda n: (repo / n).is_file()))(name):
         return [name]
     hits = [f for f in files if f == name or f.endswith("/" + name)]
     if hits:
@@ -293,52 +304,121 @@ def check_rows_external(
     return n_rows, n_cites, problems, outside
 
 
+class _Tree:
+    """The files of one revision (None: the working tree) and their lines."""
+
+    def __init__(self, repo: Path, rev: str | None, files: list[str] | None = None) -> None:
+        self.repo, self.rev = repo, rev
+        if files is None:
+            files = tracked_files(repo) if rev is None else _files_at(repo, rev)
+        self.files = files
+        self._set = set(files)
+        self._cache: dict[str, list[str]] = {}
+
+    def is_file(self, name: str) -> bool:
+        return (self.repo / name).is_file() if self.rev is None else name in self._set
+
+    def lines(self, path: str) -> list[str]:
+        if path not in self._cache:
+            if self.rev is None or Path(path).is_absolute():
+                text = (self.repo / path).read_text(encoding="utf-8", errors="replace")
+            else:
+                text = _git(self.repo, "show", f"{self.rev}:{path}").decode("utf-8", "replace")
+            self._cache[path] = text.splitlines()
+        return self._cache[path]
+
+
+def _git(repo: Path, *args: str) -> bytes:
+    proc = subprocess.run(["git", *args], cwd=repo, capture_output=True, timeout=60, check=True)
+    return proc.stdout
+
+
+def _files_at(repo: Path, rev: str) -> list[str]:
+    out = _git(repo, "ls-tree", "-r", "-z", "--name-only", rev).decode("utf-8")
+    return [p for p in out.split("\0") if p]
+
+
+def appended_at(fixes_path: Path, repo: Path = REPO) -> dict[int, str | None] | None:
+    """fixes.jsonl line (1-based) -> the commit that appended it, None if uncommitted.
+    None overall when the file has no history here (untracked, or not a git repo)."""
+    try:
+        rel = fixes_path.resolve().relative_to(repo.resolve())
+        out = _git(repo, "blame", "--porcelain", "--", str(rel)).decode("utf-8", "replace")
+    except (ValueError, OSError, subprocess.CalledProcessError):
+        return None
+    revs: dict[int, str | None] = {}
+    for m in re.finditer(r"^([0-9a-f]{40}) \d+ (\d+)", out, re.M):
+        sha = m.group(1)
+        revs[int(m.group(2))] = None if set(sha) == {"0"} else sha
+    return revs
+
+
 def check_new_fixes(
     fixes: Iterable[dict[str, Any]],
     files: list[str] | None = None,
     repo: Path = REPO,
     start: int = 1,
+    revs: dict[int, str | None] | None = None,
 ) -> list[str]:
     """Mismatches in fixes.jsonl rows that are strict: every citation needs a snippet
-    within STRICT_WINDOW lines. `start` is the fixes.jsonl line of the first row."""
-    if files is None:
-        files = tracked_files(repo)
-    cache: dict[str, list[str]] = {}
+    within STRICT_WINDOW lines. `start` is the fixes.jsonl line of the first row.
 
-    def lines(path: str) -> list[str]:
-        if path not in cache:
-            cache[path] = (repo / path).read_text(encoding="utf-8", errors="replace").splitlines()
-        return cache[path]
-
+    With `revs` (fixes.jsonl line -> appending commit, see appended_at), each row is
+    checked at its own commit, and the latest row per id also at the working tree.
+    Without it, every row is checked at the working tree."""
+    fixes = list(fixes)
+    head = _Tree(repo, None, files)
+    trees: dict[str | None, _Tree] = {None: head}
+    latest = {fix["id"]: n for n, fix in enumerate(fixes, start)}
     problems: list[str] = []
     for n, fix in enumerate(fixes, start):
-        tag = f"fixes.jsonl:{n} {fix['id']}"
-        for c in citations(fix.get("evidence", "")):
-            cited = f"{c.name}:{c.start}" + (f"-{c.end}" if c.end != c.start else "")
-            if external(c.name):
-                continue
-            if c.snippet is None:
-                problems.append(f"{tag}: cites {cited} with no snippet")
-                continue
-            cands = candidates(c.name, files, repo)
-            if not cands:
-                problems.append(f"{tag}: cites {cited}: no such file in the tree")
-                continue
-            fits = [p for p in cands if 1 <= c.start <= c.end <= len(lines(p))]
-            if not fits:
-                problems.append(f"{tag}: cites {cited}: out of bounds")
-                continue
-            snip = c.snippet
+        if revs is None:
+            plan: list[str | None] = [None]
+        else:
+            plan = [revs.get(n)]
+            if latest[fix["id"]] == n and plan[0] is not None:
+                plan.append(None)
+        for rev in plan:
+            if rev not in trees:
+                trees[rev] = _Tree(repo, rev)
+            at = (
+                ""
+                if revs is None
+                else (" at the working tree" if rev is None else f" at {rev[:8]}")
+            )
+            problems += _check_fix(fix, f"fixes.jsonl:{n} {fix['id']}{at}", trees[rev])
+    return problems
 
-            def near(p: str, a: int = c.start, b: int = c.end, s: str = snip) -> bool:
-                body = lines(p)
-                lo, hi = max(0, a - 1 - STRICT_WINDOW), min(len(body), b + STRICT_WINDOW)
-                return matches(s, " ".join(body[lo:hi]))
 
-            if not any(near(p) for p in fits):
-                problems.append(
-                    f"{tag}: cites {cited} with `{snip}`, not within {STRICT_WINDOW} lines of it"
-                )
+def _check_fix(fix: dict[str, Any], tag: str, tree: _Tree) -> list[str]:
+    files, lines = tree.files, tree.lines
+    problems: list[str] = []
+    for c in citations(fix.get("evidence", "")):
+        cited = f"{c.name}:{c.start}" + (f"-{c.end}" if c.end != c.start else "")
+        if external(c.name):
+            continue
+        if c.snippet is None:
+            problems.append(f"{tag}: cites {cited} with no snippet")
+            continue
+        cands = candidates(c.name, files, tree.repo, tree.is_file)
+        if not cands:
+            problems.append(f"{tag}: cites {cited}: no such file in the tree")
+            continue
+        fits = [p for p in cands if 1 <= c.start <= c.end <= len(lines(p))]
+        if not fits:
+            problems.append(f"{tag}: cites {cited}: out of bounds")
+            continue
+        snip = c.snippet
+
+        def near(p: str, a: int = c.start, b: int = c.end, s: str = snip) -> bool:
+            body = lines(p)
+            lo, hi = max(0, a - 1 - STRICT_WINDOW), min(len(body), b + STRICT_WINDOW)
+            return matches(s, " ".join(body[lo:hi]))
+
+        if not any(near(p) for p in fits):
+            problems.append(
+                f"{tag}: cites {cited} with `{snip}`, not within {STRICT_WINDOW} lines of it"
+            )
     return problems
 
 
@@ -352,15 +432,23 @@ def main(argv: list[str] | None = None) -> int:
     n_rows, n_cites, problems, outside = check_rows_external(rows, files=files, repo=REPO)
     fixes = [json.loads(ln) for ln in args.fixes.read_text(encoding="utf-8").splitlines()]
     new = fixes[STRICT_FROM_LINE - 1 :]
-    problems += check_new_fixes(new, files=files, repo=REPO, start=STRICT_FROM_LINE)
+    revs = appended_at(args.fixes, REPO)
+    problems += check_new_fixes(new, files=files, repo=REPO, start=STRICT_FROM_LINE, revs=revs)
+    ids = {fix["id"] for fix in new}
     for p in problems:
         print(f"MISMATCH {p}")
     for x in outside:
         print(f"EXTERNAL {x}: outside the repo, not checkable, skipped")
     print(
         f"checked {n_cites} citations in {n_rows} closed model rows, and {len(new)} "
-        f"strict fixes.jsonl rows from line {STRICT_FROM_LINE}: {len(outside)} external, "
-        f"{len(problems)} mismatch(es)"
+        f"strict fixes.jsonl rows from line {STRICT_FROM_LINE} ("
+        + (
+            f"each at the commit that appended it, the latest of each of {len(ids)} ids "
+            "also at the working tree"
+            if revs is not None
+            else "no fixes.jsonl history: all at the working tree"
+        )
+        + f"): {len(outside)} external, {len(problems)} mismatch(es)"
     )
     return 1 if problems else 0
 
