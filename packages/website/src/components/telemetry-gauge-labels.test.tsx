@@ -9,6 +9,9 @@
  * `experimental/`, cut from v1 (M-6e944eb999, M-89cc28d433). A constant dressed as a
  * reading is a claim the system has not checked.
  */
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -85,6 +88,16 @@ describe("TelemetryGauges claims only what it receives", () => {
       expect(html).not.toContain(claim);
     }
     expect(html).toContain("Stale");
+  });
+
+  it("keeps no AEAD claim in the source either, where a render test cannot see it", () => {
+    // A JSX comment never renders, so the tests above passed while the card was still
+    // labelled "AEAD Encrypted Telemetry Card" in the source, beside markup that no
+    // longer said so. The next edit to that card would have started from the claim.
+    const source = readFileSync(fileURLToPath(new URL("./telemetry-gauge.tsx", import.meta.url)), "utf8");
+    // The module docstring may say what is NOT checked ("Nothing here checks an AEAD
+    // ..."); what it may not do is name the card as encrypted.
+    expect(source).not.toMatch(/AEAD[- ]Encrypted|AES-256-GCM/i);
   });
 
   it("names the transport only when the node reports a live Zenoh session", () => {

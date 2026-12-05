@@ -202,7 +202,7 @@ export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
 
       {/* Security, Health & Networking Cards */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {/* AEAD Encrypted Telemetry Card */}
+        {/* Local telemetry poll card */}
         <div className="rounded-xl border border-border/40 bg-card p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
