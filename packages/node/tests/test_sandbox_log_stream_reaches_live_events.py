@@ -29,7 +29,9 @@ async def _first_event_after(buffer: SandboxLogBuffer, message: str) -> dict[str
         _ConnectedRequest(),  # type: ignore[arg-type]
         max_events=1,
     )
-    body = cast(AsyncGenerator[str | bytes | memoryview[int], None], response.body_iterator)
+    # Quoted: `memoryview` is subscriptable only from 3.14, and cast() evaluates its
+    # first argument at runtime. Unquoted, this raised TypeError on 3.11 and 3.12.
+    body = cast("AsyncGenerator[str | bytes | memoryview[int], None]", response.body_iterator)
     first = asyncio.ensure_future(body.__anext__())
     # Let the generator subscribe and drain the (empty) backlog before publishing.
     for _ in range(5):

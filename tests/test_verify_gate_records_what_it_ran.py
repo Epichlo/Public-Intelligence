@@ -91,6 +91,10 @@ def _tree(tmp_path: Path, *, installer: bool = True) -> Path:
     # missing package dirs would fail, which is not what these tests are about.
     for name in ("python3.11", "python3.12", "python3.14"):
         _executable(bin_dir / name, "#!/bin/sh\nexit 0\n")
+    # ...and the suites the gate runs under the older ones, in their cached venvs.
+    _executable(root / "scripts" / "compat_venv.sh", "#!/bin/sh\nexit 0\n")
+    for name in ("python3.11", "python3.12"):
+        _executable(root / ".venv" / "compat" / name / "bin" / "python", "#!/bin/sh\nexit 0\n")
     return root
 
 

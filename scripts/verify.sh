@@ -268,7 +268,7 @@ fi
 
 if [ -n "$SHELLCHECK" ]; then
     run_step "shellcheck" "$SHELLCHECK" scripts/verify.sh scripts/install-hooks.sh \
-        scripts/verify_install.sh scripts/launch_host_node.sh scripts/bootstrap.sh install.sh
+        scripts/verify_install.sh scripts/launch_host_node.sh scripts/bootstrap.sh scripts/compat_venv.sh install.sh
 else
     printf '\n\033[33m── shellcheck (skipped: not installed)\033[0m\n'
     SKIPPED+=("shellcheck")
@@ -307,6 +307,26 @@ done
 for other in ${OTHER_PYTHONS[@]+"${OTHER_PYTHONS[@]}"}; do
     run_step "compile under $other" "$other" -m compileall -q \
         packages/scheduler/src packages/node/src packages/shared/src
+done
+
+# Compiling is not running: 889336e's `cast(...memoryview[int]...)` compiled on 3.11
+# and raised TypeError when the node suite ran it there. So the suites themselves run
+# under each OLDER CI interpreter found here, in a cached venv (scripts/compat_venv.sh).
+# Not on GitHub Actions, where each interpreter is already its own matrix leg.
+for v in 3.11 3.12; do
+    other="python$v"
+    [ "$("$PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])')" = "$v" ] && continue
+    if [ "${GITHUB_ACTIONS:-}" = "true" ]; then SKIPPED+=("suites under $other (CI matrix leg)"); continue; fi
+    if ! command -v "$other" >/dev/null 2>&1; then SKIPPED+=("suites under $other (not installed)"); continue; fi
+    CPY="$REPO_ROOT/.venv/compat/$other/bin/python"
+    run_step "venv under $other" bash "$REPO_ROOT/scripts/compat_venv.sh" "$other"
+    run_step "pytest (node) under $other" "$CPY" -m pytest packages/node/tests -q
+    run_step "pytest (scheduler) under $other" "$CPY" -m pytest packages/scheduler/tests -q
+    if [ "$QUICK" -eq 0 ]; then
+        run_step "pytest (root e2e) under $other" "$CPY" -m pytest tests -q
+    else
+        SKIPPED+=("pytest (root e2e) under $other (--quick)")
+    fi
 done
 
 # --- types -----------------------------------------------------------------
