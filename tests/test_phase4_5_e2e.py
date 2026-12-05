@@ -486,25 +486,24 @@ def test_tier2_boundary_missing_model_and_invalid_payload(
     rsa_key_pair: tuple[rsa.RSAPrivateKey, str],
     scheduler_client: TestClient,
 ) -> None:
-    """Tier 2: Verify missing model error handling (HTTP 503 / 404) and invalid payload schema (HTTP 422)."""
+    """Tier 2: Verify missing model error handling (HTTP 404) and invalid payload schema (HTTP 422)."""
     private_key, _ = rsa_key_pair
     token = generate_jwt(private_key, tenant_id="tenant-boundary")
 
-    # 1. Request chat completion for non-existent model -> HTTP 503
+    # 1. Request chat completion for a model no registered node lists -> HTTP 404
+    # `model_not_found`. It was 503 until decision D16.
     missing_model_payload = {
         "model": "gpt-99-nonexistent",
         "messages": [{"role": "user", "content": "Hello"}],
     }
-    resp_503 = scheduler_client.post(
+    resp_unknown = scheduler_client.post(
         "/v1/chat/completions",
         json=missing_model_payload,
         headers={"Authorization": f"Bearer {token}"},
     )
-    assert resp_503.status_code == 503
-    assert (
-        "No node available" in resp_503.json()["detail"]
-        or "No suitable compute node" in resp_503.json()["detail"]
-    )
+    assert resp_unknown.status_code == 404
+    assert resp_unknown.json()["error"]["code"] == "model_not_found"
+    assert "gpt-99-nonexistent" in resp_unknown.json()["detail"]
 
     # 2. Get specific model detail for non-existent model -> HTTP 404
     resp_404 = scheduler_client.get("/v1/models/gpt-99-nonexistent")

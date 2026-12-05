@@ -325,7 +325,8 @@ def test_node_error_over_the_mesh_does_not_fall_back(
         )
 
     assert response.status_code == 404, response.text
-    assert "not found" in response.text
+    # The status is the node's; its words are not relayed (test_node_text_is_not_relayed.py).
+    assert "not found" not in response.text
     assert http_post.await_count == 0, "fell back to HTTP after the node reported an error"
 
 

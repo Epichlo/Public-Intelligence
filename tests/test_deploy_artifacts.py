@@ -66,9 +66,12 @@ def test_scheduler_image_healthcheck_probes_readiness() -> None:
     /health/ready is 503 in both cases (docs/OPERATING.md "Health and readiness").
     """
     text = SCHEDULER_DOCKERFILE.read_text(encoding="utf-8")
-    probe = [ln for ln in text.splitlines() if "urlopen(" in ln]
+    probe = [ln for ln in text.splitlines() if "urllib.request" in ln]
     assert probe, "the Scheduler image has no stdlib HEALTHCHECK probe"
     assert all("http://localhost:8000/health/ready'" in ln for ln in probe), probe
+    # And through a proxy-free opener (D21): a proxy in the build environment must
+    # not route a loopback probe. `urlopen` honours *_PROXY.
+    assert all("ProxyHandler({})" in ln and "urlopen(" not in ln for ln in probe), probe
 
 
 NODE_COMPOSE = REPO / "packages" / "node" / "docker-compose.yml"

@@ -1,20 +1,34 @@
-"""Which hosts count as local for plain http:// (decision D12).
+"""What counts as "on this machine or the local network", and what follows from it.
 
-Both services judge it: the node refuses a plain-http Scheduler URL off the local
-network, and the Scheduler refuses to dial a node's plain-http `/infer` off it. Two
-copies of this rule disagreeing would fail silently -- one side would send a
-credential the other side's rule says must not travel -- so there is one copy.
+Two rules hang off one predicate, so they cannot disagree:
+
+- Plain http:// may carry a credential only to a local host (decision D12).
+- A local destination is dialled directly, never through an HTTP proxy from the
+  environment (decision D21). httpx and urllib both read HTTP_PROXY / HTTPS_PROXY /
+  ALL_PROXY and neither bypasses 127.0.0.1 on its own, so on a host behind a
+  corporate proxy node -> Ollama and Scheduler -> node went to the proxy: the calls
+  broke and the prompts were handed to whoever runs it.
+
+It lives in `pi_shared` because the Node and the Scheduler disagreeing about it fails
+silently: one side proxies a prompt the other side was promised stays on the LAN.
+Stdlib only, so the stdlib-only scripts can import it too.
 """
+
+from __future__ import annotations
 
 import ipaddress
 import re
 import socket
+import urllib.request
+from urllib.parse import urlsplit
 
-__all__ = ["host_is_local"]
+# Every public name. The audit branch declares `__all__ = ["host_is_local"]`; this
+# list is a superset, so a merge takes this file (docs/MERGE_NOTES.md).
+__all__ = ["LocalDirectProxyHandler", "host_is_local", "trust_env_for", "url_is_local"]
 
-# Where plain http:// may carry this node's credential (decision D12): addresses that
-# cannot leave the machine or the local network. 100.64.0.0/10 (CGNAT, Tailscale) is
-# deliberately absent -- it routes across networks the operator does not own.
+# Addresses that cannot leave the machine or the local network. 100.64.0.0/10
+# (CGNAT, Tailscale) is deliberately absent -- it routes across networks the operator
+# does not own.
 _LOCAL_NETWORKS = tuple(
     ipaddress.ip_network(n)
     for n in (
@@ -28,7 +42,6 @@ _LOCAL_NETWORKS = tuple(
         "fe80::/10",
     )
 )
-
 
 # A dot-separated run of decimal, octal or hex numbers. getaddrinfo reads these as an
 # IPv4 address, never as a name, so they must not reach the single-label rule.
@@ -66,3 +79,36 @@ def host_is_local(host: str) -> bool:
     if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
         address = address.ipv4_mapped
     return any(address in network for network in _LOCAL_NETWORKS)
+
+
+def url_is_local(url: str) -> bool:
+    """`host_is_local` for the host of `url`. A URL with no host is not local."""
+    try:
+        hostname = urlsplit(url).hostname
+    except ValueError:
+        return False
+    return host_is_local(hostname or "")
+
+
+def trust_env_for(url: str) -> bool:
+    """The `trust_env` an httpx client dialling `url` must be built with (D21).
+
+    False for a local destination, so no HTTP_PROXY / ALL_PROXY from the environment
+    can route it; True otherwise, so a remote https Scheduler behind a corporate
+    proxy keeps working.
+    """
+    return not url_is_local(url)
+
+
+class LocalDirectProxyHandler(urllib.request.ProxyHandler):
+    """urllib's `ProxyHandler`, except a local destination is never proxied (D21).
+
+    Proxies still come from the environment, so a remote https URL behind a
+    corporate proxy keeps working. One opener built with this handler serves both.
+    """
+
+    # `type` shadows the builtin, but it is urllib's own parameter name.
+    def proxy_open(self, req: urllib.request.Request, proxy: str, type: str) -> object:  # noqa: A002
+        if url_is_local(req.full_url):
+            return None  # fall through to the direct handlers
+        return super().proxy_open(req, proxy, type)

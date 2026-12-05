@@ -24,7 +24,7 @@ from typing import Any
 
 import httpx
 import structlog
-from pi_shared.locality import host_is_local
+from pi_shared.locality import host_is_local, trust_env_for
 
 from scheduler.core.mesh_inference_client import MeshNodeError, MeshUnavailableError
 
@@ -103,6 +103,14 @@ def node_infer_url(ip_address: str, node_api_port: int) -> str:
     return f"http://{host}:{node_api_port}/infer"
 
 
+def _payload(model: str, prompt: str, *, stream: bool, max_tokens: int | None) -> dict[str, Any]:
+    """The node's `/infer` body. `max_tokens` only when set: absent is the node's default."""
+    payload: dict[str, Any] = {"model": model, "prompt": prompt, "stream": stream}
+    if max_tokens is not None:
+        payload["max_tokens"] = max_tokens
+    return payload
+
+
 def _node_failed(node_status: int, body: str) -> NodeDispatchError:
     """The error a requester sees when a node answers with a failure.
 
@@ -112,6 +120,37 @@ def _node_failed(node_status: int, body: str) -> NodeDispatchError:
     """
     logger.warning("node_infer_failed", node_status=node_status, body=body[:2000])
     return NodeDispatchError(f"The compute node failed (HTTP {node_status}).", status=502)
+
+
+def _mesh_node_failed(error: MeshNodeError) -> NodeDispatchError:
+    """The error a requester sees when a node fails over the mesh.
+
+    As with `_node_failed`: the text is the node's -- its `error` field, which is
+    `f"Node inference failed: {e}"` on a real node -- so it is logged and never
+    relayed. The status is kept: it is signed by the node (D13) and bounded to
+    400-599 by the mesh client, and an unpulled model is the node's 404.
+    """
+    logger.warning("node_mesh_infer_failed", node_status=error.status, error=str(error)[:2000])
+    return NodeDispatchError(f"The compute node failed (status {error.status}).", error.status)
+
+
+def _raise_if_error_frame(parsed: dict[str, Any]) -> None:
+    """Refuse a frame in which the node reports a failure instead of text.
+
+    Ollama ends a stream that broke with `{"error": ...}`, and the node's HTTP
+    `/infer` ends one with `{"ok": false, "status": ..., "error": ...}`. Neither
+    carries `response`, so both fell through to "pass the frame along as text":
+    the requester received the JSON as the model's words, then `[DONE]`, and the
+    node was credited. See specs/in-stream-errors.md.
+
+    A frame that has text is never read this way, whatever the text says.
+    """
+    if not parsed.get("error") or "response" in parsed or "text" in parsed:
+        return
+    # As with `_node_failed`: the node is untrusted, so what it said is logged and
+    # not relayed.
+    logger.warning("node_infer_stream_error_frame", error=str(parsed["error"])[:2000])
+    raise NodeDispatchError("The compute node reported a failure while generating.", status=502)
 
 
 def _resolve_token(registry: Any, node_id: str, settings: Any) -> str | None:
@@ -142,6 +181,7 @@ async def infer_once(
     ip_address: str,
     model: str,
     prompt: str,
+    max_tokens: int | None = None,
 ) -> dict[str, str]:
     """Run one non-streaming inference on a node, over whichever transport works.
 
@@ -159,14 +199,18 @@ async def infer_once(
     if _use_mesh(registry, node_id, settings, mesh_client):
         try:
             result: dict[str, str] = await mesh_client.infer(
-                node_id=node_id, token=token or "", model=model, prompt=prompt
+                node_id=node_id,
+                token=token or "",
+                model=model,
+                prompt=prompt,
+                max_tokens=max_tokens,
             )
             logger.info("node_dispatch_mesh", node_id=node_id, model=model)
             return result
         except MeshNodeError as e:
             # The node answered. Retrying over HTTP would fail the same way and would
             # replace a precise status with a vague one.
-            raise NodeDispatchError(str(e), status=e.status) from e
+            raise _mesh_node_failed(e) from e
         except MeshUnavailableError as e:
             logger.info("node_dispatch_mesh_unavailable", node_id=node_id, error=str(e))
 
@@ -177,6 +221,7 @@ async def infer_once(
         model=model,
         prompt=prompt,
         token=token,
+        max_tokens=max_tokens,
     )
 
 
@@ -188,13 +233,16 @@ async def _http_infer_once(
     model: str,
     prompt: str,
     token: str | None,
+    max_tokens: int | None = None,
 ) -> dict[str, str]:
     """Dial the node's HTTP `/infer`."""
     url = node_infer_url(ip_address, settings.node_api_port)
     headers = {"X-Network-Auth-Token": token} if token else {}
-    payload = {"model": model, "prompt": prompt, "stream": False}
+    payload = _payload(model, prompt, stream=False, max_tokens=max_tokens)
 
-    async with httpx.AsyncClient(timeout=60.0) as client:
+    # A node on the local network is never dialled through HTTP_PROXY: the payload
+    # is the requester's prompt (D21).
+    async with httpx.AsyncClient(timeout=60.0, trust_env=trust_env_for(url)) as client:
         try:
             response = await client.post(url, json=payload, headers=headers)
         except httpx.RequestError as e:
@@ -231,6 +279,7 @@ async def open_inference_stream(
     ip_address: str,
     model: str,
     prompt: str,
+    max_tokens: int | None = None,
 ) -> TokenStream:
     """Start a streaming inference and return an iterator of token text.
 
@@ -253,12 +302,16 @@ async def open_inference_stream(
     if _use_mesh(registry, node_id, settings, mesh_client):
         try:
             stream = await mesh_client.open_stream(
-                node_id=node_id, token=token or "", model=model, prompt=prompt
+                node_id=node_id,
+                token=token or "",
+                model=model,
+                prompt=prompt,
+                max_tokens=max_tokens,
             )
             logger.info("node_dispatch_mesh_stream", node_id=node_id, model=model)
             return TokenStream(_iterate_mesh_stream(stream), stream.aclose)
         except MeshNodeError as e:
-            raise NodeDispatchError(str(e), status=e.status) from e
+            raise _mesh_node_failed(e) from e
         except MeshUnavailableError as e:
             logger.info("node_dispatch_mesh_unavailable", node_id=node_id, error=str(e))
 
@@ -269,7 +322,47 @@ async def open_inference_stream(
         model=model,
         prompt=prompt,
         token=token,
+        max_tokens=max_tokens,
     )
+
+
+def _mesh_chunk_tokens(chunk: str) -> list[str]:
+    """The text carried by one mesh reply chunk.
+
+    The node's mesh server forwards `OllamaClient.generate_stream` chunks as they
+    are, and those are SSE frames: `data: {"model": ..., "response": "Hi", ...}`.
+    The HTTP path has always unwrapped them (`_unframe`); this path did not, so over
+    the mesh every `delta.content` a requester received was a frame of JSON rather
+    than the model's words. See specs/mesh-streams-deliver-tokens.md.
+
+    Unwrapped here, not on the node, so nodes already installed are served
+    correctly without both ends upgrading together. A chunk that is not a `data:`
+    frame is passed through untouched: it is already text, and guessing at JSON
+    inside it would mangle a model that happens to be writing JSON.
+    """
+    if not chunk.startswith("data: "):
+        return [chunk]
+
+    tokens: list[str] = []
+    for line in chunk.split("\n"):
+        if not line.strip():
+            continue
+        clean = line[6:] if line.startswith("data: ") else line
+        if clean.strip() == "[DONE]":
+            continue
+        try:
+            parsed = json.loads(clean)
+        except json.JSONDecodeError:
+            tokens.append(clean)
+            continue
+        if isinstance(parsed, dict):
+            _raise_if_error_frame(parsed)
+            value = parsed.get("response", parsed.get("text", clean))
+            if value:  # the closing `done` frame carries an empty response
+                tokens.append(str(value))
+        else:
+            tokens.append(clean)
+    return tokens
 
 
 async def _iterate_mesh_stream(stream: Any) -> AsyncGenerator[str, None]:
@@ -285,9 +378,10 @@ async def _iterate_mesh_stream(stream: Any) -> AsyncGenerator[str, None]:
     """
     try:
         async for chunk in stream:
-            yield chunk
+            for token in _mesh_chunk_tokens(chunk):
+                yield token
     except MeshNodeError as e:
-        raise NodeDispatchError(str(e), status=e.status) from e
+        raise _mesh_node_failed(e) from e
     finally:
         await stream.aclose()
 
@@ -299,6 +393,7 @@ async def _open_http_stream(
     model: str,
     prompt: str,
     token: str | None,
+    max_tokens: int | None = None,
 ) -> TokenStream:
     """Open the node's streaming HTTP `/infer` and check its status before returning.
 
@@ -308,13 +403,15 @@ async def _open_http_stream(
     """
     url = node_infer_url(ip_address, settings.node_api_port)
     headers = {"X-Network-Auth-Token": token} if token else {}
-    payload = {"model": model, "prompt": prompt, "stream": True}
+    payload = _payload(model, prompt, stream=True, max_tokens=max_tokens)
 
     # Entered by hand rather than with `async with`, because the response must
     # outlive this function: the TokenStream's aclose() exits the stack.
     stack = AsyncExitStack()
     try:
-        client = await stack.enter_async_context(httpx.AsyncClient(timeout=60.0))
+        client = await stack.enter_async_context(
+            httpx.AsyncClient(timeout=60.0, trust_env=trust_env_for(url))
+        )
         response = await stack.enter_async_context(
             client.stream("POST", url, json=payload, headers=headers)
         )
@@ -377,6 +474,7 @@ async def _unframe(response: httpx.Response) -> AsyncGenerator[str, None]:
             continue
 
         if isinstance(parsed, dict):
+            _raise_if_error_frame(parsed)
             value = parsed.get("response", parsed.get("text", clean))
             yield "" if value is None else str(value)
         else:

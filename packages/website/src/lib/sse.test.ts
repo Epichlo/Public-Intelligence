@@ -43,6 +43,29 @@ describe("parseSseLine", () => {
     expect(parseSseLine(chunk("Paris")).delta).toBe("Paris");
   });
 
+  it("reports an error event as an error, never as text", () => {
+    // What the gateway sends when a stream fails after it opened
+    // (specs/in-stream-errors.md). Rendered as a delta it reads as the model's words.
+    const line = `data: ${JSON.stringify({
+      error: { message: "The compute node's stream broke off.", type: "server_error", code: null, param: null },
+    })}`;
+    expect(parseSseLine(line)).toEqual({
+      delta: "",
+      done: false,
+      error: "The compute node's stream broke off.",
+    });
+  });
+
+  it("reports an error event that has no message", () => {
+    expect(parseSseLine('data: {"error": {}}').error).toBe("The stream failed.");
+    expect(parseSseLine('data: {"error": "boom"}').error).toBe("boom");
+  });
+
+  it("does not call a content chunk an error", () => {
+    expect(parseSseLine(chunk("an error occurred")).error).toBeUndefined();
+    expect(parseSseLine("data: [DONE]").error).toBeUndefined();
+  });
+
   it("recognises the terminator", () => {
     expect(parseSseLine("data: [DONE]")).toEqual({ delta: "", done: true });
   });

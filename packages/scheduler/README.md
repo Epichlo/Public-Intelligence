@@ -6,7 +6,8 @@
 The Scheduler is the control plane. It maintains a registry of compute nodes, receives
 heartbeats over an authenticated Zenoh mesh, matchmakes requests to a node that has the
 requested model, dispatches over the mesh (which is how a node behind NAT is reachable),
-and exposes an OpenAI-compatible gateway.
+and exposes an OpenAI-compatible gateway. The mesh path has not been tested across a
+real NAT; see "A proven real-NAT path" below.
 
 It does not run inference itself — model execution belongs to the Node. It matches,
 dispatches, meters, and accounts.
@@ -80,12 +81,22 @@ This video demonstrates the end-to-end integration of the Website, Scheduler (sh
 
 ## Running
 
+Configure it once, from the repository root. This writes `packages/scheduler/.env`
+with a fleet token, an operator token, the signing keypair's paths and the database
+path, and prints the next steps:
+
 ```bash
-uvicorn scheduler.main:app --host 127.0.0.1 --port 8000
+.venv/bin/python scripts/setup_coordinator.py
 ```
 
-`scheduler.main` has no `__main__` block, so `python -m scheduler.main` builds the app
-and exits. The image runs the same command with `--host 0.0.0.0` (`Dockerfile`).
+Then start it from this directory, so that file is read:
+
+```bash
+cd packages/scheduler && ../../.venv/bin/python -m scheduler.main
+```
+
+`--host` and `--port` override `SCHEDULER_HOST` and `SCHEDULER_PORT` (default
+`0.0.0.0:8000`). `uvicorn scheduler.main:app` works too.
 
 ---
 

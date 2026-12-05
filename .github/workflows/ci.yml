@@ -324,7 +324,7 @@ jobs:
       - name: Both nodes register through the fleet credential
         run: |
           deadline=$((SECONDS + 180))
-          until curl -fsS -H "X-Network-Auth-Token: $PI_FLEET_TOKEN" \
+          until curl --noproxy "*" -fsS -H "X-Network-Auth-Token: $PI_FLEET_TOKEN" \
               -H "X-Operator-Token: $SCHEDULER_OPERATOR_TOKEN" http://localhost:8000/nodes \
               | tee /tmp/nodes.json | jq -e '
                 ([.[].node_id] | sort) == ["node-worker-1", "node-worker-2"]' >/dev/null 2>&1; do
@@ -342,7 +342,7 @@ jobs:
 
       - name: An uncredentialed gateway request is refused
         run: |
-          code=$(curl -sS -o /dev/null -w "%{http_code}" -X POST http://localhost:8000/v1/chat/completions \
+          code=$(curl --noproxy "*" -sS -o /dev/null -w "%{http_code}" -X POST http://localhost:8000/v1/chat/completions \
             -H 'Content-Type: application/json' \
             -d '{"model":"ci-test-model","messages":[{"role":"user","content":"ping"}]}')
           echo "unauthenticated POST -> HTTP $code"
@@ -355,7 +355,7 @@ jobs:
             # `|| true`: the step runs under bash -e, so a transport error (curl exit
             # 7, 52, 56) aborted the step instead of retrying (M-136e8d7a1e). curl
             # still prints 000 for http_code then.
-            code=$(curl -sS -o /tmp/completion.json -w "%{http_code}" \
+            code=$(curl --noproxy "*" -sS -o /tmp/completion.json -w "%{http_code}" \
               -X POST http://localhost:8000/v1/chat/completions \
               -H "Authorization: Bearer $CALLER_TOKEN" \
               -H 'Content-Type: application/json' \

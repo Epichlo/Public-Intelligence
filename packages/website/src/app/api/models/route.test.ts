@@ -10,6 +10,8 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { provedRequest, withdrawProof } from "@/testing/proved-request";
+
 const UPSTREAM_BODY = { object: "list", data: [{ id: "llama3" }] };
 
 function mockFetch(status = 200, body: unknown = UPSTREAM_BODY) {
@@ -27,6 +29,7 @@ function mockFetch(status = 200, body: unknown = UPSTREAM_BODY) {
 }
 
 afterEach(() => {
+  withdrawProof();
   vi.unstubAllGlobals();
   vi.resetModules();
   delete process.env.SCHEDULER_URL;
@@ -39,7 +42,7 @@ describe("GET /api/models", () => {
     const spy = mockFetch();
 
     const { GET } = await import("./route");
-    await GET();
+    await GET(provedRequest("http://localhost:3000/api/models"));
 
     expect(spy.mock.calls[0][0]).toBe("http://scheduler.test/v1/models");
   });
@@ -50,7 +53,7 @@ describe("GET /api/models", () => {
     const spy = mockFetch();
 
     const { GET } = await import("./route");
-    await GET();
+    await GET(provedRequest("http://localhost:3000/api/models"));
 
     const [, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
     expect((init.headers as Record<string, string>)["X-Network-Auth-Token"]).toBe("s3cret-token");
@@ -60,7 +63,7 @@ describe("GET /api/models", () => {
     const spy = mockFetch();
 
     const { GET } = await import("./route");
-    await GET();
+    await GET(provedRequest("http://localhost:3000/api/models"));
 
     const [, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
     // An empty string would be sent as a header and read as a wrong credential.
@@ -72,7 +75,7 @@ describe("GET /api/models", () => {
     mockFetch();
 
     const { GET } = await import("./route");
-    const response = await GET();
+    const response = await GET(provedRequest("http://localhost:3000/api/models"));
 
     expect(await response.text()).not.toContain("fleet-secret");
   });
@@ -83,6 +86,6 @@ describe("GET /api/models", () => {
     mockFetch(401, { detail: "Unauthorized" });
 
     const { GET } = await import("./route");
-    expect((await GET()).status).toBe(401);
+    expect((await GET(provedRequest("http://localhost:3000/api/models"))).status).toBe(401);
   });
 });

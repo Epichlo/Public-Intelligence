@@ -285,6 +285,7 @@ class MeshInferenceClient:
         token: str,
         model: str,
         prompt: str,
+        max_tokens: int | None = None,
     ) -> dict[str, str]:
         """Run one non-streaming inference on a node.
 
@@ -296,7 +297,12 @@ class MeshInferenceClient:
             MeshNodeError: The node answered with a failure.
         """
         bridge = self._start_query(
-            node_id=node_id, token=token, model=model, prompt=prompt, stream=False
+            node_id=node_id,
+            token=token,
+            model=model,
+            prompt=prompt,
+            stream=False,
+            max_tokens=max_tokens,
         )
         reply = await self._first_reply(bridge, node_id)
 
@@ -324,6 +330,7 @@ class MeshInferenceClient:
         token: str,
         model: str,
         prompt: str,
+        max_tokens: int | None = None,
     ) -> MeshStream:
         """Start a streaming inference and wait for its first chunk.
 
@@ -336,7 +343,12 @@ class MeshInferenceClient:
             MeshNodeError: The node answered with a failure.
         """
         bridge = self._start_query(
-            node_id=node_id, token=token, model=model, prompt=prompt, stream=True
+            node_id=node_id,
+            token=token,
+            model=model,
+            prompt=prompt,
+            stream=True,
+            max_tokens=max_tokens,
         )
         reply = await self._first_reply(bridge, node_id)
 
@@ -374,6 +386,7 @@ class MeshInferenceClient:
         model: str,
         prompt: str,
         stream: bool,
+        max_tokens: int | None = None,
     ) -> _QueryBridge:
         """Send the query and start draining replies into an asyncio queue.
 
@@ -397,6 +410,7 @@ class MeshInferenceClient:
             prompt=prompt,
             stream=stream,
             token=token,
+            max_tokens=max_tokens,
         )
         payload = json.dumps(envelope).encode("utf-8")
         # Every reply must be signed over this nonce with this node's token (D13).

@@ -6,8 +6,8 @@ product.**
 It was an OpenAI-compatible control plane for hardware you already own: point it at
 machines you or people you trust control, and get one authenticated
 `/v1/chat/completions` endpoint that routes across all of them. Nodes dial *out* to a
-coordinator and answer over that connection, so a node behind NAT needs no inbound port
-forwarding.
+coordinator and answer over that connection, so by design a node behind NAT needs no
+inbound port forwarding. That has not been tested across a real NAT; see below.
 
 The code works, within the limits set out below. Nobody ever used it. Both of those are
 findings, and this file exists to state them plainly rather than leave a green test
@@ -100,7 +100,7 @@ live paths rather than by a scanner:
 - The same router deadlocked after four chunks, because nothing in the repository has ever
   sent an ACK. Streaming was broken on precisely the deployment this was built for.
 - Every Scheduler boot started an **unauthenticated Raft consensus plane** on a wildcard
-  key. A crafted `AppendEntries` could evict any host or inject one — and an injected node
+  key (the code is now quarantined in `experimental/`, unexercised). A crafted `AppendEntries` could evict any host or inject one — and an injected node
   receives other people's prompts.
 - Every node opened an unauthenticated wildcard subscriber that deserialised
   attacker-controlled bytes and, for a `shm://` payload, unlinked host shared memory by
@@ -261,7 +261,9 @@ fleet."* Every green test exercised this system talking to itself.
 
 ## Running it anyway
 
-The code still runs. One venv for everything:
+The code still runs. [`docs/QUICKSTART.md`](docs/QUICKSTART.md) walks one coordinator,
+one host and one developer through it, and says which parts of that have been run
+and which have not. One venv for everything:
 
 ```bash
 python3 -m venv .venv

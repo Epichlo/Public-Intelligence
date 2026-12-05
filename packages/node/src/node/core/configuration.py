@@ -15,7 +15,9 @@ from pydantic_settings import (
     SettingsConfigDict,
 )
 
-# The D12 rule lives in pi_shared so the node and the Scheduler share one copy.
+# Where plain http:// may carry this node's credential (decision D12). One
+# definition, shared with the Scheduler and with the rule that local traffic is
+# never proxied (D21); the old private name stays importable.
 _host_is_local = host_is_local
 
 

@@ -11,7 +11,7 @@ Its purpose is to make thousands of independent compute nodes behave as one inte
 
 Version 1 focuses on correctness, simplicity, and usability.
 
-Future versions will introduce adaptive scheduling, distributed inference, geographic awareness, and intelligent model placement.
+Future versions will introduce adaptive scheduling, distributed inference (not in v1), geographic awareness, and intelligent model placement.
 
 Every architectural decision should prioritize maintainability over complexity.
 

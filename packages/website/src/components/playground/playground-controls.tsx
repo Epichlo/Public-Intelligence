@@ -128,12 +128,18 @@ export function PlaygroundControls({
           it optional sent a new user to a 401 with no idea where to get a credential,
           which is exactly the gap 3.5 names.
         */}
+        {/*
+          D17: on the operator's own machine the dashboard's server supplies a
+          short-lived `playground` credential itself, so the field may be left empty
+          there. Anywhere else it is still required.
+        */}
         <p className="text-[10px] text-muted-foreground">
-          <strong>Required.</strong> The gateway rejects unauthenticated requests. Ask
-          the operator of your Scheduler for one — they issue it with{" "}
-          <code className="font-mono">POST /v1/credentials</code>, or from a shell with{" "}
-          <code className="font-mono">scripts/mint_token.py</code>. It is scoped to a
-          tenant and expires; 30 days by default.
+          <strong>Required, except on the operator&apos;s own machine</strong>, where the
+          dashboard uses a short-lived <code className="font-mono">playground</code>{" "}
+          credential it obtains itself. Elsewhere, ask the operator of your Scheduler for
+          one — they issue it with <code className="font-mono">POST /v1/credentials</code>,
+          or from a shell with <code className="font-mono">scripts/mint_token.py</code>.
+          It is scoped to a tenant and expires; 30 days by default.
         </p>
       </div>
     </div>

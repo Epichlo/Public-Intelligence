@@ -9,7 +9,7 @@ than none.* This is that something.
 about is the Scheduler being down, and a background task inside the Scheduler cannot
 report that -- it is silent in exactly the case it exists for.
 
-Stdlib only, no daemon, no config file, no delivery transport. It prints one JSON
+Stdlib only (plus `pi_shared.locality`, itself stdlib-only), no daemon, no config file, no delivery transport. It prints one JSON
 object per poll; a cron line or a systemd unit decides what that means.
 
     SCHEDULER_NETWORK_AUTH_TOKEN=... SCHEDULER_OPERATOR_TOKEN=... \
@@ -43,6 +43,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
+from pathlib import Path
+
+try:
+    from pi_shared.locality import LocalDirectProxyHandler
+except ImportError:  # outside the venv: the module is stdlib-only, so load it in place
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "packages/shared/src"))
+    from pi_shared.locality import LocalDirectProxyHandler
 
 OK = 0
 FIRING = 1
@@ -61,7 +68,8 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-_OPENER = urllib.request.build_opener(_NoRedirect)
+# A local Scheduler is never reached through HTTP_PROXY; a remote one still is (D21).
+_OPENER = urllib.request.build_opener(_NoRedirect, LocalDirectProxyHandler())
 
 
 @dataclass(frozen=True)

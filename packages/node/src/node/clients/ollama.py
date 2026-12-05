@@ -4,8 +4,10 @@ import asyncio
 import json
 import logging
 from collections.abc import AsyncGenerator
+from typing import Any
 
 import ollama
+from pi_shared.locality import trust_env_for
 
 from node.core.configuration import Settings
 from node.models import InferenceRequest, InferenceResponse, ModelInfo
@@ -17,6 +19,17 @@ class OllamaError(Exception):
     """Exception raised for errors during Ollama communication or execution."""
 
     pass
+
+
+def _options(request: InferenceRequest) -> dict[str, Any]:
+    """Ollama's generation options for `request`: the token cap, when there is one.
+
+    `max_tokens` is Ollama's `num_predict`. Nothing is sent when it is absent, so an
+    uncapped request keeps Ollama's own default rather than one invented here.
+    """
+    if request.max_tokens is None:
+        return {}
+    return {"options": {"num_predict": request.max_tokens}}
 
 
 class OllamaClient:
@@ -32,8 +45,12 @@ class OllamaClient:
         self.host = settings.ollama_host
         # ollama.AsyncClient passes extra kwargs to httpx, whose default here is no
         # timeout at all: a wedged Ollama hung every call through this client.
+        # trust_env: a local Ollama is never reached through HTTP_PROXY (D21) --
+        # through a corporate proxy the call broke and the prompt left the host.
         self.client = client or ollama.AsyncClient(
-            host=self.host, timeout=settings.ollama_request_timeout_seconds
+            host=self.host,
+            timeout=settings.ollama_request_timeout_seconds,
+            trust_env=trust_env_for(self.host),
         )
         self._health_timeout = settings.ollama_health_timeout_seconds
         # Resolved context lengths, keyed by model digest. `list()` is now called on
@@ -136,7 +153,9 @@ class OllamaClient:
                 or connection fails.
         """
         try:
-            response = await self.client.generate(model=request.model, prompt=request.prompt)
+            response = await self.client.generate(
+                model=request.model, prompt=request.prompt, **_options(request)
+            )
             model_name = response.model or request.model
             resp_text = response.response or ""
             return InferenceResponse(model=model_name, response=resp_text)
@@ -167,7 +186,7 @@ class OllamaClient:
         """
         try:
             stream = await self.client.generate(
-                model=request.model, prompt=request.prompt, stream=True
+                model=request.model, prompt=request.prompt, stream=True, **_options(request)
             )
         except ollama.ResponseError as e:
             if e.status_code == 404:
@@ -180,8 +199,15 @@ class OllamaClient:
         except Exception as e:
             raise OllamaError(f"Ollama generation failed: {e}") from e
 
+        # Ollama ends every complete reply with a `done: true` line. A stream that
+        # stops without one was cut off, and must not reach the developer as an
+        # answer or the host's ledger as served (specs/unfinished-reply-is-a-failure.md).
+        finished = False
         try:
             async for chunk in stream:
+                finished = bool(
+                    chunk.get("done") if isinstance(chunk, dict) else getattr(chunk, "done", False)
+                )
                 if isinstance(chunk, dict):
                     data = json.dumps(chunk)
                 else:
@@ -198,6 +224,9 @@ class OllamaClient:
                             }
                             data = json.dumps(resp_dict)
                 yield f"data: {data}\n\n"
+                if finished:
+                    # Nothing follows `done`; a socket closed after it lost nothing.
+                    break
         except ollama.ResponseError as e:
             # A streamed request is sent lazily, so a missing model's 404 arrives
             # here on first iteration, not at the await above (M-5a1a314fdf).
@@ -210,6 +239,9 @@ class OllamaClient:
             ) from e
         except Exception as e:
             raise OllamaError(f"Ollama streaming generation failed: {e}") from e
+        else:
+            if not finished:
+                raise OllamaError("Ollama's reply ended before it was finished (no `done` line).")
         finally:
             # Close the HTTP response now, however this ended -- a consumer that
             # stopped early otherwise left it to garbage collection (M-ea16cbd99e).

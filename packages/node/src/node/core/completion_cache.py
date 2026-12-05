@@ -91,7 +91,7 @@ class CompletionCache:
         # first, most-recently-used last. A wall clock cannot be used here --
         # it can step backwards under NTP correction. (The clock IS consulted
         # for TTL expiry, where an interval is what matters.)
-        self.entries: OrderedDict[tuple[str, str], _Entry] = OrderedDict()
+        self.entries: OrderedDict[tuple[str, str, int | None], _Entry] = OrderedDict()
         # Approximate footprint: len(model) + len(prompt) + len(completion) per
         # entry. Not exact object size -- close enough to bound the thing it is
         # bounding, which is prompt/completion TEXT, the only unbounded part.
@@ -108,8 +108,11 @@ class CompletionCache:
     def _entry_bytes(self, model: str, prompt: str, completion: str) -> int:
         return len(model) + len(prompt) + len(completion)
 
-    def lookup(self, model: str, prompt: str) -> str | None:
-        """Return the memoized completion for this exact model and prompt, or None.
+    def lookup(self, model: str, prompt: str, max_tokens: int | None = None) -> str | None:
+        """Return the memoized completion for this exact model, prompt and cap, or None.
+
+        The cap is part of the key: a completion generated under `max_tokens=7` is
+        not the answer to the same prompt asked without one, nor the reverse.
 
         An entry older than the TTL is dropped and reported as a miss.
         """
@@ -117,7 +120,7 @@ class CompletionCache:
             return None
 
         model = _tag(model)
-        key = (model, prompt)
+        key = (model, prompt, max_tokens)
         entry = self.entries.get(key)
         if entry is None:
             return None
@@ -131,7 +134,12 @@ class CompletionCache:
         return entry.completion
 
     def insert(
-        self, model: str, prompt: str, completion: str, generation: int | None = None
+        self,
+        model: str,
+        prompt: str,
+        completion: str,
+        generation: int | None = None,
+        max_tokens: int | None = None,
     ) -> None:
         """Memoize a completed generation, evicting the oldest entry if over capacity.
 
@@ -151,7 +159,7 @@ class CompletionCache:
         model = _tag(model)
         if generation is not None and generation != self.generation(model):
             return
-        key = (model, prompt)
+        key = (model, prompt, max_tokens)
         # A re-insert replaces the entry, so its old bytes leave the count; adding
         # without subtracting drifted bytes_used up and evicted early (M-68c86fda3b).
         previous = self.entries.pop(key, None)

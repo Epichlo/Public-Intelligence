@@ -27,7 +27,8 @@ service" is a judgement your ISP makes, not you.
 **Your node dials out; nothing dials in.** Inference arrives over the Zenoh session
 your node opened (ROADMAP 1.1), so no port forwarding is required and no inbound
 firewall hole is opened. This is a real safety property and it is why the design is
-shaped this way.
+shaped this way. It has been run on one machine and between two machines on one
+network; it has not been tested across a real home NAT (ROADMAP 1.5).
 
 **Your node's control API fails closed.** `NODE_NETWORK_AUTH_TOKEN` is generated per
 install and required by `/infer`. A node without it serves nothing rather than serving
@@ -109,9 +110,16 @@ one, you are in invite mode permanently — including after every code is spent,
 is deliberate: an admission check that switched itself off once its last code was used
 would be worse than none.
 
+**Setting one up.** `scripts/setup_coordinator.py` generates the fleet token, the
+operator token and the signing keypair, writes them to `packages/scheduler/.env`
+(mode 600) and prints how to start the Scheduler, add a host and issue a credential.
+It never overwrites that file. [`QUICKSTART.md`](QUICKSTART.md) walks the whole path.
+
 **You decide who calls.** The gateway requires an RS256 JWT, and with no
-`SCHEDULER_JWT_PUBLIC_KEY` configured it refuses **everyone** rather than falling back
-to a default — deliberately (ROADMAP C4). `POST /v1/credentials` issues requester
+`SCHEDULER_JWT_PUBLIC_KEY` (the PEM itself) or `SCHEDULER_JWT_PUBLIC_KEY_PATH` (a file
+holding it) configured it refuses **everyone** rather than falling back
+to a default — deliberately (ROADMAP C4). Set one form, not both. A path that cannot
+be read stops the Scheduler at startup and names the file. `POST /v1/credentials` issues requester
 tokens. It needs `SCHEDULER_OPERATOR_TOKEN` set and sent as `X-Operator-Token`, on top of
 the fleet token: every admitted node holds the fleet token, so on its own it would let
 any node mint credentials for any tenant ([D10](decisions/D10-eviction-needs-identity.md)).
@@ -202,8 +210,10 @@ it is on the Scheduler logs `api_docs_enabled` at WARNING on every startup.
 
 **Upgrade every node and the Scheduler together when the mesh protocol version
 changes.** `PROTOCOL_VERSION` in `pi_shared.mesh_protocol` went from 1 to 2 on
-2026-11-11 (the request body digest changed, M-2b51a5239e). A v1 peer and a v2 peer
-cannot serve each other over the mesh. What you see when versions are mixed:
+2026-11-11 (the request body digest changed, M-2b51a5239e), and from 2 to 3 on
+2026-11-23 (the digest also signs `max_tokens`, so a mesh peer cannot strip or raise
+the generation cap). Peers on different versions cannot serve each other over the
+mesh. What you see when versions are mixed (shown for 1 and 2; 3 is the same):
 
 - **v2 Scheduler, v1 node** (or the reverse): the node logs `Rejected mesh inference
   query: Unsupported mesh protocol version: 2.` (or `1`) and answers with an unsigned
@@ -303,6 +313,37 @@ is that 503, not a startup error.
   public-intelligence-shared`. Do not upgrade it on its own. A release that changes
   `pi_shared` bumps its version and both pins together.
 
+**Changes on 2026-11-15:**
+
+- **A model no node lists is a 404, not a 503**
+  ([D16](decisions/D16-unknown-model-is-404.md)). `POST /v1/chat/completions` answers
+  404 with `error.code: "model_not_found"` when nodes are registered and none
+  advertises the model. A model that is advertised but cannot be served now, and an
+  empty fleet, still answer 503. A client that matched 503 to detect a wrong model
+  name must match 404.
+- **A stream that fails part-way ends with an `error` event.** It used to end with a
+  content chunk reading `[Error: ...]` and `finish_reason: "error"`. It is now
+  `data: {"error": {"message", "type", "code", "param"}}`, as OpenAI sends, still with
+  no `[DONE]`. A client that searched the text for `[Error:` will not find it.
+- **Token counts recorded before 2026-11-13 are overstated for streamed mesh
+  requests, and are not corrected.** A Scheduler older than `dbce566` metered a
+  completion streamed over the mesh by the length of Ollama's JSON frames, so its
+  `completion_tokens` is several times too high. New records are right. The old
+  rows in `usage_records` are left as recorded: the table has no column saying
+  whether a request was streamed or which transport carried it, so the affected
+  rows cannot be told from the rest, and a rewrite would be a guess. **Credits and
+  balances are unaffected**: a credit is machine-time and never used the token
+  count. Every figure the API and the dashboard show covers the most recent 500
+  requests, so the overstated rows leave those figures as new requests arrive.
+  Each database records when a Scheduler that counts exactly first opened it
+  (`schema_meta.token_counts_exact_from`). `/usage`, `/nodes/{id}/usage`,
+  `/nodes/{id}/contribution` and `/metrics` report that time and
+  `requests_before_exact_token_counts`, the number of requests in their window
+  recorded before it, and the host's panel shows a note while that number is above
+  zero. It counts requests that *may* be affected, not ones known to be: a
+  database upgraded between 2026-11-13 and this marker's introduction is marked
+  later than the fix, so the note errs towards warning.
+
 ## Things that are true about the network path
 
 **Zenoh links are plaintext by default.** Messages that change registry state —
@@ -320,6 +361,16 @@ presented to anyone as one.
 installed (ROADMAP 2.3). Adding `*` to the allowlist is a startup error on purpose:
 with credentials enabled, Starlette reflects the caller's own origin rather than
 sending a wildcard, so `*` is not "permissive", it is "every origin, with credentials".
+
+## Running the gate (`./scripts/verify.sh`) needs a package index
+
+The full gate ends by running `install.sh` for real against a throwaway copy of the
+tree, and `install.sh` pip-installs. Without a reachable package index that step
+FAILS, and so does the gate: there is no "offline, skipped" outcome, because every
+attempt to tell an outage from a broken install also, somewhere, reported a broken
+install as skipped. When it fails, the gate says whether pip looked unable to reach
+an index and shows the end of pip's output. Run it online, or set `PIP_INDEX_URL`
+(and `PIP_EXTRA_INDEX_URL`, if you use one) to a mirror the machine can reach.
 
 ## What this software does not have
 

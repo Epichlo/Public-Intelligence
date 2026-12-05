@@ -98,6 +98,27 @@ unset name upper
 # gate installs everything it tests; nothing here needs it.
 unset PYTHONPATH
 
+# >>> loopback bypasses proxies
+# D21 keeps product traffic to local hosts off HTTP proxies; the TESTS' own clients
+# (the openai SDK, urllib, httpx) read HTTP(S)_PROXY too, and none skips 127.0.0.1
+# unless NO_PROXY says so. Behind a proxy, or offline with a dead one, the root e2e
+# suite failed 14 times on harness traffic alone. Loopback only, added to whatever
+# the caller set: remote traffic (the installer's pip) still uses the proxy.
+# NO_PROXY and no_proxy are both the caller's, and clients disagree on which they
+# read, so when they differ the entries of both are merged into both.
+# tests/test_loopback_bypasses_proxy.py cuts this out by its markers.
+_pi_no_proxy=""
+IFS=',' read -r -a _pi_entries <<< "${NO_PROXY:-},${no_proxy:-},127.0.0.1,localhost,::1"
+for _pi_host in "${_pi_entries[@]}"; do
+    _pi_host="${_pi_host// /}"
+    [ -n "$_pi_host" ] || continue
+    # Quoted, so an entry of `*` is a literal, not a pattern that matches anything.
+    case ",$_pi_no_proxy," in *,"$_pi_host",*) ;; *) _pi_no_proxy="${_pi_no_proxy:+$_pi_no_proxy,}$_pi_host" ;; esac
+done
+export NO_PROXY="$_pi_no_proxy" no_proxy="$_pi_no_proxy"
+unset _pi_no_proxy _pi_host _pi_entries
+# <<< loopback bypasses proxies
+
 # --- result tracking -------------------------------------------------------
 # Every step runs even after one fails, mirroring CI's `fail-fast: false`. One
 # run should show you everything that is wrong, not just the first thing.
@@ -160,6 +181,58 @@ read_receipt "before the checks"
 SHA="$RECEIPT_SHA"
 FINGERPRINT="$RECEIPT_FP"
 DIRTY="$RECEIPT_DIRTY"
+
+# >>> gate summary helpers
+# VERIFY.md: "A check you could not run is UNVERIFIED, never PASS." A step whose own
+# tests skipped is recorded as `pass (N UNVERIFIED)`, and the summary says
+# `PASS with N UNVERIFIED` and lists them. The receipt's `verdict` stays "pass" --
+# the Stop hook's contract (D14) -- and its `skipped` list names every one.
+# tests/test_gate_reports_vitest_skips.py cuts these out by their markers and runs them.
+
+# Mark step NAME, if it passed, as having COUNT tests that did not run.
+mark_step_unverified() {
+    local name="$1" count="$2" i
+    [ "$count" -gt 0 ] || return 0
+    for i in "${!RECEIPT_STEPS[@]}"; do
+        if [ "${RECEIPT_STEPS[$i]}" = "{\"step\":\"$name\",\"result\":\"pass\"}" ]; then
+            RECEIPT_STEPS[i]="{\"step\":\"$name\",\"result\":\"pass ($count UNVERIFIED)\"}"
+        fi
+    done
+}
+
+# The summary for a run with no failures. Args: commit, dirty (true|false).
+print_pass_summary() {
+    local sha="$1" dirty="$2" s
+    local tree=""
+    [ "$dirty" = "true" ] && tree=" (dirty tree)"
+    if [ ${#SKIPPED[@]} -eq 0 ]; then
+        printf '\033[32mPASS\033[0m  %d checks  commit %s%s\n' "${#PASSED[@]}" "${sha:0:8}" "$tree"
+    else
+        printf '\033[33mPASS with %d UNVERIFIED\033[0m  %d checks  commit %s%s\n' \
+            "${#SKIPPED[@]}" "${#PASSED[@]}" "${sha:0:8}" "$tree"
+    fi
+    [ "$dirty" = "true" ] && printf '      receipt covers HEAD, but the tree has uncommitted changes\n'
+    if [ ${#SKIPPED[@]} -gt 0 ]; then
+        printf '\033[33m      %d check(s) DID NOT RUN, so they are UNVERIFIED, not passed:\033[0m\n' "${#SKIPPED[@]}"
+        for s in "${SKIPPED[@]}"; do printf '        - %s\n' "$s"; done
+        printf '      this PASS is weaker than a CI PASS, which runs all of them\n'
+    fi
+    return 0
+}
+
+# The summary for a run with failures. A FAIL does not excuse listing what did not
+# run: the skipped checks are printed here exactly as on the PASS path.
+print_fail_summary() {
+    local f s
+    printf '\033[31mFAIL\033[0m  %d of %d checks failed:\n' "${#FAILED[@]}" "$(( ${#FAILED[@]} + ${#PASSED[@]} ))"
+    for f in "${FAILED[@]}"; do printf '        - %s\n' "$f"; done
+    if [ ${#SKIPPED[@]} -gt 0 ]; then
+        printf '\033[33m      %d check(s) DID NOT RUN, so they are UNVERIFIED, not passed:\033[0m\n' "${#SKIPPED[@]}"
+        for s in "${SKIPPED[@]}"; do printf '        - %s\n' "$s"; done
+    fi
+    return 0
+}
+# <<< gate summary helpers
 
 printf '\033[1mverify\033[0m  mode=%s  python=%s\n' "$MODE" "$("$PY" -V 2>&1)"
 
@@ -425,7 +498,31 @@ if [ -d "$WEBSITE_DIR/node_modules" ]; then
     # the spec conflated them. The cost is one more toolchain step, which is already
     # paid for by the two above it.
     run_step "website types" npm --prefix "$WEBSITE_DIR" run --silent typecheck
-    run_step "website tests" npm --prefix "$WEBSITE_DIR" run --silent test
+    # Vitest exits 0 when a test skips, so a skipped check looked exactly like a
+    # passed one: the LAN-peer checks in dashboard-processes.test.ts skip on any
+    # runner with no non-loopback IPv4 address (many CI runners, a laptop offline),
+    # and the receipt said "website tests: pass" over them. The JSON report lets
+    # scripts/vitest_skips.py name every test that did not run, and each lands in
+    # SKIPPED as UNVERIFIED -- in CI too, which is where a runner without a LAN
+    # interface reports it. An unreadable report fails the step: not knowing what
+    # ran is not a pass.
+    VITEST_JSON="$(mktemp -t pi-vitest.XXXXXX)"
+    run_step "website tests" npm --prefix "$WEBSITE_DIR" run --silent test -- \
+        --reporter=default --reporter=json --outputFile.json="$VITEST_JSON"
+    if VITEST_SKIPS="$("$PY" -I "$REPO_ROOT/scripts/vitest_skips.py" "$VITEST_JSON")"; then
+        WEBSITE_UNVERIFIED=0
+        while IFS= read -r skip; do
+            if [ -n "$skip" ]; then
+                SKIPPED+=("$skip")
+                WEBSITE_UNVERIFIED=$((WEBSITE_UNVERIFIED + 1))
+            fi
+        done <<<"$VITEST_SKIPS"
+        mark_step_unverified "website tests" "$WEBSITE_UNVERIFIED"
+    else
+        FAILED+=("website test skip report")
+        RECEIPT_STEPS+=("{\"step\":\"website test skip report\",\"result\":\"FAIL\"}")
+    fi
+    rm -f "$VITEST_JSON"
 else
     printf '\n\033[33m── website lint + tests (skipped: packages/website/node_modules absent)\033[0m\n'
     printf '   run: npm ci --prefix packages/website\n'
@@ -468,6 +565,9 @@ fi
 # VERIFY_INSTALL_DEADLINE seconds (default 1800, several times a normal run), and
 # the whole process group goes -- pip is the installer's child, not the step itself.
 # A value that is not a positive integer fails the step rather than unbounding it.
+# One copy, from the audit branch, since the branches merged (docs/MERGE_NOTES.md);
+# tests/test_gate_installer_fails_closed.py cuts this out by its markers.
+# >>> installer deadline
 VERIFY_INSTALL_DEADLINE="${VERIFY_INSTALL_DEADLINE-1800}"
 # shellcheck disable=SC2329  # invoked through run_step
 with_deadline() {  # with_deadline SECONDS CMD... -> CMD's status, or 124 on timeout
@@ -496,6 +596,7 @@ with_deadline() {  # with_deadline SECONDS CMD... -> CMD's status, or 124 on tim
     done
     wait "$pid"
 }
+# <<< installer deadline
 
 if [ -z "$INSTALL_SKIP" ]; then
     run_step "install.sh --dry-run" with_deadline "$VERIFY_INSTALL_DEADLINE" bash ./install.sh --dry-run
@@ -511,8 +612,50 @@ if [ -z "$INSTALL_SKIP" ]; then
     # and checks the result imports. Its first real run found a second bug the
     # dry-run could never have caught: the node package did not declare structlog.
     # See specs/installer-actually-installs.md.
-    run_step "install.sh (real, throwaway copy)" \
-        with_deadline "$VERIFY_INSTALL_DEADLINE" bash ./scripts/verify_install.sh
+    # >>> installer step
+    # Fails closed. install.sh pip-installs, so this step needs a package index, and
+    # offline it FAILS -- there is no UNVERIFIED path. Three rounds of probes that tried
+    # to tell "offline" from "broken" each reported a real install failure as
+    # UNVERIFIED (specs/installer-index-probe-is-pip.md). On failure the diagnostic
+    # says whether pip looked unable to reach an index; it never changes the verdict.
+    # tests/test_gate_installer_fails_closed.py cuts this out by its markers.
+    # shellcheck disable=SC2329  # invoked by name: run_step -> installer_step -> this
+    installer_diagnostic() {
+        local log="$1" seen
+        printf '\n\033[31m── why the installer step FAILED (information only; the verdict is FAIL either way)\033[0m\n'
+        seen="$(grep -E -i -m 3 'connection broken by|NewConnectionError|Failed to establish a new connection|ProxyError|Cannot connect to proxy|RemoteDisconnected|Connection aborted|Connection reset|BadStatusLine|Temporary failure in name resolution|nodename nor servname|Name or service not known|Network is unreachable|timed out|Could not fetch URL' "$log")"
+        if [ -n "$seen" ]; then
+            printf '   pip appeared unable to reach a package index:\n'
+            printf '%s\n' "$seen" | cut -c1-300 | sed 's/^/     /'
+        else
+            printf "   nothing in the installer's output looks like a network failure\n"
+        fi
+        printf '   This step needs package-index access. Offline, this step FAILS; run the gate\n'
+        printf '   online, or with PIP_INDEX_URL pointing at a reachable mirror.\n'
+        printf "   last 20 lines of the installer's output:\n"
+        tail -n 20 "$log" | sed 's/^/     /'
+    }
+    # shellcheck disable=SC2329  # invoked by name: run_step -> installer_step -> this
+    installer_step() {
+        local log rc
+        log="$(mktemp 2>/dev/null || mktemp -t pi-install-log)" || return 1
+        { [ -n "$log" ] && [ -f "$log" ]; } || return 1
+        with_deadline "$VERIFY_INSTALL_DEADLINE" bash ./scripts/verify_install.sh 2>&1 | tee "$log"
+        rc="${PIPESTATUS[0]}"
+        if [ "$rc" -eq 124 ]; then
+            # Not handed to installer_diagnostic: its network grep matches "timed out"
+            # and would blame the index for what was a deadline.
+            printf '\n\033[31m── the installer step timed out after %ss (VERIFY_INSTALL_DEADLINE); the verdict is FAIL\033[0m\n' "$VERIFY_INSTALL_DEADLINE"
+            printf "   last 20 lines of the installer's output:\n"
+            tail -n 20 "$log" | sed 's/^/     /'
+        elif [ "$rc" -ne 0 ]; then
+            installer_diagnostic "$log"
+        fi
+        rm -f "$log"
+        return "$rc"
+    }
+    run_step "install.sh (real, throwaway copy)" installer_step
+    # <<< installer step
 fi
 
 # --- evidence bundle -------------------------------------------------------
@@ -578,16 +721,8 @@ mkdir -p "$REPO_ROOT/zones/verified"
 # --- summary ---------------------------------------------------------------
 printf '\n\033[1m────────────────────────────────────────\033[0m\n'
 if [ ${#FAILED[@]} -eq 0 ]; then
-    printf '\033[32mPASS\033[0m  %d checks  commit %s%s\n' \
-        "${#PASSED[@]}" "${SHA:0:8}" "$([ "$DIRTY" = "true" ] && echo ' (dirty tree)')"
-    [ "$DIRTY" = "true" ] && printf '      receipt covers HEAD, but the tree has uncommitted changes\n'
-    if [ ${#SKIPPED[@]} -gt 0 ]; then
-        printf '\033[33m      %d check(s) DID NOT RUN:\033[0m %s\n' \
-            "${#SKIPPED[@]}" "$(IFS=', '; echo "${SKIPPED[*]}")"
-        printf '      this PASS is weaker than a CI PASS, which runs all of them\n'
-    fi
+    print_pass_summary "$SHA" "$DIRTY"
     exit 0
 fi
-printf '\033[31mFAIL\033[0m  %d of %d checks failed:\n' "${#FAILED[@]}" "$(( ${#FAILED[@]} + ${#PASSED[@]} ))"
-for f in "${FAILED[@]}"; do printf '        - %s\n' "$f"; done
+print_fail_summary
 exit 1

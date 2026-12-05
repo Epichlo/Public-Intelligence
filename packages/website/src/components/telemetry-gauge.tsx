@@ -2,6 +2,12 @@
 
 import { useEffect, useState } from "react";
 
+/** "N frames" for what this page counted; absent or invalid is 0. */
+export function frameCount(count: number | undefined): string {
+  const n = typeof count === "number" && Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+  return `${n} ${n === 1 ? "frame" : "frames"}`;
+}
+
 export interface TelemetryData {
   node_id: string;
   cpu_utilization: number;
@@ -205,6 +211,10 @@ export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
           </div>
           <div className="mt-3 space-y-2 text-xs">
             <div className="flex justify-between font-mono">
+              <span className="text-muted-foreground">Checked by this page:</span>
+              <span className="text-foreground">no</span>
+            </div>
+            <div className="flex justify-between font-mono">
               <span className="text-muted-foreground">Last Poll:</span>
               <span className={aeadVerified ? "text-foreground" : "text-red-400"}>
                 {heartbeat.aeadLabel}
@@ -213,7 +223,8 @@ export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
             <div className="flex justify-between font-mono">
               <span className="text-muted-foreground">Payload Counter:</span>
               <span className="text-foreground">
-                {telemetry.telemetry_count ? `${telemetry.telemetry_count} frames` : "—"}
+                {/* Counted by this page; none counted is 0, never a made-up 1. */}
+                {frameCount(telemetry.telemetry_count)}
               </span>
             </div>
           </div>
@@ -238,6 +249,10 @@ export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
               <span className="text-muted-foreground">Marked Stale After:</span>
               <span className="text-muted-foreground">15.0s without a poll</span>
             </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Registered with Scheduler:</span>
+              <span className="text-muted-foreground">not reported here</span>
+            </div>
           </div>
         </div>
 
@@ -261,6 +276,14 @@ export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
             <div className="flex justify-between">
               <span className="text-muted-foreground">Transport Protocol:</span>
               <span className="text-foreground">{telemetry.wan_connected ? "Zenoh" : "None"}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Gossip Scouting:</span>
+              <span className="text-muted-foreground">not reported here</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Flow Control:</span>
+              <span className="text-muted-foreground">not reported here</span>
             </div>
           </div>
         </div>

@@ -1,5 +1,11 @@
 # Scheduler Agent Instructions
 
+> **The dated entries in this file are a log of what agents reported at the time, not the
+> status.** Entries that call split inference, layer sharding, FP8 compression,
+> speculative decoding, KV-cache checkpointing or Raft consensus "realized" are wrong:
+> those features are not implemented, and are cut from v1. The status is the root
+> `ROADMAP.md` and the generated root `STATUS.md`.
+
 Read these documents before inspecting the repository:
 
 1. docs/VISION.md

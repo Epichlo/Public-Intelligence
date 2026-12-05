@@ -1,5 +1,14 @@
 import { NextResponse } from "next/server";
 
+import { PLAYGROUND_SETUP_HINT } from "@/lib/credentials.server";
+import {
+  PlaygroundIssuanceError,
+  forgetPlaygroundCredential,
+  playgroundCredential,
+} from "@/lib/playground-credential";
+import { exposureRefusal } from "@/lib/dashboard-exposure.mjs";
+import { exposureOf, refusalForNoSocketProof, socketProofHolds } from "@/lib/socket-proof-gate";
+
 /**
  * Deadline for the upstream connection to answer with response headers.
  *
@@ -7,6 +16,20 @@ import { NextResponse } from "next/server";
  * attempt only -- see below for why it must not survive into the stream.
  */
 const CONNECT_TIMEOUT_MS = 5000;
+
+/**
+ * The most a request may ask for under the server-side playground identity (D17).
+ * A visitor with their own token is not capped here; the Scheduler meters them.
+ */
+export const PLAYGROUND_MAX_TOKENS = 1024;
+
+function capped(body: unknown): unknown {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return body;
+  const asked = (body as { max_tokens?: unknown }).max_tokens;
+  const max_tokens =
+    typeof asked === "number" && asked > 0 ? Math.min(asked, PLAYGROUND_MAX_TOKENS) : PLAYGROUND_MAX_TOKENS;
+  return { ...body, max_tokens };
+}
 
 export async function POST(request: Request) {
   try {
@@ -24,31 +47,61 @@ export async function POST(request: Request) {
     // Authorization header is unauthenticated and must be rejected here rather
     // than forwarded under a fallback identity.
     //
-    // The fallback used to read SCHEDULER_NETWORK_AUTH_TOKEN, which is the FLEET
+    // The fallback used to read the fleet token, which is the FLEET
     // SHARED SECRET -- the value of the `X-Network-Auth-Token` header used by node
     // registration, the read surface and credential issuance. The gateway wants an
     // RS256 JWT here, so that branch could never have authenticated anything, and
     // while failing it put a fleet-wide credential into an Authorization header on
     // every unauthenticated request. Two credentials with two trust levels had been
-    // given one name. SCHEDULER_PLAYGROUND_JWT is what it was always describing.
+    // given one name. The playground JWT is what it was always describing.
     //
     // The caller's own header wins, so a deployment with a fallback configured does
     // not silently run every request as the operator -- which would collapse
     // per-tenant metering and rate limiting onto one identity.
+    //
+    // The fallback (decision D17) is spent only when server.mjs stamped this request
+    // with its in-memory socket proof -- loopback peer, loopback bind, not remote
+    // mode (D18) -- and the request is same-origin (`socketProofHolds`, the helper
+    // every credentialed route calls). It is
+    // checked here and not only in the middleware, because this is the one /api
+    // path the middleware lets through in remote mode, for callers who bring their
+    // own token. Never by Host or Origin alone: the client writes those. It is also
+    // capped (PLAYGROUND_MAX_TOKENS).
+    let forwarded: unknown = body;
+    let fallbackSent: string | null = null;
     if (authHeader) {
       headers["Authorization"] = authHeader;
-    } else if (process.env.SCHEDULER_PLAYGROUND_JWT) {
-      headers["Authorization"] = `Bearer ${process.env.SCHEDULER_PLAYGROUND_JWT}`;
     } else {
-      return NextResponse.json(
-        {
-          detail:
-            "Missing Authorization header. Supply a Bearer RS256 JWT in the " +
-            "playground's token field, or configure SCHEDULER_PLAYGROUND_JWT with " +
-            "a token from POST /v1/credentials.",
-        },
-        { status: 401 }
-      );
+      let fallback: string | null = null;
+      if (socketProofHolds(request)) {
+        try {
+          fallback = await playgroundCredential(request);
+        } catch (error: unknown) {
+          if (!(error instanceof PlaygroundIssuanceError)) throw error;
+          return NextResponse.json(
+            { detail: `Could not obtain the playground credential: ${error.message}.` },
+            { status: 502 }
+          );
+        }
+      }
+      if (!fallback) {
+        const exposure = exposureOf(request);
+        if (exposure !== "local") {
+          return NextResponse.json(
+            {
+              detail:
+                `Missing Authorization header, and the playground's server-side ` +
+                `credential is disabled here. ${exposureRefusal(exposure)} Supply your ` +
+                `own Bearer RS256 JWT in the playground's token field.`,
+            },
+            { status: 401 }
+          );
+        }
+        return NextResponse.json({ detail: PLAYGROUND_SETUP_HINT }, { status: 401 });
+      }
+      headers["Authorization"] = `Bearer ${fallback}`;
+      fallbackSent = fallback;
+      forwarded = capped(body);
     }
 
     // This was the only proxy fetch here with no deadline at all: a Scheduler that
@@ -81,7 +134,7 @@ export async function POST(request: Request) {
       upstreamRes = await fetch(upstreamUrl, {
         method: "POST",
         headers,
-        body: JSON.stringify(body),
+        body: JSON.stringify(forwarded),
         cache: "no-store",
         signal: upstreamController.signal,
       });
@@ -89,6 +142,14 @@ export async function POST(request: Request) {
       // Disarm whether the fetch resolved, rejected, or timed out -- an orphaned
       // timer would abort a stream that had every right to keep flowing.
       clearTimeout(connectTimer);
+    }
+
+    // The Scheduler refused the playground credential itself (a rotated signing
+    // key, say): drop it so the next request issues a fresh one. fallbackSent is
+    // only ever set under the proof; asking again keeps every credential use
+    // visibly inside it, which is what the route inventory ratchet checks.
+    if (fallbackSent && upstreamRes.status === 401 && socketProofHolds(request)) {
+      forgetPlaygroundCredential(fallbackSent);
     }
 
     const contentType = upstreamRes.headers.get("content-type") ?? "";
@@ -118,6 +179,10 @@ export async function POST(request: Request) {
     const data = await upstreamRes.json();
     return NextResponse.json(data, { status: upstreamRes.status });
   } catch (error: unknown) {
+    // Only reachable if the proof stopped holding between the check above and the
+    // getter; the answer is the shared 403, as in every other route.
+    const refusal = refusalForNoSocketProof(error, request);
+    if (refusal) return refusal;
     return NextResponse.json(
       { detail: error instanceof Error ? error.message : "Chat completion proxy error" },
       { status: 502 }

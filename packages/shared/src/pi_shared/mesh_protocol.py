@@ -62,6 +62,7 @@ __all__ = [
     "INFER_KEY_TEMPLATE",
     "MAX_CLOCK_SKEW_SECONDS",
     "MAX_PAYLOAD_BYTES",
+    "MAX_TOKENS_LIMIT",
     "NODE_ID_PATTERN",
     "NONCE_CACHE_SIZE",
     "PROTOCOL_VERSION",
@@ -105,7 +106,13 @@ MAX_CLOCK_SKEW_SECONDS = 30.0
 # a nonce that could still be replayed.
 NONCE_CACHE_SIZE = 4096
 
-PROTOCOL_VERSION = 2  # 2: length-prefixed body digest (M-2b51a5239e)
+# 2: length-prefixed body digest (M-2b51a5239e).
+# 3: the digest also binds `max_tokens`, so the generation cap the gateway was asked
+#    for cannot be stripped or raised by a mesh peer on the way to the node.
+PROTOCOL_VERSION = 3
+
+# The largest `max_tokens` either side accepts; the gateway's own bound.
+MAX_TOKENS_LIMIT = 131_072
 
 # Largest request or reply either side will parse. Checked BEFORE json.loads, because
 # parsing is work done for an unauthenticated sender: the signature can only be
@@ -145,6 +152,7 @@ class MeshInferenceRequest:
     prompt: str
     stream: bool
     nonce: str
+    max_tokens: int | None = None
 
 
 # A node id is spliced into Zenoh key expressions, where '*', '**' and '/' are
@@ -173,7 +181,7 @@ def _canonical_timestamp(timestamp: float) -> str:
     return f"{timestamp:.6f}"
 
 
-def _body_digest(model: str, prompt: str, stream: bool) -> str:
+def _body_digest(model: str, prompt: str, stream: bool, max_tokens: int | None = None) -> str:
     """Digest the parts of the request the signature must bind to.
 
     Each field is its UTF-8 bytes behind an 8-byte big-endian length, so no
@@ -181,13 +189,15 @@ def _body_digest(model: str, prompt: str, stream: bool) -> str:
     same digest. The NUL separators this replaced assumed NUL could not occur in a
     field, and JSON's `\u0000` puts one there (M-2b51a5239e; PROTOCOL_VERSION 2).
     `stream` is rendered as 1/0 rather than Python's `True`/`False` to keep the contract
-    language-independent.
+    language-independent. `max_tokens` (PROTOCOL_VERSION 3) is 8 big-endian bytes, 0 for
+    none -- 0 is never a valid cap, so "no cap" and every cap have distinct digests.
     """
     digest = hashlib.sha256()
     for field in (model, prompt):
         raw = field.encode("utf-8")
         digest.update(len(raw).to_bytes(8, "big") + raw)
     digest.update(b"1" if stream else b"0")
+    digest.update((max_tokens or 0).to_bytes(8, "big"))
     return digest.hexdigest()
 
 
@@ -284,6 +294,13 @@ def _is_timestamp(value: object) -> TypeGuard[int | float]:
     return 0 <= value <= _MAX_TIMESTAMP
 
 
+def _is_max_tokens(value: object) -> TypeGuard[int | None]:
+    """None, or a plain int (not a bool) within the gateway's bound."""
+    return value is None or (
+        isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= MAX_TOKENS_LIMIT
+    )
+
+
 def _is_token(value: object) -> TypeGuard[str]:
     return isinstance(value, str) and _TOKEN.fullmatch(value) is not None
 
@@ -306,6 +323,7 @@ def build_request(
     prompt: str,
     stream: bool,
     token: str,
+    max_tokens: int | None = None,
     timestamp: float | None = None,
     nonce: str | None = None,
 ) -> dict[str, Any]:
@@ -318,6 +336,8 @@ def build_request(
         prompt: Prompt text.
         stream: Whether the node should reply with a chunk sequence.
         token: The target node's auth token. Used as the HMAC key only; never sent.
+        max_tokens: The most tokens the node may generate, or None for its default.
+            Signed, so it cannot be edited in transit.
         timestamp: Override for the request time. Tests use it to forge staleness.
         nonce: Override for the nonce. Tests use it to forge a replay.
 
@@ -326,13 +346,17 @@ def build_request(
     """
     ts = time.time() if timestamp is None else timestamp
     nonce_value = secrets.token_hex(16) if nonce is None else nonce
-    digest = _body_digest(model, prompt, stream)
+    if not _is_max_tokens(max_tokens):
+        msg = f"max_tokens must be None or an int in 1..{MAX_TOKENS_LIMIT}"
+        raise ValueError(msg)
+    digest = _body_digest(model, prompt, stream, max_tokens)
     return {
         "v": PROTOCOL_VERSION,
         "node_id": node_id,
         "model": model,
         "prompt": prompt,
         "stream": stream,
+        "max_tokens": max_tokens,
         "nonce": nonce_value,
         "timestamp": ts,
         "signature": _signature(token, node_id, nonce_value, ts, digest),
@@ -415,6 +439,7 @@ def _verify_request(
     model = envelope.get("model")
     prompt = envelope.get("prompt")
     stream = envelope.get("stream", False)
+    max_tokens = envelope.get("max_tokens")
     nonce = envelope.get("nonce")
     timestamp = envelope.get("timestamp")
     signature = envelope.get("signature")
@@ -424,6 +449,7 @@ def _verify_request(
         or not _is_text(model)
         or not _is_text(prompt)
         or not isinstance(stream, bool)
+        or not _is_max_tokens(max_tokens)
         or not _is_token(nonce)
         or not _is_timestamp(timestamp)
         or not isinstance(signature, str)
@@ -441,7 +467,7 @@ def _verify_request(
         )
 
     expected = _signature(
-        token, node_id, nonce, float(timestamp), _body_digest(model, prompt, stream)
+        token, node_id, nonce, float(timestamp), _body_digest(model, prompt, stream, max_tokens)
     )
     # A signature that is not even a printable ASCII token is a wrong signature (401,
     # as M-32c19b8cb6 settled), checked before `.encode()`: a lone surrogate there was
@@ -457,7 +483,12 @@ def _verify_request(
         raise MeshRequestError("Mesh request nonce has already been used.", status=401)
 
     return MeshInferenceRequest(
-        node_id=node_id, model=model, prompt=prompt, stream=stream, nonce=nonce
+        node_id=node_id,
+        model=model,
+        prompt=prompt,
+        stream=stream,
+        nonce=nonce,
+        max_tokens=max_tokens,
     )
 
 

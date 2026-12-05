@@ -8,6 +8,8 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { provedRequest, withdrawProof } from "@/testing/proved-request";
+
 function mockFetch(body: unknown = { nodes: [] }) {
   const spy = vi.fn(
     async (_url: string, _init?: RequestInit) =>
@@ -21,6 +23,7 @@ function mockFetch(body: unknown = { nodes: [] }) {
 }
 
 afterEach(() => {
+  withdrawProof();
   vi.unstubAllGlobals();
   vi.resetModules();
   delete process.env.SCHEDULER_URL;
@@ -37,7 +40,7 @@ describe("/api/status", () => {
     const spy = mockFetch();
 
     const { GET } = await import("./route");
-    const response = await GET();
+    const response = await GET(provedRequest("http://localhost:3000/api/status"));
 
     const [url, init] = spy.mock.calls[0];
     expect(url).toBe("http://scheduler.test/status");
@@ -49,7 +52,7 @@ describe("/api/status", () => {
     const spy = mockFetch();
 
     const { GET } = await import("./route");
-    await GET();
+    await GET(provedRequest("http://localhost:3000/api/status"));
 
     expect(spy.mock.calls[0][1]?.headers).not.toHaveProperty("X-Operator-Token");
   });
@@ -60,7 +63,7 @@ describe("/api/status", () => {
     const spy = mockFetch({ response: "ok" });
 
     const { POST } = await import("./route");
-    await POST(new Request("http://localhost/api/status", { method: "POST", body: "{}" }));
+    await POST(provedRequest("http://localhost:3000/api/status", { method: "POST", body: "{}" }));
 
     expect(spy.mock.calls[0][1]?.headers).not.toHaveProperty("X-Operator-Token");
   });
@@ -76,7 +79,7 @@ describe("/api/status", () => {
 
     const { POST } = await import("./route");
     const response = await POST(
-      new Request("http://localhost/api/status", {
+      provedRequest("http://localhost:3000/api/status", {
         method: "POST",
         body: JSON.stringify({ model: "llama3", prompt: "ping", stream: false }),
       })
@@ -91,17 +94,69 @@ describe("/api/status", () => {
       model: "llama3",
       messages: [{ role: "user", content: "ping" }],
       stream: false,
+      max_tokens: 1024,
     });
     expect(await response.json()).toEqual({ result: { model: "llama3", response: "pong" } });
   });
 
-  it("prefers the caller's own Authorization header", async () => {
+  it("never calls the removed /infer (D20)", async () => {
     process.env.SCHEDULER_PLAYGROUND_JWT = "jwt-abc";
     const spy = mockFetch({ model: "m", choices: [{ message: { content: "x" } }] });
 
     const { POST } = await import("./route");
     await POST(
-      new Request("http://localhost/api/status", {
+      provedRequest("http://localhost:3000/api/status", {
+        method: "POST",
+        body: JSON.stringify({ model: "m", prompt: "p" }),
+      })
+    );
+
+    expect(spy.mock.calls.map(([url]) => url).some((url) => String(url).endsWith("/infer"))).toBe(false);
+  });
+
+  it("mints the playground credential with the operator token when no JWT is set (D17)", async () => {
+    process.env.SCHEDULER_URL = "http://scheduler.test";
+    process.env.SCHEDULER_NETWORK_AUTH_TOKEN = "fleet-s3cret";
+    process.env.SCHEDULER_OPERATOR_TOKEN = "op-s3cret";
+    const spy = vi.fn(async (url: string, _init?: RequestInit) => {
+      const body = url.endsWith("/v1/credentials")
+        ? { token: "minted-jwt", expires_at: new Date(Date.now() + 3_600_000).toISOString() }
+        : { model: "m", choices: [{ message: { content: "pong" } }] };
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", spy);
+
+    const { POST } = await import("./route");
+    const response = await POST(
+      provedRequest("http://localhost:3000/api/status", {
+        method: "POST",
+        body: JSON.stringify({ model: "m", prompt: "p" }),
+      })
+    );
+
+    expect(spy.mock.calls.map(([url]) => url)).toEqual([
+      "http://scheduler.test/v1/credentials",
+      "http://scheduler.test/v1/chat/completions",
+    ]);
+    const probe = spy.mock.calls[1][1]?.headers as Record<string, string>;
+    expect(probe["Authorization"]).toBe("Bearer minted-jwt");
+    expect(probe).not.toHaveProperty("X-Network-Auth-Token");
+    expect(probe).not.toHaveProperty("X-Operator-Token");
+    const text = await response.text();
+    expect(text).not.toContain("minted-jwt");
+    expect(text).not.toContain("op-s3cret");
+  });
+
+  it("prefers the caller's own Authorization header, uncapped", async () => {
+    process.env.SCHEDULER_PLAYGROUND_JWT = "jwt-abc";
+    const spy = mockFetch({ model: "m", choices: [{ message: { content: "x" } }] });
+
+    const { POST } = await import("./route");
+    await POST(
+      provedRequest("http://localhost:3000/api/status", {
         method: "POST",
         headers: { authorization: "Bearer caller" },
         body: JSON.stringify({ model: "m", prompt: "p" }),
@@ -111,6 +166,7 @@ describe("/api/status", () => {
     expect((spy.mock.calls[0][1]?.headers as Record<string, string>)["Authorization"]).toBe(
       "Bearer caller"
     );
+    expect(JSON.parse(String(spy.mock.calls[0][1]?.body))).not.toHaveProperty("max_tokens");
   });
 
   it("refuses the probe with no requester credential and forwards nothing", async () => {
@@ -119,13 +175,30 @@ describe("/api/status", () => {
 
     const { POST } = await import("./route");
     const response = await POST(
-      new Request("http://localhost/api/status", {
+      provedRequest("http://localhost:3000/api/status", {
         method: "POST",
         body: JSON.stringify({ model: "m", prompt: "p" }),
       })
     );
 
     expect(response.status).toBe(401);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("refuses an unproved request even when it brings its own token (D18)", async () => {
+    process.env.SCHEDULER_PLAYGROUND_JWT = "jwt-abc";
+    const spy = mockFetch();
+
+    const { POST } = await import("./route");
+    const response = await POST(
+      new Request("http://localhost:3000/api/status", {
+        method: "POST",
+        headers: { authorization: "Bearer caller", host: "localhost:3000" },
+        body: JSON.stringify({ model: "m", prompt: "p" }),
+      })
+    );
+
+    expect(response.status).toBe(403);
     expect(spy).not.toHaveBeenCalled();
   });
 });

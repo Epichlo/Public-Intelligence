@@ -1,8 +1,10 @@
 """FastAPI application factory and lifespan management."""
 
+import argparse
 import json
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import structlog
 import zenoh
@@ -13,6 +15,7 @@ from scheduler import __version__
 from scheduler.api.auth import warn_if_auth_disabled
 from scheduler.api.batch import router as batch_router
 from scheduler.api.credentials import router as credentials_router
+from scheduler.api.errors import install_openai_error_handlers
 from scheduler.api.health import router as health_router
 from scheduler.api.heartbeat import router as heartbeat_router
 from scheduler.api.ingress import router as ingress_router
@@ -22,7 +25,7 @@ from scheduler.api.schedule import router as schedule_router
 from scheduler.api.telemetry import router as telemetry_router
 from scheduler.api.usage import router as usage_router
 from scheduler.core.canary import CanaryProber, CanaryVerifier
-from scheduler.core.config import get_settings
+from scheduler.core.config import Settings, get_settings
 from scheduler.core.credit_ledger import CreditLedger
 from scheduler.core.invites import InviteRegistry
 from scheduler.core.logging import setup_logging
@@ -286,6 +289,8 @@ def create_app(
     strategy = CapabilityMatchmaker(app.state.registry, canary=app.state.canary)
     app.state.scheduling_engine = SchedulingEngine(app.state.registry, strategy)
 
+    install_openai_error_handlers(app)
+
     app.include_router(health_router)
     app.include_router(telemetry_router)
     # The usage router owns literal node-scoped routes (`GET /nodes/canary`,
@@ -305,11 +310,80 @@ def create_app(
     return app
 
 
+def resolve_public_key(value: str | None, path: str | None, setting: str) -> str | None:
+    """The PEM that verifies requester JWTs, from its value or its file.
+
+    `setting` is the value form's environment name; the path form is `{setting}_PATH`
+    or, for the secondary key, `SCHEDULER_JWT_PUBLIC_KEY_PATH_SECONDARY`.
+
+    Neither set returns None and the gateway refuses everyone (ROADMAP C4). A path
+    that is set and cannot be read is different: the operator configured a key, so
+    starting with the gateway closed would look like a credential problem on every
+    request. That stops startup instead, and says which file.
+    """
+    path_setting = (
+        f"{setting.removesuffix('_SECONDARY')}_PATH_SECONDARY"
+        if setting.endswith("_SECONDARY")
+        else f"{setting}_PATH"
+    )
+    if not path:
+        return value
+    if value:
+        raise RuntimeError(f"Set {setting} or {path_setting}, not both.")
+    try:
+        pem = Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise RuntimeError(
+            f"{path_setting} names {path}, which could not be read: {error}"
+        ) from error
+    if not pem.strip():
+        raise RuntimeError(f"{path_setting} names {path}, which is empty.")
+    return pem
+
+
 app = create_app(
     store=build_store(),
     cors_origins=get_settings().cors_allow_origins,
     rate_limiter=build_rate_limiter(),
-    jwt_public_key=get_settings().jwt_public_key,
-    jwt_public_key_secondary=get_settings().jwt_public_key_secondary,
+    jwt_public_key=resolve_public_key(
+        get_settings().jwt_public_key,
+        get_settings().jwt_public_key_path,
+        "SCHEDULER_JWT_PUBLIC_KEY",
+    ),
+    jwt_public_key_secondary=resolve_public_key(
+        get_settings().jwt_public_key_secondary,
+        get_settings().jwt_public_key_path_secondary,
+        "SCHEDULER_JWT_PUBLIC_KEY_SECONDARY",
+    ),
     api_docs=get_settings().api_docs,
 )
+
+
+def build_arg_parser(settings: Settings) -> argparse.ArgumentParser:
+    """Command-line flags for `python -m scheduler.main`, defaulting to the settings."""
+    parser = argparse.ArgumentParser(description="Public Intelligence Scheduler")
+    parser.add_argument("--host", default=settings.host, help="interface to bind (SCHEDULER_HOST)")
+    parser.add_argument(
+        "--port", type=int, default=settings.port, help="port to listen on (SCHEDULER_PORT)"
+    )
+    return parser
+
+
+def cli_main(argv: list[str] | None = None) -> None:
+    """Serve the Scheduler. The entry point for `python -m scheduler.main`.
+
+    The README named that command for months and it did nothing: with no `__main__`
+    block the module imported the app and exited 0, and nothing read SCHEDULER_HOST
+    or SCHEDULER_PORT. See specs/coordinator-first-run.md.
+    """
+    import uvicorn
+
+    args = build_arg_parser(get_settings()).parse_args(argv)
+    # The app object, not the "scheduler.main:app" import string: run as `-m`, this
+    # module is `__main__`, and the string would import it a second time and open a
+    # second store on the same database file.
+    uvicorn.run(app, host=args.host, port=args.port)
+
+
+if __name__ == "__main__":
+    cli_main()

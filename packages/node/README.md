@@ -6,7 +6,8 @@
 A Public Intelligence Node is a compute worker that registers with the Scheduler,
 advertises the models Ollama actually has, executes inference locally, and holds an
 authenticated Zenoh mesh session so it is reachable even from behind NAT — it dials
-*out* to the coordinator rather than listening for inbound connections.
+*out* to the coordinator rather than listening for inbound connections. That path has
+not been tested across a real NAT; see "A proven real-NAT path" below.
 
 Part of the **`public-intelligence` monorepo** (Scheduler, Node, and Website were merged
 into `packages/` on 2026-08-04). This document describes `packages/node`.

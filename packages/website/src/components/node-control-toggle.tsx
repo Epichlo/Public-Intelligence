@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { readControlResult } from "@/lib/dashboard-effects";
+
 interface NodeControlToggleProps {
   status: "ready" | "running" | "stopped" | "unreachable" | "transitioning";
   nodeId?: string;
@@ -30,15 +32,12 @@ export function NodeControlToggle({
         body: JSON.stringify({ action: targetAction }),
       });
 
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.detail || `Node control call failed (${response.status})`);
+      const result = await readControlResult(response);
+      if ("error" in result) {
+        throw new Error(result.error);
       }
-
-      const result = await response.json();
-      const nextStatus = result.runtime_running ? "running" : "stopped";
       if (onStatusChange) {
-        onStatusChange(nextStatus);
+        onStatusChange(result.status);
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to communicate with node API");

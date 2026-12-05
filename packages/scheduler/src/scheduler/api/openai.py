@@ -10,10 +10,11 @@ if TYPE_CHECKING:
     from scheduler.registry.node_registry import NodeRegistry
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 
 from scheduler.api.auth import verify_auth_token
+from scheduler.api.errors import GatewayError, stream_error_event
 from scheduler.api.ingress import verify_jwt
 from scheduler.api.nodes import get_mesh_client
 from scheduler.core.config import Settings, get_settings
@@ -52,6 +53,30 @@ from scheduler.models.openai import (
 logger = structlog.stdlib.get_logger()
 
 router = APIRouter(tags=["openai"])
+
+
+async def verify_requester_or_fleet(
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
+    authorization: Annotated[str | None, Header()] = None,
+    x_network_auth_token: Annotated[str | None, Header(alias="X-Network-Auth-Token")] = None,
+) -> None:
+    """Guard for the model catalogue: a requester's JWT, or the fleet token.
+
+    `/v1/models` took only the fleet token, so a developer's OpenAI client could
+    chat with its key and got 401 listing models with the same key. The developer
+    holds a JWT and must not hold the fleet token, which admits nodes.
+
+    A presented `Authorization` header is always judged by `verify_jwt` and is never
+    skipped in favour of the other header: a bad bearer token is 401 even beside a
+    good fleet token. Only a request with no `Authorization` at all is checked
+    against the fleet token, which is what the website's server-side proxy sends.
+    Both checks fail closed when unconfigured.
+    """
+    if authorization is not None:
+        verify_jwt(request, authorization)
+        return
+    await verify_auth_token(x_network_auth_token, settings)
 
 
 def messages_to_prompt(messages: list[ChatMessage]) -> str:
@@ -198,6 +223,7 @@ async def create_chat_completion(
             engine_assigned = True
         except ValueError as e:
             logger.warning("openai_scheduling_failed", error=str(e))
+            await _refuse_if_model_is_unknown(registry, req_data.model)
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail=f"No suitable compute node available for model '{req_data.model}': {e}",
@@ -210,6 +236,7 @@ async def create_chat_completion(
                 target_node_id = n.node_id
                 break
         if target_node_id is None:
+            await _refuse_if_model_is_unknown(registry, req_data.model)
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail=f"No node available serving model '{req_data.model}'",
@@ -248,6 +275,7 @@ async def create_chat_completion(
                     ip_address=target_node.ip_address,
                     model=req_data.model,
                     prompt=prompt_text,
+                    max_tokens=req_data.max_tokens,
                 )
             except NodeDispatchError as e:
                 # Metered as a FAILURE rather than not metered at all. "Which node keeps
@@ -327,6 +355,7 @@ async def create_chat_completion(
                 ip_address=target_node.ip_address,
                 model=req_data.model,
                 prompt=prompt_text,
+                max_tokens=req_data.max_tokens,
             )
         except NodeDispatchError as e:
             _release()
@@ -404,44 +433,19 @@ async def create_chat_completion(
                 # to switch transports, so the requester is told inside the stream.
                 logger.error("openai_stream_node_error", error=e.detail, status=e.status)
                 stream_outcome["failed"] = True
-                err_chunk = ChatCompletionChunk(
-                    id=task_id,
-                    object="chat.completion.chunk",
-                    created=int(time.time()),
-                    model=req_data.model,
-                    choices=[
-                        ChatCompletionChunkChoice(
-                            index=0,
-                            delta=ChatCompletionChunkDelta(content=f"\n[Error: {e.detail}]"),
-                            finish_reason="error",
-                        )
-                    ],
-                )
-                yield f"data: {err_chunk.model_dump_json()}\n\n"
+                # An `error` event, as OpenAI sends one, so a client raises. It used
+                # to be `delta.content`, which a client renders as the model's words
+                # (specs/in-stream-errors.md).
+                yield stream_error_event(e.status, e.detail)
                 # No [DONE]: a stream that ends the way a complete one does is
                 # indistinguishable from a complete answer (roadmap N1).
                 return
             except Exception as e:
                 logger.error("openai_stream_error", error=str(e))
                 stream_outcome["failed"] = True
-                err_chunk = ChatCompletionChunk(
-                    id=task_id,
-                    object="chat.completion.chunk",
-                    created=int(time.time()),
-                    model=req_data.model,
-                    choices=[
-                        ChatCompletionChunkChoice(
-                            index=0,
-                            # The exception text goes to the log above, never to the requester:
-                            # it can hold paths, hosts or tokens (M-16f2614909).
-                            delta=ChatCompletionChunkDelta(
-                                content="\n[Stream Error: internal error]"
-                            ),
-                            finish_reason="error",
-                        )
-                    ],
-                )
-                yield f"data: {err_chunk.model_dump_json()}\n\n"
+                # The exception text goes to the log above, never to the requester:
+                # it can hold paths, hosts or tokens (M-16f2614909).
+                yield stream_error_event(500, "The stream failed with an internal error.")
                 # No [DONE]: a stream that ends the way a complete one does is
                 # indistinguishable from a complete answer (roadmap N1).
                 return
@@ -549,6 +553,28 @@ async def create_chat_completion(
     except BaseException:
         _release()
         raise
+
+
+async def _refuse_if_model_is_unknown(registry: Any, model: str) -> None:
+    """Raise 404 `model_not_found` when nodes are registered and none lists `model`.
+
+    Decision D16. Called only once matchmaking has found nobody. Returning means
+    the caller's 503 stands: either no node is registered at all, which is an
+    outage and not the requester's mistake, or a node does list the model and
+    cannot take the request now. The set consulted is the one `/v1/models` lists.
+
+    `registry` is typed loosely because `NodeRegistry` is a TYPE_CHECKING-only name
+    here and a signature annotation has to resolve at runtime
+    (tests/test_runtime_annotations_resolve.py).
+    """
+    nodes = await registry.list()
+    if nodes and not any(model in node.available_models for node in nodes):
+        raise GatewayError(
+            status.HTTP_404_NOT_FOUND,
+            f"The model '{model}' is not served by any node. GET /v1/models lists what is.",
+            code="model_not_found",
+            param="model",
+        )
 
 
 class _ClosingStreamingResponse(StreamingResponse):
@@ -679,7 +705,7 @@ async def _meter(
     "/v1/models",
     response_model=ModelListResponse,
     summary="List available models",
-    dependencies=[Depends(verify_auth_token)],
+    dependencies=[Depends(verify_requester_or_fleet)],
 )
 async def list_models(request: Request) -> ModelListResponse:
     """List all available models registered across active nodes."""
@@ -702,7 +728,7 @@ async def list_models(request: Request) -> ModelListResponse:
     "/v1/models/{model_id}",
     response_model=ModelObject,
     summary="Retrieve model details",
-    dependencies=[Depends(verify_auth_token)],
+    dependencies=[Depends(verify_requester_or_fleet)],
 )
 async def get_model(request: Request, model_id: str) -> ModelObject:
     """Retrieve details for a specific model ID."""

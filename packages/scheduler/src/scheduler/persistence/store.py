@@ -113,6 +113,14 @@ class SchedulerStore(Protocol):
         """
         ...
 
+    async def token_counts_exact_from(self) -> float | None:
+        """Unix time from which stored `completion_tokens` are exact, if known.
+
+        Rows recorded before it may be overstated for streamed mesh requests and
+        are deliberately not corrected (specs/token-count-marker.md).
+        """
+        ...
+
     async def close(self) -> None:
         """Release the backend's resources. Safe to call more than once."""
         ...

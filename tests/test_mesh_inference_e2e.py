@@ -186,6 +186,26 @@ async def test_streaming_inference_over_a_real_router() -> None:
 
 
 @pytest.mark.asyncio
+async def test_max_tokens_reaches_ollama_over_a_real_router() -> None:
+    """The gateway's cap crosses the mesh, signed, to the node's Ollama call (D17)."""
+    ollama = FakeOllama(chunks=["a", "b"])
+
+    async with MeshHarness(ollama) as harness:
+        await harness.client().infer(
+            node_id=NODE_ID, token=TOKEN, model="llama3", prompt="once", max_tokens=7
+        )
+        stream = await harness.client().open_stream(
+            node_id=NODE_ID, token=TOKEN, model="llama3", prompt="streamed", max_tokens=9
+        )
+        [chunk async for chunk in stream]
+
+    assert [(r.prompt, r.stream, r.max_tokens) for r in ollama.seen] == [
+        ("once", False, 7),
+        ("streamed", True, 9),
+    ]
+
+
+@pytest.mark.asyncio
 async def test_an_unsigned_request_is_refused_over_a_real_router() -> None:
     """Anyone can reach the key expression; only the token holder can spend the GPU."""
     ollama = FakeOllama()

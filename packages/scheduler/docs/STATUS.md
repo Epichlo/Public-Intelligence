@@ -56,7 +56,7 @@ Completed
 
 Current State
 
-Phase 4.9 is 100% realized on Scheduler. The Scheduler currently supports OpenAI Chat Completions, multi-tenant JWT auth, token-bucket rate limiting (429), decrypted telemetry REST endpoints, asymmetric split-inference planning, production remote activation-response execution over Zenoh tensor topics, speculative FP8 WAN execution, async KV-cache snapshot checkpointing, and asynchronous batch processing with 137/137 passing unit and integration test assertions.
+The Scheduler serves OpenAI Chat Completions, multi-tenant JWT auth, token-bucket rate limiting (429) and telemetry REST endpoints. This paragraph said until 2026-11-16 that split-inference planning, remote activation execution, speculative FP8 WAN execution, KV-cache checkpointing and batch processing were supported. They are not implemented: the inference features are cut from v1, and `/v1/batch` answers 501. For what is built and for test counts, read the root `ROADMAP.md` and the generated root `STATUS.md`.
 
 Next Feature
 

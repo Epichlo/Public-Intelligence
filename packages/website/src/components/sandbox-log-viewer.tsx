@@ -196,7 +196,7 @@ export function SandboxLogViewer() {
 
       {/* Sandbox Isolation Constraints Specs Footer */}
       <div className="flex flex-wrap items-center justify-between text-[11px] font-mono text-muted-foreground pt-1 border-t border-border/20">
-        <span>Sandbox: Docker container per job</span>
+        <span>Isolation: Docker, one container per run</span>
         <span>Memory Limit: 512 MB</span>
         <span>Timeout: 60s max execution</span>
         <span>Privileges: host uid (root if the node is)</span>

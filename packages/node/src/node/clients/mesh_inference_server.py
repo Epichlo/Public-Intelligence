@@ -243,7 +243,12 @@ class ZenohInferenceServer:
         node/core/completion_cache.py); mesh answers are always fresh.
         """
         response = await self._ollama_client.generate(
-            InferenceRequest(model=request.model, prompt=request.prompt, stream=False)
+            InferenceRequest(
+                model=request.model,
+                prompt=request.prompt,
+                stream=False,
+                max_tokens=request.max_tokens,
+            )
         )
         self._reply(query, encode_result(response.model, response.response, **self._keys(request)))
 
@@ -251,7 +256,12 @@ class ZenohInferenceServer:
         """Answer a streaming request with one reply per chunk, then a terminator."""
         index = 0
         generator = self._ollama_client.generate_stream(
-            InferenceRequest(model=request.model, prompt=request.prompt, stream=True)
+            InferenceRequest(
+                model=request.model,
+                prompt=request.prompt,
+                stream=True,
+                max_tokens=request.max_tokens,
+            )
         )
         keys = self._keys(request)
         try:

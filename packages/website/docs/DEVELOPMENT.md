@@ -144,10 +144,10 @@ Start the development server:
 npm run dev
 ```
 
-The local server normally runs at:
+The local server runs at, and only at (D18: it binds loopback):
 
 ```text
-http://localhost:3000
+http://127.0.0.1:3000
 ```
 
 If port `3000` is already in use, Next.js may choose another port or fail. Use

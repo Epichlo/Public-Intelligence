@@ -63,6 +63,10 @@ dev = [
     "pytest-asyncio==1.4.0",
     "pytest-cov==7.0.0",
     "httpx>=0.24.0",
+    # The client "OpenAI-compatible" is a claim about. tests/test_openai_sdk.py runs
+    # it against a real Scheduler and Node; pinned exactly because a new major can
+    # change what it raises, and a result recorded against "the SDK" means this one.
+    "openai==3.50.0",
 ]
 
 [tool.hatch.build.targets.wheel]

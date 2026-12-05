@@ -126,9 +126,9 @@ Shows realistic distributed scenarios (e.g. A100 vs 4090 vs 3090) and step-by-st
 
 ## Version 1 Scope
 
-No Tensor Parallelism.
+No Tensor Parallelism (not in v1).
 
-No Distributed KV Cache.
+No Distributed KV Cache (not in v1).
 
 No Adaptive Scheduling.
 

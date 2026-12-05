@@ -24,8 +24,13 @@ decision with no consequence in the tree is a decision that was not really made.
 | D12 | May a node reach its Scheduler over plain HTTP? | Only on the local network; otherwise HTTPS, refused at config validation | [D12](D12-https-off-the-local-network.md) |
 | D13 | Does the Scheduler believe whatever answers a mesh query? | No: nodes sign every reply; unsigned or invalid is a 502 | [D13](D13-signed-mesh-replies.md) |
 | D14 | What does the Stop hook defend against? | Honest or lazy sessions, stale bundles, accidental env differences -- not an agent that edits `.git/`, the hooks or settings | [D14](D14-what-the-stop-hook-defends.md) |
+| D15 | May a host read its own usage? | Yes, its own only: the fleet token plus its `X-Node-Credential`, relayed by the node's control API | [D15](D15-a-host-reads-its-own-contribution.md) |
+| D16 | What does the gateway answer for a model no node serves? | 404 `model_not_found` when nodes are registered and none lists it; 503 when it is listed but unservable, or the fleet is empty | [D16](D16-unknown-model-is-404.md) |
+| D17 | Where does the playground's credential come from? | The dashboard's server asks the Scheduler for a one-hour `playground` token with the operator token, in memory only | [D17](D17-the-playgrounds-credential.md) |
+| D18 | How does the dashboard know a request is local? | From the socket, never the headers: it binds 127.0.0.1, serves credentials only on a loopback bind, and remote mode disables them | [D18](D18-the-dashboard-trusts-its-socket-not-its-headers.md) |
 | D19 | May the Scheduler dial a node over plain HTTP? | Only on the local network (D12's rule, one shared copy); otherwise refused, and the node is reached over the mesh. Numbered D15 until 2026-11-24 | [D19](D19-no-plaintext-dial-off-the-lan.md) |
 | D20 | Who may call the Scheduler's `POST /infer`? | A requester with a JWT, as for `/v1/chat/completions`; and since it duplicated the gateway, it is removed: 410 Gone with a pointer. The fleet token alone is 401 | [D20](D20-infer-needs-a-requester.md) |
+| D21 | Does local traffic honour HTTP_PROXY? | Never: a `host_is_local` destination is dialled directly (httpx `trust_env=False`, urllib `LocalDirectProxyHandler`, curl `--noproxy`); remote URLs still honour it | [D21](D21-local-traffic-is-never-proxied.md) |
 
 ## How to read these
 

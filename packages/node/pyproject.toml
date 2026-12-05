@@ -68,6 +68,10 @@ dev = [
     "pytest-asyncio==1.4.0",
     "pytest-cov==7.0.0",
     "httpx>=0.24.0",
+    # Used by the root suite (tests/test_openai_sdk.py), which runs against both
+    # packages. Listed here as well as in the Scheduler because
+    # tests/test_source_parity.py holds the two sets of exact pins equal.
+    "openai==3.50.0",
 ]
 
 [project.scripts]
