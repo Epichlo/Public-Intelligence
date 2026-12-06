@@ -1492,6 +1492,79 @@ M-c6791e8e03 still skipped. The interrupt trap is unrun under bash 5. Neither re
 the gate, by design, so **a merge must be followed by both rechecks**: this one was not,
 and carried 194 stale citations. The `.env` Read deny is still root-only.
 
+## Round 2026-12-06 (verifier FAIL on 6b8bb81: non-finite 500, D22 residual, untyped helpers)
+
+- **STEP 0**, one commit each:
+  - 522a5ba **a non-finite number is a 422, not a 500.** Both services' 422 handlers
+    echoed the client's value as `detail[].input`; Python's JSON parser accepts
+    `NaN`/`Infinity` and reads `1e999` as inf, and `JSONResponse` cannot encode a
+    non-finite float, so any validation error carrying one was a 500, on any field.
+    Each error is now `type`/`loc`/`msg` only, on gateway and non-gateway routes and
+    on the node. New tests post every leaf of every body route (and the whole body)
+    with `NaN`, `Infinity`, `-Infinity`, `1e999`, `-1e999` to the real apps: red on
+    the old handlers (scheduler 42 failed, node 11 failed), green after (47, 21).
+    Probe before the fix: scheduler 245 of 270 requests 500, node 50 of 50. Spec:
+    specs/validation-errors-do-not-echo-input.md. The sanitiser is not in
+    packages/shared: its README keeps that for code whose divergence fails silently.
+  - 6e170f8 **D22 states its residual**: inside one tenant a hit still shows, by
+    content and timing, that someone in the tenant asked that prompt; accepted
+    because the tenant is the unit of trust (rate limit, metering, credit, batch),
+    `sub` defaults to "requester", and separate tenants or a TTL of 0 are the levers.
+  - bffc202 **no package test helper returns Any**: 66 returns in 29 files.
+    Red: a misspelt read appended to each of the seven response/result helper
+    files passed strict mypy ("Success: no issues found in 7 source files"); after,
+    each is an attr-defined error. Left as Any on purpose: the Protocol's `json()`
+    (twice) and `_FrozenWallClock.__getattr__`. Root tests/ still has 24 functions
+    returning Any (module loaders, fakes); not in this round's scope.
+- **STEP 1, all 12 parked test rows closed** (they needed a Zenoh harness, and an
+  in-process `zenoh.open()` plus a child process were enough):
+  - c721436 **M-9d3fffc63a was a real bug** in the experimental transport:
+    `_on_ack` runs on Zenoh's thread and `asyncio.Event.set()` from there never woke
+    a sender held by a full window. Fixed in both copies (parity drift stays 22).
+    The window test now uses the real receiver, fills the window and asserts the
+    router's ACK count (M-1db40179b1, M-6051621146, M-1b5d637d18, M-ef7c9132b5):
+    red 2 failed (TimeoutError), green 10/10; window-ignoring mutant killed.
+  - c9d0928 M-32a814470b (a real metered request, every log record read;
+    prompt-logging mutant: new 2 failed, old source check 20 passed), M-9f0ce6c371
+    (node process killed, evicted in ~0.05 s; DELETE-ignoring mutant fails both;
+    no mutant can separate graceful from abrupt, the router has one DELETE path),
+    M-4db89c517a (the lifespan's ZenohRouter read the ambient settings; now passed
+    in; red AssertionError, green).
+  - d66ed1f the four experimental Raft rows: the test stops the leader,
+    polls instead of sleeping, requires the lone leader's TimeoutError and an
+    unapplied entry. Mutants (old | new, 3 runs): no re-election 2/3 passed | 3/3
+    failed; apply-on-timeout 3/3 passed | 3/3 failed. No fair mutant for the
+    sleep-to-poll change (a slow apply stalls heartbeats under the engine lock).
+    Found, not fixed (cut from v1): the engine prunes a peer 5 s after last
+    contact, so a lone survivor later counts as its own majority.
+- **STEP 1, docs**: 08649ff settles all 92 remaining medium doc rows: 2 fixed (two
+  spec sentences that were wrong), 45 not_reproduced, 45 wont_fix. Plus 29
+  re-cites for lines this round moved.
+
+How this round ran: STEP 1 and item 3 were written and tested in a throwaway worktree
+(`/tmp/pi_wt`, branch `wip/step0-item3`, `PYTHONPATH` set to its own `src` so the
+worktree's code was what ran) while the gate ran on the main tree, then cherry-picked.
+**Do not run heavy work beside the gate:** the gate on 6e170f8 failed one website test
+on a timeout (10.4 s against 5 s) while the worktree's root suite ran alongside it. The
+file passed alone (98/98), and the next gate, run alone, passed.
+
+Gates: PASS 43 on 522a5ba; FAIL 42/43 on 6e170f8 (that timeout; the commit is a doc);
+PASS 43 on bffc202 (its tree includes 6e170f8); PASS 43 on 08649ff (all STEP 1 commits). This commit is covered
+by the final gate.
+Rechecks after the last row: `checked 2336 citations in 1855 closed model rows, and 556
+strict fixes.jsonl rows from line 2659 (each at the commit that appended it, the latest of
+each of 499 ids also at the working tree): 0 external, 0 mismatch(es)`; `checked 536
+closed tool rows: 0 mismatch(es)`.
+
+Measured after (/tmp/pi_tools/count.py on ledger.jsonl, same classifier):
+- tests: medium **0 open, 0 unresolved, 0 disputed** (was 12 / 0 / 0).
+- docs: medium **0 open, 0 unresolved, 0 disputed** (was 0 / 81 / 11).
+
+Not done: M-c6791e8e03 still skipped (.env.example). Root tests/ helpers returning
+Any. The interrupt trap is still unrun under bash 5. The experimental Raft engine's
+liveness-based quorum is recorded, not fixed. The `.env` Read deny is still
+root-only.
+
 ## Next: Phase 2 — fix
 
 Work from `ledger.jsonl`, never from candidates. Suggested order:
