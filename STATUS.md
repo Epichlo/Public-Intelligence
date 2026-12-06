@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-12-06 14:44 UTC
+**Generated:** 2026-12-06 18:24 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 1039 | 0 | 0 | 16.10s |
-| Node | PASS | 601 | 0 | 0 | 11.61s |
-| Root E2E | PASS | 1116 | 0 | 0 | 403.21s |
-| **Total** | **PASSING** | **2756** | **0** | **0** | |
+| Scheduler | PASS | 1039 | 0 | 0 | 15.53s |
+| Node | PASS | 601 | 0 | 0 | 25.20s |
+| Root E2E | PASS | 1159 | 0 | 0 | 377.45s |
+| **Total** | **PASSING** | **2799** | **0** | **0** | |
 
 Reproduce:
 
@@ -26,21 +26,23 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `08649ff` docs(remediation): settle the last 92 medium doc rows and the 12 test rows
-- **Author / date:** Atharv Deshpande — 2026-12-06 19:02:31 +0530
+- **Last commit:** `3aeaa14` audit: relabel M-ddf751a39a and M-ced2db5220 wont_fix; both claims reproduce
+- **Author / date:** Atharv Deshpande — 2026-12-06 23:23:34 +0530
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 673
+- **Total commits:** 677
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** 1 uncommitted change(s)
+- **Working tree:** 3 uncommitted change(s)
 
 ```
   M .remediation/NEXT.md
+  ?? .remediation/scripts/remaining.py
+  ?? tests/test_audit_remaining.py
 ```
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (08649ff3). The most recent run covers a40d99f2, which is 376 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (3aeaa14b). The most recent run covers a40d99f2, which is 380 commit(s) behind. Its conclusion ('success') says nothing about this code.
 
 
 ## Repo facts

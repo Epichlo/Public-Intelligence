@@ -43,6 +43,21 @@ machines, so the same tree can give different hits, and the gate must mean the s
 thing everywhere. Cite lines as `path/file.py:N in func()` so the checker can read
 them; see the script's docstring for the grammar.
 
+## Counting what remains: paste `remaining.py`, never hand-count (required, 2026-12-06)
+
+```bash
+.venv/bin/python .remediation/scripts/build_ledger.py
+.venv/bin/python .remediation/scripts/remaining.py
+```
+
+Every "remaining" / "open" figure in this file from now on is **pasted output of
+`.remediation/scripts/remaining.py`**, never computed by hand or by a one-off script.
+Earlier rounds each used their own classifier (`/tmp/pi_tools/count.py` and others),
+the numbers differed from round to round, and open rows fell between them; the
+verifier on 98bd04a found that. The areas (shipped, tests, docs, experimental,
+agent-notes, other) and their rule order are in the script's docstring and pinned by
+`tests/test_audit_remaining.py`.
+
 ## Merge notes
 
 **D15–D18 belong to dev/v1-completion; this branch's former D15 is D19.** Renumbered
@@ -1564,6 +1579,116 @@ Not done: M-c6791e8e03 still skipped (.env.example). Root tests/ helpers returni
 Any. The interrupt trap is still unrun under bash 5. The experimental Raft engine's
 liveness-based quorum is recorded, not fixed. The `.env` Read deny is still
 root-only.
+
+## Round 2026-12-06 (verifier FAIL on 98bd04a: D22 credit, shm token check, M-ddf751a39a)
+
+Stopped early on the owner's instruction, after STEP 0 and STEP 1. STEP 2 was not started
+in the repo.
+
+- **STEP 0** (one commit each):
+  - 5127fcf D22 said credit is keyed on the tenant. It is keyed on `node_id`
+    (`ledger.record_host_contribution(node_id=node.node_id, ...)` in api/openai.py).
+    Corrected. The round note above that lists "credit" among tenant keys repeats the
+    same error and is left as it was written.
+  - 7128780 the experimental shm window test asserts each token is `shm://pi_shm_...`
+    again. Mutation (both copies, `if is_local:` -> `if False:`,
+    PYTHONDONTWRITEBYTECODE=1): old test 2 passed; new test 2 failed; real code 5 passed.
+  - 3aeaa14 M-ddf751a39a relabelled `wont_fix`: the claim is true. The token is 25 bytes
+    (b'shm://pi_shm_e08b9cd1f675' 25, measured), not the 20 the note says.
+    M-ced2db5220 is also `wont_fix`, not `not_reproduced`: at 060f3c7 the root suite
+    patched `httpx.AsyncClient.post` and ran the node on a MagicMock. Both are historical
+    notes and were not edited. 8 rows re-cited for lines that 7128780 moved.
+- **STEP 1**: `.remediation/scripts/remaining.py` and `tests/test_audit_remaining.py`
+  (43 cases). Red: collection error, because the script did not exist. Mutation: moving
+  the tests rule ahead of the experimental rule fails
+  `experimental/node/tests/test_transport.py -> experimental`.
+
+**Reconciliation with the verifier's counts.** Everything matches. Medium is 288 open,
+39 unresolved and 8 disputed. High is 55 open: 7 shipped, 10 other and 38 experimental,
+so 17 are outside experimental. By package (all areas): `packages/node` 37/23/1,
+`packages/scheduler` 7/0/5, `packages/shared` 1/0/0. The only movement since the
+verifier counted is the two STEP 0 relabels: medium not_reproduced went from 606 to 604
+and wont_fix from 746 to 748. Most package rows are in area `other` (examples/demo.py,
+.gitignore, deploy/, pyproject.toml, .env.example), not in `src/`.
+
+Gate: PASS 43 checks on 3aeaa14 (STEP 0). The final gate covers this commit.
+Rechecks: `checked 2337 citations in 1855 closed model rows, and 566 strict fixes.jsonl rows from line 2659 (each at the commit that appended it, the latest of each of 499 ids also at the working tree): 0 external, 0 mismatch(es)`; `checked 536 closed tool rows: 0 mismatch(es)`.
+
+Counts (pasted `remaining.py` output, after the last row of this round):
+
+```
+ledger: 6643 rows (ledger.jsonl)
+
+severity state                  shipped        tests         docs experimental  agent-notes        other   total
+----------------------------------------------------------------------------------------------------------------
+high     open                         7            0            0           38            0           10      55
+high     deferred                     0            0            0            0            0           10      10
+high     fixed                       29           24           26            1            0            9      89
+high     fixed-2026-09-21             0            0            0            0            0            1       1
+high     not_reproduced              21            3            0            0            0            0      24
+high     wont_fix                    21           79            4            8           33            1     146
+medium   open                        35            0            0          167           29           57     288
+medium   unresolved                   3            0            0            2           12           22      39
+medium   disputed                     1            0            0            2            0            5       8
+medium   deferred                     0            0            0            0            0            3       3
+medium   fixed                      297          264          175           34            8            0     778
+medium   not_reproduced             214          193           94           13           90            0     604
+medium   wont_fix                   149          284           97           22          196            0     748
+low      open                      1097          911          583          197          582          156    3526
+low      disputed                    77           68           79            6           78            9     317
+low      fixed                        3            3            1            0            0            0       7
+----------------------------------------------------------------------------------------------------------------
+all                                1954         1829         1059          490         1028          283    6643
+
+open / unresolved / disputed under packages/:
+
+package              severity area                open unresolved   disputed
+----------------------------------------------------------------------------
+packages/node        high     other                  8          0          0
+packages/node        medium   shipped                2          1          1
+packages/node        medium   other                 35         22          0
+packages/node        low      shipped              325          0         20
+packages/node        low      tests                278          0         19
+packages/node        low      docs                  58          0          5
+packages/node        low      other                 45          0          4
+packages/scheduler   high     other                  1          0          0
+packages/scheduler   medium   shipped                1          0          0
+packages/scheduler   medium   other                  6          0          5
+packages/scheduler   low      shipped              409          0         33
+packages/scheduler   low      tests                367          0         30
+packages/scheduler   low      docs                  39          0          0
+packages/scheduler   low      other                 34          0          0
+packages/shared      medium   other                  1          0          0
+packages/shared      low      shipped               24          0          1
+packages/shared      low      docs                   1          0          0
+packages/shared      low      other                  3          0          0
+packages/node        high     (all areas)            8          0          0
+packages/node        medium   (all areas)           37         23          1
+packages/node        low      (all areas)          706          0         48
+packages/scheduler   high     (all areas)            1          0          0
+packages/scheduler   medium   (all areas)            7          0          5
+packages/scheduler   low      (all areas)          849          0         63
+packages/shared      medium   (all areas)            1          0          0
+packages/shared      low      (all areas)           28          0          1
+```
+
+Not done, in priority order. STEP 2 is untouched in the repo. 16 of the 17 HIGH rows
+outside experimental are still open; the 17th, M-c6791e8e03, is skipped by instruction.
+Findings from this round that are not yet acted on:
+- sessionstart-context.py runs `git` from PATH with no timeout, finds its repo from the
+  cwd (the Stop hook uses its own path), and prints "clean" when `git status` fails.
+- require-proof-stop.py crashes on a bundle that is not a JSON object. It then blocks
+  with a traceback summary, not a reason.
+- block-protected-paths.py matches markers case-sensitively, and exempts
+  `secrets/x.env.example`.
+- examples/demo.py starts the node on 8000, the Scheduler's default port, so the
+  Scheduler can answer the readiness check. It also waits for the Scheduler forever,
+  prints "Heartbeats received" unconditionally, and posts to `/infer`, which is 410
+  since D20.
+- The experimental receivers read and unlink any shm name that arrives off the network.
+- T-7620e0bb66 was already fixed under M-458001ad00 (22fbaeb) but is not labelled.
+Drafts with tests for each are in /tmp/pi_r8 (not committed and not durable).
+The 16 `.env.example` rows cannot be read under the rules.
 
 ## Next: Phase 2 — fix
 
