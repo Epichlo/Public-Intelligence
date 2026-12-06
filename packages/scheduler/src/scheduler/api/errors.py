@@ -6,23 +6,26 @@ show `error.message` showed nothing. These handlers add the `error` object and
 leave `detail`, the status code and the headers exactly as they were, so nothing
 already reading this API changes. See specs/openai-shaped-errors.md.
 
-Only the chat and model routes are touched. Everything else delegates to FastAPI's
-own handlers and answers byte for byte as before. That includes `/v1/batch`, whose
-refusals are pinned to carry `detail` and nothing else, so that a 501 can never be
-read as a batch, and `/v1/credentials`, which is the operator's and not a client's.
+Only the chat and model routes get the `error` object. Everything else answers in
+FastAPI's own shape. That includes `/v1/batch`, whose refusals are pinned to carry
+`detail` and nothing else, so that a 501 can never be read as a batch, and
+`/v1/credentials`, which is the operator's and not a client's.
+
+On every route, a validation error names the location, type and reason and never
+repeats the client's value back. FastAPI's default echoes it as `detail[].input`, and
+a non-finite number there (`NaN`, `Infinity`, `1e999`, all of which Python's JSON
+parser accepts) cannot be encoded, so a bad request became a 500
+(tests/test_non_finite_numbers_are_a_422.py).
 """
 
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from fastapi import FastAPI, Request
-from fastapi.encoders import jsonable_encoder
-from fastapi.exception_handlers import (
-    http_exception_handler,
-    request_validation_exception_handler,
-)
+from fastapi.exception_handlers import http_exception_handler
 
 # Starlette's base class, through FastAPI's own re-export: the Scheduler declares
 # fastapi and not starlette, and tests/test_declared_dependencies.py holds it to that.
@@ -101,10 +104,28 @@ async def _http_error(request: Request, exc: StarletteHTTPException) -> Response
     )
 
 
+def client_safe_errors(errors: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Each error as `type`, `loc` and `msg` only.
+
+    Drops `input` (the client's own value, possibly non-finite and unencodable),
+    `ctx` (which can hold the raised exception object) and `url`.
+    """
+    return [
+        {
+            "type": str(error.get("type", "")),
+            "loc": [
+                part if isinstance(part, str | int) else str(part) for part in error.get("loc", ())
+            ],
+            "msg": str(error.get("msg", "")),
+        }
+        for error in errors
+    ]
+
+
 async def _validation_error(request: Request, exc: RequestValidationError) -> Response:
+    errors = client_safe_errors(exc.errors())
     if not request.url.path.startswith(GATEWAY_PREFIXES):
-        return await request_validation_exception_handler(request, exc)
-    errors = exc.errors()
+        return JSONResponse(status_code=422, content={"detail": errors})
     first = errors[0] if errors else {}
     # ("body", "messages", 0, "role") -> "messages.0.role"; the leading segment
     # names where the value came from, not the field.
@@ -114,7 +135,7 @@ async def _validation_error(request: Request, exc: RequestValidationError) -> Re
     message = f"{param}: {reason}" if param else reason
     return JSONResponse(
         status_code=422,
-        content={"error": _envelope(422, message, param), "detail": jsonable_encoder(errors)},
+        content={"error": _envelope(422, message, param), "detail": errors},
     )
 
 

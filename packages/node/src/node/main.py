@@ -3,8 +3,10 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from node.api import control_router, router
 from node.core.completion_cache import CompletionCache
@@ -14,6 +16,28 @@ from node.runtime import Runtime
 
 settings = get_settings()
 setup_logging(settings.log_level)
+
+
+async def _validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    """FastAPI's 422 shape, minus the client's own values.
+
+    The default handler echoes each offending value as `detail[].input`. A
+    non-finite number there (`NaN`, `Infinity`, `1e999`, all accepted by Python's
+    JSON parser) cannot be encoded, so a bad request became a 500
+    (tests/test_non_finite_numbers_are_a_422.py). `ctx` can hold the raised
+    exception object, so it goes too: each error is its `type`, `loc` and `msg`.
+    """
+    detail = [
+        {
+            "type": str(error.get("type", "")),
+            "loc": [
+                part if isinstance(part, str | int) else str(part) for part in error.get("loc", ())
+            ],
+            "msg": str(error.get("msg", "")),
+        }
+        for error in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": detail})
 
 
 @asynccontextmanager
@@ -92,6 +116,7 @@ def create_app(cors_origins: list[str] | None = None) -> FastAPI:
             allow_headers=["Authorization", "Content-Type", "X-Network-Auth-Token"],
         )
 
+    application.add_exception_handler(RequestValidationError, _validation_error)  # type: ignore[arg-type]
     application.include_router(router)
     application.include_router(control_router)
     return application
