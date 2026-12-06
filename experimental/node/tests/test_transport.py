@@ -114,15 +114,22 @@ async def test_local_shared_memory_over_zenoh_and_backpressure(transport: str) -
         receiver.start(on_chunk)
         await asyncio.sleep(0.1)
         try:
-            await router.send_chunk(b"one", is_local=True)
-            await router.send_chunk(b"two", is_local=True)
+            tokens = [
+                await router.send_chunk(b"one", is_local=True),
+                await router.send_chunk(b"two", is_local=True),
+            ]
             third = asyncio.create_task(router.send_chunk(b"three", is_local=True))
             await asyncio.sleep(0.3)
             assert not third.done(), "a full window did not hold the sender"
             assert router.ack_count == 0
 
             consumer_may_run.set()
-            await asyncio.wait_for(third, timeout=3.0)
+            tokens.append(await asyncio.wait_for(third, timeout=3.0))
+            # What crossed Zenoh was a shared-memory token, not the chunk itself: a
+            # router that skipped shared memory still delivers the bytes, so only
+            # this catches it.
+            for token in tokens:
+                assert token.startswith(b"shm://pi_shm_"), token
             deadline = asyncio.get_running_loop().time() + 3.0
             while router.ack_count < 3 and asyncio.get_running_loop().time() < deadline:
                 await asyncio.sleep(0.05)
