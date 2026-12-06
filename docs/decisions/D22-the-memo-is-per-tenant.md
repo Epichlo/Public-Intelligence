@@ -40,9 +40,11 @@ without one is not memoised at all.
   second caller gets the first caller's stored answer. The content and the speed
   (microseconds against seconds) show that someone in their tenant asked exactly
   that. We accept this because the tenant is already the unit of trust everywhere
-  else: rate limits, metering, credit and batch ownership all key on it, and
+  else: rate limits, metering and batch ownership all key on it, and
   `POST /v1/credentials` tells the operator that two developers who should not see
-  each other's usage need different tenant ids. Scoping on the JWT's `sub` would not
+  each other's usage need different tenant ids. (Credit is not one of them: it
+  accrues to the node that did the work, keyed on `node_id`, in
+  `scheduler/api/openai.py` `ledger.record_host_contribution(node_id=node.node_id, ...)`.) Scoping on the JWT's `sub` would not
   close it reliably either. The operator sets `sub` per credential, it defaults to
   `"requester"`, and many credentials may share it. An operator who needs two people
   kept apart gives them two tenants. A host can turn the memo off with a TTL of 0.
