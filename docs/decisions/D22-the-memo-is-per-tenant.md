@@ -33,6 +33,22 @@ without one is not memoised at all.
 
 - **Hit rate.** A question asked by two tenants is generated twice. The memo now
   only saves a tenant from repeating itself.
+- **Accepted residual: inside one tenant, a hit still tells.** The scope is per
+  tenant, not per person. Say two credentials of the same tenant send the same prompt
+  to the same node, with the same model, token cap and temperature (0 or absent),
+  within the memo's TTL (`NODE_COMPLETION_CACHE_TTL_SECONDS`, 600 s by default). The
+  second caller gets the first caller's stored answer. The content and the speed
+  (microseconds against seconds) show that someone in their tenant asked exactly
+  that. We accept this because the tenant is already the unit of trust everywhere
+  else: rate limits, metering, credit and batch ownership all key on it, and
+  `POST /v1/credentials` tells the operator that two developers who should not see
+  each other's usage need different tenant ids. Scoping on the JWT's `sub` would not
+  close it reliably either. The operator sets `sub` per credential, it defaults to
+  `"requester"`, and many credentials may share it. An operator who needs two people
+  kept apart gives them two tenants. A host can turn the memo off with a TTL of 0.
+  Going narrower would need a per-credential scope and a lower hit rate again, and
+  nothing asks for that today. It is the behaviour
+  `test_one_tenants_repeat_is_still_memoised` pins, so it is tested, not assumed.
 - **A node owner's own direct calls are not memoised**, because they carry no scope.
   The owner can pass a `cache_scope` of their own choosing to opt in.
 - **Mixed versions.** A new node behind an old Scheduler memoises nothing. An old node
