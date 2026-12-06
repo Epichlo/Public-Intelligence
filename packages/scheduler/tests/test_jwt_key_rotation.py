@@ -273,7 +273,7 @@ def test_the_algorithm_allow_list_itself_refuses_hs256() -> None:
     seen: list[Any] = []
     real_decode = jwt.decode
 
-    def recording_decode(*args: Any, **kwargs: Any) -> Any:
+    def recording_decode(*args: Any, **kwargs: Any) -> dict[str, Any]:
         seen.append(kwargs.get("algorithms"))
         return real_decode(*args, **kwargs)
 

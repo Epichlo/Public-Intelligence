@@ -11,18 +11,24 @@ from __future__ import annotations
 
 import json
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import pytest
+from pi_shared.mesh_protocol import MeshInferenceRequest
 
 from scheduler.core import node_dispatch
+from scheduler.core.config import Settings
 from scheduler.core.mesh_protocol import encode_done, encode_result, verify_request
 from tests.test_mesh_inference_client import NODE_ID, TOKEN, FakeReply, FakeSession, _client, signed
 
 
-def _settings() -> Any:
-    return SimpleNamespace(node_api_port=8080, mesh_inference_enabled=True, network_auth_token=None)
+def _settings() -> Settings:
+    # A stand-in carrying only what dispatch reads, typed as what it stands in for.
+    return cast(
+        Settings,
+        SimpleNamespace(node_api_port=8080, mesh_inference_enabled=True, network_auth_token=None),
+    )
 
 
 def _capture(monkeypatch: pytest.MonkeyPatch, *, stream: bool) -> list[dict[str, Any]]:
@@ -98,7 +104,7 @@ async def test_http_streaming_sends_max_tokens(
     assert sent[0].get("max_tokens") == max_tokens
 
 
-def _sent_envelope(session: FakeSession) -> Any:
+def _sent_envelope(session: FakeSession) -> MeshInferenceRequest:
     payload = session.calls[0]["payload"]
     return verify_request(payload, node_id=NODE_ID, token=TOKEN)
 

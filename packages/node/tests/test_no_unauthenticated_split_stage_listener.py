@@ -39,16 +39,16 @@ class _RecordingSession:
     def __init__(self) -> None:
         self.subscriptions: list[str] = []
 
-    def declare_subscriber(self, key: str, handler: Any, **kwargs: Any) -> Any:
+    def declare_subscriber(self, key: str, handler: Any, **kwargs: Any) -> object:
         self.subscriptions.append(key)
         return type("Sub", (), {"undeclare": lambda self: None})()
 
-    def declare_publisher(self, key: str, **kwargs: Any) -> Any:
+    def declare_publisher(self, key: str, **kwargs: Any) -> object:
         return type(
             "Pub", (), {"put": lambda self, *a, **k: None, "undeclare": lambda self: None}
         )()
 
-    def declare_queryable(self, key: str, handler: Any, **kwargs: Any) -> Any:
+    def declare_queryable(self, key: str, handler: Any, **kwargs: Any) -> object:
         self.subscriptions.append(key)
         return type("Q", (), {"undeclare": lambda self: None})()
 

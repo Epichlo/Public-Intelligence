@@ -175,7 +175,7 @@ class _FailingConnection:
         self._real = real
         self.fail_on = fail_on
 
-    def execute(self, sql: str, *args: Any) -> Any:
+    def execute(self, sql: str, *args: Any) -> sqlite3.Cursor:
         if self.fail_on and self.fail_on in sql:
             raise sqlite3.OperationalError("database is locked")
         return self._real.execute(sql, *args)
@@ -187,7 +187,7 @@ class _FailingConnection:
         self._real.__enter__()
         return self
 
-    def __exit__(self, *exc: Any) -> Any:
+    def __exit__(self, *exc: Any) -> bool:
         return self._real.__exit__(*exc)
 
 

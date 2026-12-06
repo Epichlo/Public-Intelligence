@@ -12,6 +12,7 @@ import asyncio
 import stat
 import subprocess
 import threading
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -133,7 +134,7 @@ async def test_the_architecture_context_length_wins_over_a_rope_scaling_key() ->
 
 @pytest.mark.anyio
 async def test_a_streamed_404_says_the_model_was_not_found() -> None:
-    async def _missing() -> Any:
+    async def _missing() -> AsyncIterator[str]:
         raise ollama.ResponseError("model 'nope' not found", status_code=404)
         yield  # pragma: no cover -- makes this an async generator
 

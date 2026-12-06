@@ -15,6 +15,7 @@ later by a host asking why their balance is zero.
 from __future__ import annotations
 
 import time as _real_time
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 from unittest.mock import AsyncMock, patch
@@ -31,6 +32,7 @@ from scheduler.core.config import Settings, get_settings
 from scheduler.core.rate_limiter import TokenBucketLimiter
 from scheduler.main import create_app
 from scheduler.models.node import GPUInfo, Node
+from tests.responses import HTTPResponse
 
 NODE_ID = "node-meter-1"
 FLEET_TOKEN = "test-token"
@@ -125,7 +127,7 @@ def auth(key_pair: tuple[rsa.RSAPrivateKey, str]) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def _complete(client: TestClient, auth: dict[str, str], stream: bool = False) -> Any:
+def _complete(client: TestClient, auth: dict[str, str], stream: bool = False) -> HTTPResponse:
     return client.post(
         "/v1/chat/completions",
         headers=auth,
@@ -275,7 +277,7 @@ def test_a_streamed_request_is_metered_when_the_stream_ends(
     the ledger.
     """
 
-    async def _fake_stream() -> Any:
+    async def _fake_stream() -> AsyncIterator[str]:
         for token in ("Paris", " is", " the", " capital"):
             yield token
 

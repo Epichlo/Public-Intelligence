@@ -13,8 +13,8 @@ import asyncio
 import json
 import threading
 import time
-from collections.abc import Callable
-from typing import Any
+from collections.abc import Callable, Iterator
+from typing import Any, NoReturn
 from unittest.mock import MagicMock
 
 import pytest
@@ -97,7 +97,7 @@ class FakeSession:
         self._raises = raises
         self.calls: list[dict[str, Any]] = []
 
-    def get(self, selector: str, *args: Any, **kwargs: Any) -> Any:
+    def get(self, selector: str, *args: Any, **kwargs: Any) -> Iterator[object]:
         self.calls.append({"selector": selector, **kwargs})
         if self._raises is not None:
             raise self._raises
@@ -111,10 +111,10 @@ class SlowSession:
         self.delay = delay
         self.calls: list[dict[str, Any]] = []
 
-    def get(self, selector: str, *args: Any, **kwargs: Any) -> Any:
+    def get(self, selector: str, *args: Any, **kwargs: Any) -> Iterator[object]:
         self.calls.append({"selector": selector, **kwargs})
 
-        def generator() -> Any:
+        def generator() -> Iterator[object]:
             time.sleep(self.delay)
             return
             yield
@@ -397,7 +397,7 @@ class _AnswersEachPrompt:
     def __init__(self) -> None:
         self.calls = 0
 
-    def get(self, selector: str, *args: Any, **kwargs: Any) -> Any:
+    def get(self, selector: str, *args: Any, **kwargs: Any) -> Iterator[object]:
         self.calls += 1
         prompt = json.loads(kwargs["payload"])["prompt"]
         return iter(_bind([FakeReply(signed(encode_result, "llama3", prompt.upper()))], kwargs))
@@ -441,17 +441,17 @@ class _BlockingReceiver:
     polls, and the generator exits on its next tick.
     """
 
-    def __init__(self, iterator: Any, stop: threading.Event) -> None:
+    def __init__(self, iterator: Iterator[object], stop: threading.Event) -> None:
         self._iterator = iterator
         self._stop = stop
 
     def close(self) -> None:
         self._stop.set()
 
-    def __iter__(self) -> Any:
+    def __iter__(self) -> "_BlockingReceiver":
         return self
 
-    def __next__(self) -> Any:
+    def __next__(self) -> object:
         return next(self._iterator)
 
 
@@ -468,8 +468,8 @@ class ClosableBlockingSession:
         self.closed = threading.Event()
         self._close_requested = threading.Event()
 
-    def get(self, selector: str, *args: Any, **kwargs: Any) -> Any:
-        def generator() -> Any:
+    def get(self, selector: str, *args: Any, **kwargs: Any) -> _BlockingReceiver:
+        def generator() -> Iterator[None]:
             try:
                 while not self._close_requested.wait(0.01):
                     yield None
@@ -486,10 +486,10 @@ class ClosableBlockingSession:
 class ChunkThenBlockSession(ClosableBlockingSession):
     """One real chunk first, then blocks -- the mid-stream abandonment case."""
 
-    def get(self, selector: str, *args: Any, **kwargs: Any) -> Any:
+    def get(self, selector: str, *args: Any, **kwargs: Any) -> _BlockingReceiver:
         first = _bind([FakeReply(signed(encode_chunk, 0, "first"))], kwargs)[0]
 
-        def generator() -> Any:
+        def generator() -> Iterator[object]:
             try:
                 yield first
                 while not self._close_requested.wait(0.01):
@@ -619,10 +619,10 @@ async def test_closing_the_dispatch_stream_releases_the_underlying_query() -> No
 class ErrorFirstSession(ClosableBlockingSession):
     """An immediate node failure -- the after-contact error case."""
 
-    def get(self, selector: str, *args: Any, **kwargs: Any) -> Any:
+    def get(self, selector: str, *args: Any, **kwargs: Any) -> _BlockingReceiver:
         first = _bind([FakeReply(signed(encode_error, "ollama died", status=500))], kwargs)[0]
 
-        def generator() -> Any:
+        def generator() -> Iterator[object]:
             try:
                 yield first
                 # Stay open until the CLIENT closes the receiver, like a real query.
@@ -706,10 +706,10 @@ class ItemsThenBlockSession(ClosableBlockingSession):
         super().__init__()
         self._items = items
 
-    def get(self, selector: str, *args: Any, **kwargs: Any) -> Any:
+    def get(self, selector: str, *args: Any, **kwargs: Any) -> _BlockingReceiver:
         items = _bind(list(self._items), kwargs)
 
-        def generator() -> Any:
+        def generator() -> Iterator[object]:
             try:
                 yield from items
                 deadline = time.monotonic() + 3.0
@@ -762,7 +762,7 @@ async def test_any_failure_verifying_a_present_reply_is_a_502_not_unavailable(
     MeshUnavailableError, the one outcome that permits the HTTP fallback.
     """
 
-    def explode(*args: Any, **kwargs: Any) -> Any:
+    def explode(*args: Any, **kwargs: Any) -> NoReturn:
         raise error("verification blew up")
 
     monkeypatch.setattr("scheduler.core.mesh_inference_client.verify_reply", explode)
@@ -783,10 +783,10 @@ class _FailingReceiver:
     def __init__(self) -> None:
         self.closed = threading.Event()
 
-    def __iter__(self) -> Any:
+    def __iter__(self) -> "_FailingReceiver":
         return self
 
-    def __next__(self) -> Any:
+    def __next__(self) -> NoReturn:
         raise RuntimeError("zenoh transport dropped mid-query")
 
     def close(self) -> None:

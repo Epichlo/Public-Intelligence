@@ -31,6 +31,7 @@ from scheduler.core.node_dispatch import NodeDispatchError
 from scheduler.core.rate_limiter import TokenBucketLimiter
 from scheduler.main import create_app
 from scheduler.models.node import GPUInfo, Node
+from tests.responses import HTTPResponse
 
 NODE_ID = "node-degrade-1"
 
@@ -87,7 +88,9 @@ def _app(key_pair: tuple[rsa.RSAPrivateKey, str], with_node: bool = True) -> Tes
     return TestClient(app)
 
 
-def _complete(client: TestClient, auth: dict[str, str], model: str = "llama3", **kw: Any) -> Any:
+def _complete(
+    client: TestClient, auth: dict[str, str], model: str = "llama3", **kw: Any
+) -> HTTPResponse:
     return client.post(
         "/v1/chat/completions",
         headers=auth,

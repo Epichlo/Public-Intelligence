@@ -12,6 +12,7 @@ and, on the mesh, the real `MeshInferenceClient` verifying a really signed reply
 """
 
 import json
+from collections.abc import AsyncIterator, Iterator
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -45,7 +46,7 @@ def _mesh_node_that_fails(*, after_chunks: int = 0, status: int = 500) -> MeshIn
     """The real client over a session whose node signs N chunks and then an error."""
 
     class _Session:
-        def get(self, *args: Any, payload: bytes, **kwargs: Any) -> Any:
+        def get(self, *args: Any, payload: bytes, **kwargs: Any) -> Iterator[_OkReply]:
             keys = {
                 "node_id": routing.NODE_ID,
                 "nonce": json.loads(payload)["nonce"],
@@ -58,7 +59,9 @@ def _mesh_node_that_fails(*, after_chunks: int = 0, status: int = 500) -> MeshIn
     return MeshInferenceClient(_Session(), first_reply_timeout=5.0)
 
 
-def _post(client: TestClient, key_pair: Any, *, stream: bool) -> Any:
+def _post(
+    client: TestClient, key_pair: tuple[rsa.RSAPrivateKey, str], *, stream: bool
+) -> HTTPResponse:
     private_key, _ = key_pair
     return client.post(
         "/v1/chat/completions",
@@ -67,7 +70,7 @@ def _post(client: TestClient, key_pair: Any, *, stream: bool) -> Any:
     )
 
 
-def _refused(response: Any, status: int) -> None:
+def _refused(response: HTTPResponse, status: int) -> None:
     assert response.status_code == status, response.text
     assert MARKER not in response.text, f"the node's text reached the requester: {response.text}"
     assert "Node inference failed" not in response.text
@@ -162,7 +165,7 @@ class _HTTPStream:
     async def aread(self) -> bytes:
         return "\n".join(self._lines).encode("utf-8")
 
-    async def aiter_lines(self) -> Any:
+    async def aiter_lines(self) -> AsyncIterator[str]:
         for line in self._lines:
             yield line
 

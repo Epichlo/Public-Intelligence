@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import AsyncIterator
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -62,7 +63,7 @@ async def test_telemetry_carries_no_constant_gpu_figures(
 
 
 def test_an_unexpected_stream_failure_is_logged(caplog: pytest.LogCaptureFixture) -> None:
-    async def failing(*_args: Any, **_kwargs: Any) -> Any:
+    async def failing(*_args: Any, **_kwargs: Any) -> AsyncIterator[str]:
         yield "data: one\n\n"
         raise RuntimeError("tokenizer exploded")
 

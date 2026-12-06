@@ -25,6 +25,7 @@ from fastapi.testclient import TestClient
 from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.core.config import Settings, get_settings
 from scheduler.main import create_app
+from tests.responses import HTTPResponse
 
 TOKEN = "operator-fleet-token"
 OPERATOR = "operator-secret"
@@ -73,7 +74,7 @@ def client(keys: tuple[Path, str], monkeypatch: pytest.MonkeyPatch) -> TestClien
     return TestClient(app)
 
 
-def _issue(client: TestClient, **body: Any) -> Any:
+def _issue(client: TestClient, **body: Any) -> HTTPResponse:
     payload = {"tenant_id": "acme"}
     payload.update(body)
     return client.post("/v1/credentials", json=payload, headers=OPERATOR_HEADERS)

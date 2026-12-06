@@ -42,7 +42,7 @@ def _free_endpoint() -> str:
     return f"tcp/127.0.0.1:{port}"
 
 
-def _router(endpoint: str) -> Any:
+def _router(endpoint: str) -> zenoh.Session:
     config = zenoh.Config()
     config.insert_json5("listen/endpoints", f'["{endpoint}"]')
     config.insert_json5("mode", '"router"')
@@ -67,7 +67,7 @@ def router_endpoint() -> Iterator[tuple[str, Any]]:
     endpoint = _free_endpoint()
     router = _router(endpoint)
     yield endpoint, router
-    router.close()
+    router.close()  # type: ignore[no-untyped-call]  # zenoh's close() is unannotated
 
 
 def test_a_put_into_a_dead_transport_is_not_evidence(router_endpoint: tuple[str, Any]) -> None:

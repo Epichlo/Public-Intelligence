@@ -10,6 +10,7 @@ no snapshot can fall between them.
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 from typing import Any
 
 import pytest
@@ -19,7 +20,7 @@ from node.core.configuration import Settings
 
 
 class _Session:
-    def declare_queryable(self, key_expr: str, callback: Any, **kwargs: Any) -> Any:
+    def declare_queryable(self, key_expr: str, callback: Any, **kwargs: Any) -> object:
         self.callback = callback
         return type("Q", (), {"undeclare": lambda self: None})()
 
@@ -44,7 +45,7 @@ async def test_no_snapshot_can_fall_between_schedule_and_track(
     real = asyncio.run_coroutine_threadsafe
     in_the_gap: list[tuple[bool, bool]] = []
 
-    def scheduling(coro: Any, loop: asyncio.AbstractEventLoop) -> Any:
+    def scheduling(coro: Any, loop: asyncio.AbstractEventLoop) -> concurrent.futures.Future[Any]:
         future = real(coro, loop)
         # The instant after scheduling: could a snapshot run now and miss it?
         in_the_gap.append((future in server._inflight, server._inflight_lock.locked()))

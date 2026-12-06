@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any
+from collections.abc import Iterator
 
 import pytest
 import structlog
@@ -60,7 +60,7 @@ async def test_reading_a_nodes_usage_creates_no_account() -> None:
 
 
 @pytest.fixture
-def restore_logging() -> Any:
+def restore_logging() -> Iterator[None]:
     root = logging.getLogger()
     handlers, level = list(root.handlers), root.level
     config = structlog.get_config()

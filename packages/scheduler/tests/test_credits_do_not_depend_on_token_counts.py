@@ -8,13 +8,15 @@ See specs/past-streamed-token-counts.md.
 
 import inspect
 import itertools
-from typing import Any, cast
+from dataclasses import dataclass
+from typing import cast
 from unittest.mock import AsyncMock, patch
 
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import FastAPI
 
 from scheduler.core.credit_ledger import CreditLedger
+from scheduler.core.metering import UsageMeter
 from tests import test_graceful_degradation as degradation
 
 NODE_ID = degradation.NODE_ID
@@ -22,7 +24,15 @@ key_pair = degradation.key_pair
 auth = degradation.auth
 
 
-def _serve(key_pair: tuple[rsa.RSAPrivateKey, str], auth: dict[str, str], text: str) -> Any:
+@dataclass
+class _Served:
+    """What one served completion left behind, typed so a misspelt read fails mypy."""
+
+    usage_meter: UsageMeter
+    ledger: CreditLedger
+
+
+def _serve(key_pair: tuple[rsa.RSAPrivateKey, str], auth: dict[str, str], text: str) -> _Served:
     """One completion returning `text`, on a clock that advances one second per reading."""
     client = degradation._app(key_pair)
     clock = itertools.count(start=1000.0, step=1.0)
@@ -35,7 +45,8 @@ def _serve(key_pair: tuple[rsa.RSAPrivateKey, str], auth: dict[str, str], text: 
     ):
         response = degradation._complete(client, auth)
     assert response.status_code == 200, response.text
-    return cast(FastAPI, client.app).state
+    state = cast(FastAPI, client.app).state
+    return _Served(usage_meter=state.usage_meter, ledger=state.ledger)
 
 
 def test_the_same_machine_time_earns_the_same_credit_whatever_the_token_count(

@@ -50,7 +50,7 @@ def sent(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 
 async def _scope_sent(
     sent: list[dict[str, Any]], *, requester: str | None, token: str | None = "node-tok"
-) -> Any:
+) -> str:
     await node_dispatch.infer_once(
         registry=_Registry(token),
         settings=_settings(),
@@ -61,7 +61,9 @@ async def _scope_sent(
         prompt="p",
         requester=requester,
     )
-    return sent[-1].get("cache_scope", "<absent>")
+    scope = sent[-1].get("cache_scope", "<absent>")
+    assert isinstance(scope, str)
+    return scope
 
 
 @pytest.mark.asyncio

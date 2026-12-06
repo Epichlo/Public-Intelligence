@@ -345,7 +345,7 @@ def test_an_injected_reply_err_cannot_force_the_http_fallback(
         err = type("Payload", (), {"to_bytes": lambda self: b"go use http"})()
 
     class _InjectingSession:
-        def get(self, *args: Any, **kwargs: Any) -> Any:
+        def get(self, *args: Any, **kwargs: Any) -> Iterator[_ReplyErr]:
             return iter([_ReplyErr()])
 
     private_key, _ = key_pair
@@ -397,11 +397,11 @@ _UNDECODABLE_REPLIES = [
 _ReplyFactory = Callable[[str, bool], bytes]
 
 
-def _injecting_session(make_reply: _ReplyFactory) -> Any:
+def _injecting_session(make_reply: _ReplyFactory) -> object:
     """A session whose only answer to a query is the bytes `make_reply` builds for it."""
 
     class _InjectingSession:
-        def get(self, *args: Any, payload: bytes, **kwargs: Any) -> Any:
+        def get(self, *args: Any, payload: bytes, **kwargs: Any) -> Iterator[_InjectedOkReply]:
             request = json.loads(payload)
             return iter([_InjectedOkReply(make_reply(request["nonce"], request["stream"]))])
 

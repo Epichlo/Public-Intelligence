@@ -13,13 +13,15 @@ Audit findings:
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator, Callable
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import pytest
 
 from scheduler.core import node_dispatch
+from scheduler.core.config import Settings
 from scheduler.core.mesh_inference_client import MeshNodeError
 from scheduler.core.mesh_protocol import encode_error
 from scheduler.core.node_dispatch import NodeDispatchError
@@ -52,11 +54,12 @@ async def test_a_real_node_status_is_kept() -> None:
     assert raised.value.status == 404
 
 
-def _settings() -> Any:
-    return SimpleNamespace(node_api_port=8080)
+def _settings() -> Settings:
+    # A stand-in carrying only what dispatch reads, typed as what it stands in for.
+    return cast(Settings, SimpleNamespace(node_api_port=8080))
 
 
-def _transport(handler: Any) -> Any:
+def _transport(handler: Any) -> Callable[..., httpx.AsyncClient]:
     real = httpx.AsyncClient
 
     def factory(*args: Any, **kwargs: Any) -> httpx.AsyncClient:
@@ -88,7 +91,7 @@ async def test_a_200_that_is_not_a_json_object_is_a_dispatch_error(
 
 
 class _BreaksMidStream(httpx.AsyncByteStream):
-    async def __aiter__(self) -> Any:
+    async def __aiter__(self) -> AsyncIterator[bytes]:
         yield b'{"response": "one"}\n'
         raise httpx.ReadError("connection reset")
 

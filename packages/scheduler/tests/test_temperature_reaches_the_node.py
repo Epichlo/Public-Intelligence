@@ -13,6 +13,7 @@ import math
 from typing import Any
 
 import pytest
+from pi_shared.mesh_protocol import MeshInferenceRequest
 from pydantic import ValidationError
 
 from scheduler.core import node_dispatch
@@ -89,7 +90,7 @@ async def test_http_streaming_sends_temperature(
     assert ("temperature" in sent[0]) is (temperature is not None)
 
 
-def _sent_envelope(session: FakeSession) -> Any:
+def _sent_envelope(session: FakeSession) -> MeshInferenceRequest:
     payload = session.calls[0]["payload"]
     return verify_request(payload, node_id=NODE_ID, token=TOKEN)
 

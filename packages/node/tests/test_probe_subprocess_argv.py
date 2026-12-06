@@ -21,7 +21,7 @@ import logging
 import os
 import shutil
 import subprocess
-from typing import Any
+from typing import Any, NoReturn
 
 import pytest
 
@@ -43,7 +43,7 @@ class _Recorder:
         key = name if name in self._outputs else str(argv[-1])
         return subprocess.CompletedProcess(argv, 0, stdout=self._outputs.get(key, ""), stderr="")
 
-    def refuse(self, *args: Any, **_kwargs: Any) -> Any:
+    def refuse(self, *args: Any, **_kwargs: Any) -> NoReturn:
         # Recorded, not only raised: the probe's own `except` would swallow the
         # raise and the test would see a fallback value instead of the cause.
         self.refused.append(args)
@@ -93,7 +93,7 @@ def test_a_missing_probe_binary_falls_back_without_spawning(
 def test_a_hung_apple_silicon_probe_is_logged_not_swallowed(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    def hang(argv: Any, **_kwargs: Any) -> Any:
+    def hang(argv: Any, **_kwargs: Any) -> NoReturn:
         raise subprocess.TimeoutExpired(argv, 5)
 
     monkeypatch.setattr("node.core.apple_silicon.sys.platform", "darwin")
@@ -112,7 +112,7 @@ async def test_a_failing_ollama_show_is_logged_not_swallowed(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     class _Broken:
-        async def show(self, _name: str) -> Any:
+        async def show(self, _name: str) -> NoReturn:
             raise ConnectionError("ollama went away")
 
     client = OllamaClient(Settings(), client=_Broken())  # type: ignore[arg-type]
@@ -127,7 +127,7 @@ async def test_a_failing_ollama_show_is_logged_not_swallowed(
 async def test_a_failing_nvidia_smi_is_logged_not_swallowed(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    async def boom(*_a: Any, **_k: Any) -> Any:
+    async def boom(*_a: Any, **_k: Any) -> NoReturn:
         raise PermissionError("nvidia-smi not executable")
 
     monkeypatch.setattr("node.telemetry.collector.shutil.which", lambda _n: "/usr/bin/nvidia-smi")

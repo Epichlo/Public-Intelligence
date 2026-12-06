@@ -18,7 +18,7 @@ from node.core.completion_cache import CompletionCache
 from node.core.configuration import Settings
 from node.core.telemetry import TelemetryEmitter
 from node.models import ModelInfo
-from node.models.gpu_info import cpu_only_gpu
+from node.models.gpu_info import GPUInfo, cpu_only_gpu
 from node.runtime import Runtime
 
 
@@ -212,5 +212,5 @@ async def test_concurrent_starts_start_once() -> None:
         await runtime.stop()
 
 
-def _gpu() -> Any:
+def _gpu() -> GPUInfo:
     return cpu_only_gpu()

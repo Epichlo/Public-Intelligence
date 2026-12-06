@@ -5,12 +5,13 @@ model name with 503 cost three round trips and pointed the developer at the
 network. See specs/unknown-model-is-404.md.
 """
 
-from typing import Any, cast
+from typing import cast
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from tests import test_graceful_degradation as degradation
 
@@ -22,7 +23,7 @@ auth = degradation.auth
 UNKNOWN = "a-model-nobody-hosts"
 
 
-def _without_engine(client: Any) -> Any:
+def _without_engine(client: TestClient) -> TestClient:
     """The registry-scan path the gateway falls back to when no engine is wired."""
     cast(FastAPI, client.app).state.scheduling_engine = None
     return client

@@ -17,7 +17,7 @@ import logging
 import subprocess
 import sys
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, NoReturn
 
 import pytest
 
@@ -35,7 +35,7 @@ def test_used_is_total_minus_available_on_every_platform(
         lambda: SimpleNamespace(total=64 * gib, available=40 * gib),
     )
 
-    def refuse(*_a: Any, **_k: Any) -> Any:
+    def refuse(*_a: Any, **_k: Any) -> NoReturn:
         raise AssertionError("the RAM probe spawned a process")
 
     monkeypatch.setattr(subprocess, "run", refuse)
@@ -45,7 +45,7 @@ def test_used_is_total_minus_available_on_every_platform(
 def test_a_failed_read_is_zero_and_says_so(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    def broken() -> Any:
+    def broken() -> NoReturn:
         raise OSError("no /proc")
 
     monkeypatch.setattr("node.core.telemetry.psutil.virtual_memory", broken)

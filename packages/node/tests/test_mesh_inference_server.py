@@ -14,7 +14,7 @@ import asyncio
 import json
 import time
 from collections.abc import AsyncGenerator
-from typing import Any
+from typing import Any, NoReturn
 
 import pytest
 
@@ -525,7 +525,7 @@ async def test_an_unexpected_failure_while_verifying_still_gets_an_answer(
     query = FakeQuery(_request())
     if where == "verify_request":
 
-        def explode(*_args: Any, **_kwargs: Any) -> Any:
+        def explode(*_args: Any, **_kwargs: Any) -> NoReturn:
             raise RuntimeError("unexpected")
 
         monkeypatch.setattr(server_module, "verify_request", explode)

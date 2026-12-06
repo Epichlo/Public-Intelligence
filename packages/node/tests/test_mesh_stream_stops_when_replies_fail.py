@@ -23,7 +23,7 @@ TOKEN = "stream-stop-token"
 
 
 class _Session:
-    def declare_queryable(self, key_expr: str, callback: Any, **kwargs: Any) -> Any:
+    def declare_queryable(self, key_expr: str, callback: Any, **kwargs: Any) -> object:
         self.callback = callback
         return type("Q", (), {"undeclare": lambda self: None})()
 

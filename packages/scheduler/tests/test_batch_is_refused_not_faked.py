@@ -34,7 +34,6 @@ that invents an answer.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import Any
 
 import jwt
 import pytest
@@ -44,6 +43,7 @@ from fastapi.testclient import TestClient
 
 from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.main import create_app
+from tests.responses import HTTPResponse
 
 FABRICATION_MARKERS = ("Completed asynchronously", "WAN pipeline", "Batch Response for")
 
@@ -87,7 +87,7 @@ def auth(key_pair: tuple[rsa.RSAPrivateKey, str]) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def _submit(client: TestClient, auth: dict[str, str]) -> Any:
+def _submit(client: TestClient, auth: dict[str, str]) -> HTTPResponse:
     return client.post(
         "/v1/batch",
         headers=auth,

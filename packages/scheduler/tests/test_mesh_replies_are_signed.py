@@ -9,6 +9,7 @@ failure (502), never data and never a reason to fall back to HTTP.
 """
 
 import json
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
@@ -40,7 +41,7 @@ class _Session:
         self._builders = builders
         self.nonces: list[str] = []
 
-    def get(self, selector: str, *args: Any, **kwargs: Any) -> Any:
+    def get(self, selector: str, *args: Any, **kwargs: Any) -> Iterator[_Reply]:
         nonce = json.loads(kwargs["payload"])["nonce"]
         self.nonces.append(nonce)
         return iter([_Reply(build(nonce)) for build in self._builders])
@@ -63,7 +64,7 @@ async def _stream(session: Any) -> list[str]:
     return [chunk async for chunk in stream]
 
 
-def _unsigned(body: dict[str, Any]) -> Any:
+def _unsigned(body: dict[str, Any]) -> Callable[[str], bytes]:
     return lambda _nonce: json.dumps(body).encode()
 
 
@@ -187,7 +188,7 @@ class _RecordingSession(_Session):
         self.payloads: list[bytes] = []
         self.replies: list[bytes] = []
 
-    def get(self, selector: str, *args: Any, **kwargs: Any) -> Any:
+    def get(self, selector: str, *args: Any, **kwargs: Any) -> Iterator[_Reply]:
         self.payloads.append(kwargs["payload"])
         nonce = json.loads(kwargs["payload"])["nonce"]
         raw = [build(nonce) for build in self._builders]
@@ -217,7 +218,7 @@ class _ReplyErr:
 
 
 class _ErrSession:
-    def get(self, selector: str, *args: Any, **kwargs: Any) -> Any:
+    def get(self, selector: str, *args: Any, **kwargs: Any) -> Iterator[_ReplyErr]:
         return iter([_ReplyErr()])
 
 

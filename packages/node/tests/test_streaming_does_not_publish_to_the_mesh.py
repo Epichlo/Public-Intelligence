@@ -25,7 +25,7 @@ at the level of which import statement is present.
 """
 
 from collections.abc import AsyncGenerator, Iterator
-from typing import Any
+from typing import Any, NoReturn
 
 import pytest
 from fastapi.testclient import TestClient
@@ -69,7 +69,7 @@ class _RecordingSession:
         self.declared_publishers.append(key)
         return _RecordingPublisher(key, self.published)
 
-    def declare_subscriber(self, key: str, handler: Any, **kwargs: Any) -> Any:
+    def declare_subscriber(self, key: str, handler: Any, **kwargs: Any) -> object:
         self.declared_subscribers.append(key)
         return type("Sub", (), {"undeclare": lambda self: None})()
 
@@ -84,7 +84,7 @@ class _StubOllama:
         for word in SECRET.split():
             yield word + " "
 
-    async def generate(self, request: Any) -> Any:
+    async def generate(self, request: Any) -> NoReturn:
         raise AssertionError("streaming test must not hit the non-streaming path")
 
 

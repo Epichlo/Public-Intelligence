@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import MutableMapping
+from collections.abc import Awaitable, Callable, MutableMapping
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -34,6 +34,7 @@ from fastapi.testclient import TestClient
 from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.core import mesh_inference_client as mic
 from scheduler.core.config import Settings, get_settings
+from scheduler.core.metering import UsageRecord
 from scheduler.core.node_dispatch import NodeDispatchError, open_inference_stream
 from scheduler.core.rate_limiter import TokenBucketLimiter
 from scheduler.main import create_app
@@ -135,9 +136,9 @@ def bearer(key_pair: tuple[rsa.RSAPrivateKey, str]) -> str:
 def _slow_meter(app: FastAPI) -> None:
     """A meter whose write suspends, as the SQLite store's does."""
     meter = app.state.usage_meter
-    original = meter.record
+    original: Callable[[UsageRecord], Awaitable[UsageRecord]] = meter.record
 
-    async def record(usage: Any) -> Any:
+    async def record(usage: UsageRecord) -> UsageRecord:
         await asyncio.sleep(0.05)
         return await original(usage)
 
@@ -257,7 +258,7 @@ async def test_cancellation_while_opening_the_stream_releases_the_node(
 ) -> None:
     opening = asyncio.Event()
 
-    async def _hang(**_kwargs: Any) -> Any:
+    async def _hang(**_kwargs: Any) -> None:
         opening.set()
         await asyncio.sleep(30)
 
