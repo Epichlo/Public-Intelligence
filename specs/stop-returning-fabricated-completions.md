@@ -57,9 +57,9 @@ this change; quarantining the *code* is the next one, and mixing them would make
 security fix hostage to a refactor.
 
 **`ChatCompletionRequest.split_inference` stays in the model.** Removing the field
-would make the request 422 on an unknown key rather than 501, which is a worse
-answer: 422 says "malformed", 501 says "understood, not available". The field's
-description now says so.
+would make pydantic ignore it (the model keeps the default `extra="ignore"`), so a
+split request would quietly get a normal completion instead of an honest 501, which
+the route sends for it. (Corrected 2026-12-06: this said 422; M-849616d341.)
 
 **CORRECTION — `enable_split_inference` is not a setting and never was.** This
 spec first said the flag "keeps working, as a way to get 501s". Writing the test

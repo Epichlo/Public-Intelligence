@@ -66,3 +66,8 @@ Node/.venv/bin/python      -m ruff check ./Node
   is why this went unnoticed.
 - Production impact of the consensus bug: the Render Scheduler is a single
   instance with no peers, the exact configuration that stranded every proposal.
+
+Superseded (2026-12-06): the per-repo venvs are gone. One root `.venv` has all three
+packages installed and runs every suite, the root `tests/` included; the check is
+`./scripts/verify.sh` (CLAUDE.md, "Running things"). The commands under Verification
+are kept as they were run then.
