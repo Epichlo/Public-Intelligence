@@ -4,6 +4,8 @@ import asyncio
 import base64
 import json
 import socket
+import subprocess
+import sys
 import time
 from datetime import UTC, datetime
 from typing import Any
@@ -231,7 +233,7 @@ async def test_zenoh_liveliness_deathrattle(test_node: Node, node_id: str) -> No
         # Wait a short moment to ensure the TCP handshake is fully complete
         await asyncio.sleep(0.2)
 
-        # 4. Now simulate sudden node session drop by closing the session abruptly
+        # 4. A graceful goodbye: undeclare, then close (the abrupt case is below)
         token.undeclare()  # type: ignore[no-untyped-call]
         session.close()  # type: ignore[no-untyped-call]
 
@@ -578,3 +580,69 @@ def test_zenoh_router_bootstrap_and_gossip_configuration() -> None:
             json.dumps(["tcp/bootstrap.public-intelligence.net:7447"]),
         )
         mock_config.insert_json5.assert_any_call("scouting/gossip/enabled", "false")
+
+
+# The child is a separate process because a session closed in-process says goodbye
+# first: zenoh undeclares its tokens on close. A killed process gets no chance to.
+_ABRUPT_NODE = """
+import sys, time, zenoh
+config = zenoh.Config()
+config.insert_json5("connect/endpoints", '["%s"]')
+config.insert_json5("scouting/multicast/enabled", "false")
+config.insert_json5("listen/endpoints", '["tcp/127.0.0.1:0"]')
+session = zenoh.open(config)
+token = session.liveliness().declare_token("public-intelligence/net/liveliness/%s")
+print("declared", flush=True)
+time.sleep(600)
+"""
+
+
+@pytest.mark.asyncio
+async def test_zenoh_liveliness_deathrattle_on_an_abrupt_drop(
+    test_node: Node, node_id: str
+) -> None:
+    """A node process killed outright, token never undeclared, is evicted.
+
+    The test above undeclares the token and closes the session, which is a graceful
+    goodbye (M-9f0ce6c371). Here the node process is killed, so the only signal is the
+    router noticing the session is gone.
+    """
+    registry = NodeRegistry()
+    await registry.set_node_token(node_id, MESH_TOKEN)
+    await registry.register(test_node)
+
+    router_config = zenoh.Config()
+    endpoint = _free_endpoint()
+    router_config.insert_json5("listen/endpoints", f'["{endpoint}"]')
+    router_config.insert_json5("scouting/multicast/enabled", "false")
+    router = ZenohRouter(registry, config=router_config)
+    # Same setup as the graceful test: a node that really is gone, and no sweep in
+    # the window, so only the liveliness DELETE can evict it.
+    router.node_stale_after_seconds = 60.0
+    router.stale_sweep_interval_seconds = 3600.0
+    router._last_verified_heartbeat[node_id] = time.monotonic() - 3600.0
+    router.start()
+
+    child = subprocess.Popen(
+        [sys.executable, "-c", _ABRUPT_NODE % (endpoint, node_id)],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert child.stdout is not None
+        assert child.stdout.readline().strip() == "declared"
+        await asyncio.sleep(0.3)
+        assert await registry.exists(node_id), "evicted before the drop: nothing is tested"
+
+        child.kill()  # SIGKILL on POSIX, TerminateProcess on Windows: no goodbye
+        child.wait(timeout=10)
+
+        deadline = time.monotonic() + 15.0
+        while await registry.exists(node_id) and time.monotonic() < deadline:
+            await asyncio.sleep(0.05)
+        assert not await registry.exists(node_id), "Node not unregistered on an abrupt drop"
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.wait(timeout=10)
+        router.stop()

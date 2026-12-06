@@ -139,7 +139,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     if not settings.zenoh_multicast_scouting:
         zenoh_config.insert_json5("scouting/multicast/enabled", "false")
 
-    zenoh_router = ZenohRouter(app.state.registry, config=zenoh_config)
+    zenoh_router = ZenohRouter(app.state.registry, config=zenoh_config, settings=settings)
     zenoh_router.start()
     app.state.zenoh_router = zenoh_router
 

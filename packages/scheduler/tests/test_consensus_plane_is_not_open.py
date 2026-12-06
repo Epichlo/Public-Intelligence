@@ -174,8 +174,16 @@ def test_the_app_still_starts_and_serves_without_it(monkeypatch: pytest.MonkeyPa
         network_auth_token="t", zenoh_multicast_scouting=False, canary_check_interval_seconds=3600.0
     )
     monkeypatch.setattr("scheduler.main.get_settings", lambda: settings)
+    # Every settings read the lifespan makes must be the injected one: an ambient
+    # read would let a CI-only or production-only variable decide this test
+    # (M-4db89c517a). The lifespan's ZenohRouter read the global settings itself.
+    monkeypatch.setattr("scheduler.core.config.get_settings", _ambient_settings_read)
     with TestClient(app) as client:
         assert (
             cast(FastAPI, client.app).state.canary_prober is not None
         )  # the lifespan ran to the end
         assert client.get("/health").status_code == 200
+
+
+def _ambient_settings_read() -> Settings:
+    raise AssertionError("the lifespan read the ambient settings, not the injected ones")

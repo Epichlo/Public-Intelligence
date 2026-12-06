@@ -11,6 +11,7 @@ import structlog
 import zenoh
 from pi_shared.mesh_protocol import MAX_CLOCK_SKEW_SECONDS
 
+from scheduler.core.config import Settings
 from scheduler.core.mesh_auth import (
     PURPOSE_HEARTBEAT,
     PURPOSE_TELEMETRY,
@@ -26,18 +27,27 @@ logger = structlog.stdlib.get_logger()
 class ZenohRouter:
     """Listens for incoming node heartbeats over Zenoh and routes them to NodeRegistry."""
 
-    def __init__(self, registry: NodeRegistry, config: zenoh.Config | None = None) -> None:
+    def __init__(
+        self,
+        registry: NodeRegistry,
+        config: zenoh.Config | None = None,
+        settings: Settings | None = None,
+    ) -> None:
         """Initialize the ZenohRouter.
 
         Args:
             registry: The NodeRegistry where heartbeats should be updated.
             config: Optional Zenoh session configuration.
+            settings: The settings to read. The app's lifespan passes the ones it
+                was given, so nothing here reads the ambient environment behind
+                them (M-4db89c517a). `None` falls back to `get_settings()`.
         """
         self.registry = registry
-        if config is None:
+        if settings is None:
             from scheduler.core.config import get_settings
 
             settings = get_settings()
+        if config is None:
             config = zenoh.Config()
             if settings.zenoh_listen_endpoints:
                 config.insert_json5("listen/endpoints", json.dumps(settings.zenoh_listen_endpoints))
@@ -74,11 +84,8 @@ class ZenohRouter:
         self._last_verified_heartbeat: dict[str, float] = {}
         self._sweep_task: asyncio.Task[None] | None = None
 
-        from scheduler.core.config import get_settings as _get_settings
-
-        _settings = _get_settings()
-        self.node_stale_after_seconds = _settings.node_stale_after_seconds
-        self.stale_sweep_interval_seconds = _settings.stale_sweep_interval_seconds
+        self.node_stale_after_seconds = settings.node_stale_after_seconds
+        self.stale_sweep_interval_seconds = settings.stale_sweep_interval_seconds
 
         # A node leaving the registry by ANY path takes its clock entry with it.
         # Without this, DELETE /nodes/{id} followed by a quick re-register left

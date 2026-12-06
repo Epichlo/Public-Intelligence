@@ -162,11 +162,11 @@ async def test_the_meter_persists_only_the_record_it_was_given(anyio_backend: st
 
 
 def test_the_meter_does_not_log_request_content() -> None:
-    """Logging is the likeliest accidental leak, and it is not covered by the model.
+    """A tripwire only: `usage.<field>` written in UsageMeter's own source.
 
-    A log line interpolating a prompt would satisfy every assertion above. Checked by
-    reading the source for the formatting arguments actually passed.
-    """
+    It cannot see another name, getattr, or any log line outside this class
+    (M-32a814470b). packages/scheduler/tests/test_metering_logs_no_request_content.py
+    drives a real metered request and reads every log record it produced."""
     source = inspect.getsource(UsageMeter)
     for field in FORBIDDEN_CONTENT_FIELDS:
         assert f"usage.{field}" not in source, (
