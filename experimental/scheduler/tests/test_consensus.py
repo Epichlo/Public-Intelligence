@@ -1,6 +1,8 @@
 """Integration tests for the Raft-based consensus state replication."""
 
 import asyncio
+import time
+from collections.abc import Awaitable, Callable
 from unittest.mock import AsyncMock
 
 import pytest
@@ -41,85 +43,82 @@ def test_node_partition() -> Node:
     )
 
 
+async def _until(check: Callable[[], Awaitable[bool]], timeout: float, what: str) -> None:
+    """Poll `check` until it holds; fail naming `what` after `timeout` seconds."""
+    deadline = time.monotonic() + timeout
+    while not await check():
+        if time.monotonic() > deadline:
+            raise AssertionError(f"timed out waiting for {what}")
+        await asyncio.sleep(0.05)
+
+
+async def _sole_leader(engines: list[RaftConsensusEngine], timeout: float) -> RaftConsensusEngine:
+    found: list[RaftConsensusEngine] = []
+
+    async def exactly_one() -> bool:
+        found[:] = [e for e in engines if e.state == "LEADER"]
+        return len(found) == 1
+
+    await _until(exactly_one, timeout, "exactly one leader")
+    return found[0]
+
+
+async def _registered_everywhere(registries: list[NodeRegistry], node_id: str) -> bool:
+    return all([await r.exists(node_id) for r in registries])
+
+
 @pytest.mark.asyncio
 async def test_consensus_leader_election_and_replication(
     test_node: Node, test_node_partition: Node
 ) -> None:
-    """Test leader election, log replication, and minority partition blocking."""
-    # 1. Initialize registries and consensus engines
-    r1 = NodeRegistry()
-    r2 = NodeRegistry()
-    r3 = NodeRegistry()
+    """Election, replication, failover of the LEADER, and refusal without quorum.
 
+    The old version stopped sched-3 whatever its role and accepted whichever engine
+    was already leader, so unless sched-3 led no failover happened (M-0ecb4acca9). It
+    waited fixed 0.5 s sleeps for replication (M-933cdb0bda), accepted any
+    RuntimeError for quorum loss, including a follower's "no leader" (M-3da2ebb4a9),
+    and never checked that the refused entry stayed unapplied (M-eae49d1a6a).
+    """
+    registries = {name: NodeRegistry() for name in ("sched-1", "sched-2", "sched-3")}
     # Default Zenoh config: peer mode with multicast scouting on, which is how the
     # three in-process engines find each other. (Corrected 2026-11-25, M-88322a5716:
     # this said the config connected locally without scouting; it never did.)
     config = zenoh.Config()
-
-    c1 = RaftConsensusEngine("sched-1", r1, config)
-    c2 = RaftConsensusEngine("sched-2", r2, config)
-    c3 = RaftConsensusEngine("sched-3", r3, config)
-
-    # 2. Start the consensus cluster
-    await c1.start()
-    await c2.start()
-    await c3.start()
+    engines = [RaftConsensusEngine(name, r, config) for name, r in registries.items()]
+    for engine in engines:
+        await engine.start()
 
     try:
-        # Wait up to 5 seconds for leader election to complete
-        leader_engine = None
-        for _ in range(50):
-            if c1.state == "LEADER":
-                leader_engine = c1
-                break
-            if c2.state == "LEADER":
-                leader_engine = c2
-                break
-            if c3.state == "LEADER":
-                leader_engine = c3
-                break
-            await asyncio.sleep(0.1)
+        leader = await _sole_leader(engines, 5.0)
+        await leader.propose("register", test_node.model_dump())
+        await _until(
+            lambda: _registered_everywhere(list(registries.values()), test_node.node_id),
+            5.0,
+            "replication to all three registries",
+        )
 
-        assert leader_engine is not None, "Consensus leader was not elected"
+        # Failover: stop the leader, whichever engine it is, so an election must run.
+        old_term = leader.current_term
+        await leader.stop()
+        survivors = [e for e in engines if e is not leader]
+        new_leader = await _sole_leader(survivors, 10.0)
+        assert new_leader.current_term > old_term, "no new election was held"
 
-        # 3. Propose node registration on the leader
-        await leader_engine.propose("register", test_node.model_dump())
-
-        # Wait a short moment for logs to replicate and commit
-        await asyncio.sleep(0.5)
-
-        # Assert node is registered in all three registries (atomic replication)
-        assert await r1.exists(test_node.node_id) is True
-        assert await r2.exists(test_node.node_id) is True
-        assert await r3.exists(test_node.node_id) is True
-
-        # 4. Simulate a minority network partition: stop c3
-        await c3.stop()
-
-        # Wait for a new leader to be elected between c1 and c2 (failover election)
-        new_leader = None
-        for _ in range(30):
-            if c1.state == "LEADER":
-                new_leader = c1
-                break
-            if c2.state == "LEADER":
-                new_leader = c2
-                break
-            await asyncio.sleep(0.1)
-
-        assert new_leader is not None, "Failover leader was not elected"
-
-        # Propose another registration (should still succeed since 2/3 is a majority quorum)
         await new_leader.propose("register", test_node_partition.model_dump())
+        await _until(
+            lambda: _registered_everywhere(
+                [registries[e.scheduler_id] for e in survivors], test_node_partition.node_id
+            ),
+            5.0,
+            "replication to both survivors",
+        )
 
-        await asyncio.sleep(0.5)
-        assert await r1.exists(test_node_partition.node_id) is True
-        assert await r2.exists(test_node_partition.node_id) is True
-
-        # 5. Simulate loss of quorum: stop c2
-        await c2.stop()
-
-        # Propose registration on c1 (should fail/timeout since only 1/3 is active)
+        # Quorum loss: stop the follower, so the leader alone is one of three.
+        # Proposed at once: this engine prunes a peer 5 s after it was last seen,
+        # after which a lone survivor counts as its own majority (cut from v1).
+        follower = next(e for e in survivors if e is not new_leader)
+        await follower.stop()
+        assert new_leader.state == "LEADER"
         failed_node = Node(
             node_id="failed-node-consensus",
             hostname="failed-host",
@@ -131,14 +130,15 @@ async def test_consensus_leader_election_and_replication(
             available_models=["llama2"],
         )
 
-        with pytest.raises((TimeoutError, RuntimeError)):
-            await c1.propose("register", failed_node.model_dump())
+        with pytest.raises(TimeoutError, match="Proposal replication timed out"):
+            await new_leader.propose("register", failed_node.model_dump())
+        assert not await registries[new_leader.scheduler_id].exists(failed_node.node_id), (
+            "an entry refused for want of quorum was applied anyway"
+        )
 
     finally:
-        # Cleanup
-        await c1.stop()
-        await c2.stop()
-        await c3.stop()
+        for engine in engines:
+            await engine.stop()
 
 
 @pytest.mark.asyncio
