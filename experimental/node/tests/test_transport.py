@@ -1,7 +1,9 @@
 """Unit and integration tests for the Transport layer."""
 
 import asyncio
+import importlib
 import logging
+import threading
 
 import pytest
 import zenoh
@@ -79,68 +81,60 @@ async def test_backpressured_stream_router_sliding_window() -> None:
 
 
 @pytest.mark.anyio
-async def test_local_shared_memory_over_zenoh_and_backpressure() -> None:
-    """Validate that local shm tokens are passed over Zenoh with backpressure."""
+@pytest.mark.parametrize(
+    "transport", ["experimental.node.transport", "experimental.scheduler.transport"]
+)
+async def test_local_shared_memory_over_zenoh_and_backpressure(transport: str) -> None:
+    """A full window holds the sender until the real receiver's ACKs arrive over Zenoh.
+
+    This used to send one chunk into a window of two, so the window never filled,
+    decode the shm:// token with code written inside the test instead of
+    BackpressuredReceiver, and assert on a list its own callback filled
+    (M-1db40179b1, M-ef7c9132b5, M-6051621146, M-1b5d637d18). Run as written now, it
+    found the router never woke: Zenoh delivers the ACK on its own thread, and
+    asyncio.Event.set() from there does not wake the loop (M-9d3fffc63a). Both copies
+    of the module are run, since the fix is in both.
+    """
+    module = importlib.import_module(transport)
     config = zenoh.Config()
     config.insert_json5("scouting/multicast/enabled", "false")
 
     with zenoh.open(config) as session:
-        session_id = "test-session-shm-loop"
-        router = BackpressuredStreamRouter(session_id, session, window_size=2)
+        session_id = f"test-session-shm-window-{transport.rsplit('.', 2)[-2]}"
+        router = module.BackpressuredStreamRouter(session_id, session, window_size=2)
+        receiver = module.BackpressuredReceiver(session_id, session)
+        received: list[bytes] = []
+        consumer_may_run = threading.Event()
 
-        received_chunks = []
-        received_acks = []
+        def on_chunk(data: bytes) -> None:
+            # Held until the test has seen the window fill, so no ACK can arrive early.
+            consumer_may_run.wait(5.0)
+            received.append(data)
 
-        # Setup receiver subscriber manually for testing the node side
-        stream_topic = f"public-intelligence/net/transport/stream/{session_id}"
-        ack_topic = f"public-intelligence/net/transport/ack/{session_id}"
-
-        def stream_callback(sample: zenoh.Sample) -> None:
-            try:
-                payload_str = sample.payload.to_string()
-            except AttributeError:
-                try:
-                    payload_str = sample.payload.decode("utf-8")  # type: ignore[attr-defined]
-                except (AttributeError, UnicodeDecodeError):
-                    payload_str = str(sample.payload)
-
-            data: bytes
-            if payload_str.startswith("shm://"):
-                shm_name = payload_str[6:]
-                # Read data directly from shared memory (zero-copy)
-                data = SharedMemoryIPC.read_data(shm_name)
-                SharedMemoryIPC.cleanup(shm_name)
-            else:
-                data = payload_str.encode("utf-8")
-
-            received_chunks.append(data)
-
-            # Auto-ACK back
-            ack_seq = len(received_chunks)
-            session.put(ack_topic, f'{{"seq": {ack_seq}}}')
-            received_acks.append(ack_seq)
-
-        stream_sub = session.declare_subscriber(stream_topic, stream_callback)
-
-        # Wait a brief moment for subscription establishment
+        receiver.start(on_chunk)
         await asyncio.sleep(0.1)
+        try:
+            await router.send_chunk(b"one", is_local=True)
+            await router.send_chunk(b"two", is_local=True)
+            third = asyncio.create_task(router.send_chunk(b"three", is_local=True))
+            await asyncio.sleep(0.3)
+            assert not third.done(), "a full window did not hold the sender"
+            assert router.ack_count == 0
 
-        # Send chunk via router in is_local=True mode.
-        # It should write to shared memory, send only the token over Zenoh,
-        # and the receiver reads it directly.
-        token_bytes = await router.send_chunk(b"hello-local-zero-copy", is_local=True)
-        assert token_bytes.startswith(b"shm://")
+            consumer_may_run.set()
+            await asyncio.wait_for(third, timeout=3.0)
+            deadline = asyncio.get_running_loop().time() + 3.0
+            while router.ack_count < 3 and asyncio.get_running_loop().time() < deadline:
+                await asyncio.sleep(0.05)
 
-        # Wait for delivery
-        await asyncio.sleep(0.2)
-
-        assert len(received_chunks) == 1
-        assert received_chunks[0] == b"hello-local-zero-copy"
-        assert len(received_acks) == 1
-
-        # Clean up subscriber
-        stream_sub.undeclare()
-        router.stop()
+            # Decoded by BackpressuredReceiver from shared memory, in order.
+            assert received == [b"one", b"two", b"three"]
+            # Counted by the ROUTER, from ACKs that crossed Zenoh.
+            assert router.ack_count == 3
+        finally:
+            consumer_may_run.set()
+            receiver.stop()
+            router.stop()
 
 
 @pytest.mark.anyio

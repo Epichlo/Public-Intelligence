@@ -119,6 +119,9 @@ class BackpressuredStreamRouter:
         self.sent_count = 0
         self.ack_count = 0
         self._ack_event = asyncio.Event()
+        # The loop a blocked send_chunk waits on, so an ACK arriving on a Zenoh
+        # thread can be handed to it (see _on_ack).
+        self._loop: asyncio.AbstractEventLoop | None = None
         self._tensor_ack_subs: dict[str, Any] = {}
 
         self.ack_topic = f"public-intelligence/net/transport/ack/{self.session_id}"
@@ -143,7 +146,14 @@ class BackpressuredStreamRouter:
         try:
             data = json.loads(payload_str)
             seq = data.get("seq", 0)
-            self.receive_ack(seq)
+            # Zenoh runs this callback on its own thread, and asyncio.Event is not
+            # thread-safe: set() from here recorded the ACK but never woke a sender
+            # blocked on the loop (M-9d3fffc63a). Hand the ACK to that loop.
+            loop = self._loop
+            if loop is not None and loop.is_running():
+                loop.call_soon_threadsafe(self.receive_ack, seq)
+            else:
+                self.receive_ack(seq)
         except Exception as e:
             logger.debug("Failed to parse ACK json in session %s: %s", self.session_id, e)
 
@@ -168,6 +178,7 @@ class BackpressuredStreamRouter:
         Returns:
             The payload that was transmitted (either the token or the raw chunk).
         """
+        self._loop = asyncio.get_running_loop()
         while self.sent_count - self.ack_count >= self.window_size:
             self._ack_event.clear()
             await self._ack_event.wait()
