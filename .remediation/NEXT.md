@@ -1802,6 +1802,21 @@ Two rows re-cited for the moved verify.sh lines. Counts unchanged (`remaining.py
 output identical to the block above). Rechecks: `604 strict fixes.jsonl rows ... 0
 external, 0 mismatch(es)`; `checked 536 closed tool rows: 0 mismatch(es)`.
 
+**Independent verifier on 5127fcf..6242352: FAIL**, on two spec boxes. CI was green on
+all 24 runs. Its own gate passed (47 checks, 1 UNVERIFIED: python3.14 compile). Both
+findings were correct, and both are fixed:
+- "No test spawns the bare name `bash`" was false. Two argv lists split across lines
+  (`tests/test_installer_env_is_born_private.py`, `tests/test_launcher_reports_registration.py`)
+  got past the line-at-a-time ratchet. Both skip on Windows, so CI never saw them. The
+  ratchet now scans whole files. It was red on exactly those two, and is green after.
+  T-b2ab1b36d9 and T-8d3492a01f had said "every such call". Their wording is corrected
+  in new rows; the outcome is unchanged.
+- D23's skip table missed a fifth Windows skip,
+  `test_a_crlf_checkout_elsewhere_is_still_a_change`. It is a new test, the POSIX half
+  of the line-ending rule. Now listed.
+Counts unchanged (`remaining.py` identical). Rechecks: `606 strict fixes.jsonl rows ...
+0 external, 0 mismatch(es)`; `checked 536 closed tool rows: 0 mismatch(es)`.
+
 ## Next: Phase 2 — fix
 
 Work from `ledger.jsonl`, never from candidates. Suggested order:

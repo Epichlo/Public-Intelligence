@@ -4,16 +4,16 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-12-08 11:30 UTC
+**Generated:** 2026-12-08 13:02 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 1039 | 0 | 0 | 27.28s |
-| Node | PASS | 602 | 0 | 1 | 10.98s |
-| Root E2E | PASS | 1163 | 0 | 3 | 315.66s |
+| Scheduler | PASS | 1039 | 0 | 0 | 24.01s |
+| Node | PASS | 602 | 0 | 1 | 10.86s |
+| Root E2E | PASS | 1163 | 0 | 3 | 319.56s |
 | **Total** | **PASSING** | **2804** | **0** | **4** | |
 
 Reproduce:
@@ -26,12 +26,12 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `e8f6ebb` docs(remediation): NEXT.md round note for the PR #4 CI fixes; regenerate STATUS.md
-- **Author / date:** Claude — 2026-12-08 11:01:01 +0000
+- **Last commit:** `6242352` fix(ci): type-check every tree as win32; one NO_PROXY on Windows (D23)
+- **Author / date:** Claude — 2026-12-08 11:48:48 +0000
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 680
+- **Total commits:** 681
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence (fetch)
-- **Working tree:** 18 uncommitted change(s)
+- **Working tree:** 9 uncommitted change(s)
 
 ```
   M .remediation/NEXT.md
@@ -39,17 +39,16 @@ Reproduce:
    M .remediation/ledger.jsonl
    M docs/decisions/D23-what-a-test-may-assume-about-its-platform.md
    M docs/decisions/README.md
-   M packages/node/tests/test_sandbox_hardening.py
-   M scripts/verify.sh
    M specs/ci-green-on-every-platform.md
-   M tests/test_gate_installer_deadline.py
-   M tests/test_gate_interrupt_kills_the_installer.py
+   M tests/test_installer_env_is_born_private.py
+   M tests/test_launcher_reports_registration.py
+   M tests/test_posix_shell.py
 ```
 
 ## CI
 
-- **Status:** FAIL
-- **Reason:** a run for HEAD (e8f6ebb4) concluded 'failure'
+- **Status:** PASS
+- **Reason:** every finished run for HEAD (62423526) concluded success
 
 
 ## Repo facts

@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from posix_shell import bash
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -47,7 +48,7 @@ def test_the_env_files_are_born_private(tmp_path: Path) -> None:
     env = {**os.environ, "PATH": f"{fake_bin}{os.pathsep}{os.environ['PATH']}"}
     result = subprocess.run(
         [
-            "bash",
+            bash(),
             "-c",
             'umask 022 && exec bash "$0" "$@"',
             str(work / "install.sh"),

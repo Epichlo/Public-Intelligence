@@ -58,6 +58,10 @@ which fails on a runner with no Linux distribution installed. `shutil.which`
 searches `PATH` and finds Git Bash, which is what `scripts/verify.sh` itself
 runs under on Windows CI. `tests/posix_shell.py` holds the one helper.
 `tests/test_installer_node_id.py` already did this and was green on Windows.
+`tests/test_posix_shell.py` fails on a bare `"bash"` argv. It scans whole
+files, not single lines: the first version scanned line by line, and two argv
+lists with `"bash",` on the line after `[` got past it. Both tests were
+skipped on Windows, so CI stayed green. The independent verifier found them.
 
 **3. A test's stand-in HTTP server never does a reverse-DNS lookup.**
 `http.server.HTTPServer.server_bind` calls `socket.getfqdn` before the server
@@ -103,6 +107,7 @@ adds:
 | `test_sandbox_hardening.py::test_a_directory_owned_by_someone_else_is_refused` | `os.getuid` does not exist on Windows. The production check is already guarded with `sys.platform != "win32"`. |
 | `test_state_fingerprint_sees_every_change.py`, the quoted-name cases `"`, `\`, tab | Windows forbids those characters in file names. The `é.txt` case still runs. |
 | `test_bootstrap_behaviour.py` | `bootstrap.sh` is the POSIX on-ramp. Windows hosts use `install.ps1`, which CI's `install.ps1` job runs for real. This is the same stance `test_installer_defaults.py` already takes. |
+| `test_state_fingerprint_sees_every_change.py::test_a_crlf_checkout_elsewhere_is_still_a_change` | A new test, and the non-Windows half of section 1's line-ending rule: off Windows, CRLF over LF blobs is an edit. The Windows half, `test_a_crlf_checkout_on_windows_fingerprints_as_clean`, runs everywhere by patching `IS_WINDOWS`. This row was missing until the independent verifier found it. |
 
 **6. The gate type-checks every tree as Windows too.** It checked `src` as
 `win32` but not the test suites, and Windows CI runs mypy as `win32` by default.

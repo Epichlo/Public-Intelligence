@@ -18,7 +18,7 @@ on a platform, it skips the test there and says why. Decision record:
 - [ ] **Fingerprint on Windows.** On `win32`, `scripts/state_fingerprint.py`
       compares with `core.autocrlf=true`. A CRLF working tree committed under
       autocrlf counts as clean. A test reproduces this on Linux by patching
-      `sys.platform`, and was seen red first.
+      `IS_WINDOWS`, and was seen red first.
 - [ ] **Ledger on Windows.** `build_ledger._scan_root` uses `posixpath.commonpath`.
       A test calls it with `os.path` swapped for `ntpath`, and was seen red first.
 - [ ] **`demo.py` on a cp1252 stdout.** `tests/test_examples_work.py` runs it with
@@ -41,7 +41,7 @@ on a platform, it skips the test there and says why. Decision record:
 - [ ] **Windows tree kill.** On `win32`, a git timeout runs
       `C:\Windows\System32\taskkill.exe /F /T /PID`. A unit test pins this, and
       was seen red first.
-- [ ] **Windows skips.** Only the four in D23's table, each naming its reason.
+- [ ] **Windows skips.** Only the five in D23's table, each naming its reason.
 - [ ] **Tests type-check as Windows.** The gate runs mypy with `--platform win32`
       on every tree it checks natively, which is enforced by
       `tests/test_mypy_checks_every_test_suite.py` (seen red first). The 12

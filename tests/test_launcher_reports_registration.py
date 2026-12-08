@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from posix_shell import bash
 from process_kill import kill_hard
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -99,7 +100,7 @@ class Launcher:
     def run(self, action: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [
-                "bash",
+                bash(),
                 str(self.root / "scripts" / "launch_host_node.sh"),
                 action,
                 "--host",
