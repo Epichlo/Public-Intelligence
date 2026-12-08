@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-12-06 18:24 UTC
+**Generated:** 2026-12-08 11:00 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 1039 | 0 | 0 | 15.53s |
-| Node | PASS | 601 | 0 | 0 | 25.20s |
-| Root E2E | PASS | 1159 | 0 | 0 | 377.45s |
-| **Total** | **PASSING** | **2799** | **0** | **0** | |
+| Scheduler | PASS | 1039 | 0 | 0 | 24.17s |
+| Node | PASS | 602 | 0 | 1 | 11.36s |
+| Root E2E | PASS | 1162 | 0 | 3 | 318.81s |
+| **Total** | **PASSING** | **2803** | **0** | **4** | |
 
 Reproduce:
 
@@ -26,23 +26,21 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `3aeaa14` audit: relabel M-ddf751a39a and M-ced2db5220 wont_fix; both claims reproduce
-- **Author / date:** Atharv Deshpande — 2026-12-06 23:23:34 +0530
+- **Last commit:** `52f2925` fix(ci): green on Windows, macOS, IPv4-only hosts and the compose job (D23)
+- **Author / date:** Claude — 2026-12-08 10:52:31 +0000
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 677
-- **Remote:** origin	https://github.com/Epichlo/Public-Intelligence.git (fetch)
-- **Working tree:** 3 uncommitted change(s)
+- **Total commits:** 679
+- **Remote:** origin	https://github.com/Epichlo/Public-Intelligence (fetch)
+- **Working tree:** 1 uncommitted change(s)
 
 ```
   M .remediation/NEXT.md
-  ?? .remediation/scripts/remaining.py
-  ?? tests/test_audit_remaining.py
 ```
 
 ## CI
 
 - **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (3aeaa14b). The most recent run covers a40d99f2, which is 380 commit(s) behind. Its conclusion ('success') says nothing about this code.
+- **Reason:** CI has never run for HEAD (52f29258). The most recent run covers 178efb51, which is 1 commit(s) behind. Its conclusion ('failure') says nothing about this code.
 
 
 ## Repo facts
@@ -51,10 +49,10 @@ _Measured, not asserted. Re-run to refresh._
 
 | Repo | Remote | Branch | Tracking |
 | --- | --- | --- | --- |
-| root | `https://github.com/Epichlo/Public-Intelligence.git` | claude/autonomous-architecture-decision-sqtiuy | origin/claude/autonomous-architecture-decision-sqtiuy |
+| root | `https://github.com/Epichlo/Public-Intelligence` | claude/autonomous-architecture-decision-sqtiuy | origin/claude/autonomous-architecture-decision-sqtiuy |
 
 - **`.gitmodules`:** absent, which is correct — `packages/` are ordinary directories since the 2026-08-04 monorepo migration, and CI's fresh-clone job asserts this file does not come back.
-- **root venv interpreter:** Python 3.14.7
+- **root venv interpreter:** Python 3.13.18
 - **ruff:** ruff 0.16.1 (pinned in both pyproject `[dev]` extras)
 
 **Duplicated modules** (differing significant lines; imports and comments excluded).

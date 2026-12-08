@@ -1690,6 +1690,105 @@ Findings from this round that are not yet acted on:
 Drafts with tests for each are in /tmp/pi_r8 (not committed and not durable).
 The 16 `.env.example` rows cannot be read under the rules.
 
+## Round 2026-12-08 (PR #4 CI: Windows, macOS, compose; IPv4-only hosts)
+
+PR #4's first CI run, at 178efb5, failed on all three Windows legs, all three macOS
+legs and the compose job. The local gate also failed in a container with no IPv6.
+Spec: specs/ci-green-on-every-platform.md. Decision: D23. One commit, 52f2925.
+
+- **Real defects, fixed in code:**
+  - `scripts/state_fingerprint.py` drops system git config, where Git for Windows
+    sets `core.autocrlf=true`, so a CRLF checkout fingerprinted as dirty and the
+    gate could never match its own tree. It now passes `core.autocrlf=true` on
+    win32. On a git timeout it ran `os.killpg`, which Windows lacks; it now runs
+    `taskkill.exe /F /T /PID` by absolute path.
+  - `build_ledger._scan_root` used `os.path.commonpath`, so ids depended on the OS.
+    Now `posixpath`.
+  - `examples/demo.py` printed check marks that a cp1252 stdout cannot encode.
+  - A node with no Zenoh endpoints opened its peer session on `tcp/[::]:0`, which
+    fails on an IPv4-only host. It now listens on `tcp/0.0.0.0:0` when an IPv6
+    socket cannot bind.
+  - The compose job ran `scripts/mint_token.py` without `packages/scheduler`
+    installed. Its install step installs shared + scheduler; verify.sh is still the
+    only check list.
+- **Tests that assumed a POSIX machine:** bash by resolved path (`tests/posix_shell.py`,
+  ratchet in `tests/test_posix_shell.py`); stand-in HTTP servers skip
+  `socket.getfqdn`, which took minutes on the macOS runners (reproduced on Linux
+  with a `sitecustomize` that makes it sleep 30 s: red before, 33 passed after);
+  fake git and fake nvidia-smi run on Windows; process checks use psutil. Four
+  POSIX-only tests skip on Windows, each listed in D23.
+- **Ledger:** T-b2ab1b36d9 (S607) and T-8d3492a01f (B607) are `not_reproduced`: no
+  test spawns bare `bash` any more. Plus re-cites for lines this round moved.
+
+Gate: PASS with 1 UNVERIFIED, 43 checks, on the full change set before commit
+(the UNVERIFIED check is compile under python3.14, not installed here). The final
+gate covers this commit. Windows and macOS are confirmed only by CI.
+Rechecks after the last row: `checked 2327 citations in 1855 closed model rows, and 602
+strict fixes.jsonl rows from line 2659 (each at the commit that appended it, the latest of
+each of 521 ids also at the working tree): 0 external, 0 mismatch(es)`; `checked 536
+closed tool rows: 0 mismatch(es)`.
+
+Counts (pasted `remaining.py` output, after the last row of this round):
+
+```
+ledger: 6643 rows (ledger.jsonl)
+
+severity state                  shipped        tests         docs experimental  agent-notes        other   total
+----------------------------------------------------------------------------------------------------------------
+high     open                         7            0            0           38            0           10      55
+high     deferred                     0            0            0            0            0           10      10
+high     fixed                       29           24           26            1            0            9      89
+high     fixed-2026-09-21             0            0            0            0            0            1       1
+high     not_reproduced              21            4            0            0            0            0      25
+high     wont_fix                    21           78            4            8           33            1     145
+medium   open                        35            0            0          167           29           57     288
+medium   unresolved                   3            0            0            2           12           22      39
+medium   disputed                     1            0            0            2            0            5       8
+medium   deferred                     0            0            0            0            0            3       3
+medium   fixed                      297          264          175           34            8            0     778
+medium   not_reproduced             214          194           94           13           90            0     605
+medium   wont_fix                   149          283           97           22          196            0     747
+low      open                      1097          911          583          197          582          156    3526
+low      disputed                    77           68           79            6           78            9     317
+low      fixed                        3            3            1            0            0            0       7
+----------------------------------------------------------------------------------------------------------------
+all                                1954         1829         1059          490         1028          283    6643
+
+open / unresolved / disputed under packages/:
+
+package              severity area                open unresolved   disputed
+----------------------------------------------------------------------------
+packages/node        high     other                  8          0          0
+packages/node        medium   shipped                2          1          1
+packages/node        medium   other                 35         22          0
+packages/node        low      shipped              325          0         20
+packages/node        low      tests                278          0         19
+packages/node        low      docs                  58          0          5
+packages/node        low      other                 45          0          4
+packages/scheduler   high     other                  1          0          0
+packages/scheduler   medium   shipped                1          0          0
+packages/scheduler   medium   other                  6          0          5
+packages/scheduler   low      shipped              409          0         33
+packages/scheduler   low      tests                367          0         30
+packages/scheduler   low      docs                  39          0          0
+packages/scheduler   low      other                 34          0          0
+packages/shared      medium   other                  1          0          0
+packages/shared      low      shipped               24          0          1
+packages/shared      low      docs                   1          0          0
+packages/shared      low      other                  3          0          0
+packages/node        high     (all areas)            8          0          0
+packages/node        medium   (all areas)           37         23          1
+packages/node        low      (all areas)          706          0         48
+packages/scheduler   high     (all areas)            1          0          0
+packages/scheduler   medium   (all areas)            7          0          5
+packages/scheduler   low      (all areas)          849          0         63
+packages/shared      medium   (all areas)            1          0          0
+packages/shared      low      (all areas)           28          0          1
+```
+
+Not done: everything listed as not done in the round above. Mode bits, `getuid`
+ownership and `bootstrap.sh` remain unverified on Windows (D23).
+
 ## Next: Phase 2 — fix
 
 Work from `ledger.jsonl`, never from candidates. Suggested order:
