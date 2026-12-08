@@ -1789,6 +1789,19 @@ packages/shared      low      (all areas)           28          0          1
 Not done: everything listed as not done in the round above. Mode bits, `getuid`
 ownership and `bootstrap.sh` remain unverified on Windows (D23).
 
+**Second CI pass (e8f6ebb).** Compose, fresh clone, install.ps1, Ubuntu ×3 and macOS ×3
+went green. Windows ×3 still failed on two things, both now fixed (D23 sections 6 and 7):
+- mypy checks as win32 on Windows. The gate checked only `src` that way, so 12
+  POSIX-only calls in tests failed only on CI. The gate now type-checks
+  `packages/shared/src`, `tests/` and both package test suites as win32 too.
+  `test_mypy_checks_every_test_suite.py` enforces it (seen red first).
+- Windows environment names are case-insensitive, so the loopback test's two
+  disagreeing NO_PROXY spellings collapsed into one. They are now set in bash.
+  Mutation: dropping `no_proxy` from the gate fails it (3 failed).
+Two rows re-cited for the moved verify.sh lines. Counts unchanged (`remaining.py`
+output identical to the block above). Rechecks: `604 strict fixes.jsonl rows ... 0
+external, 0 mismatch(es)`; `checked 536 closed tool rows: 0 mismatch(es)`.
+
 ## Next: Phase 2 — fix
 
 Work from `ledger.jsonl`, never from candidates. Suggested order:

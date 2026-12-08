@@ -450,6 +450,18 @@ run_step "mypy (tests)" "$PY" -m mypy --config-file tests/mypy.ini tests
 run_step "mypy (node tests)"      "$PY" -m mypy "${NODE_MYPY[@]}" packages/node/tests
 run_step "mypy (scheduler tests)" "$PY" -m mypy "${SCHEDULER_MYPY[@]}" packages/scheduler/tests
 
+# Every tree above, checked as Windows too, for the reason given at the src win32
+# steps. The tests were not, so 12 POSIX-only calls (signal.SIGKILL, os.killpg,
+# os.getuid) passed every local gate and failed only on the Windows CI legs (D23).
+# tests/test_mypy_checks_every_test_suite.py fails if a tree checked natively is
+# not also checked here.
+run_step "mypy (shared, win32)"   "$PY" -m mypy --strict packages/shared/src --platform win32
+run_step "mypy (tests, win32)"    "$PY" -m mypy --config-file tests/mypy.ini tests --platform win32
+run_step "mypy (node tests, win32)" "$PY" -m mypy "${NODE_MYPY[@]}" packages/node/tests \
+    --platform win32
+run_step "mypy (scheduler tests, win32)" "$PY" -m mypy "${SCHEDULER_MYPY[@]}" \
+    packages/scheduler/tests --platform win32
+
 # --- tests -----------------------------------------------------------------
 # Branch coverage, reported not gated: the point is seeing which branches a
 # change left unexecuted, which is how an untested regex and an untested except

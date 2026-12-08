@@ -42,6 +42,13 @@ on a platform, it skips the test there and says why. Decision record:
       `C:\Windows\System32\taskkill.exe /F /T /PID`. A unit test pins this, and
       was seen red first.
 - [ ] **Windows skips.** Only the four in D23's table, each naming its reason.
+- [ ] **Tests type-check as Windows.** The gate runs mypy with `--platform win32`
+      on every tree it checks natively, which is enforced by
+      `tests/test_mypy_checks_every_test_suite.py` (seen red first). The 12
+      errors Windows CI found reproduce locally and are fixed.
+- [ ] **One NO_PROXY on Windows.** The loopback test sets both spellings in bash,
+      not in the process environment. Mutation: dropping `no_proxy` from the
+      gate fails it.
 - [ ] `./scripts/verify.sh` passes locally.
 - [ ] CI is green on all 9 matrix legs, the fresh-clone job, the `install.ps1` job
       and the compose job.

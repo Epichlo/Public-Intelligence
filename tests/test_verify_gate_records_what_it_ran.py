@@ -23,7 +23,6 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import signal
 import subprocess
 import sys
 import time
@@ -33,6 +32,7 @@ from typing import Any
 import pytest
 from node.core.configuration import Settings as NodeSettings
 from posix_shell import bash
+from process_kill import kill_hard
 from pydantic import AliasChoices
 from pydantic_settings import BaseSettings
 from scheduler.core.config import Settings as SchedulerSettings
@@ -261,7 +261,7 @@ def test_a_stalled_installer_run_is_killed_and_fails(tmp_path: Path) -> None:
             pid = int(child_pid.read_text(encoding="utf-8"))
             alive = _alive(pid)
             if alive:
-                os.kill(pid, signal.SIGKILL)
+                kill_hard(pid)
     assert time.monotonic() - started < 45
     assert result.returncode == 1, result.stdout
     bundle = _bundle(root)
@@ -389,5 +389,7 @@ def test_the_type_checks_apply_strict_mode(tmp_path: Path) -> None:
         "mypy (node, win32)",
         "mypy (scheduler, win32)",
         "mypy (tests)",
+        "mypy (shared, win32)",
+        "mypy (tests, win32)",
     ):
         assert steps[step] == "FAIL", f"{step} passed an untyped function:\n{result.stdout}"

@@ -19,10 +19,8 @@ misbehave on demand (FAKE_MODE). The copy of verify_install.sh is byte-identical
 
 from __future__ import annotations
 
-import contextlib
 import os
 import shutil
-import signal
 import socket
 import subprocess
 import sys
@@ -32,6 +30,7 @@ from pathlib import Path
 
 import pytest
 from posix_shell import bash
+from process_kill import kill_hard
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "scripts" / "verify_install.sh"
@@ -175,8 +174,7 @@ def record(tmp_path: Path) -> Iterator[Path]:
     yield out
     pids = out / "pids"
     for pid in pids.read_text().split() if pids.exists() else []:
-        with contextlib.suppress(ProcessLookupError):
-            os.kill(int(pid), signal.SIGKILL)
+        kill_hard(int(pid))
 
 
 def _tree(tmp_path: Path) -> Path:

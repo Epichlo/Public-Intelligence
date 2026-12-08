@@ -104,6 +104,29 @@ adds:
 | `test_state_fingerprint_sees_every_change.py`, the quoted-name cases `"`, `\`, tab | Windows forbids those characters in file names. The `é.txt` case still runs. |
 | `test_bootstrap_behaviour.py` | `bootstrap.sh` is the POSIX on-ramp. Windows hosts use `install.ps1`, which CI's `install.ps1` job runs for real. This is the same stance `test_installer_defaults.py` already takes. |
 
+**6. The gate type-checks every tree as Windows too.** It checked `src` as
+`win32` but not the test suites, and Windows CI runs mypy as `win32` by default.
+So 12 POSIX-only calls in tests (`signal.SIGKILL`, `os.killpg`, `os.getuid`)
+passed every local gate and failed only on the Windows legs. `verify.sh` now has
+win32 steps for `packages/shared/src`, `tests/` and both package test suites.
+`tests/test_mypy_checks_every_test_suite.py` fails if a tree checked natively is
+not also checked as win32. The fixes:
+
+- A cleanup that only kills a pid uses `tests/process_kill.kill_hard`, which is
+  psutil's `kill()`: SIGKILL on POSIX, TerminateProcess on Windows.
+- The two tests that need a POSIX feature, process groups and `getuid`, open with
+  `if sys.platform == "win32": pytest.skip(...)`. They were already skipped there.
+  The branch says the same thing to mypy. mypy 2.3 does not narrow on an `assert`
+  about `sys.platform` inside a function, but it does narrow on this branch.
+
+**7. Windows environment names are case-insensitive.** A process there has one
+of `NO_PROXY`/`no_proxy`, never both. So the loopback test could not hand the
+gate two disagreeing spellings through the process environment. It now sets
+them with `export` in the bash script. Bash variables are case-sensitive on
+every platform, and the gate's block reads bash variables. The check runs on
+Windows unchanged. Mutation check: when the gate stops reading `no_proxy`, the
+two disagreeing cases fail.
+
 ## What it costs
 
 - **Windows CI does not check POSIX file modes, `getuid` ownership or
@@ -121,6 +144,7 @@ adds:
 `scripts/state_fingerprint.py`, `.remediation/scripts/build_ledger.py`,
 `packages/scheduler/examples/demo.py`,
 `packages/node/src/node/clients/zenoh_heartbeat.py`, `.github/workflows/ci.yml` (compose
-job install step only), `tests/posix_shell.py` and `tests/fake_exe.py` (new), the
+job install step only), `scripts/verify.sh` (four win32 mypy steps),
+`tests/posix_shell.py`, `tests/fake_exe.py` and `tests/process_kill.py` (new), the
 node tests' `conftest.py`, and the tests named above.
 Spec: `specs/ci-green-on-every-platform.md`.

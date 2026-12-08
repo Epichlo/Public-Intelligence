@@ -103,16 +103,25 @@ _FETCH = (
 def test_the_gate_lets_loopback_clients_past_a_proxy(
     loopback_port: int, upper: str | None, lower: str | None, kept: set[str]
 ) -> None:
-    extra = {k: v for k, v in (("NO_PROXY", upper), ("no_proxy", lower)) if v is not None}
+    # Set in the shell, not the process environment: Windows environment names are
+    # case-insensitive, so a child process there has ONE of NO_PROXY/no_proxy and the
+    # disagreeing cases could not be built. Bash variables are case-sensitive
+    # everywhere, and the gate block reads bash variables (D23).
+    exports = "".join(
+        f"export {k}={shlex.quote(v)}\n"
+        for k, v in (("NO_PROXY", upper), ("no_proxy", lower))
+        if v is not None
+    )
     script = (
-        _gate_block()
+        exports
+        + _gate_block()
         + 'printf "NO_PROXY=%s\\nno_proxy=%s\\n" "$NO_PROXY" "$no_proxy"\n'
         + f'"{sys.executable}" -c {shlex.quote(_FETCH)} 127.0.0.1 {loopback_port}\n'
         + f'"{sys.executable}" -c {shlex.quote(_FETCH)} localhost {loopback_port}\n'
     )
     result = subprocess.run(
         [bash(), "-c", "set -u\n" + script],
-        env=_proxied_env(**extra),
+        env=_proxied_env(),
         capture_output=True,
         text=True,
         check=False,

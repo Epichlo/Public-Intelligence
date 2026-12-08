@@ -67,3 +67,21 @@ def test_package_configs_do_not_loosen_the_tests() -> None:
             assert not any(m.startswith("tests") for m in modules), (
                 f"{package} loosens mypy for its tests: {override}"
             )
+
+
+def test_every_type_checked_tree_is_also_checked_as_windows() -> None:
+    """mypy is platform-aware; a POSIX-only call type-checks clean on Linux.
+
+    The gate checked `src` as win32 but not the test suites, so 12 errors (signal.SIGKILL,
+    os.killpg, os.getuid) passed every local gate and failed only the Windows CI legs,
+    where mypy checks as win32 by default (D23).
+    """
+    steps = _mypy_steps()
+    native = {argv[-1] for argv in steps if "--platform" not in argv}
+    windows = {
+        argv[argv.index("--platform") - 1]
+        for argv in steps
+        if "--platform" in argv and argv[argv.index("--platform") + 1] == "win32"
+    }
+    assert native, "found no native mypy steps; this test is checking nothing"
+    assert native <= windows, f"not type-checked as win32: {sorted(native - windows)}"

@@ -11,7 +11,6 @@ from __future__ import annotations
 import contextlib
 import os
 import shutil
-import signal
 import socket
 import subprocess
 import sys
@@ -19,6 +18,7 @@ from pathlib import Path
 
 import pytest
 from posix_shell import bash
+from process_kill import kill_hard
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="bash launcher")
@@ -50,8 +50,8 @@ def _launch(root: Path, action: str, port: int = 1, **env: str) -> subprocess.Co
 def _kill_recorded(root: Path) -> None:
     pid_file = root / "packages" / "node" / "node.pid"
     if pid_file.exists():
-        with contextlib.suppress(ProcessLookupError, ValueError):
-            os.kill(int(pid_file.read_text().strip()), signal.SIGKILL)
+        with contextlib.suppress(ValueError):
+            kill_hard(int(pid_file.read_text().strip()))
 
 
 def test_a_daemon_that_dies_during_startup_is_a_failed_start(tmp_path: Path) -> None:

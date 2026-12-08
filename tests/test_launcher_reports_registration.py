@@ -14,13 +14,13 @@ import contextlib
 import json
 import os
 import shutil
-import signal
 import socket
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from process_kill import kill_hard
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 pytestmark = pytest.mark.skipif(
@@ -117,8 +117,8 @@ class Launcher:
     def kill(self) -> None:
         pid_file = self.root / "packages" / "node" / "node.pid"
         if pid_file.exists():
-            with contextlib.suppress(ProcessLookupError, ValueError):
-                os.kill(int(pid_file.read_text().strip()), signal.SIGKILL)
+            with contextlib.suppress(ValueError):
+                kill_hard(int(pid_file.read_text().strip()))
 
 
 @pytest.fixture

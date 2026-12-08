@@ -144,6 +144,10 @@ async def test_a_planted_symlink_at_the_worktree_path_is_refused(
 async def test_a_directory_owned_by_someone_else_is_refused(
     calls: list[tuple[str, ...]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # The skipif says this to pytest; this branch says it to mypy, which checks the
+    # file as win32 too (D23).
+    if sys.platform == "win32":
+        pytest.skip("os.getuid does not exist on Windows")
     branch = "foreign-owner-test"
     path = Path(WorktreeManager.worktree_path_for(branch))
     path.mkdir()

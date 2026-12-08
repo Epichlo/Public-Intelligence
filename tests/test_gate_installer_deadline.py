@@ -19,7 +19,6 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import signal
 import subprocess
 import sys
 import time
@@ -28,6 +27,7 @@ from typing import Any
 
 import pytest
 from posix_shell import bash
+from process_kill import kill_hard
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="bash script")
 
@@ -157,7 +157,7 @@ def test_a_stalled_installer_run_is_killed_and_fails(
             pid = int(child_pid.read_text(encoding="utf-8"))
             alive = _alive(pid)
             if alive:
-                os.kill(pid, signal.SIGKILL)
+                kill_hard(pid)
     assert time.monotonic() - started < 45
     assert result.returncode == 1, result.stdout
     # A receipt is still written, and it says FAIL.
@@ -178,7 +178,7 @@ def test_a_timed_out_install_says_so_and_does_not_blame_the_network(tmp_path: Pa
         if child_pid.exists():
             pid = int(child_pid.read_text(encoding="utf-8"))
             if _alive(pid):
-                os.kill(pid, signal.SIGKILL)
+                kill_hard(pid)
     out = result.stdout + result.stderr
     assert "the installer step timed out after 2s (VERIFY_INSTALL_DEADLINE)" in out
     assert "pip appeared unable to reach a package index" not in out

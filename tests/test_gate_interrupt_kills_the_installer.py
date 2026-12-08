@@ -52,6 +52,10 @@ def _gone(pid: int, seconds: float) -> bool:
 def test_interrupting_the_gate_kills_the_installer(
     tmp_path: Path, script: str, sig: signal.Signals
 ) -> None:
+    # pytestmark already skips this on Windows. This branch says the same to mypy,
+    # which checks the file as win32 too: os.killpg and SIGKILL are POSIX-only (D23).
+    if sys.platform == "win32":
+        pytest.skip("process groups are POSIX-only")
     root = _tree(tmp_path)
     child_pid = tmp_path / "state" / "child.pid"
     _executable(root / script, _hanging(child_pid))

@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-12-08 11:00 UTC
+**Generated:** 2026-12-08 11:30 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 1039 | 0 | 0 | 24.17s |
-| Node | PASS | 602 | 0 | 1 | 11.36s |
-| Root E2E | PASS | 1162 | 0 | 3 | 318.81s |
-| **Total** | **PASSING** | **2803** | **0** | **4** | |
+| Scheduler | PASS | 1039 | 0 | 0 | 27.28s |
+| Node | PASS | 602 | 0 | 1 | 10.98s |
+| Root E2E | PASS | 1163 | 0 | 3 | 315.66s |
+| **Total** | **PASSING** | **2804** | **0** | **4** | |
 
 Reproduce:
 
@@ -26,21 +26,30 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `52f2925` fix(ci): green on Windows, macOS, IPv4-only hosts and the compose job (D23)
-- **Author / date:** Claude — 2026-12-08 10:52:31 +0000
+- **Last commit:** `e8f6ebb` docs(remediation): NEXT.md round note for the PR #4 CI fixes; regenerate STATUS.md
+- **Author / date:** Claude — 2026-12-08 11:01:01 +0000
 - **Branch:** claude/autonomous-architecture-decision-sqtiuy
-- **Total commits:** 679
+- **Total commits:** 680
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence (fetch)
-- **Working tree:** 1 uncommitted change(s)
+- **Working tree:** 18 uncommitted change(s)
 
 ```
   M .remediation/NEXT.md
+   M .remediation/fixes.jsonl
+   M .remediation/ledger.jsonl
+   M docs/decisions/D23-what-a-test-may-assume-about-its-platform.md
+   M docs/decisions/README.md
+   M packages/node/tests/test_sandbox_hardening.py
+   M scripts/verify.sh
+   M specs/ci-green-on-every-platform.md
+   M tests/test_gate_installer_deadline.py
+   M tests/test_gate_interrupt_kills_the_installer.py
 ```
 
 ## CI
 
-- **Status:** UNVERIFIED
-- **Reason:** CI has never run for HEAD (52f29258). The most recent run covers 178efb51, which is 1 commit(s) behind. Its conclusion ('failure') says nothing about this code.
+- **Status:** FAIL
+- **Reason:** a run for HEAD (e8f6ebb4) concluded 'failure'
 
 
 ## Repo facts

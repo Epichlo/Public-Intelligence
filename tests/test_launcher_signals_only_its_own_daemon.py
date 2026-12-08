@@ -11,7 +11,6 @@ from __future__ import annotations
 import contextlib
 import os
 import shutil
-import signal
 import socket
 import subprocess
 import sys
@@ -20,6 +19,7 @@ from pathlib import Path
 
 import pytest
 from posix_shell import bash
+from process_kill import kill_hard
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -184,8 +184,7 @@ def _alive(pid: int) -> bool:
 
 
 def _kill(pid: int) -> None:
-    with contextlib.suppress(ProcessLookupError):
-        os.kill(pid, signal.SIGKILL)
+    kill_hard(pid)
 
 
 def test_stop_still_stops_the_node(tmp_path: Path) -> None:
