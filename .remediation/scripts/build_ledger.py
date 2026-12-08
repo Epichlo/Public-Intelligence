@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
+import posixpath
 import re
 from pathlib import Path
 from typing import Any
@@ -145,10 +145,13 @@ def _scan_root() -> str:
     to run -- left them absolute in any other checkout, so every ruff id changed with
     the path and `apply_fixes` raised KeyError. The scan ran at the repo root, so the
     root is the common directory of the paths it reported, whichever path we are at.
+    Those paths are POSIX whatever machine reads them, so `posixpath`: on Windows
+    `os.path` is `ntpath`, which answered with backslashes that no path started with,
+    and every id changed again (D23).
     """
     data = json.loads((RAW / "ruff-extended.json").read_text(encoding="utf-8"))
     absolute = [item["filename"] for item in data if item["filename"].startswith("/")]
-    return os.path.commonpath(absolute) if absolute else ""
+    return posixpath.commonpath(absolute) if absolute else ""
 
 
 _SCAN_ROOT = _scan_root()

@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 import pytest
+from posix_shell import bash
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -34,7 +35,7 @@ def _tree(tmp_path: Path) -> Path:
 
 def _launcher(root: Path, action: str, *extra: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["bash", str(root / "scripts" / "launch_host_node.sh"), action, *extra],
+        [bash(), str(root / "scripts" / "launch_host_node.sh"), action, *extra],
         capture_output=True,
         text=True,
         timeout=60,
@@ -155,7 +156,7 @@ def _free_port() -> list[str]:
 # `start` reports success only once /health answers (M-955ef6a121), so a stand-in
 # node that is meant to start successfully has to serve it.
 _SERVES_HEALTH = (
-    "import sys\n"
+    "import socketserver, sys\n"
     "from http.server import BaseHTTPRequestHandler, HTTPServer\n"
     "class Health(BaseHTTPRequestHandler):\n"
     "    def do_GET(self):\n"
@@ -164,7 +165,13 @@ _SERVES_HEALTH = (
     "    def log_message(self, *args):\n"
     "        pass\n"
     "port = int(sys.argv[sys.argv.index('--port') + 1])\n"
-    "HTTPServer(('127.0.0.1', port), Health).serve_forever()\n"
+    "class QuickServer(HTTPServer):\n"
+    "    # HTTPServer.server_bind calls socket.getfqdn BEFORE listening; on macOS\n"
+    "    # runners that took longer than the launcher's readiness window (D23).\n"
+    "    def server_bind(self):\n"
+    "        socketserver.TCPServer.server_bind(self)\n"
+    "        self.server_name, self.server_port = self.server_address[:2]\n"
+    "QuickServer(('127.0.0.1', port), Health).serve_forever()\n"
 )
 
 

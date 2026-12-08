@@ -7,9 +7,8 @@ M-0129e48efc.
 """
 
 import asyncio
-import stat
-import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -17,17 +16,17 @@ import pytest
 from node.telemetry import collector as collector_mod
 from node.telemetry.collector import TelemetryCollector
 
+from .conftest import FakeNvidiaSmi
+
 
 @pytest.mark.anyio
 async def test_a_hung_nvidia_smi_returns_the_fallback_and_is_killed(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch,
+    fake_nvidia_smi: FakeNvidiaSmi,
+    processes_running: Callable[[Path], list[int]],
 ) -> None:
-    fake = tmp_path / "nvidia-smi"
-    # A loop, not `exec sleep`: exec would replace this script's command line, so
-    # the leftover check below could never find it and would pass vacuously.
-    fake.write_text("#!/bin/sh\nwhile :; do sleep 1; done\n")
-    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
-    monkeypatch.setattr("node.telemetry.collector.shutil.which", lambda name: str(fake))
+    # Hangs in a loop the leftover check can find (see the fixture in conftest.py).
+    fake = fake_nvidia_smi(hang=True)
     monkeypatch.setattr(collector_mod, "NVIDIA_SMI_TIMEOUT_SECONDS", 0.3)
 
     started = time.monotonic()
@@ -36,5 +35,4 @@ async def test_a_hung_nvidia_smi_returns_the_fallback_and_is_killed(
     assert metrics["name"] == "N/A"
 
     # Killed and reaped, not orphaned: nothing is still running from the fake path.
-    leftover = subprocess.run(["pgrep", "-f", str(fake)], capture_output=True, check=False)
-    assert leftover.returncode == 1, leftover.stdout
+    assert processes_running(fake) == [], "the hung nvidia-smi was left running"

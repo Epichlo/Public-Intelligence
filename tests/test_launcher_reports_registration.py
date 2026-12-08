@@ -29,7 +29,7 @@ pytestmark = pytest.mark.skipif(
 
 # Stands in for the node: answers /health, and /health/ready with READY (or 404).
 NODE_STAND_IN = """
-import json, sys
+import json, socketserver, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 READY = {ready!r}
@@ -54,7 +54,14 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-HTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+class QuickServer(HTTPServer):
+    # HTTPServer.server_bind calls socket.getfqdn BEFORE listening; on macOS
+    # runners that took longer than the launcher's readiness window (D23).
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+QuickServer(("127.0.0.1", PORT), Handler).serve_forever()
 """
 
 REGISTERED = {"scheduler_registered": True, "registration_error": None, "registration_hint": None}

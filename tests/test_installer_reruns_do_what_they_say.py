@@ -28,6 +28,7 @@ import time
 from pathlib import Path
 
 import pytest
+from posix_shell import bash
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 posix = pytest.mark.skipif(sys.platform == "win32", reason="install.sh is bash")
@@ -51,7 +52,7 @@ def _install(
 ) -> subprocess.CompletedProcess[str]:
     base = {k: v for k, v in os.environ.items() if k not in ("SCHEDULER_URL", "INVITE_CODE")}
     return subprocess.run(
-        ["bash", str(work / "install.sh"), "--skip-venv", "--skip-docker", *args],
+        [bash(), str(work / "install.sh"), "--skip-venv", "--skip-docker", *args],
         capture_output=True,
         text=True,
         timeout=timeout,
@@ -89,7 +90,7 @@ def test_hung_probes_do_not_hang_the_installer(tmp_path: Path) -> None:
     env = {"PATH": f"{fake}{os.pathsep}{os.environ['PATH']}", "PI_PROBE_TIMEOUT_SECONDS": "2"}
     started = time.monotonic()
     result = subprocess.run(
-        ["bash", str(work / "install.sh"), "--dry-run", "--skip-venv"],
+        [bash(), str(work / "install.sh"), "--dry-run", "--skip-venv"],
         capture_output=True,
         text=True,
         timeout=40,

@@ -19,6 +19,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from posix_shell import bash
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "scripts" / "vitest_skips.py"
 VERIFY = REPO_ROOT / "scripts" / "verify.sh"
@@ -132,7 +134,7 @@ def _gate_functions() -> str:
 
 def _bash(script: str) -> str:
     result = subprocess.run(
-        ["bash", "-c", _gate_functions() + script],
+        [bash(), "-c", _gate_functions() + script],
         capture_output=True,
         text=True,
         check=False,

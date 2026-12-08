@@ -31,6 +31,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from posix_shell import bash
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "scripts" / "verify_install.sh"
@@ -50,7 +51,7 @@ def test_a_failed_mktemp_stops_before_anything_is_copied(tmp_path: Path) -> None
     for tool in fake.iterdir():
         tool.chmod(0o755)
     result = subprocess.run(
-        ["bash", str(SCRIPT)],
+        [bash(), str(SCRIPT)],
         env={**os.environ, "PATH": f"{fake}{os.pathsep}{os.environ['PATH']}"},
         capture_output=True,
         text=True,
@@ -140,7 +141,8 @@ git clone -q "$PI_REPO" "$PI_DIR" || exit 1
 cd "$PI_DIR" && bash ./install.sh "$@"
 """
 
-HEALTH_SERVER = """import sys
+HEALTH_SERVER = """import socketserver
+import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 
@@ -153,7 +155,15 @@ class Health(BaseHTTPRequestHandler):
         pass
 
 
-HTTPServer(("127.0.0.1", int(sys.argv[1])), Health).serve_forever()
+class QuickServer(HTTPServer):
+    # HTTPServer.server_bind calls socket.getfqdn BEFORE listening; on macOS
+    # runners that took longer than the launcher's readiness window (D23).
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
+QuickServer(("127.0.0.1", int(sys.argv[1])), Health).serve_forever()
 """
 
 
@@ -191,7 +201,7 @@ def _verify(
 ) -> subprocess.CompletedProcess[str]:
     repo = _tree(tmp_path)
     return subprocess.run(
-        ["bash", str(repo / "scripts" / "verify_install.sh")],
+        [bash(), str(repo / "scripts" / "verify_install.sh")],
         env={
             **os.environ,
             "FAKE_MODE": mode,
@@ -283,7 +293,7 @@ def test_with_deadline_kills_a_command_that_outlives_it() -> None:
     function = TEXT[start : TEXT.index("\n}\n", start) + 3]
     began = time.monotonic()
     result = subprocess.run(
-        ["bash", "-c", function + 'with_deadline 1 sleep 30; echo "rc=$?"'],
+        [bash(), "-c", function + 'with_deadline 1 sleep 30; echo "rc=$?"'],
         capture_output=True,
         text=True,
         timeout=20,

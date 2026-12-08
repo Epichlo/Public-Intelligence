@@ -32,6 +32,7 @@ from typing import Any
 
 import pytest
 from node.core.configuration import Settings as NodeSettings
+from posix_shell import bash
 from pydantic import AliasChoices
 from pydantic_settings import BaseSettings
 from scheduler.core.config import Settings as SchedulerSettings
@@ -104,7 +105,7 @@ def _gate(
     tmp = root.parent
     base = {k: v for k, v in os.environ.items() if not k.startswith("VERIFY_")}
     return subprocess.run(
-        ["bash", str(root / "scripts" / "verify.sh"), *args],
+        [bash(), str(root / "scripts" / "verify.sh"), *args],
         env={
             **base,
             "PATH": f"{tmp / 'bin'}{os.pathsep}{os.environ['PATH']}",

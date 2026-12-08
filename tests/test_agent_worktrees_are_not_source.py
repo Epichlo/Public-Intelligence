@@ -73,7 +73,9 @@ def test_the_hooks_lint_still_lints_the_hooks(tmp_path: Path) -> None:
     check = _hooks_lint_commands()[0]
     result = _run(check, root)
     assert result.returncode != 0
-    assert ".claude/hooks/bad.py" in result.stdout
+    # ruff prints paths with the platform's separator: `.claude\hooks\bad.py` on
+    # Windows (D23). The file must still be named; only the separator is normalised.
+    assert ".claude/hooks/bad.py" in result.stdout.replace("\\", "/")
     assert "worktrees" not in result.stdout
 
 

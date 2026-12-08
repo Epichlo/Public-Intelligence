@@ -2,6 +2,7 @@
 
 import json
 import logging
+import socket
 import time
 from typing import Any
 
@@ -12,6 +13,24 @@ from node.core.mesh_auth import PURPOSE_HEARTBEAT, seal
 from node.models import Heartbeat
 
 logger = logging.getLogger(__name__)
+
+# What a peer session listens on when the host cannot open an IPv6 socket. zenoh's
+# peer-mode default is tcp/[::]:0, and on an IPv4-only host (IPv6 disabled in the
+# kernel, an IPv6-less container) that bind fails, so the session never opened and
+# the node never joined the mesh (D23).
+IPV4_PEER_LISTEN = ["tcp/0.0.0.0:0"]
+
+
+def _ipv6_listen_available() -> bool:
+    """Whether this host can bind an IPv6 TCP socket, which zenoh's default needs."""
+    if not socket.has_ipv6:
+        return False
+    try:
+        with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as probe:
+            probe.bind(("::", 0))
+    except OSError:
+        return False
+    return True
 
 
 class ZenohHeartbeatClient:
@@ -63,6 +82,9 @@ class ZenohHeartbeatClient:
             if resolved_endpoints:
                 config.insert_json5("connect/endpoints", json.dumps(resolved_endpoints))
                 config.insert_json5("mode", '"client"')
+            elif not _ipv6_listen_available():
+                # Peer mode, which listens. Keep zenoh's default wherever it can bind.
+                config.insert_json5("listen/endpoints", json.dumps(IPV4_PEER_LISTEN))
 
             if not self.settings.zenoh_multicast_scouting:
                 config.insert_json5("scouting/multicast/enabled", "false")

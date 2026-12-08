@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from posix_shell import bash
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -48,7 +49,7 @@ def _installer_copy(tmp_path: Path) -> Path:
 
 def _install(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["bash", str(root / "install.sh"), "--skip-venv", "--skip-docker", *args],
+        [bash(), str(root / "install.sh"), "--skip-venv", "--skip-docker", *args],
         cwd=root,
         capture_output=True,
         text=True,

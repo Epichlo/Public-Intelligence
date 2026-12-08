@@ -27,6 +27,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from posix_shell import bash
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 VERIFY = REPO_ROOT / "scripts" / "verify.sh"
@@ -110,7 +111,7 @@ def test_the_gate_lets_loopback_clients_past_a_proxy(
         + f'"{sys.executable}" -c {shlex.quote(_FETCH)} localhost {loopback_port}\n'
     )
     result = subprocess.run(
-        ["bash", "-c", "set -u\n" + script],
+        [bash(), "-c", "set -u\n" + script],
         env=_proxied_env(**extra),
         capture_output=True,
         text=True,

@@ -8,6 +8,7 @@
   Audit finding M-e310ab2347.
 """
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -16,10 +17,14 @@ REPO = Path(__file__).resolve().parent.parent
 
 
 def test_the_scheduler_demo_runs_to_completion() -> None:
+    # cp1252 is a Windows console's encoding. The demo printed check marks it
+    # cannot encode and crashed on its first line of output there (D23).
     proc = subprocess.run(
         [sys.executable, str(REPO / "packages" / "scheduler" / "examples" / "demo.py")],
         capture_output=True,
         text=True,
+        encoding="cp1252",
+        env={**os.environ, "PYTHONIOENCODING": "cp1252"},
         timeout=120,
         check=False,
     )

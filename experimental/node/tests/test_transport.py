@@ -44,6 +44,8 @@ async def test_backpressured_stream_router_sliding_window() -> None:
     # Open local Zenoh session
     config = zenoh.Config()
     config.insert_json5("scouting/multicast/enabled", "false")
+    # Named, not zenoh's default tcp/[::]:0, which an IPv6-less host cannot bind (D23).
+    config.insert_json5("listen/endpoints", '["tcp/127.0.0.1:0"]')
 
     with zenoh.open(config) as session:
         session_id = "test-session-backpressure"
@@ -98,6 +100,8 @@ async def test_local_shared_memory_over_zenoh_and_backpressure(transport: str) -
     module = importlib.import_module(transport)
     config = zenoh.Config()
     config.insert_json5("scouting/multicast/enabled", "false")
+    # Named, not zenoh's default tcp/[::]:0, which an IPv6-less host cannot bind (D23).
+    config.insert_json5("listen/endpoints", '["tcp/127.0.0.1:0"]')
 
     with zenoh.open(config) as session:
         session_id = f"test-session-shm-window-{transport.rsplit('.', 2)[-2]}"
@@ -149,6 +153,8 @@ async def test_send_tensor_payload_and_listener() -> None:
     """Verify send_tensor_payload and start_tensor_listener over Zenoh tensor topics."""
     config = zenoh.Config()
     config.insert_json5("scouting/multicast/enabled", "false")
+    # Named, not zenoh's default tcp/[::]:0, which an IPv6-less host cannot bind (D23).
+    config.insert_json5("listen/endpoints", '["tcp/127.0.0.1:0"]')
 
     with zenoh.open(config) as session:
         router = BackpressuredStreamRouter("tensor-router-session", session)

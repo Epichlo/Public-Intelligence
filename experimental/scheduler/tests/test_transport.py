@@ -38,6 +38,8 @@ async def test_backpressured_receiver_sends_acks() -> None:
     # Open local Zenoh session
     config = zenoh.Config()
     config.insert_json5("scouting/multicast/enabled", "false")
+    # Named, not zenoh's default tcp/[::]:0, which an IPv6-less host cannot bind (D23).
+    config.insert_json5("listen/endpoints", '["tcp/127.0.0.1:0"]')
 
     with zenoh.open(config) as session:
         session_id = "test-session-receiver-ack"
@@ -89,6 +91,8 @@ async def test_backpressured_receiver_stream_consumption() -> None:
     """Verify that BackpressuredReceiver consumes stream chunks (local & remote) and sends ACKs."""
     config = zenoh.Config()
     config.insert_json5("scouting/multicast/enabled", "false")
+    # Named, not zenoh's default tcp/[::]:0, which an IPv6-less host cannot bind (D23).
+    config.insert_json5("listen/endpoints", '["tcp/127.0.0.1:0"]')
 
     with zenoh.open(config) as session:
         session_id = "test-session-stream-receiver"

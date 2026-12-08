@@ -9,6 +9,7 @@ Audit finding M-f6cb2b57f0.
 
 import ast
 import importlib.util
+import ntpath
 import os
 import subprocess
 import sys
@@ -16,9 +17,19 @@ import time
 from pathlib import Path
 from types import ModuleType
 
+import psutil
 import pytest
+from fake_exe import write_fake
 
 REPO = Path(__file__).resolve().parent.parent
+
+# A git wrapper that starts a child of its own and waits on it, recording the child's
+# pid: what a timeout has to kill along with git.
+_SPAWNS_A_SLEEPING_CHILD = """
+child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(1000)"])
+SELF.with_name(SELF.name + ".child").write_text(str(child.pid))
+child.wait()
+"""
 
 
 def _load() -> ModuleType:
@@ -107,7 +118,22 @@ def test_a_diff_driver_in_repo_config_cannot_blind_the_fingerprint(
 # --- untracked paths the listing used to hash as a constant --------------------------
 
 
-@pytest.mark.parametrize("name", ["é.txt", 'quote".txt', "back\\slash.txt", "tab\there.txt"])
+# D23: Windows forbids `"`, `\` and tab in file names, so those three cannot be
+# created there at all; `é.txt` still runs everywhere.
+_WINDOWS_FORBIDS = pytest.mark.skipif(
+    sys.platform == "win32", reason="Windows forbids this character in a file name (D23)"
+)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "é.txt",
+        pytest.param('quote".txt', marks=_WINDOWS_FORBIDS),
+        pytest.param("back\\slash.txt", marks=_WINDOWS_FORBIDS),
+        pytest.param("tab\there.txt", marks=_WINDOWS_FORBIDS),
+    ],
+)
 def test_an_untracked_file_with_a_quoted_name_is_hashed_by_content(
     tmp_path: Path, name: str
 ) -> None:
@@ -181,11 +207,8 @@ def test_a_missing_git_is_a_git_error_not_a_missing_repository(
 
 def _fake_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str) -> Path:
     """Make a scripted git the trusted one -- the only way a test can stand one in,
-    because PATH is no longer consulted."""
-    bindir = tmp_path / "fakebin"
-    bindir.mkdir()
-    (bindir / "git").write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
-    (bindir / "git").chmod(0o755)
+    because PATH is no longer consulted. `body` is Python; see tests/fake_exe.py."""
+    bindir = write_fake(tmp_path / "fakebin", "git", body)
     monkeypatch.setattr(fp, "TRUSTED_GIT_DIRS", (str(bindir),))
     return bindir
 
@@ -198,10 +221,9 @@ def test_a_fake_git_first_on_path_is_not_used(
     root = _repo(tmp_path / "repo", "code.py", b"x = 1\n")
     (root / "code.py").write_bytes(b"x = 2\n")
     expected = fp.compute(root)
-    bindir = tmp_path / "fakebin"
-    bindir.mkdir()
-    (bindir / "git").write_text('#!/bin/sh\ntouch "$0.ran"\nexit 0\n', encoding="utf-8")
-    (bindir / "git").chmod(0o755)
+    bindir = write_fake(
+        tmp_path / "fakebin", "git", "SELF.with_name(SELF.name + '.ran').touch()\nsys.exit(0)\n"
+    )
     monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ['PATH']}")
     assert fp.compute(root) == expected
     assert not (bindir / "git.ran").exists(), "the git first on PATH was run"
@@ -211,7 +233,7 @@ def test_a_hung_git_is_a_git_error_not_a_missing_repository(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """M-7bd64d0e06: the git call had no timeout, so a hung git hung the Stop hook."""
-    _fake_git(tmp_path, monkeypatch, "exec sleep 1000")
+    _fake_git(tmp_path, monkeypatch, "time.sleep(1000)")
     monkeypatch.setattr(fp, "GIT_TIMEOUT_SECONDS", 1)
     started = time.monotonic()
     with pytest.raises(fp.GitError) as raised:
@@ -225,7 +247,7 @@ def test_a_timeout_kills_the_hung_gits_children_too(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Killing only the direct child left a wrapper's `sleep` running afterwards."""
-    bindir = _fake_git(tmp_path, monkeypatch, 'sleep 1000 & echo $! > "$0.child"; wait')
+    bindir = _fake_git(tmp_path, monkeypatch, _SPAWNS_A_SLEEPING_CHILD)
     # 5 s, not 1: the first exec of a just-written script can stall past a second on
     # macOS (it is scanned before it runs), and a wrapper killed before it forked its
     # child leaves no child to check -- that was a flake, not the defect. The
@@ -234,20 +256,22 @@ def test_a_timeout_kills_the_hung_gits_children_too(
     with pytest.raises(fp.GitTimeoutError):
         fp.repo_root(REPO)
     child = int((bindir / "git.child").read_text().strip())
+    # psutil, not `os.kill(child, 0)`: on Windows that call TERMINATES the process,
+    # which would make this check pass by doing the killing itself.
     for _ in range(50):
-        try:
-            os.kill(child, 0)
-        except ProcessLookupError:
+        if not psutil.pid_exists(child):
             return
         time.sleep(0.1)
-    os.kill(child, 9)
+    psutil.Process(child).kill()
     pytest.fail("the hung git's child outlived the timeout")
 
 
 def test_a_passed_deadline_refuses_without_running_git(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    bindir = _fake_git(tmp_path, monkeypatch, 'touch "$0.ran"; exit 0')
+    bindir = _fake_git(
+        tmp_path, monkeypatch, "SELF.with_name(SELF.name + '.ran').touch()\nsys.exit(0)\n"
+    )
     with pytest.raises(fp.GitTimeoutError):
         fp.repo_root(REPO, deadline=time.monotonic() - 1)
     assert not (bindir / "git.ran").exists()
@@ -256,7 +280,11 @@ def test_a_passed_deadline_refuses_without_running_git(
 def test_a_failing_git_is_a_git_error_not_a_missing_repository(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _fake_git(tmp_path, monkeypatch, "echo 'fatal: detected dubious ownership' >&2; exit 128")
+    _fake_git(
+        tmp_path,
+        monkeypatch,
+        "sys.stderr.write('fatal: detected dubious ownership\\n')\nsys.exit(128)\n",
+    )
     with pytest.raises(fp.GitError) as raised:
         fp.repo_root(REPO)
     assert not isinstance(raised.value, fp.NotAGitRepositoryError)
@@ -315,11 +343,7 @@ def test_the_receipt_takes_commit_and_dirtiness_from_trusted_git(tmp_path: Path)
     head = subprocess.run(
         ["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True
     ).stdout.strip()
-    bindir = tmp_path / "fakebin"
-    bindir.mkdir()
-    fake = bindir / "git"
-    fake.write_text("#!/bin/sh\necho 0000000000000000000000000000000000000000\n")
-    fake.chmod(0o755)
+    bindir = write_fake(tmp_path / "fakebin", "git", "print('0' * 40)\n")
     env = {**os.environ, "PATH": f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}"}
 
     def receipt() -> list[str]:
@@ -498,3 +522,83 @@ def test_a_clean_tree_fingerprints_as_clean(tmp_path: Path) -> None:
     assert fp.compute(root) == fp.CLEAN_FINGERPRINT
     (root / "new.py").write_text("y = 1\n")
     assert fp.compute(root) != fp.CLEAN_FINGERPRINT
+
+
+def _crlf_checkout(tmp: Path) -> Path:
+    """What Git for Windows leaves on disk: LF in the index, CRLF in the working tree.
+
+    Its system config sets `core.autocrlf=true`; the fingerprint drops system config
+    on purpose, so the value has to be supplied by the fingerprint itself (D23).
+    """
+
+    def git(*a: str) -> None:
+        subprocess.run(
+            ["git", "-c", "core.autocrlf=true", *a], cwd=tmp, check=True, capture_output=True
+        )
+
+    git("init", "-q")
+    git("config", "user.email", "t@example.com")
+    git("config", "user.name", "t")
+    (tmp / "code.py").write_bytes(b"x = 1\r\ny = 2\r\n")
+    git("add", "-A")
+    git("commit", "-qm", "base")
+    return tmp
+
+
+def test_a_crlf_checkout_on_windows_fingerprints_as_clean(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D23: on Windows a CRLF checkout of LF blobs is not a change.
+
+    Without autocrlf, every text file git rehashes reads as modified, and the Stop
+    hook blocked a session that had changed nothing.
+    """
+    root = _crlf_checkout(tmp_path)
+    monkeypatch.setattr(fp, "IS_WINDOWS", True, raising=False)
+    assert fp.compute(root) == fp.CLEAN_FINGERPRINT
+    # Still sees a real edit.
+    (root / "code.py").write_bytes(b"x = 1\r\ny = 3\r\n")
+    assert fp.compute(root) != fp.CLEAN_FINGERPRINT
+
+
+def test_a_crlf_checkout_elsewhere_is_still_a_change(tmp_path: Path) -> None:
+    """Off Windows nothing set autocrlf, so CRLF over LF blobs really is an edit."""
+    if sys.platform == "win32":
+        pytest.skip("this is the non-Windows half of D23's line-ending rule")
+    root = _crlf_checkout(tmp_path)
+    assert fp.compute(root) != fp.CLEAN_FINGERPRINT
+
+
+def test_on_windows_a_timeout_ends_the_whole_process_tree(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D23: Windows has no process groups, so `os.killpg` is not there and the old
+    fallback, `Popen.kill`, ended only the direct child: a git wrapper's children (or
+    git's own helpers) outlived the timeout. `taskkill /T` ends the tree."""
+    ran: list[list[str]] = []
+
+    class Proc:
+        pid = 4242
+        stdout = None
+        stderr = None
+        killed = False
+
+        def kill(self) -> None:
+            self.killed = True
+
+        def wait(self) -> int:
+            return 1
+
+    def fake_run(argv: list[str], **_kw: object) -> subprocess.CompletedProcess[bytes]:
+        ran.append(argv)
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(fp, "IS_WINDOWS", True)
+    monkeypatch.setattr(fp.subprocess, "run", fake_run)
+    proc = Proc()
+    fp._kill_tree(proc)
+    assert ran, "no taskkill was run"
+    argv = ran[0]
+    assert ntpath.basename(argv[0]).lower() == "taskkill.exe"
+    assert ntpath.isabs(argv[0]), "taskkill resolved through PATH, which is the caller's"
+    assert argv[1:] == ["/F", "/T", "/PID", "4242"]

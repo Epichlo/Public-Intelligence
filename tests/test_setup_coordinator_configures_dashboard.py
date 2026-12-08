@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from posix_shell import bash
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "scripts" / "setup_coordinator.py"
@@ -233,7 +234,7 @@ def test_install_sh_run_afterwards_keeps_the_scheduler_settings(tmp_path: Path) 
     base = {k: v for k, v in os.environ.items() if k not in ("SCHEDULER_URL", "INVITE_CODE")}
     for run in ("first install", "re-run"):
         result = subprocess.run(
-            ["bash", str(work / "install.sh"), "--skip-venv", "--skip-docker"],
+            [bash(), str(work / "install.sh"), "--skip-venv", "--skip-docker"],
             capture_output=True,
             text=True,
             timeout=300,

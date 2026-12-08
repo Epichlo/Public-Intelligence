@@ -38,6 +38,7 @@ listed as `dir/`) by the files under it, for the same reason (M-fad655515b).
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import shutil
@@ -75,6 +76,20 @@ _GIT_OVERRIDES = (
     "-c",
     "core.untrackedCache=false",
 )
+
+# Git for Windows sets `core.autocrlf=true` in its SYSTEM config, which is dropped
+# above on purpose. Without it a CRLF checkout of LF blobs reads as modified in every
+# file git rehashes, and the Stop hook blocked sessions that changed nothing (D23).
+# So on Windows the fingerprint supplies that default itself. It only normalises
+# CRLF to LF for the comparison, a blob stored with CRLF is left alone, and
+# .gitattributes (`*.sh eol=lf`) still wins. Elsewhere nothing is added.
+IS_WINDOWS = sys.platform == "win32"
+_WINDOWS_OVERRIDES = ("-c", "core.autocrlf=true")
+
+
+def _overrides() -> tuple[str, ...]:
+    return _GIT_OVERRIDES + (_WINDOWS_OVERRIDES if IS_WINDOWS else ())
+
 
 # compute() of a tree with nothing to hash: no diff against HEAD, no untracked file,
 # no file git was told not to look at. The Stop hook's "nothing changed".
@@ -125,12 +140,33 @@ def _scrubbed_env(empty_home: str) -> dict[str, str]:
     return env
 
 
+# Windows has no process groups. taskkill ships in System32; a fixed path, like
+# TRUSTED_GIT_DIRS, because PATH is the caller's.
+_TASKKILL = r"C:\Windows\System32\taskkill.exe"
+
+
 def _kill_tree(proc: subprocess.Popen[bytes]) -> None:
     """Kill git and everything it started. `Popen.kill` reaches only the direct child,
     and a wrapper's `sleep` (or git's own helpers) outlived it holding the tree open."""
-    try:
-        os.killpg(proc.pid, signal.SIGKILL)
-    except (AttributeError, OSError):
+    if IS_WINDOWS:
+        # `os.killpg` does not exist there, and the old fallback to `Popen.kill` left
+        # the children running (D23). `/T` ends the tree, `/F` without asking.
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
+            subprocess.run(
+                [_TASKKILL, "/F", "/T", "/PID", str(proc.pid)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=10,
+                check=False,
+            )
+        proc.kill()  # if taskkill could not run; harmless once the process is gone
+    elif sys.platform != "win32":  # spelled out so mypy narrows os.killpg
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            proc.kill()
+    else:
         proc.kill()
     proc.wait()
     for stream in (proc.stdout, proc.stderr):
@@ -153,7 +189,7 @@ def _git(root: Path, *args: str, deadline: float | None = None) -> bytes:
     with tempfile.TemporaryDirectory(prefix="pi-git-home-") as empty_home:
         try:
             proc = subprocess.Popen(
-                [git, *_GIT_OVERRIDES, *args],
+                [git, *_overrides(), *args],
                 cwd=str(root),
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,

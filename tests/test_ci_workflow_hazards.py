@@ -28,6 +28,7 @@ from typing import Any
 
 import pytest
 import yaml  # type: ignore[import-untyped]  # no stubs in the venv; parsed data is checked below
+from posix_shell import bash
 
 CI = Path(__file__).resolve().parent.parent / ".github" / "workflows" / "ci.yml"
 WORKFLOW: dict[Any, Any] = yaml.safe_load(CI.read_text(encoding="utf-8"))
@@ -142,7 +143,7 @@ echo '{{}}' > "$out"; printf 200
 
     # Actions runs `run:` steps as `bash --noprofile --norc -eo pipefail {0}`.
     result = subprocess.run(
-        ["bash", "--noprofile", "--norc", "-eo", "pipefail", str(script)],
+        [bash(), "--noprofile", "--norc", "-eo", "pipefail", str(script)],
         env={**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"},
         capture_output=True,
         text=True,

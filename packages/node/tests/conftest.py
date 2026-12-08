@@ -1,7 +1,10 @@
 """Shared pytest fixtures for the Node test suite."""
 
-from collections.abc import Iterator
+import sys
+from collections.abc import Callable, Iterator, Sequence
+from pathlib import Path
 
+import psutil
 import pytest
 
 from node.api.auth import verify_node_auth
@@ -78,3 +81,53 @@ def bypass_node_auth(request: pytest.FixtureRequest, restore_app_state: None) ->
         yield
     finally:
         app.dependency_overrides.pop(verify_node_auth, None)
+
+
+FakeNvidiaSmi = Callable[..., Path]
+
+
+@pytest.fixture
+def fake_nvidia_smi(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeNvidiaSmi:
+    """Install a stand-in nvidia-smi that the collector resolves through `shutil.which`.
+
+    `make(lines)` prints `lines`; `make(hang=True)` never exits. It is ONE process on
+    both platforms, as the real nvidia-smi is, so "the probe killed what it spawned"
+    is checkable without a wrapper in the way (D23):
+
+    - POSIX: a `#!/bin/sh` script. The hang is a loop, not `exec sleep`: exec would
+      replace the script's command line and a leftover check could never find it.
+    - Windows: a `.cmd` that cmd.exe runs alone, `echo` and `goto` being builtins.
+      A Python fake there would sit behind cmd.exe as a second process.
+    """
+
+    def make(lines: Sequence[str] = (), *, hang: bool = False) -> Path:
+        if sys.platform == "win32":
+            fake = tmp_path / "nvidia-smi.cmd"
+            body = ":spin\r\ngoto spin\r\n" if hang else "".join(f"echo {ln}\r\n" for ln in lines)
+            fake.write_text("@echo off\r\n" + body, encoding="ascii", newline="")
+        else:
+            fake = tmp_path / "nvidia-smi"
+            loop = "while :; do sleep 1; done\n"
+            body = loop if hang else "".join(f"echo '{ln}'\n" for ln in lines)
+            fake.write_text("#!/bin/sh\n" + body, encoding="utf-8")
+            fake.chmod(0o755)
+        monkeypatch.setattr("node.telemetry.collector.shutil.which", lambda _name: str(fake))
+        return fake
+
+    return make
+
+
+def _processes_running(path: Path) -> list[int]:
+    needle = str(path)
+    found = []
+    for proc in psutil.process_iter(["pid", "cmdline"]):
+        cmdline = proc.info.get("cmdline") or []
+        if any(needle in part for part in cmdline):
+            found.append(proc.info["pid"])
+    return found
+
+
+@pytest.fixture
+def processes_running() -> Callable[[Path], list[int]]:
+    """Pids of live processes whose command line names a path: a portable `pgrep -f`."""
+    return _processes_running

@@ -36,6 +36,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
+from posix_shell import bash
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 VERIFY = REPO_ROOT / "scripts" / "verify.sh"
@@ -222,7 +223,7 @@ def _run_block(tmp_path: Path, **env: str) -> dict[str, str]:
         + 'printf "STEPS=%s\\n" "${RECEIPT_STEPS[*]-}"\n'
     )
     result = subprocess.run(
-        ["bash", "-c", script],
+        [bash(), "-c", script],
         cwd=work,
         env=base,
         capture_output=True,

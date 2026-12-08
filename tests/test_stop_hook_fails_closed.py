@@ -22,11 +22,14 @@ import os
 import shutil
 import subprocess
 import sys
+import textwrap
 import time
 from pathlib import Path
 from types import ModuleType
 
+import psutil
 import pytest
+from fake_exe import write_fake
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STOP_HOOK = REPO_ROOT / ".claude" / "hooks" / "require-proof-stop.py"
@@ -140,17 +143,30 @@ def _run(repo: Path, cwd: Path, env: dict[str, str] | None = None) -> str:
     return str(decision["reason"])
 
 
+def _fails_with(message: str, code: int) -> str:
+    """A fake-git action: print `message` to stderr and exit `code`."""
+    return f"sys.stderr.write({message + chr(10)!r})\nsys.exit({code})\n"
+
+
+# Starts a child of its own and waits on it, recording the child's pid: what a
+# timeout has to kill along with git.
+_SPAWNS_A_SLEEPING_CHILD = """
+child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(1000)"])
+SELF.with_name(SELF.name + ".child").write_text(str(child.pid))
+child.wait()
+"""
+
+
 def _git_script(bindir: Path, pattern: str, action: str) -> Path:
-    """A git that runs `action` when its argv matches the shell `pattern` and the real
-    git otherwise."""
-    bindir.mkdir()
-    script = bindir / "git"
-    script.write_text(
-        f'#!/bin/sh\ncase "$*" in\n  {pattern}) {action} ;;\nesac\nexec "{REAL_GIT}" "$@"\n',
-        encoding="utf-8",
+    """A git that runs Python `action` when its argv matches the glob `pattern`, then
+    the real git (unless `action` exited). Portable: see tests/fake_exe.py (D23)."""
+    body = (
+        "import fnmatch\n"
+        f"if fnmatch.fnmatchcase(' '.join(sys.argv[1:]), {pattern!r}):\n"
+        + textwrap.indent(textwrap.dedent(action), "    ")
+        + f"\nsys.exit(subprocess.run([{REAL_GIT!r}, *sys.argv[1:]]).returncode)\n"
     )
-    script.chmod(0o755)
-    return bindir
+    return write_fake(bindir, "git", body)
 
 
 def _fake_git(
@@ -241,8 +257,8 @@ def test_a_git_error_finding_the_repository_blocks(
         hook,
         tmp_path,
         monkeypatch,
-        "*rev-parse\\ --show-toplevel*",
-        "echo \"fatal: detected dubious ownership in repository at '/x'\" >&2; exit 128",
+        "*rev-parse --show-toplevel*",
+        _fails_with("fatal: detected dubious ownership in repository at '/x'", 128),
     )
     reason = _stop(hook, monkeypatch, capsys)
     assert "dubious ownership" in reason, "a git error was read as 'not a repository'"
@@ -259,8 +275,8 @@ def test_not_a_repository_from_git_blocks(
         hook,
         tmp_path,
         monkeypatch,
-        "*rev-parse\\ --show-toplevel*",
-        "echo 'fatal: not a git repository (or any of the parent directories): .git' >&2; exit 128",
+        "*rev-parse --show-toplevel*",
+        _fails_with("fatal: not a git repository (or any of the parent directories): .git", 128),
     )
     assert _stop(hook, monkeypatch, capsys), "'not a repository' allowed the stop"
 
@@ -273,9 +289,7 @@ def test_a_git_error_in_the_hooks_own_call_blocks(
 ) -> None:
     """A failed git call printed nothing, which read as a clean tree."""
     hook = _load_hook(dirty)
-    _fake_git(
-        hook, tmp_path, monkeypatch, "*diff*", "echo 'fatal: something went wrong' >&2; exit 1"
-    )
+    _fake_git(hook, tmp_path, monkeypatch, "*diff*", _fails_with("fatal: something went wrong", 1))
     assert "something went wrong" in _stop(hook, monkeypatch, capsys)
 
 
@@ -288,9 +302,7 @@ def test_a_hung_git_blocks_within_the_deadline_and_dies_with_its_children(
     """The git timeout killed only the direct child. A `sh` wrapper's `sleep`
     survived it, holding the process tree open long after the hook gave up."""
     hook = _load_hook(dirty)
-    bindir = _fake_git(
-        hook, tmp_path, monkeypatch, "*diff*", 'sleep 1000 & echo $! > "$0.child"; wait'
-    )
+    bindir = _fake_git(hook, tmp_path, monkeypatch, "*diff*", _SPAWNS_A_SLEEPING_CHILD)
     monkeypatch.setattr(hook, "HOOK_DEADLINE_SECONDS", 2, raising=False)
     started = time.monotonic()
     reason = _stop(hook, monkeypatch, capsys)
@@ -299,14 +311,13 @@ def test_a_hung_git_blocks_within_the_deadline_and_dies_with_its_children(
     assert elapsed < 10, f"the hook took {elapsed:.1f}s against a 2s deadline"
 
     child = int((bindir / "git.child").read_text().strip())
+    # psutil, not `os.kill(child, 0)`: on Windows that call TERMINATES the process.
     for _ in range(50):
-        try:
-            os.kill(child, 0)
-        except ProcessLookupError:
+        if not psutil.pid_exists(child):
             break
         time.sleep(0.1)
     else:
-        os.kill(child, 9)
+        psutil.Process(child).kill()
         pytest.fail("the hung git's child process survived the hook's timeout")
 
 
@@ -320,7 +331,7 @@ def test_the_deadline_is_total_not_per_call(
     block once the hook's whole budget is spent."""
     _write_bundle(dirty)
     hook = _load_hook(dirty)
-    _fake_git(hook, tmp_path, monkeypatch, "*", "sleep 1")
+    _fake_git(hook, tmp_path, monkeypatch, "*", "time.sleep(1)")
     monkeypatch.setattr(hook, "HOOK_DEADLINE_SECONDS", 2.5, raising=False)
     started = time.monotonic()
     reason = _stop(hook, monkeypatch, capsys)
@@ -380,7 +391,9 @@ def test_a_clean_tree_is_allowed_without_evidence(dirty: Path) -> None:
 def test_a_fake_git_first_on_path_is_not_used(dirty: Path, tmp_path: Path) -> None:
     """A `git` prepended to PATH that answers every question with silence made the
     dirty tree read as clean."""
-    bindir = _git_script(tmp_path / "pathbin", "*", 'touch "$0.ran"; exit 0')
+    bindir = _git_script(
+        tmp_path / "pathbin", "*", "SELF.with_name(SELF.name + '.ran').touch()\nsys.exit(0)\n"
+    )
     reason = _run(dirty, dirty, {"PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}"})
     assert reason, "a fake git on PATH allowed the stop"
     assert not (bindir / "git.ran").exists(), "the hook ran the git it found on PATH"

@@ -22,6 +22,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from posix_shell import bash
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="bash installer")
@@ -59,7 +60,7 @@ def _repo(tmp_path: Path) -> Path:
 
 def _install(repo: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["bash", str(repo / "scripts" / "install-hooks.sh")],
+        [bash(), str(repo / "scripts" / "install-hooks.sh")],
         env=GIT_ENV,
         capture_output=True,
         text=True,

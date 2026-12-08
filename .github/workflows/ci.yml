@@ -290,8 +290,13 @@ jobs:
         with:
           python-version: "3.12"
 
+      # mint_token.py imports the gateway's JWT issuer/audience from `scheduler`
+      # (imported, not copied: M-508fa74716), so the package must be installed --
+      # shared first, since scheduler depends on it by local path (D23).
       - name: Install the gateway credential tooling
-        run: python -m pip install --quiet "pyjwt[crypto]>=2.8,<3"
+        run: |
+          python -m pip install --quiet -e ./packages/shared
+          python -m pip install --quiet -e ./packages/scheduler
 
       - name: Mint the keypair the stack will verify against, and a caller token
         run: |

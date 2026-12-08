@@ -12,6 +12,7 @@ WorktreeManager has no caller in node's source today; these harden the code it s
 """
 
 import os
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -135,6 +136,10 @@ async def test_a_planted_symlink_at_the_worktree_path_is_refused(
         path.unlink()
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="os.getuid does not exist on Windows; the production check is guarded (D23)",
+)
 @pytest.mark.anyio
 async def test_a_directory_owned_by_someone_else_is_refused(
     calls: list[tuple[str, ...]], monkeypatch: pytest.MonkeyPatch

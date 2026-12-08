@@ -84,6 +84,8 @@ async def test_consensus_leader_election_and_replication(
     # three in-process engines find each other. (Corrected 2026-11-25, M-88322a5716:
     # this said the config connected locally without scouting; it never did.)
     config = zenoh.Config()
+    # Named, not zenoh's default tcp/[::]:0, which an IPv6-less host cannot bind (D23).
+    config.insert_json5("listen/endpoints", '["tcp/127.0.0.1:0"]')
     engines = [RaftConsensusEngine(name, r, config) for name, r in registries.items()]
     for engine in engines:
         await engine.start()

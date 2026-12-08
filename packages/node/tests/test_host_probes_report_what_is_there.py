@@ -9,10 +9,8 @@ could win), M-5a1a314fdf (a streamed 404 surfaced as a generic failure).
 """
 
 import asyncio
-import stat
-import subprocess
 import threading
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -27,22 +25,16 @@ from node.core.configuration import Settings
 from node.models import InferenceRequest
 from node.telemetry.collector import TelemetryCollector
 
+from .conftest import FakeNvidiaSmi
+
 MIB = 1024 * 1024
-
-
-def _fake_nvidia_smi(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, script: str) -> Path:
-    fake = tmp_path / "nvidia-smi"
-    fake.write_text("#!/bin/sh\n" + script)
-    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
-    monkeypatch.setattr("node.telemetry.collector.shutil.which", lambda name: str(fake))
-    return fake
 
 
 @pytest.mark.anyio
 async def test_a_cancelled_probe_kills_and_reaps_nvidia_smi(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    fake_nvidia_smi: FakeNvidiaSmi, processes_running: Callable[[Path], list[int]]
 ) -> None:
-    fake = _fake_nvidia_smi(monkeypatch, tmp_path, "while :; do sleep 1; done\n")
+    fake = fake_nvidia_smi(hang=True)
 
     task = asyncio.create_task(TelemetryCollector().collect_gpu_metrics())
     await asyncio.sleep(0.5)
@@ -50,17 +42,16 @@ async def test_a_cancelled_probe_kills_and_reaps_nvidia_smi(
     with pytest.raises(asyncio.CancelledError):
         await task
 
-    leftover = subprocess.run(["pgrep", "-f", str(fake)], capture_output=True, check=False)
-    assert leftover.returncode == 1, leftover.stdout
+    assert processes_running(fake) == [], "the cancelled probe left nvidia-smi running"
 
 
 @pytest.mark.anyio
-async def test_every_gpu_is_counted(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    _fake_nvidia_smi(
-        monkeypatch,
-        tmp_path,
-        "echo 'NVIDIA RTX 4090, 10, 24564, 20000, 4564'\n"
-        "echo 'NVIDIA RTX 4090, 30, 24564, 10000, 14564'\n",
+async def test_every_gpu_is_counted(fake_nvidia_smi: FakeNvidiaSmi) -> None:
+    fake_nvidia_smi(
+        [
+            "NVIDIA RTX 4090, 10, 24564, 20000, 4564",
+            "NVIDIA RTX 4090, 30, 24564, 10000, 14564",
+        ]
     )
     metrics = await TelemetryCollector().collect_gpu_metrics()
     assert metrics["name"] == "NVIDIA RTX 4090"
@@ -71,10 +62,8 @@ async def test_every_gpu_is_counted(monkeypatch: pytest.MonkeyPatch, tmp_path: P
 
 
 @pytest.mark.anyio
-async def test_unreported_utilisation_keeps_the_card(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    _fake_nvidia_smi(monkeypatch, tmp_path, "echo 'Tesla T4, [N/A], 15360, 15000, 360'\n")
+async def test_unreported_utilisation_keeps_the_card(fake_nvidia_smi: FakeNvidiaSmi) -> None:
+    fake_nvidia_smi(["Tesla T4, [N/A], 15360, 15000, 360"])
     metrics = await TelemetryCollector().collect_gpu_metrics()
     assert metrics["name"] == "Tesla T4"
     assert metrics["vram_total_bytes"] == 15360 * MIB

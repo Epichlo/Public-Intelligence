@@ -51,7 +51,9 @@ class _Recorder:
 
 
 def _which(name: str) -> str:
-    return f"/usr/bin/{name}"
+    # Absolute on THIS platform, as a real `which` answer is. `/usr/bin/x` has no
+    # drive, and since Python 3.13 Windows' isabs says so (D23).
+    return os.path.abspath(os.path.join(os.sep, "usr", "bin", name))
 
 
 def _assert_safe(rec: _Recorder) -> None:

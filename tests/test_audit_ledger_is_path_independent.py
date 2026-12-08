@@ -65,3 +65,36 @@ def test_a_copy_at_another_path_builds_the_same_ledger(tmp_path: Path) -> None:
     assert there == here, "same inputs, different ledger"
     assert str(copy) not in "\n".join(there)
     assert str(REPO) not in "\n".join(there), "an absolute checkout path leaked into a row"
+
+
+def test_the_scan_root_is_a_posix_path_on_windows_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D23: ruff recorded POSIX paths, so their common root is computed as POSIX.
+
+    `os.path.commonpath` on Windows is `ntpath.commonpath`, which turns
+    `/home/u/repo/a.py` into `\\home\\u\\repo`. No recorded path starts with that, so
+    `rel()` stripped nothing, every tool-row id changed and the build raised KeyError.
+    """
+    import importlib.util
+    import ntpath
+    import os
+    import posixpath
+    import types
+
+    spec = importlib.util.spec_from_file_location(
+        "build_ledger_t", REPO / ".remediation" / "scripts" / "build_ledger.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    raw = json.loads(
+        (REPO / ".remediation" / "raw" / "ruff-extended.json").read_text(encoding="utf-8")
+    )
+    absolute = [i["filename"] for i in raw if i["filename"].startswith("/")]
+    assert absolute, "the recorded sweep has absolute paths; otherwise this proves nothing"
+    expected = posixpath.commonpath(absolute)
+
+    # Whatever `os` the builder sees is Windows' (raising=False: it may not import os).
+    windows_os = types.SimpleNamespace(**{**vars(os), "path": ntpath})
+    monkeypatch.setattr(module, "os", windows_os, raising=False)
+    assert module._scan_root() == expected

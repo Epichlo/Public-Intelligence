@@ -8,12 +8,21 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
+from posix_shell import bash
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BOOTSTRAP = REPO_ROOT / "scripts" / "bootstrap.sh"
+
+# D23: bootstrap.sh is the POSIX on-ramp; Windows hosts use install.ps1, which CI's
+# "install.ps1 actually installs" job runs for real. Same stance as
+# test_installer_defaults.py.
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32", reason="POSIX on-ramp; Windows hosts use install.ps1 (D23)"
+)
 
 _GIT_ENV = {
     "GIT_AUTHOR_NAME": "t",
@@ -50,7 +59,7 @@ def origin(tmp_path: Path) -> Path:
 
 def _bootstrap(cwd: Path, **env: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["bash", str(BOOTSTRAP), "--fleet-token", "X"],
+        [bash(), str(BOOTSTRAP), "--fleet-token", "X"],
         cwd=cwd,
         capture_output=True,
         text=True,

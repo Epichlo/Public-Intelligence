@@ -105,6 +105,36 @@ def test_a_peer_session_with_nobody_reachable_is_not_connected() -> None:
         client.stop()
 
 
+def _peer_config(monkeypatch: pytest.MonkeyPatch, ipv6: bool) -> zenoh.Config:
+    """The config a node with no endpoints opens its peer session with."""
+    import node.clients.zenoh_heartbeat as hb
+
+    seen: list[zenoh.Config] = []
+
+    def fake_open(config: zenoh.Config) -> Any:
+        seen.append(config)
+        raise RuntimeError("stop here: only the config is under test")
+
+    monkeypatch.setattr(hb, "_ipv6_listen_available", lambda: ipv6, raising=False)
+    monkeypatch.setattr(zenoh, "open", fake_open)
+    settings = Settings(node_id="n1", network_auth_token="t", zenoh_multicast_scouting=False)
+    ZenohHeartbeatClient(settings).start()
+    assert seen, "start() never opened a session"
+    return seen[0]
+
+
+def test_an_ipv4_only_host_listens_on_ipv4(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D23: zenoh's peer-mode default listener is tcp/[::]:0, which an IPv4-only host
+    cannot bind. The node then never joined the mesh and only logged "deferred"."""
+    config = _peer_config(monkeypatch, ipv6=False)
+    assert config.get_json("listen/endpoints") == '["tcp/0.0.0.0:0"]'
+
+
+def test_a_host_with_ipv6_keeps_zenohs_default_listener(monkeypatch: pytest.MonkeyPatch) -> None:
+    config = _peer_config(monkeypatch, ipv6=True)
+    assert "0.0.0.0" not in config.get_json("listen/endpoints")
+
+
 def test_a_completion_started_before_an_invalidation_is_not_memoised() -> None:
     cache = CompletionCache()
     generation = cache.generation("m")  # taken when the request missed

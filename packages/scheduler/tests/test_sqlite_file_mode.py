@@ -7,12 +7,20 @@ readable by every local user, who could then present any node's credential
 
 import os
 import stat
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
 from scheduler.persistence.sqlite_store import SQLiteStore
+
+# D23: POSIX permission bits. On Windows `chmod(0o600)` only toggles the read-only
+# flag, so the mode reads 0o666 whatever the store does; the file is protected by the
+# ACL of the profile directory it lives in, which this suite does not model.
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32", reason="POSIX permission bits; Windows uses ACLs (D23)"
+)
 
 
 def mode(path: Path) -> int:

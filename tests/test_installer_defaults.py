@@ -24,6 +24,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from posix_shell import bash
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -256,7 +257,7 @@ def test_the_installer_gives_the_dashboard_the_node_credential(tmp_path: Path) -
     )
 
     result = subprocess.run(
-        ["bash", str(work / "install.sh"), "--skip-venv", "--skip-docker", "--force"],
+        [bash(), str(work / "install.sh"), "--skip-venv", "--skip-docker", "--force"],
         capture_output=True,
         text=True,
         timeout=300,

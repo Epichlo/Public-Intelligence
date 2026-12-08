@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from posix_shell import bash
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="bash script")
 
@@ -85,7 +86,7 @@ def _gate(
     tmp = root.parent
     base = {k: v for k, v in os.environ.items() if not k.startswith("VERIFY_")}
     return subprocess.run(
-        ["bash", str(root / "scripts" / "verify.sh"), *args],
+        [bash(), str(root / "scripts" / "verify.sh"), *args],
         env={
             **base,
             "PATH": f"{tmp / 'bin'}{os.pathsep}{os.environ['PATH']}",

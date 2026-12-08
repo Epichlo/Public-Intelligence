@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from posix_shell import bash
 from test_verify_gate_records_what_it_ran import _bundle, _executable, _gate, _steps, _tree
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="bash script")
@@ -107,7 +108,7 @@ def test_the_memoryview_cast_goes_red_under_a_real_python311(
 ) -> None:
     # The real script builds (or reuses) the real cached venv, as the gate does.
     built = subprocess.run(
-        ["bash", str(REPO_ROOT / "scripts" / "compat_venv.sh"), "python3.11"],
+        [bash(), str(REPO_ROOT / "scripts" / "compat_venv.sh"), "python3.11"],
         capture_output=True,
         text=True,
         timeout=900,

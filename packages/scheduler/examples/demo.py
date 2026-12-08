@@ -108,7 +108,7 @@ async def main() -> None:
     time.sleep(0.8)
     for node in [node_a, node_b, node_c]:
         await registry.register(node)
-        print(f"✓ Registered {node.node_id}")
+        print(f"[ok] Registered {node.node_id}")
         time.sleep(0.5)
 
     # ==================================================
@@ -156,7 +156,7 @@ async def main() -> None:
         print(f"Updating dynamic state for {hb.node_id}...")
         print(format_heartbeat(hb))
         await registry.update_heartbeat(hb)
-        print(f"✓ Updated heartbeat for {hb.node_id}")
+        print(f"[ok] Updated heartbeat for {hb.node_id}")
         print("-" * 40)
         time.sleep(0.5)
 
@@ -183,25 +183,25 @@ async def main() -> None:
 
             # Check model support
             if model not in node.available_models:
-                print(f"  ✗ Model unavailable on {node.node_id}")
+                print(f"  [x] Model unavailable on {node.node_id}")
                 print("-" * 25)
                 continue
-            print("  ✓ Model available")
+            print("  [ok] Model available")
 
             # Check heartbeat
             hb = await registry.get_heartbeat(node.node_id)
             if hb is None:
-                print("  ✗ Heartbeat missing")
+                print("  [x] Heartbeat missing")
                 print("-" * 25)
                 continue
-            print("  ✓ Heartbeat present")
+            print("  [ok] Heartbeat present")
 
             # Check status
             if hb.status == NodeStatus.OFFLINE:
-                print("  ✗ Node is OFFLINE")
+                print("  [x] Node is OFFLINE")
                 print("-" * 25)
                 continue
-            print("  ✓ Node is ONLINE")
+            print("  [ok] Node is ONLINE")
 
             # Compute score -- the SAME formula Scheduler.select_node uses. This printed
             # a different one (queue * 0.5, raw percentages, minus free VRAM), so the
@@ -242,10 +242,10 @@ async def main() -> None:
     print("\n" + "=" * 60)
     print("Scheduler Demonstration Complete")
     print("\nSummary:")
-    print("✓ Node Registration")
-    print("✓ Heartbeats")
-    print("✓ Scheduling")
-    print("✓ Deterministic Selection")
+    print("[ok] Node Registration")
+    print("[ok] Heartbeats")
+    print("[ok] Scheduling")
+    print("[ok] Deterministic Selection")
     print("\nScheduler v1 Successfully Demonstrated")
     print("=" * 60 + "\n")
 

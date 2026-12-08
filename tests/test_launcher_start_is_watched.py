@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from posix_shell import bash
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="bash launcher")
@@ -37,7 +38,7 @@ def _tree(tmp_path: Path, body: str) -> Path:
 
 def _launch(root: Path, action: str, port: int = 1, **env: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["bash", str(root / "scripts" / "launch_host_node.sh"), action, "--port", str(port)],
+        [bash(), str(root / "scripts" / "launch_host_node.sh"), action, "--port", str(port)],
         env={**os.environ, "NODE_START_WAIT_SECONDS": "4", **env},
         capture_output=True,
         text=True,
@@ -80,7 +81,7 @@ def _free_port() -> int:
 
 # A daemon that answers /health on the port the launcher passes it.
 _SERVES_HEALTH = """\
-import sys
+import socketserver, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 class Health(BaseHTTPRequestHandler):
@@ -93,7 +94,15 @@ class Health(BaseHTTPRequestHandler):
         pass
 
 port = int(sys.argv[sys.argv.index("--port") + 1])
-HTTPServer(("127.0.0.1", port), Health).serve_forever()
+class QuickServer(HTTPServer):
+    # HTTPServer.server_bind calls socket.getfqdn BEFORE listening; on macOS
+    # runners that took longer than the launcher's readiness window (D23).
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
+QuickServer(("127.0.0.1", port), Health).serve_forever()
 """
 
 

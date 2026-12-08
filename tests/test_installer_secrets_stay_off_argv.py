@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from posix_shell import bash
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BOOTSTRAP = REPO_ROOT / "scripts" / "bootstrap.sh"
@@ -58,7 +59,7 @@ def test_bootstrap_hands_secrets_to_the_installer_through_its_environment(
 
     result = subprocess.run(
         [
-            "bash",
+            bash(),
             str(BOOTSTRAP),
             "--scheduler-url",
             "https://s.example",
@@ -107,7 +108,7 @@ def _installer_copy(tmp_path: Path) -> Path:
 
 def _install(root: Path, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["bash", str(root / "install.sh"), "--skip-venv", "--skip-docker", *args],
+        [bash(), str(root / "install.sh"), "--skip-venv", "--skip-docker", *args],
         cwd=root,
         capture_output=True,
         text=True,

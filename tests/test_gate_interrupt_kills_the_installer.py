@@ -21,6 +21,7 @@ import time
 from pathlib import Path
 
 import pytest
+from posix_shell import bash
 from test_gate_installer_deadline import _alive, _executable, _hanging, _tree
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="bash script")
@@ -56,7 +57,7 @@ def test_interrupting_the_gate_kills_the_installer(
     _executable(root / script, _hanging(child_pid))
     base = {k: v for k, v in os.environ.items() if not k.startswith("VERIFY_")}
     gate = subprocess.Popen(
-        ["bash", str(root / "scripts" / "verify.sh")],
+        [bash(), str(root / "scripts" / "verify.sh")],
         env={
             **base,
             "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}",
