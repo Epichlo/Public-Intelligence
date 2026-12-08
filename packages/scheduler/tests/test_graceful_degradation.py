@@ -16,19 +16,22 @@ from __future__ import annotations
 import json
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock, patch
 
 import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.core.node_dispatch import NodeDispatchError
 from scheduler.core.rate_limiter import TokenBucketLimiter
 from scheduler.main import create_app
 from scheduler.models.node import GPUInfo, Node
+from tests.responses import HTTPResponse
 
 NODE_ID = "node-degrade-1"
 
@@ -55,6 +58,8 @@ def auth(key_pair: tuple[rsa.RSAPrivateKey, str]) -> dict[str, str]:
             "sub": "u",
             "tenant_id": "tenant-a",
             "iat": datetime.now(UTC),
+            "iss": JWT_ISSUER,
+            "aud": JWT_AUDIENCE,
             "exp": datetime.now(UTC) + timedelta(minutes=10),
         },
         private,
@@ -83,7 +88,9 @@ def _app(key_pair: tuple[rsa.RSAPrivateKey, str], with_node: bool = True) -> Tes
     return TestClient(app)
 
 
-def _complete(client: TestClient, auth: dict[str, str], model: str = "llama3", **kw: Any) -> Any:
+def _complete(
+    client: TestClient, auth: dict[str, str], model: str = "llama3", **kw: Any
+) -> HTTPResponse:
     return client.post(
         "/v1/chat/completions",
         headers=auth,
@@ -104,17 +111,20 @@ def test_an_empty_fleet_answers_503_not_an_empty_completion(
     assert "choices" not in response.json()
 
 
-def test_a_model_no_node_has_answers_503_rather_than_silently_substituting(
+def test_a_model_no_node_has_is_refused_rather_than_silently_substituted(
     key_pair: tuple[rsa.RSAPrivateKey, str], auth: dict[str, str]
 ) -> None:
     """Serving a different model than asked for is the worst available failure.
 
     The caller gets a plausible answer from the wrong weights and has no way to
     tell. Everything else here is recoverable; this one is silent.
+
+    The refusal was a 503 until decision D16 made it 404 `model_not_found`; what
+    this test is for, no completion and no substitute named, is unchanged.
     """
     response = _complete(_app(key_pair), auth, model="a-model-nobody-hosts")
 
-    assert response.status_code == 503
+    assert response.status_code == 404
     body = response.json()
     assert "choices" not in body
     assert "llama3" not in json.dumps(body), "the refusal must not name a substitute"
@@ -181,6 +191,9 @@ def test_a_node_dying_mid_stream_is_reported_inside_the_stream(
     assert response.status_code == 200, "headers were already sent; the status cannot change"
     assert "Paris" in body, "tokens produced before the failure are still the caller's"
     assert "error" in body.lower(), f"the failure is not visible in the stream: {body!r}"
+    # The docstring's promise, which nothing checked: a failed stream must not end
+    # the way a complete one does (audit finding M-2f80413bae).
+    assert "[DONE]" not in body, f"a failed stream ended like a complete one: {body!r}"
 
 
 def test_a_partial_stream_is_still_metered(
@@ -192,9 +205,10 @@ def test_a_partial_stream_is_still_metered(
     look, in the usage table, like a node that serves no traffic at all.
     """
     client = _app(key_pair)
+    partial = "Paris is the capital of France"
 
     async def _dying_stream() -> AsyncGenerator[str, None]:
-        yield "Paris"
+        yield partial
         raise NodeDispatchError(status=502, detail="node vanished")
 
     with patch(
@@ -203,9 +217,14 @@ def test_a_partial_stream_is_still_metered(
     ):
         _complete(client, auth, stream=True)
 
-    records = client.app.state.usage_meter.recent()
+    records = cast(FastAPI, client.app).state.usage_meter.recent()
     assert len(records) == 1
     assert records[0].node_id == NODE_ID
+    # The work done before the failure, not merely a record: completion tokens are
+    # counted from the text actually emitted (api/openai.py, generated_chars // 4),
+    # and the prompt was sent (M-e4b1b001a7).
+    assert records[0].completion_tokens == len(partial) // 4
+    assert records[0].prompt_tokens > 0
 
 
 # --- overload --------------------------------------------------------------
@@ -260,8 +279,33 @@ def test_a_node_dying_mid_stream_is_recorded_as_a_failure_and_credits_nobody(
     ):
         _complete(client, auth, stream=True)
 
-    record = client.app.state.usage_meter.recent()[0]
+    record = cast(FastAPI, client.app).state.usage_meter.recent()[0]
     assert record.succeeded is False, "a stream that failed mid-flight was recorded as a success"
-    assert client.app.state.ledger.balances().get(NODE_ID, 0.0) == 0.0, (
+    assert cast(FastAPI, client.app).state.ledger.balances().get(NODE_ID, 0.0) == 0.0, (
         "the node was credited for a request that failed"
     )
+
+
+def test_an_unexpected_stream_error_does_not_reach_the_requester(
+    key_pair: tuple[rsa.RSAPrivateKey, str], auth: dict[str, str]
+) -> None:
+    """The text of an unexpected exception is for the log, not the caller.
+
+    It was interpolated into the SSE chunk, so whatever an internal failure said --
+    paths, hostnames, tokens in a URL -- went to the requester (M-16f2614909).
+    """
+    client = _app(key_pair)
+    secret = "TRACEBACK /srv/internal token=s3cr3t"
+
+    async def _broken_stream() -> AsyncGenerator[str, None]:
+        yield "Paris"
+        raise RuntimeError(secret)
+
+    with patch(
+        "scheduler.api.openai.open_inference_stream",
+        new=AsyncMock(return_value=_broken_stream()),
+    ):
+        body = _complete(client, auth, stream=True).text
+
+    assert "s3cr3t" not in body and "TRACEBACK" not in body
+    assert "error" in body.lower(), "the failure must still be visible in-band"

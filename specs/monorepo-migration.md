@@ -43,7 +43,7 @@ commits were spread across three histories in one session.
 
 ```
 ./scripts/verify.sh
-git log --oneline -- packages/node | wc -l      # must show pre-migration history
+git log --oneline -- packages/node | wc -l      # history from the merge on only; see Notes
 gh run list --limit 1
 ```
 

@@ -274,8 +274,8 @@ export function DistributedInferenceDiagram() {
     <DiagramCanvas
       width={width}
       height={height}
-      title="Distributed Inference Pipeline"
-      description="Model layer partitioning across three compute shards. Scheduler partitions layers 1-12 to Shard A, 13-24 to Shard B, 25-36 to Shard C. Pipeline flow shown with active connections."
+      title="Distributed Inference Pipeline (design sketch, not implemented)"
+      description="Design sketch, not implemented in v1. Model layer partitioning across three compute shards. Scheduler partitions layers 1-12 to Shard A, 13-24 to Shard B, 25-36 to Shard C. Pipeline flow shown with active connections."
     >
       <DiagramGrid width={width} height={height} patternId={patternId} />
       <ArrowheadDef />

@@ -1,6 +1,7 @@
 """Tests for the Runtime module."""
 
 import asyncio
+import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -130,9 +131,15 @@ async def test_heartbeat_loop_execution(
 
         try:
             await runtime.start()
-            # Allow loop to execute a few iterations using real sleep
-            await asyncio.sleep(0.01)
-            assert mock_scheduler_client.heartbeat.call_count > 0
+            # Wait for the loop on a deadline, not a fixed 10ms: each heartbeat
+            # probes the host's GPU, and on a Mac that probe runs sysctl/ioreg in a
+            # worker thread, which takes longer than 10ms.
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + 5.0
+            # Three, not one (M-b9c3053669): a single call does not show a loop.
+            while mock_scheduler_client.heartbeat.call_count < 3 and loop.time() < deadline:
+                await asyncio.sleep(0.01)
+            assert mock_scheduler_client.heartbeat.call_count >= 3
         finally:
             await runtime.stop()
 
@@ -250,7 +257,22 @@ async def test_telemetry_emitter_lifecycle() -> None:
         # Opened with the node's OWN credential. This used to derive keys from a
         # fleet-wide TELEMETRY_SECRET_KEY defaulting to a constant published in this
         # repo, which meant this assertion would have passed for a forgery too.
-        from node.core.mesh_auth import PURPOSE_TELEMETRY, open_envelope
+        from node.core.mesh_auth import PURPOSE_TELEMETRY, MeshAuthError, open_envelope
+
+        # Negative controls: opening must fail with another token, another node id
+        # or a tampered byte, or the success below proves nothing about binding
+        # (M-358a3888ed).
+        envelope = json.loads(received_payloads[0])
+        ciphertext = envelope["ciphertext"]
+        flipped = "A" if ciphertext[0] != "A" else "B"
+        tampered = json.dumps({**envelope, "ciphertext": flipped + ciphertext[1:]})
+        for token, node_id, payload in (
+            ("x" * len(TELEMETRY_TEST_TOKEN), "test-node-telemetry", received_payloads[0]),
+            (TELEMETRY_TEST_TOKEN, "another-node", received_payloads[0]),
+            (TELEMETRY_TEST_TOKEN, "test-node-telemetry", tampered),
+        ):
+            with pytest.raises(MeshAuthError):
+                open_envelope(payload, node_id=node_id, token=token, purpose=PURPOSE_TELEMETRY)
 
         metrics = open_envelope(
             received_payloads[0],
@@ -261,10 +283,12 @@ async def test_telemetry_emitter_lifecycle() -> None:
         assert metrics["node_id"] == "test-node-telemetry"
         assert 0.0 <= metrics["cpu_utilization"] <= 100.0
         assert "ram_usage_bytes" in metrics
-        assert metrics["gpu_utilization"] == 0.0
-        assert metrics["vram_usage_bytes"] == 0
+        # The constants 0.0 / 0 were pinned here; they were fiction beside real
+        # readings and are no longer published (M-10452623bf, M-f77cd30750).
+        assert "gpu_utilization" not in metrics
+        assert "vram_usage_bytes" not in metrics
 
-        sub.undeclare()
+        sub.undeclare()  # type: ignore[no-untyped-call]  # zenoh leaves it unannotated
 
 
 @pytest.mark.anyio

@@ -1,19 +1,24 @@
 """Tests for FastAPI endpoints and Inference API routes."""
 
+from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
 
-from node.clients import OllamaError
+from node.clients import OllamaClient, OllamaError
 from node.main import app
 from node.models import ModelInfo
 
 
 @pytest.fixture
 def mock_ollama_client() -> AsyncMock:
-    """Fixture to provide a mocked OllamaClient."""
-    return AsyncMock()
+    """A mocked OllamaClient, spec'd so a method the client lacks is an error.
+
+    A bare AsyncMock answered any attribute, so a route calling a method that does
+    not exist still "succeeded" here (M-b7edb97544).
+    """
+    return AsyncMock(spec=OllamaClient)
 
 
 def test_health_endpoint_healthy(mock_ollama_client: AsyncMock) -> None:
@@ -111,6 +116,8 @@ def test_infer_success(mock_ollama_client: AsyncMock) -> None:
             "response": "Hello response",
         }
         mock_ollama_client.generate.assert_called_once()
+        sent = mock_ollama_client.generate.call_args.args[0]
+        assert (sent.model, sent.prompt) == ("llama3-8b", "Hi")
 
 
 def test_infer_model_not_found(mock_ollama_client: AsyncMock) -> None:
@@ -152,7 +159,7 @@ def test_infer_generic_failure(mock_ollama_client: AsyncMock) -> None:
 def test_infer_stream_success(mock_ollama_client: AsyncMock) -> None:
     """Verify POST /infer returns chunked streaming response when stream=True."""
 
-    async def mock_stream_generator(*_args, **_kwargs):
+    async def mock_stream_generator(*_args: object, **_kwargs: object) -> AsyncIterator[str]:
         yield "data: chunk1\n\n"
         yield "data: chunk2\n\n"
 

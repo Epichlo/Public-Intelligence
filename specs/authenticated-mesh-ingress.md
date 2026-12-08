@@ -89,7 +89,11 @@ Liveliness cannot be signed — a token carries no payload — so it stops mutat
 registry. A DELETE now marks the node *suspect*, which makes the sweep look at it
 immediately instead of at the next interval; if an authenticated heartbeat has
 arrived recently, nothing happens. This keeps the fast deathrattle behaviour for
-the honest case and makes the hostile case a no-op.
+the honest case and makes the hostile case a no-op. (Defined since, 2026-11-24 note
+for M-e8098add44: a node with no verified heartbeat yet gets one
+`node_stale_after_seconds` of grace counted from its registration, so a suspect
+check cannot evict a node that has just registered; `core/zenoh_router.py`
+`_is_stale`.)
 
 **Eviction becomes time-based and authenticated.** A node is removed when its last
 *verified* heartbeat is older than `node_stale_after_seconds` (default 90 — three
@@ -116,6 +120,8 @@ a drift budget of 0, which is stronger than a shared module would need to be.
 services, `install.sh`, `install.ps1` and `docker-compose.test.yml`. A setting that
 no longer does anything is worse than no setting: an operator who sets it would
 believe they had configured something.
+There is no compatibility window: a Scheduler upgraded before its nodes rejects their
+old envelopes. Upgrade nodes and Scheduler together (`docs/OPERATING.md`, Upgrading).
 
 ## Done looks like
 
@@ -149,7 +155,15 @@ believe they had configured something.
 - **Rotating a node's token without re-registering.** A rotated token reaches the
   Scheduler at the next registration, which 1.6's retry loop and 2.1's persistence
   already handle. No online rekey.
-- **Replay within the freshness window.** Telemetry keeps its existing 30s
+  (Superseded 2026-11-24, M-c66d98c5d5: re-registration no longer replaces a stored
+  token on its own word. On the 409 path the caller must present the credential on
+  file, and a record with none on file is refused, `api/nodes.py` `register_node`,
+  M-7777c2f041, M-ea9b0143ad. A rotated credential is installed by the operator
+  removing the record, decision D10.)
+- **Replay within the freshness window.** (2026-11-24, M-ffb496870f: heartbeats now
+  get the same 30 s freshness check as telemetry, `MAX_CLOCK_SKEW_SECONDS`, in
+  `core/zenoh_router.py` before `update_heartbeat`, M-5bde24b6fc. The sentence below
+  predates that.) Telemetry keeps its existing 30s
   timestamp check; an attacker who captures an envelope can still replay it inside
   that window. A nonce cache would close it and is not built here.
 - **Authenticating mesh *inference*.** Already done by 1.1, unchanged.

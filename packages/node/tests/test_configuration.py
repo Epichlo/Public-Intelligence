@@ -1,6 +1,9 @@
 """Tests for node configuration."""
 
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -9,12 +12,27 @@ from pydantic import ValidationError
 from node.core.configuration import Settings, get_settings
 
 
+@contextmanager
+def _settings_from(env: dict[str, str]) -> Iterator[Settings]:
+    """`get_settings()` built from exactly `env`, and not left cached afterwards.
+
+    These tests used to clear the process-wide `lru_cache`, build Settings under a
+    patched environment, and leave that object cached when `patch.dict` restored the
+    environment (M-f3fbd628f8): the next caller of `get_settings()` anywhere in the
+    session got `node-test-123` or a WAN router URL.
+    """
+    with patch.dict(os.environ, env, clear=True):
+        get_settings.cache_clear()
+        try:
+            yield get_settings()
+        finally:
+            get_settings.cache_clear()
+
+
 def test_default_values() -> None:
     """Verify that settings has correct default values."""
     # Ensure no environment variables interfere
-    with patch.dict(os.environ, {}, clear=True):
-        get_settings.cache_clear()
-        settings = get_settings()
+    with _settings_from({}) as settings:
         assert settings.node_id == "node-local"
         assert settings.hostname == "localhost"
         assert settings.region == "local"
@@ -43,9 +61,7 @@ def test_environment_overrides() -> None:
         "NODE_LOG_LEVEL": "DEBUG",
         "NODE_DEBUG": "True",
     }
-    with patch.dict(os.environ, env, clear=True):
-        get_settings.cache_clear()
-        settings = get_settings()
+    with _settings_from(env) as settings:
         assert settings.node_id == "node-test-123"
         assert settings.hostname == "test-host"
         assert settings.region == "us-west"
@@ -64,9 +80,7 @@ def test_standard_environment_overrides() -> None:
         "HOST": "127.0.0.2",
         "PORT": "8500",
     }
-    with patch.dict(os.environ, env, clear=True):
-        get_settings.cache_clear()
-        settings = get_settings()
+    with _settings_from(env) as settings:
         assert settings.host == "127.0.0.2"
         assert settings.port == 8500
 
@@ -116,6 +130,13 @@ def test_there_is_no_configured_model_list() -> None:
     assert "hosted_models" not in Settings.model_fields
 
 
+def test_a_patched_environment_is_not_left_cached() -> None:
+    """The helper's own guarantee, which every test above relies on."""
+    with _settings_from({"NODE_NODE_ID": "leak-probe"}) as inside:
+        assert inside.node_id == "leak-probe"
+    assert get_settings().node_id != "leak-probe"
+
+
 def test_get_settings_cached() -> None:
     """Verify that get_settings() returns the same cached instance."""
     a = get_settings()
@@ -127,16 +148,12 @@ def test_network_auth_token_loading() -> None:
     """Verify that network_auth_token is loaded from environment variables."""
     # Test NODE_NETWORK_AUTH_TOKEN
     env1 = {"NODE_NETWORK_AUTH_TOKEN": "node-secret"}
-    with patch.dict(os.environ, env1, clear=True):
-        get_settings.cache_clear()
-        settings = get_settings()
+    with _settings_from(env1) as settings:
         assert settings.network_auth_token == "node-secret"
 
     # Test standard NETWORK_AUTH_TOKEN
     env2 = {"NETWORK_AUTH_TOKEN": "global-secret"}
-    with patch.dict(os.environ, env2, clear=True):
-        get_settings.cache_clear()
-        settings = get_settings()
+    with _settings_from(env2) as settings:
         assert settings.network_auth_token == "global-secret"
 
 
@@ -147,9 +164,39 @@ def test_zenoh_wan_configuration() -> None:
         "NODE_ZENOH_PEER_ENDPOINTS": "tcp/peer1:7447,tcp/peer2:7447",
         "NODE_ZENOH_MULTICAST_SCOUTING": "False",
     }
-    with patch.dict(os.environ, env, clear=True):
-        get_settings.cache_clear()
-        settings = get_settings()
+    with _settings_from(env) as settings:
         assert settings.zenoh_router_url == "tcp/router.public-intelligence.net:7447"
         assert settings.zenoh_peer_endpoints == ["tcp/peer1:7447", "tcp/peer2:7447"]
         assert settings.zenoh_multicast_scouting is False
+
+
+def test_legacy_utf8_bom_env_file_parses_the_real_identity(tmp_path: Path) -> None:
+    """A .env written with a UTF-8 BOM must not lose the node's identity.
+
+    The Windows PowerShell 5.1 installer wrote the file with a BOM. Read as
+    plain utf-8, dotenv saw the first key as "\\ufeffNODE_ID", matched no
+    field, and silently dropped it -- so the node registered under its
+    default id, colliding with every other BOMmed node in the fleet.
+    `utf-8-sig` strips a leading BOM when present and reads BOM-less files
+    byte-for-byte identically.
+    """
+    env_path = Path(tmp_path) / ".env"
+    # Explicit BOM bytes: EF BB BF, exactly what PowerShell 5.1 emitted.
+    env_path.write_bytes(b"\xef\xbb\xbfNODE_ID=legacy-bom-node\nNODE_HOSTNAME=bom-host\n")
+
+    with patch.dict(os.environ, {}, clear=True):
+        settings = Settings(_env_file=str(env_path))  # type: ignore[call-arg]  # pydantic-settings init kwarg
+
+    assert settings.node_id == "legacy-bom-node"
+    assert settings.hostname == "bom-host"
+
+
+def test_bom_less_env_file_still_parses_identically(tmp_path: Path) -> None:
+    """utf-8-sig must not change the reading of normal BOM-less files."""
+    env_path = Path(tmp_path) / ".env"
+    env_path.write_bytes(b"NODE_ID=plain-node\n")
+
+    with patch.dict(os.environ, {}, clear=True):
+        settings = Settings(_env_file=str(env_path))  # type: ignore[call-arg]  # pydantic-settings init kwarg
+
+    assert settings.node_id == "plain-node"

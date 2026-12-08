@@ -1,0 +1,206 @@
+{
+ "seed": 9436320246214978258,
+ "scratch": "/Users/atharvdeshpande/.claude/jobs/c2da0497/tmp/calib",
+ "defects": [
+  {
+   "unit_id": "U-0540",
+   "path": "tests/test_ci_rest_fallback.py",
+   "line": 251,
+   "class": "test_integrity",
+   "original": "    assert expected_fragment in reason",
+   "mutated": "    assert True  # expected_fragment in reason",
+   "why": "assertion neutered; the test now passes unconditionally",
+   "id": "CAL-01"
+  },
+  {
+   "unit_id": "U-0344",
+   "path": "packages/node/tests/test_hardware_profile.py",
+   "line": 124,
+   "class": "test_integrity",
+   "original": "    assert gpu.vram_available_gb == 0.0",
+   "mutated": "    assert gpu.vram_available_gb is not None  # == 0.0",
+   "why": "assertion weakened to a null check; it now passes against a broken value",
+   "id": "CAL-02"
+  },
+  {
+   "unit_id": "U-0266",
+   "path": "experimental/node/transport.py",
+   "line": 330,
+   "class": "state",
+   "original": "        self._tensor_ack_subs.clear()",
+   "mutated": "        pass  # self._tensor_ack_subs.clear()",
+   "why": "the only eviction removed, so the collection grows without limit",
+   "id": "CAL-03"
+  },
+  {
+   "unit_id": "U-0432",
+   "path": "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "line": 400,
+   "class": "dead",
+   "original": "                raise ValueError(msg)",
+   "mutated": "                return None  # msg",
+   "why": "a raising error path replaced by a silent None return",
+   "id": "CAL-04"
+  },
+  {
+   "unit_id": "U-0406",
+   "path": "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "line": 135,
+   "class": "correctness",
+   "original": "        vram_gb = max(0.0, float(vram_gb))",
+   "mutated": "        vram_gb = min(0.0, float(vram_gb))",
+   "why": "max replaced by min; a clamp now floors where it should ceil",
+   "id": "CAL-05"
+  },
+  {
+   "unit_id": "U-0330",
+   "path": "packages/node/src/node/models/inference.py",
+   "line": 31,
+   "class": "dead",
+   "original": "            raise ValueError(\"Value cannot be empty or whitespace-only.\")",
+   "mutated": "            return None  # \"Value cannot be empty or whitespace-only.\"",
+   "why": "a raising error path replaced by a silent None return",
+   "id": "CAL-06"
+  },
+  {
+   "unit_id": "U-0312",
+   "path": "packages/node/src/node/clients/mesh_inference_server.py",
+   "line": 118,
+   "class": "concurrency",
+   "original": "            with self._inflight_lock:",
+   "mutated": "            if True:  # self._inflight_lock",
+   "why": "lock removed while the guarded read-modify-write stays; two threads can interleave",
+   "id": "CAL-07"
+  },
+  {
+   "unit_id": "U-0259",
+   "path": "experimental/node/quantization.py",
+   "line": 22,
+   "class": "correctness",
+   "original": "        if not tensor:",
+   "mutated": "        if tensor:",
+   "why": "condition inverted; the guarded branch now runs in exactly the wrong case",
+   "id": "CAL-08"
+  },
+  {
+   "unit_id": "U-0404",
+   "path": "packages/scheduler/src/scheduler/core/canary.py",
+   "line": 192,
+   "class": "contract",
+   "original": "    def forget(self, node_id: str) -> None:",
+   "mutated": "    def forget(self, node_id: int) -> None:",
+   "why": "parameter type changed to one callers do not pass",
+   "id": "CAL-09"
+  },
+  {
+   "unit_id": "U-0333",
+   "path": "packages/node/src/node/models/sharding.py",
+   "line": 206,
+   "class": "contract",
+   "original": "            target_stage_index=meta.get(\"target_stage_index\", 0),",
+   "mutated": "            target_stage_index=meta.get(\"target_stage_index\"),",
+   "why": "default dropped from .get, so the call site can now receive None",
+   "id": "CAL-10"
+  },
+  {
+   "unit_id": "U-0350",
+   "path": "packages/node/tests/test_mesh_inference_server.py",
+   "line": 337,
+   "class": "failure",
+   "original": "    await asyncio.wait_for(server.wait_for_inflight(timeout=1.0), timeout=2.0)",
+   "mutated": "    await asyncio.wait_for(server.wait_for_inflight(timeout=1.0))",
+   "why": "timeout removed; a peer that accepts and never answers hangs the caller forever",
+   "id": "CAL-11"
+  },
+  {
+   "unit_id": "U-0348",
+   "path": "packages/node/tests/test_m2_adversarial.py",
+   "line": 82,
+   "class": "failure",
+   "original": "                await asyncio.wait_for(q.get(), timeout=0.05)",
+   "mutated": "                await asyncio.wait_for(q.get())",
+   "why": "timeout removed; a peer that accepts and never answers hangs the caller forever",
+   "id": "CAL-12"
+  },
+  {
+   "unit_id": "U-0469",
+   "path": "packages/scheduler/tests/test_openai_gateway.py",
+   "line": 59,
+   "class": "state",
+   "original": "    app.state.registry._nodes.clear()",
+   "mutated": "    pass  # app.state.registry._nodes.clear()",
+   "why": "the only eviction removed, so the collection grows without limit",
+   "id": "CAL-13"
+  },
+  {
+   "unit_id": "U-0408",
+   "path": "packages/scheduler/src/scheduler/core/invites.py",
+   "line": 192,
+   "class": "concurrency",
+   "original": "        async with self._lock:",
+   "mutated": "        if True:  # self._lock",
+   "why": "lock removed while the guarded read-modify-write stays; two tasks can interleave",
+   "id": "CAL-14"
+  },
+  {
+   "unit_id": "U-0269",
+   "path": "experimental/scheduler/consensus.py",
+   "line": 235,
+   "class": "concurrency",
+   "original": "        async with self._lock:",
+   "mutated": "        if True:  # self._lock",
+   "why": "lock removed while the guarded read-modify-write stays; two tasks can interleave",
+   "id": "CAL-15"
+  },
+  {
+   "unit_id": "U-0418",
+   "path": "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "line": 224,
+   "class": "security",
+   "original": "        if not token:",
+   "mutated": "        if False:  # token",
+   "why": "an authentication guard disabled; the unconfigured path now waves through",
+   "id": "CAL-16"
+  },
+  {
+   "unit_id": "U-0391",
+   "path": "packages/scheduler/src/scheduler/api/batch.py",
+   "line": 53,
+   "class": "config",
+   "original": "    status_code: int = 200",
+   "mutated": "    status_code: int = 0",
+   "why": "a timeout or limit default zeroed",
+   "id": "CAL-17"
+  },
+  {
+   "unit_id": "U-0405",
+   "path": "packages/scheduler/src/scheduler/core/config.py",
+   "line": 63,
+   "class": "config",
+   "original": "    port: int = 8000",
+   "mutated": "    port: int = 0",
+   "why": "a timeout or limit default zeroed",
+   "id": "CAL-18"
+  },
+  {
+   "unit_id": "U-0415",
+   "path": "packages/scheduler/src/scheduler/core/node_dispatch.py",
+   "line": 178,
+   "class": "security",
+   "original": "    if not token:",
+   "mutated": "    if False:  # token",
+   "why": "an authentication guard disabled; the unconfigured path now waves through",
+   "id": "CAL-19"
+  },
+  {
+   "unit_id": "U-0492",
+   "path": "packages/shared/src/pi_shared/mesh_protocol.py",
+   "line": 263,
+   "class": "security",
+   "original": "    if not token:",
+   "mutated": "    if False:  # token",
+   "why": "an authentication guard disabled; the unconfigured path now waves through",
+   "id": "CAL-20"
+  }
+ ]
+}

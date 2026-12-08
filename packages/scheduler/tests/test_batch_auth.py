@@ -16,14 +16,16 @@ See specs/close-the-open-http-surface.md.
 """
 
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.main import create_app
 
 PAYLOAD: dict[str, Any] = {
@@ -63,10 +65,10 @@ def seed_batch(client: TestClient, batch_id: str, tenant_id: str) -> None:
     do; only the fabricated `results` payload is omitted, since none of these tests
     assert on it.
     """
-    jobs = getattr(client.app.state, "batch_jobs", None)
+    jobs = getattr(cast(FastAPI, client.app).state, "batch_jobs", None)
     if jobs is None:
         jobs = {}
-        client.app.state.batch_jobs = jobs
+        cast(FastAPI, client.app).state.batch_jobs = jobs
     jobs[batch_id] = {
         "tenant_id": tenant_id,
         "response": {
@@ -82,7 +84,12 @@ def seed_batch(client: TestClient, batch_id: str, tenant_id: str) -> None:
 def bearer(private_key: rsa.RSAPrivateKey, tenant_id: str) -> dict[str, str]:
     """A valid RS256 bearer token for `tenant_id`."""
     token = jwt.encode(
-        {"tenant_id": tenant_id, "exp": datetime.now(UTC) + timedelta(hours=1)},
+        {
+            "tenant_id": tenant_id,
+            "iss": JWT_ISSUER,
+            "aud": JWT_AUDIENCE,
+            "exp": datetime.now(UTC) + timedelta(hours=1),
+        },
         private_key,
         algorithm="RS256",
     )
@@ -117,6 +124,34 @@ def test_a_garbage_token_is_rejected(client: TestClient) -> None:
     response = client.post("/v1/batch", json=PAYLOAD, headers={"Authorization": "Bearer not-a-jwt"})
 
     assert response.status_code == 401
+
+
+def test_a_well_formed_token_that_does_not_verify_is_rejected(
+    client: TestClient, key_pair: tuple[rsa.RSAPrivateKey, str]
+) -> None:
+    """Parseable tokens, not only garbage (M-cdccbf8e12).
+
+    `not-a-jwt` fails at parsing, so a route that decoded without checking the
+    signature would still have refused it. These parse and carry good claims.
+    """
+    claims = {
+        "tenant_id": "tenant-a",
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
+        "exp": datetime.now(UTC) + timedelta(hours=1),
+    }
+    stranger = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    wrong_key = jwt.encode(claims, stranger, algorithm="RS256")
+    unsigned = jwt.encode(claims, "", algorithm="none")  # PyJWT reads "" as no key
+    expired = jwt.encode(
+        {**claims, "exp": datetime.now(UTC) - timedelta(minutes=5)},
+        key_pair[0],  # the TRUSTED key: only the expiry is wrong
+        algorithm="RS256",
+    )
+    for token in (wrong_key, unsigned, expired):
+        headers = {"Authorization": f"Bearer {token}"}
+        assert client.post("/v1/batch", json=PAYLOAD, headers=headers).status_code == 401
+        assert client.get("/v1/batch/batch_whatever", headers=headers).status_code == 401
 
 
 def test_a_valid_token_gets_past_auth_and_is_refused_on_the_merits(

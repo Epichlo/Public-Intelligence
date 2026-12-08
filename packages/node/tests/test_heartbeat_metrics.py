@@ -105,6 +105,20 @@ async def test_reports_apple_silicon_free_unified_memory() -> None:
     assert metrics.vram_available_gb <= 36.0
     assert metrics.gpu_utilization == pytest.approx(13.0)
 
+    # Exact, from controlled inputs: free RAM is the figure, capped at unified
+    # memory. A range check passed a constant 1.0 or 36.0 (M-db30a20c1c).
+    for free_gib, expected in ((12.5, 12.5), (50.0, 36.0)):
+        with (
+            patch("node.core.hardware.detect_apple_silicon_hardware", _apple_silicon),
+            patch("node.core.hardware._apple_gpu_utilization", return_value=13.0),
+            patch(
+                "node.core.hardware.psutil.virtual_memory",
+                return_value=MagicMock(available=free_gib * GIB),
+            ),
+        ):
+            metrics = await detect_host_metrics(_FakeCollector(_no_gpu()))
+        assert metrics.vram_available_gb == pytest.approx(expected, abs=0.01), free_gib
+
 
 @pytest.mark.anyio
 async def test_cpu_only_host_reports_zero_gpu_metrics() -> None:
@@ -130,6 +144,22 @@ async def test_reports_real_cpu_and_ram() -> None:
         psutil.virtual_memory().available / GIB, abs=1.5
     )
 
+    # Exact, from controlled psutil readings: a range check passed any constant
+    # CPU figure, and the tolerance above passes 8.0 on a host with ~8 GB free
+    # (M-98c194505d, M-033fda7ba1).
+    for cpu, free_gib in ((37.5, 13.25), (81.0, 3.5)):
+        with (
+            patch("node.core.hardware.detect_apple_silicon_hardware", _no_apple_silicon),
+            patch("node.core.hardware.psutil.cpu_percent", return_value=cpu),
+            patch(
+                "node.core.hardware.psutil.virtual_memory",
+                return_value=MagicMock(available=free_gib * GIB),
+            ),
+        ):
+            metrics = await detect_host_metrics(_FakeCollector(_no_gpu()))
+        assert metrics.cpu_utilization == pytest.approx(cpu)
+        assert metrics.ram_available_gb == pytest.approx(free_gib, abs=0.01)
+
 
 @pytest.mark.anyio
 async def test_metric_collection_degrades_instead_of_raising() -> None:
@@ -143,16 +173,20 @@ async def test_metric_collection_degrades_instead_of_raising() -> None:
 
 
 @pytest.mark.anyio
-async def test_runtime_heartbeat_reports_measured_values_and_real_queue_depth() -> None:
-    """The runtime sends what it measured, including actual pending work."""
+async def test_runtime_heartbeat_reports_measured_values() -> None:
+    """The runtime sends what it measured.
+
+    `queue_length` stays in the wire contract -- the Scheduler scores on it --
+    but the node has no internal work queue to measure. Its only producer was
+    the deleted task-queue worker loop, which nothing ever fed, so reporting 0
+    says exactly what every live node has always reported.
+    """
     runtime = Runtime(
         settings=Settings(node_id="test-node", hostname="localhost", region="local"),
         scheduler_client=AsyncMock(),
         ollama_client=AsyncMock(),
         zenoh_client=MagicMock(),
     )
-    runtime.task_queue.put_nowait({"task": "one"})
-    runtime.task_queue.put_nowait({"task": "two"})
 
     fake = MagicMock(
         cpu_utilization=73.5,
@@ -168,7 +202,7 @@ async def test_runtime_heartbeat_reports_measured_values_and_real_queue_depth() 
     assert metrics["ram_available_gb"] == 11.25
     assert metrics["gpu_utilization"] == 41.0
     assert metrics["vram_available_gb"] == 6.75
-    assert metrics["queue_length"] == 2
+    assert metrics["queue_length"] == 0
 
 
 @pytest.mark.anyio
@@ -181,12 +215,23 @@ async def test_runtime_heartbeat_metrics_are_not_the_old_placeholders() -> None:
         zenoh_client=MagicMock(),
     )
 
-    metrics = await runtime._collect_heartbeat_metrics()
+    collect = runtime._collect_heartbeat_metrics
+    metrics = await collect()
 
     assert metrics["ram_available_gb"] != 8.0, "still returning the placeholder RAM"
     assert metrics["ram_available_gb"] == pytest.approx(
         psutil.virtual_memory().available / GIB, abs=2.0
     )
+
+    # abs=2.0 passes the 8.0 placeholder on any host with 6-10 GB free, so also pin
+    # it exactly against a controlled reading on either side of 8 (M-033fda7ba1).
+    for free_gib in (7.25, 8.75):
+        with patch(
+            "node.core.hardware.psutil.virtual_memory",
+            return_value=MagicMock(available=free_gib * GIB),
+        ):
+            metrics = await collect()
+        assert metrics["ram_available_gb"] == pytest.approx(free_gib, abs=0.01)
 
 
 # ---------------------------------------------------------------------------

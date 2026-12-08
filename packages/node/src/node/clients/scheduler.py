@@ -5,6 +5,7 @@ from http import HTTPStatus
 from typing import Any
 
 import httpx
+from pi_shared.locality import trust_env_for
 
 from node.core.configuration import Settings
 from node.models import Heartbeat, ModelInfo, NodeInfo
@@ -100,8 +101,8 @@ class SchedulerClient:
         method: str,
         path: str,
         json_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Send an HTTP request to the Scheduler.
+    ) -> httpx.Response:
+        """Send an HTTP request to the Scheduler and return its 2xx response.
 
         Args:
             method: HTTP method (POST, DELETE, etc.).
@@ -139,7 +140,11 @@ class SchedulerClient:
                 )
                 response.raise_for_status()
             else:
-                async with httpx.AsyncClient(timeout=self.timeout) as client:
+                # A local Scheduler is never reached through HTTP_PROXY; a remote
+                # https one still is, so a host behind a corporate proxy works (D21).
+                async with httpx.AsyncClient(
+                    timeout=self.timeout, trust_env=trust_env_for(url)
+                ) as client:
                     response = await client.request(method, url, json=json_data, headers=headers)
                     response.raise_for_status()
         except httpx.HTTPStatusError as e:
@@ -151,6 +156,7 @@ class SchedulerClient:
         except httpx.RequestError as e:
             # No status code: the request never reached a responding Scheduler.
             raise SchedulerError(f"Scheduler request {method} {path} failed: {e}") from e
+        return response
 
     async def register(self, node_info: NodeInfo) -> bool:
         """Register the Node with the Scheduler.
@@ -215,3 +221,23 @@ class SchedulerClient:
             SchedulerError: If unregistration fails.
         """
         await self._send_request("DELETE", f"/nodes/{node_id}")
+
+    async def contribution(self, node_id: str) -> dict[str, Any]:
+        """Fetch what this node served and contributed, as the Scheduler recorded it.
+
+        Authorised by this node's own credential (decision D15), which
+        `_send_request` already sends on every request. No operator secret is
+        involved, so a host that is not the operator can read its own figures.
+
+        Raises:
+            SchedulerError: If the request fails or the reply is not a JSON object.
+        """
+        path = f"/nodes/{node_id}/contribution"
+        response = await self._send_request("GET", path)
+        try:
+            figures = response.json()
+        except ValueError as e:
+            raise SchedulerError(f"Scheduler reply to GET {path} was not JSON: {e}") from e
+        if not isinstance(figures, dict):
+            raise SchedulerError(f"Scheduler reply to GET {path} was not a JSON object.")
+        return figures

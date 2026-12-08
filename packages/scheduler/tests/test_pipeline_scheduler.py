@@ -1,5 +1,7 @@
 """Tests for pipeline scheduling and model layer sharding across cluster nodes."""
 
+from collections.abc import Callable
+
 import pytest
 
 from scheduler.core.engine import SchedulingEngine
@@ -10,7 +12,7 @@ from scheduler.registry.node_registry import NodeRegistry
 
 
 @pytest.fixture
-def make_node():
+def make_node() -> Callable[..., Node]:
     """Fixture factory to create mock nodes with specified VRAM and models."""
 
     def _create_node(
@@ -38,7 +40,7 @@ def make_node():
 
 
 @pytest.mark.asyncio
-async def test_schedule_pipeline_single_node(make_node) -> None:
+async def test_schedule_pipeline_single_node(make_node: Callable[..., Node]) -> None:
     """Verify pipeline scheduling on a single node cluster when node has sufficient VRAM."""
     registry = NodeRegistry()
     node1 = make_node("node-1", vram_total_gb=40.0, vram_avail_gb=40.0)
@@ -71,7 +73,7 @@ async def test_schedule_pipeline_single_node(make_node) -> None:
 
 
 @pytest.mark.asyncio
-async def test_schedule_pipeline_two_nodes(make_node) -> None:
+async def test_schedule_pipeline_two_nodes(make_node: Callable[..., Node]) -> None:
     """Verify pipeline chain allocation across 2 nodes when VRAM must be shared."""
     registry = NodeRegistry()
     node1 = make_node("node-1", vram_total_gb=16.0, vram_avail_gb=16.0)
@@ -120,7 +122,7 @@ async def test_schedule_pipeline_two_nodes(make_node) -> None:
 
 
 @pytest.mark.asyncio
-async def test_schedule_pipeline_three_plus_nodes(make_node) -> None:
+async def test_schedule_pipeline_three_plus_nodes(make_node: Callable[..., Node]) -> None:
     """Verify pipeline chain allocation across 3 nodes."""
     registry = NodeRegistry()
     node1 = make_node("node-1", vram_total_gb=10.0, vram_avail_gb=10.0)
@@ -155,7 +157,7 @@ async def test_schedule_pipeline_three_plus_nodes(make_node) -> None:
 
 
 @pytest.mark.asyncio
-async def test_schedule_pipeline_insufficient_vram(make_node) -> None:
+async def test_schedule_pipeline_insufficient_vram(make_node: Callable[..., Node]) -> None:
     """Verify ValueError is raised when total cluster VRAM is less than required for all layers."""
     registry = NodeRegistry()
     node1 = make_node("node-1", vram_total_gb=10.0, vram_avail_gb=10.0)
@@ -176,7 +178,7 @@ async def test_schedule_pipeline_insufficient_vram(make_node) -> None:
 
 
 @pytest.mark.asyncio
-async def test_boundary_layer_checks_and_pipeline_config(make_node) -> None:
+async def test_boundary_layer_checks_and_pipeline_config(make_node: Callable[..., Node]) -> None:
     """Verify exact boundary layer alignment and validation using PipelineConfig."""
     registry = NodeRegistry()
     node1 = make_node("node-1", vram_total_gb=10.0, vram_avail_gb=10.0)

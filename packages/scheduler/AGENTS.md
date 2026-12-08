@@ -1,5 +1,11 @@
 # Scheduler Agent Instructions
 
+> **The dated entries in this file are a log of what agents reported at the time, not the
+> status.** Entries that call split inference, layer sharding, FP8 compression,
+> speculative decoding, KV-cache checkpointing or Raft consensus "realized" are wrong:
+> those features are not implemented, and are cut from v1. The status is the root
+> `ROADMAP.md` and the generated root `STATUS.md`.
+
 Read these documents before inspecting the repository:
 
 1. docs/VISION.md
@@ -44,7 +50,7 @@ Sub-agents (ORCHESTRATOR, ARCHITECT, CODER, AUDITOR, VERIFIER) operate under the
 1. **Shared Project State**: Read-only snapshot of current architecture; atomic reduction of changes.
 2. **Closed-Loop Verification**: Mandatory execution of `pytest`, `ruff check .`, `ruff format --check .`, and `mypy src` before considering work done.
 3. **Automated Documentation Loop**: Updating `docs/STATUS.md`, `docs/ROADMAP.md`, and appending to `AGENTS.md` event logs.
-4. **Git Commit**: Automatic staging (`git add .`) and conventional commits for passing implementations.
+4. **Git Commit**: Stage the files you changed by path (never `git add .`, which also stages unrelated and untracked files) and use conventional commits for passing implementations.
 
 Current Priority
 
@@ -76,7 +82,7 @@ Complete Scheduler Version 1 before implementing Version 2 features.
 - Declared Zenoh Liveliness subscriber monitoring `public-intelligence/net/liveliness/*` on `ZenohRouter` startup.
 - Processed DELETE events (deathrattles) in `ZenohRouter` callback to unregister dropped nodes from `NodeRegistry` asynchronously.
 - Wrote integration tests in `tests/test_zenoh_integration.py` (`test_zenoh_liveliness_deathrattle`) simulating node session drops and asserting automatic registry unregistration.
-- Implemented `RaftConsensusEngine` in `src/scheduler/core/consensus.py` running a lightweight Raft consensus loop over Zenoh channels.
+- Implemented `RaftConsensusEngine` in `src/scheduler/core/consensus.py` running a lightweight Raft consensus loop over Zenoh channels. (Since removed from the Scheduler: never constructed, module moved to `experimental/`, D5 single instance; `tests/test_consensus_plane_is_not_open.py`. The register/unregister quorum wrapping below went with it, ROADMAP C2.)
 - Intercepted `register`, `unregister`, and `unregister_node` mutations in `NodeRegistry` to propose them through consensus, waiting for majority quorum before applying locally.
 - Integrated consensus engine start/stop lifecycle into `ZenohRouter`.
 - Added integration test suite in `tests/test_consensus.py` simulating 3 schedulers, checking leader election, log replication, and minority partition blocking.
@@ -86,7 +92,7 @@ Complete Scheduler Version 1 before implementing Version 2 features.
 
 ### Next Priority Items
 - Persistent Registry integration (Phase 0.2)
-- Adaptive Model Placement
+- Adaptive Model Placement (out of scope for v1, line 24; the plan of record is the root `ROADMAP.md`)
 
 ## 2026-07-21
 

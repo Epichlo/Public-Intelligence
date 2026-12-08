@@ -2,6 +2,7 @@
 # ruff: noqa
 """Interactive terminal demonstration of the Public Intelligence Scheduler."""
 
+import asyncio
 import sys
 import time
 from datetime import UTC, datetime
@@ -50,7 +51,7 @@ def format_heartbeat(hb: Heartbeat) -> str:
     )
 
 
-def main() -> None:
+async def main() -> None:
     # Set up registry and scheduler
     registry = NodeRegistry()
     scheduler = Scheduler(registry)
@@ -106,8 +107,8 @@ def main() -> None:
     print("\nRegistering nodes with NodeRegistry...")
     time.sleep(0.8)
     for node in [node_a, node_b, node_c]:
-        registry.register(node)
-        print(f"✓ Registered {node.node_id}")
+        await registry.register(node)
+        print(f"[ok] Registered {node.node_id}")
         time.sleep(0.5)
 
     # ==================================================
@@ -154,8 +155,8 @@ def main() -> None:
     for hb in [hb_a, hb_b, hb_c]:
         print(f"Updating dynamic state for {hb.node_id}...")
         print(format_heartbeat(hb))
-        registry.update_heartbeat(hb)
-        print(f"✓ Updated heartbeat for {hb.node_id}")
+        await registry.update_heartbeat(hb)
+        print(f"[ok] Updated heartbeat for {hb.node_id}")
         print("-" * 40)
         time.sleep(0.5)
 
@@ -182,52 +183,54 @@ def main() -> None:
 
             # Check model support
             if model not in node.available_models:
-                print(f"  ✗ Model unavailable on {node.node_id}")
+                print(f"  [x] Model unavailable on {node.node_id}")
                 print("-" * 25)
                 continue
-            print("  ✓ Model available")
+            print("  [ok] Model available")
 
             # Check heartbeat
-            hb = registry.get_heartbeat(node.node_id)
+            hb = await registry.get_heartbeat(node.node_id)
             if hb is None:
-                print("  ✗ Heartbeat missing")
+                print("  [x] Heartbeat missing")
                 print("-" * 25)
                 continue
-            print("  ✓ Heartbeat present")
+            print("  [ok] Heartbeat present")
 
             # Check status
             if hb.status == NodeStatus.OFFLINE:
-                print("  ✗ Node is OFFLINE")
+                print("  [x] Node is OFFLINE")
                 print("-" * 25)
                 continue
-            print("  ✓ Node is ONLINE")
+            print("  [ok] Node is ONLINE")
 
-            # Compute score
+            # Compute score -- the SAME formula Scheduler.select_node uses. This printed
+            # a different one (queue * 0.5, raw percentages, minus free VRAM), so the
+            # demo explained a scheduler that does not exist.
+            gpu_util = hb.gpu_utilization / 100.0
+            cpu_util = hb.cpu_utilization / 100.0
+            vram_used = 1.0 - (hb.vram_available_gb / node.gpu.vram_total_gb)
             score = (
-                (hb.queue_length * 0.5)
-                + (hb.gpu_utilization * 0.3)
-                + (hb.cpu_utilization * 0.1)
-                - (hb.vram_available_gb * 0.1)
+                (hb.queue_length * 0.4) + (gpu_util * 0.3) + (cpu_util * 0.1) + (vram_used * 0.2)
             )
-            print("  * Score Calculation:")
+            print("  * Score Calculation (lowest wins):")
             print(
-                f"    (queue_length * 0.5)     = {hb.queue_length} * 0.5  = {hb.queue_length * 0.5:.2f}"
+                f"    queue_length * 0.4            = {hb.queue_length} * 0.4 = {hb.queue_length * 0.4:.2f}"
             )
             print(
-                f"    + (gpu_utilization * 0.3) = {hb.gpu_utilization} * 0.3 = {hb.gpu_utilization * 0.3:.2f}"
+                f"    + gpu_utilization/100 * 0.3   = {gpu_util:.2f} * 0.3 = {gpu_util * 0.3:.2f}"
             )
             print(
-                f"    + (cpu_utilization * 0.1) = {hb.cpu_utilization} * 0.1 = {hb.cpu_utilization * 0.1:.2f}"
+                f"    + cpu_utilization/100 * 0.1   = {cpu_util:.2f} * 0.1 = {cpu_util * 0.1:.2f}"
             )
             print(
-                f"    - (vram_available_gb * 0.1) = {hb.vram_available_gb} * 0.1 = {hb.vram_available_gb * 0.1:.2f}"
+                f"    + (1 - vram_free/total) * 0.2 = {vram_used:.2f} * 0.2 = {vram_used * 0.2:.2f}"
             )
             print(f"    Total Score: {score:.2f}")
             print("-" * 25)
 
         time.sleep(0.8)
         try:
-            winner = scheduler.select_node(model)
+            winner = await scheduler.select_node(model)
             print(f"\nWinner: {winner.node_id}")
             print("Reason: Lowest scheduler score.")
         except ValueError as e:
@@ -239,13 +242,13 @@ def main() -> None:
     print("\n" + "=" * 60)
     print("Scheduler Demonstration Complete")
     print("\nSummary:")
-    print("✓ Node Registration")
-    print("✓ Heartbeats")
-    print("✓ Scheduling")
-    print("✓ Deterministic Selection")
+    print("[ok] Node Registration")
+    print("[ok] Heartbeats")
+    print("[ok] Scheduling")
+    print("[ok] Deterministic Selection")
     print("\nScheduler v1 Successfully Demonstrated")
     print("=" * 60 + "\n")
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())

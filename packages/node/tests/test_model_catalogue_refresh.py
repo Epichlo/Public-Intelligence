@@ -192,7 +192,9 @@ async def test_ollama_failure_keeps_the_advertised_catalogue(
     await runtime._refresh_model_catalogue()
 
     scheduler_client.update_models.assert_not_awaited()
-    assert runtime.advertised_models == advertised
+    # A fresh value, not `advertised`: the same list object compares equal to
+    # itself even after an in-place clear (M-2f62822618).
+    assert runtime.advertised_models == [model("llama3-8b")]
     assert runtime.catalogue_synced is True
 
 
@@ -321,6 +323,11 @@ async def test_refresh_task_runs_and_is_cancelled_on_stop(
         return [model("llama3-8b")]
 
     async def instant_sleep(_seconds: float) -> None:
+        # Instant until the refresh has been seen, then blocked until cancelled: an
+        # instant sleep let the loop notice `is_running` go false and end itself, so
+        # a stop() that never cancelled the task still left it done (M-eb6ba5e4c2).
+        if refreshed.is_set():
+            await asyncio.Event().wait()
         await asyncio.sleep(0)
 
     ollama_client.list_models.side_effect = counting_list_models
@@ -333,10 +340,15 @@ async def test_refresh_task_runs_and_is_cancelled_on_stop(
         try:
             await runtime.start()
             assert runtime.model_refresh_task is not None
+            task = runtime.model_refresh_task
             # Once from `start()`, then at least once more from the loop having got
             # past its interval sleep.
             await asyncio.wait_for(refreshed.wait(), timeout=5.0)
         finally:
-            await runtime.stop()
+            await asyncio.wait_for(runtime.stop(), timeout=5.0)
 
     assert runtime.model_refresh_task is None
+    # The attribute reset alone passed for a stop() that dropped the reference and
+    # left the loop running (M-eb6ba5e4c2): the task itself must be over. Done, not
+    # cancelled -- the loop ends itself on CancelledError (runtime._model_refresh_loop).
+    assert task.done(), "the refresh loop is still running after stop()"

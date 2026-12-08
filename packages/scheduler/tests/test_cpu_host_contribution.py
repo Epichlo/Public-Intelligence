@@ -128,3 +128,11 @@ async def test_ram_defaults_to_zero_so_existing_callers_are_unchanged() -> None:
     )
 
     assert account.earned_credits == pytest.approx(8.0 * CreditLedger.CREDITS_PER_GB_VRAM_HOUR)
+
+    # With VRAM the RAM term is ignored, so the call above passes whatever `ram_gb`
+    # defaults to. A CPU-only legacy call is where the default decides: zero RAM,
+    # zero credit (M-430e48c151).
+    cpu_only = await ledger.record_host_contribution(
+        node_id="legacy-cpu-caller", vram_gb=0.0, duration_seconds=3600.0
+    )
+    assert cpu_only.earned_credits == 0.0

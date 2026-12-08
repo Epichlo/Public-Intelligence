@@ -86,8 +86,20 @@ def test_every_annotation_resolves_on_any_interpreter(package_name: str) -> None
     for module_name in _modules_of(package_name):
         module = importlib.import_module(module_name)
 
+        # Annotated module-level variables (`_X: Foo = ...`) are evaluated by
+        # get_type_hints(module), and only there: the loop below visits functions and
+        # classes, so an unresolvable variable annotation went unchecked
+        # (M-2e07481a4c).
+        try:
+            typing.get_type_hints(module)
+        except NameError as e:
+            unresolved[f"{module_name} (module variables)"] = str(e)
+
         for attr_name, obj in vars(module).items():
-            if attr_name.startswith("_"):
+            # Private names are NOT skipped: the regression this file exists for was
+            # in the private helper `openai._meter`, which the old `startswith("_")`
+            # skip excluded (audit finding M-a2378a2308). Dunders are module plumbing.
+            if attr_name.startswith("__"):
                 continue
             # Only things defined HERE. A re-exported symbol is checked in the
             # module that owns it, and checking it twice would report one defect
@@ -97,16 +109,14 @@ def test_every_annotation_resolves_on_any_interpreter(package_name: str) -> None
             if not (inspect.isfunction(obj) or inspect.isclass(obj)):
                 continue
 
+            # Only NameError is caught, so every unresolved name is reported together.
+            # Anything else propagates and fails the test: an annotation naming a
+            # missing attribute (`"os.NoSuchThing"`) raises AttributeError, and a
+            # blanket `except Exception: pass` here once let it through.
             try:
                 typing.get_type_hints(obj)
             except NameError as e:
                 unresolved[f"{module_name}.{attr_name}"] = str(e)
-            except Exception:
-                # Not every object is introspectable -- pydantic models with
-                # forward refs to generics, C extensions, dataclass machinery. Only
-                # NameError is the failure this test is about; anything else is
-                # noise and suppressing it keeps the signal readable.
-                pass
 
     assert not unresolved, (
         "annotations that do not resolve at runtime. On Python 3.11/3.12 these are "

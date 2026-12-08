@@ -1,0 +1,22 @@
+LENS: concurrency
+
+Races, missing locks, non-atomic read-modify-write, async ordering assumptions,
+shared mutable state across tasks.
+
+POSITIVE (this IS a defect):
+    if node_id not in self._registry:
+        self._registry[node_id] = Node(node_id)
+    self._registry[node_id].credits -= cost
+Reasoning: check-then-act with no lock. Two concurrent registrations both see the
+key missing, both construct, and the second overwrites the first — including its
+credit balance. Async code is not exempt: an await anywhere between the check and
+the act yields to another task.
+
+NEAR-MISS (this is NOT a defect):
+    async with self._lock:
+        if node_id not in self._registry:
+            self._registry[node_id] = Node(node_id)
+        self._registry[node_id].credits -= cost
+Reasoning: the same sequence, held under a lock for its whole duration. Do not
+report a dict mutation because it is a dict mutation. Report it when the read and
+the write can interleave.

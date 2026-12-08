@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from scheduler.api.ingress import verify_jwt
+from scheduler.models.inference import MAX_MODEL_NAME_CHARS, MAX_PROMPT_CHARS
 
 logger = structlog.stdlib.get_logger()
 
@@ -34,8 +35,13 @@ class BatchItemRequest(BaseModel):
     """Single request entry in a batch request."""
 
     custom_id: str = Field(description="Custom item identifier")
-    model: str = Field(default="llama3", description="Target model ID")
-    prompt: str = Field(description="Prompt text")
+    model: str = Field(
+        default="llama3",
+        min_length=1,
+        max_length=MAX_MODEL_NAME_CHARS,
+        description="Target model ID",
+    )
+    prompt: str = Field(max_length=MAX_PROMPT_CHARS, description="Prompt text")
     max_tokens: int = Field(default=256, ge=1, description="Max generation tokens")
 
 

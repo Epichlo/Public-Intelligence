@@ -25,7 +25,7 @@ at the level of which import statement is present.
 """
 
 from collections.abc import AsyncGenerator, Iterator
-from typing import Any
+from typing import Any, NoReturn
 
 import pytest
 from fastapi.testclient import TestClient
@@ -60,12 +60,16 @@ class _RecordingSession:
 
     def __init__(self) -> None:
         self.published: list[tuple[str, bytes]] = []
+        self.declared_publishers: list[str] = []
         self.declared_subscribers: list[str] = []
 
     def declare_publisher(self, key: str, **kwargs: Any) -> _RecordingPublisher:
+        # Recorded on declaration, not on put: a publisher declared and never used
+        # still advertises the key (M-69ddaa0b67).
+        self.declared_publishers.append(key)
         return _RecordingPublisher(key, self.published)
 
-    def declare_subscriber(self, key: str, handler: Any, **kwargs: Any) -> Any:
+    def declare_subscriber(self, key: str, handler: Any, **kwargs: Any) -> object:
         self.declared_subscribers.append(key)
         return type("Sub", (), {"undeclare": lambda self: None})()
 
@@ -80,7 +84,7 @@ class _StubOllama:
         for word in SECRET.split():
             yield word + " "
 
-    async def generate(self, request: Any) -> Any:
+    async def generate(self, request: Any) -> NoReturn:
         raise AssertionError("streaming test must not hit the non-streaming path")
 
 
@@ -108,7 +112,8 @@ def _stream(client: TestClient) -> str:
         json={"model": "llama3", "prompt": "What is the capital of France?", "stream": True},
     )
     assert response.status_code == 200, response.text
-    return response.text
+    text: str = response.text
+    return text
 
 
 def test_generated_tokens_are_never_published_to_the_mesh(
@@ -146,6 +151,11 @@ def test_no_transport_stream_topic_is_declared_at_all(
 
     published_keys = {key for key, _ in session.published}
     assert not any("transport/stream" in key for key in published_keys), published_keys
+    # Declared at all, which is what the name says; the line above only sees keys
+    # that received a put (M-8617852f22).
+    assert not any("transport/stream" in key for key in session.declared_publishers), (
+        session.declared_publishers
+    )
     assert not any("transport/ack" in key for key in session.declared_subscribers), (
         session.declared_subscribers
     )

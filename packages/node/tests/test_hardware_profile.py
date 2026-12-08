@@ -7,7 +7,7 @@ These cover the three real shapes a host can take, and the failure paths.
 """
 
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import psutil
 import pytest
@@ -110,6 +110,19 @@ async def test_detect_gpu_reports_apple_silicon_unified_memory() -> None:
     # is free -- never more than the total.
     assert 0.0 <= gpu.vram_available_gb <= 36.0
 
+    # Exact, from a controlled reading: the range above passed a hardcoded 0.0 or
+    # 36.0 (M-85a00ff1de).
+    for free_gib, expected in ((9.75, 9.75), (64.0, 36.0)):
+        with (
+            patch("node.core.hardware.detect_apple_silicon_hardware", _apple_silicon),
+            patch(
+                "node.core.hardware.psutil.virtual_memory",
+                return_value=MagicMock(available=free_gib * GIB),
+            ),
+        ):
+            gpu = await detect_gpu(collector)
+        assert gpu.vram_available_gb == pytest.approx(expected, abs=0.01), free_gib
+
 
 @pytest.mark.anyio
 async def test_detect_gpu_reports_zero_on_cpu_only_host() -> None:
@@ -176,6 +189,33 @@ async def test_detect_gpu_uses_real_collector_by_default() -> None:
     assert gpu.name
     assert gpu.vram_total_gb >= 0.0
     assert 0.0 <= gpu.vram_available_gb <= gpu.vram_total_gb
+
+
+@pytest.mark.anyio
+async def test_detect_gpu_builds_a_telemetry_collector_when_given_none() -> None:
+    """The default path really constructs and reads `TelemetryCollector`.
+
+    The test above only checks invariants a cpu-only stub also satisfies
+    (M-885da982a2). This one swaps the class the default path imports and requires
+    its reading to come back as the profile.
+    """
+    built: list[object] = []
+
+    class _Recording(_FakeCollector):
+        def __init__(self) -> None:
+            super().__init__(_nvidia(name="Default Path GPU", total_gb=16.0, free_gb=6.0))
+            built.append(self)
+
+    with (
+        patch("node.telemetry.collector.TelemetryCollector", _Recording),
+        patch("node.core.hardware.detect_apple_silicon_hardware", _no_apple_silicon),
+    ):
+        gpu = await detect_gpu()
+
+    assert len(built) == 1
+    assert gpu.name == "Default Path GPU"
+    assert gpu.vram_total_gb == pytest.approx(16.0, abs=0.01)
+    assert gpu.vram_available_gb == pytest.approx(6.0, abs=0.01)
 
 
 def test_detect_ram_total_gb_matches_psutil() -> None:

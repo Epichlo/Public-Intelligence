@@ -1,0 +1,17 @@
+LENS: state
+
+Leaks, unclosed handles, use-after-close, unbounded growth, cache and eviction
+bugs.
+
+POSITIVE (this IS a defect):
+    self._seen_request_ids.add(request.id)
+Reasoning: a set that is only ever added to. Nothing removes entries and nothing
+bounds it, so a long-lived process grows until the host runs out of memory. The
+defect is the absent eviction, not the line itself.
+
+NEAR-MISS (this is NOT a defect):
+    self._seen_request_ids = deque(maxlen=10_000)
+    self._seen_request_ids.append(request.id)
+Reasoning: bounded at construction, so growth is capped. Do not report every
+insertion into a collection. Report insertions into collections with no bound and
+no removal anywhere in the slice.

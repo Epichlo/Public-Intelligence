@@ -39,6 +39,16 @@ class TokenBucketLimiter:
             refill_rate: Refill rate in tokens per second. Defaults to 0.5 (1 token every 2s).
             idle_eviction_seconds: Drop a full, untouched bucket after this long.
         """
+        # Refuse a degenerate limiter (M-45e6fb7a62): capacity < 1 refuses everyone,
+        # a negative refill drains, NaN compares False everywhere and inf never
+        # limits. A zero refill is a fixed allowance and stays legal here; the
+        # operator-facing setting (Settings.rate_limit_refill_per_second) needs > 0.
+        if capacity < 1:
+            msg = f"capacity must be at least 1, got {capacity}"
+            raise ValueError(msg)
+        if not (0.0 <= refill_rate < float("inf")):
+            msg = f"refill_rate must be a finite number >= 0, got {refill_rate}"
+            raise ValueError(msg)
         self.capacity = capacity
         self.refill_rate = refill_rate
         self.idle_eviction_seconds = idle_eviction_seconds
@@ -90,7 +100,15 @@ class TokenBucketLimiter:
             True if a token was successfully acquired, False otherwise.
         """
         async with self.lock:
-            now = time.time()
+            # `monotonic`, not `time`: only the DIFFERENCE between two readings
+            # matters here, and the wall clock is the wrong instrument for one.
+            # An NTP correction or a resume-from-sleep steps `time.time()` in
+            # both directions; a step backwards made `elapsed` negative and the
+            # tenant's bucket SHRANK by the size of the jump -- capacity they
+            # had earned, taken back by a clock correction. Same reasoning as
+            # the request-metering clock in `api/openai.py`, and pinned by
+            # tests/test_rate_limiter_clock.py.
+            now = time.monotonic()
 
             self._acquisitions_since_sweep += 1
             if self._acquisitions_since_sweep >= _SWEEP_INTERVAL_ACQUISITIONS:

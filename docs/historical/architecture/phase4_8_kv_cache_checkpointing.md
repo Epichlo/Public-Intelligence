@@ -1,3 +1,5 @@
+> **Historical, superseded.** Not a description of the current system; see [`docs/historical/README.md`](../README.md).
+
 # Phase 4.8 Architectural Specification: Async KV-Cache Checkpointing & Dynamic State Rerouting
 
 ## 1. Executive Overview

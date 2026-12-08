@@ -12,6 +12,7 @@ class ModelInfo(BaseModel):
     )
     size_gb: float = Field(
         ...,
+        allow_inf_nan=False,
         description="The size of the model in gigabytes.",
     )
     family: str = Field(
@@ -21,6 +22,14 @@ class ModelInfo(BaseModel):
     context_length: int = Field(
         ...,
         description="The maximum context length in tokens supported by the model.",
+    )
+    digest: str | None = Field(
+        default=None,
+        description=(
+            "Ollama's content digest for this tag, when known. The tag is a "
+            "mutable name -- `ollama pull` swaps the digest behind it -- so "
+            "this is what lets a consumer tell content change from name stasis."
+        ),
     )
 
     @field_validator("name", "family")

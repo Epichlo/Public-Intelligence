@@ -16,6 +16,9 @@ Specific claims in these files that are false as of the date above:
 | `ARCHITECTURE_OVERVIEW.md:41` | Nodes "participate in peer-to-peer layer sharding" | Sharding is cut from v1. No node has ever sharded anything. |
 | `ROADMAP.md` | "v0.1 (Realized)", "v0.2 (Realized)" | Both list features that were not working when the label was applied. |
 | `PROJECT_CONTEXT.md:97` | "pipeline model-layer sharding" | Cut from v1. |
+| `ARCHITECTURE_OVERVIEW.md:52` | Prompt reconstruction from activations is "mathematically impossible" | False in general: activation-inversion attacks recover inputs from hidden states, early layers most easily. Split inference was never built either way. (Added 2026-11-25, M-697afc7fd0.) |
+| `ARCHITECTURE_OVERVIEW.md:87` | Git worktrees as an isolation option for workloads | A worktree is a directory, not a sandbox: no process, network or filesystem isolation. The only sandbox is the Docker one (`packages/node/src/node/core/runtime.py` `execute_in_sandbox`). (Added 2026-11-25, M-87b6026bd8.) |
+| `PROJECT_CONTEXT.md:132` | A "secure sandboxed execution environment" because edits are "confined" to Git worktrees | Same: confinement to a directory is not a security boundary. `WorktreeManager` has no caller in shipped code. (Added 2026-11-25, M-181520f32d.) |
 
 The split-inference path these documents describe **did exist as a reachable API
 route**, and returned invented text as a normal HTTP 200 — asking it "What is the

@@ -11,6 +11,7 @@ Split inference itself is refused with 501 -- that is
 `test_split_inference_refused.py` (ROADMAP N1).
 """
 
+import json
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -23,6 +24,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.core.rate_limiter import TokenBucketLimiter
 from scheduler.main import app
 from scheduler.models.node import GPUInfo, Node
@@ -50,6 +52,8 @@ def generate_token(
     payload: dict[str, Any] = {
         "sub": "client-user",
         "iat": datetime.now(UTC),
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
         "exp": datetime.now(UTC) + timedelta(minutes=10)
         if not expired
         else datetime.now(UTC) - timedelta(minutes=10),
@@ -184,10 +188,10 @@ def test_openai_streaming_sse_chunk_format_and_termination(
     mock_response.aiter_lines = mock_aiter_lines
 
     class MockStreamContext:
-        async def __aenter__(self):
+        async def __aenter__(self) -> MagicMock:
             return mock_response
 
-        async def __aexit__(self, exc_type, exc_val, exc_tb):
+        async def __aexit__(self, *exc: object) -> None:
             pass
 
     with patch.object(httpx.AsyncClient, "stream", return_value=MockStreamContext()):
@@ -204,7 +208,13 @@ def test_openai_streaming_sse_chunk_format_and_termination(
 
     # Verify SSE chunk lines start with "data: " and end with double newlines
     sse_blocks = [b.strip() for b in raw_text.split("\n\n") if b.strip()]
-    assert len(sse_blocks) >= 3  # Initial role, content chunks, final stop, [DONE]
+    # Initial role, one block per node chunk, final stop, [DONE]: exactly 8.
+    assert len(sse_blocks) == 8, sse_blocks
+    contents = [
+        json.loads(b[len("data: ") :])["choices"][0]["delta"].get("content")
+        for b in sse_blocks[1:6]
+    ]
+    assert contents == ["Why ", "did ", "the ", "robot ", "cross?"]
 
     # Verify initial role chunk
     first_block = sse_blocks[0]
@@ -227,7 +237,13 @@ def test_openai_streaming_sse_chunk_format_and_termination(
 def test_openai_streaming_node_error_propagation(
     key_pair: tuple[rsa.RSAPrivateKey, str],
 ) -> None:
-    """Verify compute node connection error during SSE streaming emits formatted error chunk."""
+    """A node that cannot be reached before any output is a 502, not a 200 stream.
+
+    This asserted a 200 carrying an error chunk, because the HTTP request was sent
+    lazily on first iteration, after the headers had gone. open_inference_stream
+    promises a NodeDispatchError for a failure before any output, and the
+    non-streaming path already answers 502 for the same failure (M-5cd5093e3e).
+    """
     private_key, _ = key_pair
     token = generate_token(private_key, tenant_id="tenant-stream-err")
     client = TestClient(app)
@@ -239,10 +255,10 @@ def test_openai_streaming_node_error_propagation(
     }
 
     class FailingStreamContext:
-        async def __aenter__(self):
+        async def __aenter__(self) -> None:
             raise httpx.ConnectError("Connection refused by compute node")
 
-        async def __aexit__(self, exc_type, exc_val, exc_tb):
+        async def __aexit__(self, *exc: object) -> None:
             pass
 
     with patch.object(httpx.AsyncClient, "stream", return_value=FailingStreamContext()):
@@ -252,13 +268,11 @@ def test_openai_streaming_node_error_propagation(
             headers={"Authorization": f"Bearer {token}"},
         )
 
-    assert response.status_code == 200
-    assert "text/event-stream" in response.headers.get("content-type", "")
-
-    body_text = response.text
-    assert "Stream Error" in body_text or "Connection refused" in body_text
-    assert '"finish_reason":"error"' in body_text
-    assert "data: [DONE]" in body_text
+    assert response.status_code == 502
+    assert response.json()["detail"] == "Could not reach the compute node."
+    # The node's internal error text stays in the log.
+    assert "Connection refused" not in response.text
+    assert "data: [DONE]" not in response.text
 
 
 # -----------------------------------------------------------------------------

@@ -69,7 +69,7 @@ class TestSchedulerAlgorithm:
 
     async def test_single_eligible_node(
         self, registry: NodeRegistry, scheduler: Scheduler, gpu: GPUInfo, now: datetime
-    ):
+    ) -> None:
         node = _make_node("node-1", gpu, ["llama-3"])
         await registry.register(node)
         heartbeat = _make_heartbeat("node-1", now)
@@ -80,13 +80,13 @@ class TestSchedulerAlgorithm:
 
     async def test_no_eligible_nodes_raises_value_error(
         self, registry: NodeRegistry, scheduler: Scheduler
-    ):
+    ) -> None:
         with pytest.raises(ValueError, match="No eligible nodes found"):
             await scheduler.select_node("llama-3")
 
     async def test_missing_model_ignored(
         self, registry: NodeRegistry, scheduler: Scheduler, gpu: GPUInfo, now: datetime
-    ):
+    ) -> None:
         node = _make_node("node-1", gpu, ["mistral"])
         await registry.register(node)
         heartbeat = _make_heartbeat("node-1", now)
@@ -97,7 +97,7 @@ class TestSchedulerAlgorithm:
 
     async def test_missing_heartbeat_ignored(
         self, registry: NodeRegistry, scheduler: Scheduler, gpu: GPUInfo
-    ):
+    ) -> None:
         node = _make_node("node-1", gpu, ["llama-3"])
         await registry.register(node)
         # Note: no heartbeat update
@@ -107,7 +107,7 @@ class TestSchedulerAlgorithm:
 
     async def test_offline_node_ignored(
         self, registry: NodeRegistry, scheduler: Scheduler, gpu: GPUInfo, now: datetime
-    ):
+    ) -> None:
         node = _make_node("node-1", gpu, ["llama-3"])
         await registry.register(node)
         heartbeat = _make_heartbeat("node-1", now, status=NodeStatus.OFFLINE)
@@ -118,7 +118,7 @@ class TestSchedulerAlgorithm:
 
     async def test_score_comparison_lowest_wins(
         self, registry: NodeRegistry, scheduler: Scheduler, gpu: GPUInfo, now: datetime
-    ):
+    ) -> None:
         # Node 1: High queue length, high gpu util -> higher score
         node1 = _make_node("node-1", gpu, ["llama-3"])
         await registry.register(node1)
@@ -150,7 +150,7 @@ class TestSchedulerAlgorithm:
 
     async def test_deterministic_tie_breaker_by_insertion_order(
         self, registry: NodeRegistry, scheduler: Scheduler, gpu: GPUInfo, now: datetime
-    ):
+    ) -> None:
         # Two identical nodes with exact same heartbeat values
         node1 = _make_node("node-1", gpu, ["llama-3"])
         node2 = _make_node("node-2", gpu, ["llama-3"])
@@ -180,7 +180,7 @@ class TestSchedulerAlgorithm:
 
     async def test_scoring_weights_normalized(
         self, registry: NodeRegistry, scheduler: Scheduler, gpu: GPUInfo, now: datetime
-    ):
+    ) -> None:
         # Node 1: queue=1, gpu=50%, cpu=30%, vram_avail=40G, vram_total=80G (ratio = 0.5)
         # Score = (1 * 0.4) + (0.5 * 0.3) + (0.3 * 0.1) + ((1.0 - 0.5) * 0.2)
         #       = 0.4 + 0.15 + 0.03 + 0.10 = 0.68
@@ -195,12 +195,29 @@ class TestSchedulerAlgorithm:
             vram_available_gb=40.0,
         )
         await registry.update_heartbeat(hb)
+
+        # One node always wins, so on its own this checked nothing about the weights
+        # (audit finding M-5c5c2b77a1). Node 2 scores 0.6 under the documented weights
+        # -- queue 0, gpu 100%, cpu 100%, no free VRAM: 0 + 0.3 + 0.1 + 0.2 -- and so
+        # must beat node 1's 0.68. Any other weighting of queue length flips it.
+        node2 = _make_node("node-2", gpu, ["llama-3"])
+        await registry.register(node2)
+        await registry.update_heartbeat(
+            _make_heartbeat(
+                "node-2",
+                now,
+                queue_length=0,
+                gpu_utilization=100.0,
+                cpu_utilization=100.0,
+                vram_available_gb=0.0,
+            )
+        )
         selected = await scheduler.select_node("llama-3")
-        assert selected.node_id == "node-1"
+        assert selected.node_id == "node-2"
 
     async def test_scheduling_dampener_increment_and_decay(
         self, registry: NodeRegistry, scheduler: Scheduler, gpu: GPUInfo, now: datetime
-    ):
+    ) -> None:
         # Two identical nodes
         node1 = _make_node("node-1", gpu, ["llama-3"])
         node2 = _make_node("node-2", gpu, ["llama-3"])

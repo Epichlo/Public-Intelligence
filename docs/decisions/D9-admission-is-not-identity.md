@@ -27,7 +27,8 @@ The commit message for it says the insider case is "closing the insider case a
 fleet-wide secret never could."
 
 It does not close it. The moment an operator sets a fleet token — which they must, or
-`/nodes`, `/metrics` and `/v1/models` serve anyone — every node's key becomes that one
+`/nodes`, `/metrics` and `/v1/models` serve anyone (they did then; an unset token now
+refuses every request, `api/auth.py`) — every node's key becomes that one
 shared value, and any host can forge messages as any other. 2.7's central property
 silently does not hold in the configuration everyone runs.
 
@@ -50,6 +51,8 @@ node's key; `X-Network-Auth-Token` is only ever compared, never retained.
 On the node, `NODE_NETWORK_AUTH_TOKEN` returns to its original single meaning — the
 per-install secret that guards the node's own control API and signs its mesh
 envelopes — and a new `NODE_FLEET_TOKEN` carries the operator's admission secret.
+With `NODE_FLEET_TOKEN` unset, the node presents `NODE_NETWORK_AUTH_TOKEN` as its
+admission token as well (`node/clients/scheduler.py`).
 
 ## What was rejected, and why
 
@@ -75,7 +78,10 @@ new header is the *added* one precisely so absence is backwards compatible.
 - **The fallback keeps the old hole open for old nodes.** A node that sends no
   `X-Node-Credential` still has its admission token stored, exactly as before. That is
   deliberate: refusing them would strand every currently-registered host. The
-  weakness persists for un-upgraded nodes and is not silently repaired.
+  weakness persists for un-upgraded nodes and is not silently repaired. Nothing logs
+  that the fallback was taken. It also persists for an upgraded host whose `.env`
+  predates D9 with the fleet secret in `NODE_NETWORK_AUTH_TOKEN`: the installer keeps
+  that line on upgrade, so the credential stays the shared value until rotated.
 - **This does not make the mesh secure against a malicious operator**, who holds every
   node's credential by construction. It closes host-to-host impersonation, not
   operator-to-host.
@@ -83,7 +89,11 @@ new header is the *added* one precisely so absence is backwards compatible.
 ## What changes in the code
 
 - `register_node` accepts `X-Node-Credential` and stores it in preference to
-  `X-Network-Auth-Token`, falling back when absent.
+  `X-Network-Auth-Token`, falling back when it is absent or empty.
+  *Added later:* only on a first registration. Re-registration is 409 only for a
+  caller presenting the credential already on file, and 403 otherwise (also when
+  none is on file), so a fleet-token holder cannot re-register another node's id
+  with their own key (`packages/scheduler/src/scheduler/api/nodes.py`, `register_node`).
 - The node's `SchedulerClient` sends both headers.
 - `Settings` gains `fleet_token`, and `network_auth_token` is documented as the
   node's own secret again.

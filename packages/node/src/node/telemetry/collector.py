@@ -1,11 +1,31 @@
 """Telemetry collector scraping CPU, RAM, and GPU stats from host system."""
 
 import asyncio
+import logging
 import shutil
 import subprocess
 from typing import Any
 
 import psutil
+
+logger = logging.getLogger(__name__)
+
+# nvidia-smi normally answers in well under a second. A wedged driver, or a GPU that
+# has fallen off the bus, makes it hang indefinitely -- and both telemetry and
+# startup hardware detection await it.
+NVIDIA_SMI_TIMEOUT_SECONDS = 10.0
+
+
+def _utilization(field: str) -> float:
+    """Parse nvidia-smi's utilization.gpu, which is '[N/A]' on some cards.
+
+    An unreported figure is 0.0 rather than a reason to discard the card's name and
+    memory, which are still valid (M-9e2f71eaaf).
+    """
+    try:
+        return float(field)
+    except ValueError:
+        return 0.0
 
 
 class TelemetryCollector:
@@ -77,29 +97,49 @@ class TelemetryCollector:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
             )
-            stdout, _ = await process.communicate()
+            try:
+                stdout, _ = await asyncio.wait_for(
+                    process.communicate(), timeout=NVIDIA_SMI_TIMEOUT_SECONDS
+                )
+            except TimeoutError:
+                # Kill AND reap: a timed-out wait otherwise leaves the hung child
+                # running, and one leaks on every telemetry tick.
+                process.kill()
+                await process.wait()
+                return default_gpu
+            except asyncio.CancelledError:
+                # Cancellation is a BaseException, so it skipped the handler above
+                # and orphaned the child (M-b136693ce4). Same cleanup, then re-raise.
+                process.kill()
+                await process.wait()
+                raise
             if process.returncode != 0 or not stdout:
                 return default_gpu
 
-            line = stdout.decode("utf-8").strip().split("\n")[0]
-            parts = [p.strip() for p in line.split(",")]
-            if len(parts) >= 5:
-                name = parts[0]
-                gpu_util = float(parts[1])
-                # Convert MiB from output directly to Bytes
-                vram_total = int(parts[2]) * 1024 * 1024
-                vram_free = int(parts[3]) * 1024 * 1024
-                vram_used = int(parts[4]) * 1024 * 1024
-
+            gpus = [
+                parts
+                for parts in (
+                    [p.strip() for p in line.split(",")]
+                    for line in stdout.decode("utf-8").strip().splitlines()
+                )
+                if len(parts) >= 5
+            ]
+            if gpus:
+                # Every card, not just the first (M-dca8b20a0d): memory is summed,
+                # as the Scheduler's MAX_VRAM_GB already allows for a multi-GPU
+                # total, and utilisation is the mean. The name is the first card's.
+                mib = 1024 * 1024
+                utilizations = [_utilization(parts[1]) for parts in gpus]
                 return {
-                    "name": name,
-                    "utilization": gpu_util,
-                    "vram_total_bytes": vram_total,
-                    "vram_available_bytes": vram_free,
-                    "vram_used_bytes": vram_used,
+                    "name": gpus[0][0],
+                    "utilization": sum(utilizations) / len(utilizations),
+                    "vram_total_bytes": sum(int(parts[2]) for parts in gpus) * mib,
+                    "vram_available_bytes": sum(int(parts[3]) for parts in gpus) * mib,
+                    "vram_used_bytes": sum(int(parts[4]) for parts in gpus) * mib,
                 }
-        except Exception:
-            # Fail silently and return fallback default dictionary
-            pass
+        except Exception as e:
+            # Fall back to "no GPU", but leave a trace: a broken nvidia-smi and an
+            # absent GPU must not be indistinguishable. Debug, because this runs per tick.
+            logger.debug("nvidia-smi probe failed, reporting no GPU: %s", e)
 
         return default_gpu

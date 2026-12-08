@@ -47,6 +47,13 @@ and the Node's own API. A Scheduler on a private network or on `localhost` is
 reachable from any page an operator visits, and reflected-origin CORS makes the
 *response readable*. Without those headers the browser still sends the request but
 the page cannot read the reply. That difference is the whole fix.
+*(Corrected 2026-11-24, M-2c904b77b3: those reads are no longer unauthenticated. Every
+Scheduler route but `/health` and `/health/ready` now takes a credential --
+`DELIBERATELY_PUBLIC` in `packages/scheduler/tests/test_read_surface_auth.py` is the
+ratchet -- and every Node route but its health probes requires
+`X-Network-Auth-Token` (`packages/node/tests/test_control_api_auth.py`). A simple
+cross-origin POST or a DNS-rebound request cannot set those headers, so it reaches
+nothing but the probes.)*
 
 **Nothing legitimate uses it.** Every browser `fetch` in `packages/website` targets
 a same-origin `/api/...` Next.js route, which calls the Scheduler and Node
@@ -146,17 +153,31 @@ also fixes `/v1/chat/completions` and `/ingress`, which had the same behaviour.
   would hide a decision about whether model discovery is meant to be public (it is
   on the real OpenAI API). Recorded as a **new roadmap line** rather than absorbed.
   Closing CORS reduces its blast radius from "any web page" to "anyone who can
-  reach the host"; it does not close it.
+  reach the host"; it does not close it. *(Closed later, 2026-11-24 note for
+  M-f97954194f: ROADMAP C10 and D11 put these reads behind credentials -- the
+  dashboard reads need `X-Operator-Token` and `/v1/models` the fleet token
+  (`verify_auth_token`) -- and
+  `DELIBERATELY_PUBLIC` in `test_read_surface_auth.py` now lists only the health
+  probes.)*
 - **Persisting batch jobs.** The module-global blocker is removed here, so 2.1's
   deferred piece is now unblocked. Doing it is a separate change.
 - **Making `/v1/batch` do any real work.** `submit_batch_job` fabricates its result
   strings and dispatches nothing. This change secures a stub; it does not implement
   it, and that is stated so no one reads "authenticated" as "working".
+  *(Superseded, 2026-11-24 note for M-72fcb66edb: `POST /v1/batch` no longer answers
+  202. It requires a requester JWT and answers 501 Not Implemented, and the fabricated
+  results were deleted -- `packages/scheduler/src/scheduler/api/batch.py`
+  `submit_batch_job`, pinned by
+  `packages/scheduler/tests/test_batch_is_refused_not_faked.py`.)*
 - **Rate limiting the batch endpoints.** `/v1/chat/completions` has a token bucket;
   batch does not. Out of scope, and worth noting because authentication is not the
-  same as a quota.
+  same as a quota. *(2026-11-24 note for M-b3d93298e9: still true, and now moot while
+  batch does no work -- the POST refuses with 501 after verifying the JWT, and the
+  status GET can only answer 404. A quota belongs with an implementation.)*
 - **The fallback RSA public key** in `ingress.py:16`, which `verify_jwt` uses when
   no key is configured. Pre-existing, listed in `VERIFY.md`, untouched.
+  *Closed later (2026-08-07, ROADMAP C4):* the literal is gone and an unconfigured
+  verifier refuses every token (`test_no_public_key_literal_survives_in_the_source`).
 
 ## Verification
 

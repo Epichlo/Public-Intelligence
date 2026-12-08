@@ -31,6 +31,7 @@ from node.core.mesh_protocol import (
     encode_done,
     encode_error,
     encode_result,
+    encode_unsigned_error,
     infer_key_expr,
     verify_request,
 )
@@ -69,7 +70,12 @@ class ZenohInferenceServer:
         self._inflight_lock = threading.Lock()
 
     def start(self) -> None:
-        """Declare the inference queryable, if there is a session to declare it on."""
+        """Declare the inference queryable, if there is a session to declare it on.
+
+        Must be called on the event loop thread, with that loop running: the Zenoh
+        callback hands each query to the loop captured here. Called anywhere else
+        it raises RuntimeError from `asyncio.get_running_loop()` (M-f20fa25147).
+        """
         if self._session is None or self._queryable is not None:
             return
 
@@ -138,11 +144,18 @@ class ZenohInferenceServer:
         loop = self._loop
         if loop is None or not loop.is_running():
             # No loop to run inference on. Answer rather than let the query time out.
-            self._reply(query, encode_error("Node is not accepting inference.", status=503))
+            # Unsigned: the request has not been verified, so nothing may be signed for
+            # its nonce (decision D13). The Scheduler reads it as a node failure.
+            self._reply(
+                query, encode_unsigned_error("Node is not accepting inference.", status=503)
+            )
             return
 
-        future = asyncio.run_coroutine_threadsafe(self._serve(query), loop)
+        # Scheduled and tracked under one lock, which wait_for_inflight's snapshot
+        # also takes: tracked only after scheduling, a shutdown snapshot in between
+        # found nothing pending and returned under a live request (M-d7f923f450).
         with self._inflight_lock:
+            future = asyncio.run_coroutine_threadsafe(self._serve(query), loop)
             self._inflight.add(future)
         future.add_done_callback(self._forget_inflight)
 
@@ -156,7 +169,17 @@ class ZenohInferenceServer:
             request = self._verify(query)
         except MeshRequestError as e:
             logger.warning("Rejected mesh inference query: %s", e)
-            self._reply(query, encode_error(str(e), status=e.status))
+            self._reply(query, encode_unsigned_error(str(e), status=e.status))
+            return
+        except Exception as e:
+            # `verify_request` is total, but reading the payload is not inside it, and
+            # an escape here sends no reply -- which the Scheduler reads as silence,
+            # the one outcome that permits its HTTP fallback (decision D13). Unsigned:
+            # nothing has been verified, so nothing may be signed.
+            logger.error("Unexpected error verifying mesh inference query: %s", e, exc_info=True)
+            self._reply(
+                query, encode_unsigned_error("Node could not verify the request.", status=500)
+            )
             return
 
         try:
@@ -169,10 +192,25 @@ class ZenohInferenceServer:
             # else is the node's.
             status = 404 if "not found" in str(e).lower() else 500
             logger.error("Mesh inference failed: %s", e)
-            self._reply(query, encode_error(str(e), status=status))
+            self._reply(query, encode_error(str(e), status=status, **self._keys(request)))
         except Exception as e:
             logger.error("Unexpected error serving mesh inference: %s", e, exc_info=True)
-            self._reply(query, encode_error(f"Node inference failed: {e}", status=500))
+            self._reply(
+                query,
+                encode_error(f"Node inference failed: {e}", status=500, **self._keys(request)),
+            )
+
+    def _keys(self, request: MeshInferenceRequest) -> dict[str, str]:
+        """What every reply to a verified request is signed with (decision D13).
+
+        The node's own token, over the request's nonce: the Scheduler checks both, so
+        a reply cannot come from another peer or be replayed into another request.
+        """
+        return {
+            "node_id": self.settings.node_id,
+            "nonce": request.nonce,
+            "token": self.settings.network_auth_token or "",
+        }
 
     def _verify(self, query: Any) -> MeshInferenceRequest:
         """Extract and verify the request envelope from a query."""
@@ -195,26 +233,58 @@ class ZenohInferenceServer:
         )
 
     async def _serve_once(self, query: Any, request: MeshInferenceRequest) -> None:
-        """Answer a non-streaming request with a single reply."""
+        """Answer a non-streaming request with a single reply.
+
+        Deliberately NOT routed through the HTTP route's completion memo. Mesh
+        traffic is what the Scheduler's dispatch layer sends -- including
+        canary and integrity probes -- and serving a probe from the memo would
+        answer it without touching Ollama, defeating exactly what it measures.
+        The memo's scope is the HTTP /infer route (see
+        node/core/completion_cache.py); mesh answers are always fresh.
+        """
         response = await self._ollama_client.generate(
-            InferenceRequest(model=request.model, prompt=request.prompt, stream=False)
+            InferenceRequest(
+                model=request.model,
+                prompt=request.prompt,
+                stream=False,
+                max_tokens=request.max_tokens,
+                temperature=request.temperature,
+            )
         )
-        self._reply(query, encode_result(response.model, response.response))
+        self._reply(query, encode_result(response.model, response.response, **self._keys(request)))
 
     async def _serve_stream(self, query: Any, request: MeshInferenceRequest) -> None:
         """Answer a streaming request with one reply per chunk, then a terminator."""
         index = 0
         generator = self._ollama_client.generate_stream(
-            InferenceRequest(model=request.model, prompt=request.prompt, stream=True)
+            InferenceRequest(
+                model=request.model,
+                prompt=request.prompt,
+                stream=True,
+                max_tokens=request.max_tokens,
+                temperature=request.temperature,
+            )
         )
-        async for chunk in generator:
-            self._reply(query, encode_chunk(index, chunk))
-            index += 1
-        self._reply(query, encode_done())
+        keys = self._keys(request)
+        try:
+            async for chunk in generator:
+                if not self._reply(query, encode_chunk(index, chunk, **keys)):
+                    # Nobody can receive the rest: stop generating it (M-8b244d7dce).
+                    return
+                index += 1
+            self._reply(query, encode_done(**keys))
+        finally:
+            await generator.aclose()
 
-    def _reply(self, query: Any, payload: bytes) -> None:
-        """Send one reply, tolerating a query the querier has already abandoned."""
+    def _reply(self, query: Any, payload: bytes) -> bool:
+        """Send one reply, tolerating a query the querier has already abandoned.
+
+        Returns:
+            Whether the reply was handed to Zenoh. False means the query is gone.
+        """
         try:
             query.reply(self._key_expr, payload)
         except Exception as e:
             logger.warning("Failed to send mesh inference reply: %s", e)
+            return False
+        return True

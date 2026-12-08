@@ -18,6 +18,7 @@ reintroduces the exposure and no test here can see it.
 from __future__ import annotations
 
 import inspect
+import typing
 
 import pytest
 from pydantic import ValidationError
@@ -44,12 +45,28 @@ def test_the_record_has_no_field_that_could_carry_request_content() -> None:
     a field that is merely optional or defaulted to None still fails.
     """
     declared = set(UsageRecord.model_fields)
+    # The list is the implementation's, so pin a floor here (M-e1c1755921):
+    # shrinking it must not quietly change this test's verdict.
+    assert set(FORBIDDEN_CONTENT_FIELDS) >= {
+        "prompt",
+        "messages",
+        "completion",
+        "response",
+        "content",
+        "text",
+    }, FORBIDDEN_CONTENT_FIELDS
     offenders = sorted(declared & set(FORBIDDEN_CONTENT_FIELDS))
     assert not offenders, (
         f"UsageRecord declares {offenders}, which can hold prompt or completion "
         f"text. The Scheduler proxies prompts and must not keep them "
         f"(docs/decisions/D3-terms-and-liability.md)."
     )
+
+
+def _mentions_str(annotation: object) -> bool:
+    if annotation is str:
+        return True
+    return any(_mentions_str(arg) for arg in typing.get_args(annotation))
 
 
 def test_no_field_is_an_unconstrained_string_beyond_the_known_identifiers() -> None:
@@ -60,10 +77,11 @@ def test_no_field_is_an_unconstrained_string_beyond_the_known_identifiers() -> N
     deliberate edit to this list, with a reviewer looking at it.
     """
     allowed_string_fields = {"request_id", "tenant_id", "node_id", "model"}
+    # `is str` missed `str | None`, `Optional[str]`, `Annotated[str, ...]` and
+    # `list[str]` -- each as much free text as a bare `str` (audit finding
+    # M-edf08c5cc7). Any `str` anywhere in the annotation counts.
     string_fields = {
-        name
-        for name, field in UsageRecord.model_fields.items()
-        if field.annotation is str  # bool/int/float are not free text
+        name for name, field in UsageRecord.model_fields.items() if _mentions_str(field.annotation)
     }
     unexpected = sorted(string_fields - allowed_string_fields)
     assert not unexpected, (
@@ -84,11 +102,44 @@ def test_passing_content_to_the_record_is_a_validation_error(field: str) -> None
         _record(**{field: "What is the capital of France?"})
 
 
-def test_a_recorded_usage_serialises_without_any_request_content() -> None:
-    """End to end: what reaches the store contains none of the request."""
-    dumped = _record().model_dump()
-    assert set(dumped) & set(FORBIDDEN_CONTENT_FIELDS) == set()
-    assert "France" not in str(dumped)
+def test_the_record_declares_exactly_the_known_fields() -> None:
+    """A name denylist and a str-type check both miss `body: dict | None` or
+    `input: list[dict]` (M-212008834e). Pin the whole field set: a new field of any
+    name or type is a deliberate edit here, with a reviewer looking at it."""
+    assert set(UsageRecord.model_fields) == {
+        "request_id",
+        "tenant_id",
+        "node_id",
+        "model",
+        "prompt_tokens",
+        "completion_tokens",
+        "duration_seconds",
+        "succeeded",
+        "recorded_at",
+    }
+
+
+def test_the_metering_call_site_is_never_handed_request_content() -> None:
+    """End to end, structurally: the gateway's only metering entry point takes no
+    parameter that could carry the prompt or completion.
+
+    This replaced `"France" not in str(_record().model_dump())`, which built a record
+    with no prompt text and so could never fail (M-7f1fce3981).
+    """
+    from scheduler.api.openai import _meter
+
+    params = set(inspect.signature(_meter).parameters)
+    assert params == {
+        "request",
+        "request_id",
+        "tenant_id",
+        "node",
+        "model",
+        "prompt_tokens",
+        "completion_tokens",
+        "started_at",
+        "succeeded",
+    }, params
 
 
 @pytest.mark.anyio
@@ -111,11 +162,11 @@ async def test_the_meter_persists_only_the_record_it_was_given(anyio_backend: st
 
 
 def test_the_meter_does_not_log_request_content() -> None:
-    """Logging is the likeliest accidental leak, and it is not covered by the model.
+    """A tripwire only: `usage.<field>` written in UsageMeter's own source.
 
-    A log line interpolating a prompt would satisfy every assertion above. Checked by
-    reading the source for the formatting arguments actually passed.
-    """
+    It cannot see another name, getattr, or any log line outside this class
+    (M-32a814470b). packages/scheduler/tests/test_metering_logs_no_request_content.py
+    drives a real metered request and reads every log record it produced."""
     source = inspect.getsource(UsageMeter)
     for field in FORBIDDEN_CONTENT_FIELDS:
         assert f"usage.{field}" not in source, (

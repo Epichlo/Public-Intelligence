@@ -1,6 +1,6 @@
 """Integration tests for OpenAI REST API Gateway and Telemetry Endpoints."""
 
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Iterator
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -11,9 +11,15 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
+from scheduler.core.config import Settings, get_settings
 from scheduler.core.rate_limiter import TokenBucketLimiter
 from scheduler.main import app
 from scheduler.models.node import GPUInfo, Node
+
+# The fleet admission secret. An unconfigured fleet token refuses everyone; these
+# tests exercise gateway routing and telemetry reads, so they configure one.
+FLEET_TOKEN = "gateway-fleet-token"
 
 
 @pytest.fixture(scope="module")
@@ -32,10 +38,28 @@ def key_pair() -> tuple[rsa.RSAPrivateKey, str]:
 
 
 @pytest.fixture(autouse=True)
-def setup_test_app(key_pair: tuple[rsa.RSAPrivateKey, str]) -> MagicMock:
-    """Configure FastAPI app state with test keys, mock consensus engine, and mock node."""
+def setup_test_app(key_pair: tuple[rsa.RSAPrivateKey, str]) -> Iterator[MagicMock]:
+    """Configure FastAPI app state with test keys, mock consensus engine, and mock node.
+
+    `app` is module-level and shared by every file in the suite, so everything set
+    here is put back in the teardown: the key, the limiter, the consensus engine and
+    what the registry held (M-fd4e5cfe1c, M-9071b93b37, M-cc03fae0e9, M-8c95c145ee,
+    M-2dd31a5d6f).
+    """
     _, public_key_pem = key_pair
+    state = app.state
+    registry = state.registry
+    saved = {name: getattr(state, name, _ABSENT) for name in ("jwt_public_key", "rate_limiter")}
+    saved_engine = getattr(registry, "consensus_engine", _ABSENT)
+    saved_registry = [
+        (table, dict(table))
+        for table in (registry._nodes, registry._heartbeats, registry._telemetry)
+    ]
     app.state.jwt_public_key = public_key_pem
+
+    # Removed in the teardown: this module-level `app` is shared by every file
+    # in the suite, and an override left behind would silently reconfigure theirs.
+    app.dependency_overrides[get_settings] = lambda: Settings(network_auth_token=FLEET_TOKEN)
 
     # Reset rate limiter
     app.state.rate_limiter = TokenBucketLimiter(capacity=5, refill_rate=0.5)
@@ -64,7 +88,27 @@ def setup_test_app(key_pair: tuple[rsa.RSAPrivateKey, str]) -> MagicMock:
     )
     app.state.registry._nodes["test-node"] = mock_node
 
-    return mock_consensus
+    try:
+        yield mock_consensus
+    finally:
+        app.dependency_overrides.pop(get_settings, None)
+        if saved_engine is _ABSENT:
+            if hasattr(registry, "consensus_engine"):
+                del registry.consensus_engine
+        else:
+            registry.consensus_engine = saved_engine
+        for table, contents in saved_registry:
+            table.clear()
+            table.update(contents)
+        for name, value in saved.items():
+            if value is _ABSENT:
+                if hasattr(state, name):
+                    delattr(state, name)
+            else:
+                setattr(state, name, value)
+
+
+_ABSENT = object()
 
 
 def generate_token(
@@ -74,6 +118,8 @@ def generate_token(
     payload = {
         "sub": "client-user",
         "iat": datetime.now(UTC),
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
         "exp": datetime.now(UTC) + timedelta(minutes=10)
         if not expired
         else datetime.now(UTC) - timedelta(minutes=10),
@@ -128,6 +174,21 @@ def test_openai_chat_completion_non_streaming(
     assert res_json["usage"]["completion_tokens"] > 0
     assert res_json["usage"]["total_tokens"] > 0
 
+    # What reached the node: one /infer POST carrying the translated prompt.
+    assert mock_post.call_count == 1
+    assert mock_post.call_args.args[0].endswith("/infer"), mock_post.call_args
+    assert mock_post.call_args.kwargs["json"] == {
+        "model": "llama3",
+        "prompt": "System: You are helpful.\n\nUser: Hello!\n\nAssistant:",
+        "stream": False,
+        # The request asked for 0.7; it used to be dropped here (M-cfea309e1b).
+        "temperature": 0.7,
+        # tenant-A's per-node memo scope (D22); test_cache_scope_is_per_tenant.py
+        # checks what it is.
+        "cache_scope": mock_post.call_args.kwargs["json"].get("cache_scope"),
+    }
+    assert isinstance(mock_post.call_args.kwargs["json"]["cache_scope"], str)
+
 
 def test_openai_chat_completion_streaming(
     key_pair: tuple[rsa.RSAPrivateKey, str],
@@ -158,13 +219,13 @@ def test_openai_chat_completion_streaming(
     mock_response.aiter_lines = mock_aiter_lines
 
     class MockStreamContext:
-        async def __aenter__(self):
+        async def __aenter__(self) -> MagicMock:
             return mock_response
 
-        async def __aexit__(self, exc_type, exc_val, exc_tb):
+        async def __aexit__(self, *exc: object) -> None:
             pass
 
-    with patch.object(httpx.AsyncClient, "stream", return_value=MockStreamContext()):
+    with patch.object(httpx.AsyncClient, "stream", return_value=MockStreamContext()) as mock_stream:
         response = client.post(
             "/v1/chat/completions",
             json=request_payload,
@@ -173,6 +234,16 @@ def test_openai_chat_completion_streaming(
 
     assert response.status_code == 200
     assert "text/event-stream" in response.headers["content-type"]
+    # What was asked of the node: a streaming POST to /infer with the prompt.
+    assert mock_stream.call_count == 1
+    method, url = mock_stream.call_args.args
+    assert method == "POST"
+    assert url.endswith("/infer"), url
+    assert mock_stream.call_args.kwargs["json"] == {
+        "model": "llama3",
+        "prompt": "User: Count to 3\n\nAssistant:",
+        "stream": True,
+    }
     body_text = response.text
 
     assert "chat.completion.chunk" in body_text
@@ -183,7 +254,7 @@ def test_openai_chat_completion_streaming(
     assert "data: [DONE]" in body_text
 
 
-def test_openai_chat_completion_unauthorized() -> None:
+def test_openai_chat_completion_unauthorized(key_pair: tuple[rsa.RSAPrivateKey, str]) -> None:
     """Verify unauthorized or missing JWT returns HTTP 401."""
     client = TestClient(app)
     request_payload = {
@@ -202,6 +273,24 @@ def test_openai_chat_completion_unauthorized() -> None:
         headers={"Authorization": "Bearer badtoken"},
     )
     assert resp_invalid.status_code == 401
+
+    # 3. Correctly signed but expired, and 4. correctly signed with no tenant_id.
+    # Only a malformed token was sent before, so neither check was exercised
+    # (M-0d80fac8af).
+    private_key, _ = key_pair
+    expired = client.post(
+        "/v1/chat/completions",
+        json=request_payload,
+        headers={"Authorization": f"Bearer {generate_token(private_key, 'tenant-A', True)}"},
+    )
+    assert expired.status_code == 401, expired.text
+    no_tenant = client.post(
+        "/v1/chat/completions",
+        json=request_payload,
+        headers={"Authorization": f"Bearer {generate_token(private_key, None)}"},
+    )
+    assert no_tenant.status_code == 401, no_tenant.text
+    assert "tenant_id" in no_tenant.json()["detail"]
 
 
 def test_openai_chat_completion_rate_limit(
@@ -247,7 +336,7 @@ def test_openai_chat_completion_rate_limit(
 
 def test_openai_models_endpoints() -> None:
     """Verify GET /v1/models and GET /v1/models/{model_id}."""
-    client = TestClient(app)
+    client = TestClient(app, headers={"X-Network-Auth-Token": FLEET_TOKEN})
 
     # List models
     resp = client.get("/v1/models")
@@ -269,7 +358,17 @@ def test_openai_models_endpoints() -> None:
 
 def test_telemetry_endpoints() -> None:
     """Verify GET /nodes/{node_id}/telemetry and GET /nodes/telemetry."""
-    client = TestClient(app)
+    # Operator-only since decision D11.
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        network_auth_token=FLEET_TOKEN, operator_token="gateway-operator-token"
+    )
+    client = TestClient(
+        app,
+        headers={
+            "X-Network-Auth-Token": FLEET_TOKEN,
+            "X-Operator-Token": "gateway-operator-token",
+        },
+    )
 
     # Set mock telemetry data in registry
     app.state.registry._telemetry["test-node"] = {

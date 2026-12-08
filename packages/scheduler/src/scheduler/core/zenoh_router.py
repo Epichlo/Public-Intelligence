@@ -3,12 +3,15 @@
 import asyncio
 import json
 import time
+from collections.abc import Coroutine
 from datetime import UTC, datetime
 from typing import Any
 
 import structlog
 import zenoh
+from pi_shared.mesh_protocol import MAX_CLOCK_SKEW_SECONDS
 
+from scheduler.core.config import Settings
 from scheduler.core.mesh_auth import (
     PURPOSE_HEARTBEAT,
     PURPOSE_TELEMETRY,
@@ -24,18 +27,27 @@ logger = structlog.stdlib.get_logger()
 class ZenohRouter:
     """Listens for incoming node heartbeats over Zenoh and routes them to NodeRegistry."""
 
-    def __init__(self, registry: NodeRegistry, config: zenoh.Config | None = None) -> None:
+    def __init__(
+        self,
+        registry: NodeRegistry,
+        config: zenoh.Config | None = None,
+        settings: Settings | None = None,
+    ) -> None:
         """Initialize the ZenohRouter.
 
         Args:
             registry: The NodeRegistry where heartbeats should be updated.
             config: Optional Zenoh session configuration.
+            settings: The settings to read. The app's lifespan passes the ones it
+                was given, so nothing here reads the ambient environment behind
+                them (M-4db89c517a). `None` falls back to `get_settings()`.
         """
         self.registry = registry
-        if config is None:
+        if settings is None:
             from scheduler.core.config import get_settings
 
             settings = get_settings()
+        if config is None:
             config = zenoh.Config()
             if settings.zenoh_listen_endpoints:
                 config.insert_json5("listen/endpoints", json.dumps(settings.zenoh_listen_endpoints))
@@ -72,11 +84,16 @@ class ZenohRouter:
         self._last_verified_heartbeat: dict[str, float] = {}
         self._sweep_task: asyncio.Task[None] | None = None
 
-        from scheduler.core.config import get_settings as _get_settings
+        self.node_stale_after_seconds = settings.node_stale_after_seconds
+        self.stale_sweep_interval_seconds = settings.stale_sweep_interval_seconds
 
-        _settings = _get_settings()
-        self.node_stale_after_seconds = _settings.node_stale_after_seconds
-        self.stale_sweep_interval_seconds = _settings.stale_sweep_interval_seconds
+        # A node leaving the registry by ANY path takes its clock entry with it.
+        # Without this, DELETE /nodes/{id} followed by a quick re-register left
+        # the OLD timestamp in place, and one sweep tick later the alive new
+        # registration was evicted on age it did not have. The registry fires
+        # this for graceful unregistration, eviction, deathrattle removal and
+        # clear alike.
+        registry.add_departure_listener(self._forget_verified_heartbeat)
 
         # The Raft consensus engine used to be constructed here and started below.
         # Removing it is ROADMAP C2's remaining half AND a security fix that 2.7
@@ -93,6 +110,17 @@ class ZenohRouter:
         # instance and Raft is out of v1, so there was nothing an authenticated
         # version of it would do. The module is in experimental/.
         self._background_tasks: set[asyncio.Task[Any]] = set()
+
+    def _spawn(self, coro: Coroutine[Any, Any, None]) -> None:
+        """Run `coro` as a task the router holds until it finishes.
+
+        The loop keeps only a weak reference to a task, so one whose result nobody
+        held could be collected mid-flight; `_background_tasks` existed for this and
+        was never used (M-696a37f858, M-5fa64312ea).
+        """
+        task = asyncio.create_task(coro)
+        self._background_tasks.add(task)
+        task.add_done_callback(self._background_tasks.discard)
 
     def start(self) -> None:
         """Start the Zenoh router session and declare the subscriber."""
@@ -182,7 +210,7 @@ class ZenohRouter:
 
         # Schedule the processing on the asyncio event loop thread-safely
         self._loop.call_soon_threadsafe(
-            lambda: asyncio.create_task(self._process_heartbeat(payload_str, str(sample.key_expr)))
+            lambda: self._spawn(self._process_heartbeat(payload_str, str(sample.key_expr)))
         )
 
     def _node_id_from_topic(self, key_expr: str, index: int) -> str | None:
@@ -262,6 +290,18 @@ class ZenohRouter:
             )
             return
 
+        # Freshness, as telemetry already has and mesh requests use: a validly sealed
+        # heartbeat captured once could otherwise be replayed after the node died and
+        # keep it "reachable" and in dispatch (audit finding M-5bde24b6fc). The same
+        # skew tolerance as signed mesh requests, so one clock assumption, not two.
+        sent = heartbeat.timestamp
+        if sent.tzinfo is None:
+            sent = sent.replace(tzinfo=UTC)
+        age = (datetime.now(tz=UTC) - sent).total_seconds()
+        if abs(age) > MAX_CLOCK_SKEW_SECONDS:
+            logger.warning("zenoh_heartbeat_stale", node_id=node_id, age=age, key_expr=key_expr)
+            return
+
         try:
             await self.registry.update_heartbeat(heartbeat)
         except ValueError as e:
@@ -298,13 +338,13 @@ class ZenohRouter:
 
         if sample.kind == zenoh.SampleKind.DELETE:
             self._loop.call_soon_threadsafe(
-                lambda: asyncio.create_task(self._process_deathrattle(node_id, key_expr))
+                lambda: self._spawn(self._process_deathrattle(node_id, key_expr))
             )
         else:
             # A PUT means the node has just declared its liveliness token, which is the
             # earliest evidence it is on the mesh -- it arrives before the first heartbeat.
             self._loop.call_soon_threadsafe(
-                lambda: asyncio.create_task(self._process_liveliness_alive(node_id, key_expr))
+                lambda: self._spawn(self._process_liveliness_alive(node_id, key_expr))
             )
 
     # A liveliness token carries NO PAYLOAD, so there is nothing to sign and the
@@ -331,25 +371,65 @@ class ZenohRouter:
 
         If the node has heartbeated recently and verifiably, this is noise -- or a
         forgery -- and nothing happens. If it has not, it was already due for
-        eviction and this only means the sweep reaches that conclusion now instead
-        of at its next tick.
+        eviction and this only means the conclusion is reached now rather than at
+        the next sweep tick.
+
+        It evicts exactly what the sweep would, registration grace included. It used
+        to skip that grace, so a forged DELETE for a node that had registered but not
+        yet verified a heartbeat removed it -- and because unregistering clears the
+        heartbeat clock, the forger could repeat that after every re-registration
+        (audit finding M-7e5cb7210c).
         """
         logger.info("zenoh_liveliness_deathrattle_detected", node_id=node_id, key_expr=key_expr)
         await self._evict_if_stale(node_id)
+
+    def _forget_verified_heartbeat(self, node_id: str) -> None:
+        """Drop the verified-heartbeat clock for a node that left the registry."""
+        self._last_verified_heartbeat.pop(node_id, None)
+
+    def _is_stale(self, node_id: str) -> bool:
+        """Whether `node_id` is due for eviction right now. Synchronous, never awaits.
+
+        Stale means no verified heartbeat within the threshold. A node that has
+        never verified a heartbeat gets one threshold-window of grace counted from
+        its most recent REGISTRATION, on the sweep and the deathrattle alike: the
+        departure hook guarantees no STALE timestamp survives an unregister, and
+        the grace guarantees the resulting absent clock is not read as infinitely
+        stale for a node that just came back. A clock that EXISTS but is past the
+        threshold is real evidence and is not covered by the grace.
+        """
+        now = time.monotonic()
+        last_seen = self._last_verified_heartbeat.get(node_id)
+        if last_seen is not None:
+            if now - last_seen < self.node_stale_after_seconds:
+                logger.debug(
+                    "zenoh_node_still_fresh",
+                    node_id=node_id,
+                    seconds_since_heartbeat=now - last_seen,
+                )
+                return False
+            return True
+        registered_at = self.registry.registered_at(node_id)
+        if registered_at is not None and now - registered_at < self.node_stale_after_seconds:
+            logger.debug(
+                "zenoh_node_registration_recent",
+                node_id=node_id,
+                seconds_since_registration=now - registered_at,
+            )
+            return False
+        return True
 
     async def _evict_if_stale(self, node_id: str) -> bool:
         """Remove `node_id` if no verified heartbeat has arrived recently.
 
         Returns True if the node was evicted.
         """
-        last_seen = self._last_verified_heartbeat.get(node_id)
-        age = None if last_seen is None else time.monotonic() - last_seen
-        if age is not None and age < self.node_stale_after_seconds:
-            logger.debug("zenoh_node_still_fresh", node_id=node_id, seconds_since_heartbeat=age)
+        if not self._is_stale(node_id):
             return False
-
         if not await self.registry.exists(node_id):
             return False
+        last_seen = self._last_verified_heartbeat.get(node_id)
+        age = None if last_seen is None else time.monotonic() - last_seen
 
         # `unregister_node` reports whether the node is actually gone. It used to
         # return None, so this logged an eviction on the strength of having asked.
@@ -357,7 +437,14 @@ class ZenohRouter:
         # gone (ROADMAP C2); the gap between the `exists` check above and this call
         # is not, so the distinction is still worth keeping.
         # See specs/eviction-reports-what-it-did.md.
-        removed = await self.registry.unregister_node(node_id)
+        # Judged again under the registry lock, right before removal: a heartbeat
+        # or a re-registration that landed during the awaits above wins.
+        removed = await self.registry.unregister_node(
+            node_id, only_if=lambda: self._is_stale(node_id)
+        )
+        if not removed and not self._is_stale(node_id):
+            logger.debug("zenoh_node_freshened_before_eviction", node_id=node_id)
+            return False
         if not removed:
             logger.warning(
                 "zenoh_node_eviction_had_no_effect",
@@ -381,9 +468,25 @@ class ZenohRouter:
         This is the mechanism ROADMAP 2.5 described as already existing. It did
         not: nothing in the Scheduler aged nodes out, so a host only left the
         registry by unregistering gracefully or by an unauthenticated deathrattle.
+
+        Also bounds the clock dict itself: entries for ids no longer registered
+        (and not covered by the departure hook -- e.g. ids seen before this
+        process learned about them) are dropped each tick, so the dict cannot
+        grow without limit behind churning node identities.
         """
-        for node in await self.registry.list():
-            await self._evict_if_stale(node.node_id)
+        registered_nodes = await self.registry.list()
+        registered_ids = {node.node_id for node in registered_nodes}
+
+        for node_id in list(self._last_verified_heartbeat):
+            if node_id not in registered_ids:
+                del self._last_verified_heartbeat[node_id]
+
+        for node in registered_nodes:
+            # One node's failure must not cost the rest of the tick (M-d6c8335d14).
+            try:
+                await self._evict_if_stale(node.node_id)
+            except Exception:
+                logger.exception("zenoh_node_eviction_failed", node_id=node.node_id)
 
     async def _stale_sweep_loop(self) -> None:
         """Run the sweep on an interval for the life of the router."""
@@ -409,7 +512,7 @@ class ZenohRouter:
                 payload_str = str(sample.payload)
 
         self._loop.call_soon_threadsafe(
-            lambda: asyncio.create_task(self._process_telemetry(payload_str, str(sample.key_expr)))
+            lambda: self._spawn(self._process_telemetry(payload_str, str(sample.key_expr)))
         )
 
     async def _process_telemetry(self, payload_str: str, key_expr: str) -> None:

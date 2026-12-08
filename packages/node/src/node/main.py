@@ -3,10 +3,13 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from node.api import control_router, router
+from node.core.completion_cache import CompletionCache
 from node.core.configuration import get_settings
 from node.core.logging import setup_logging
 from node.runtime import Runtime
@@ -15,13 +18,44 @@ settings = get_settings()
 setup_logging(settings.log_level)
 
 
+async def _validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    """FastAPI's 422 shape, minus the client's own values.
+
+    The default handler echoes each offending value as `detail[].input`. A
+    non-finite number there (`NaN`, `Infinity`, `1e999`, all accepted by Python's
+    JSON parser) cannot be encoded, so a bad request became a 500
+    (tests/test_non_finite_numbers_are_a_422.py). `ctx` can hold the raised
+    exception object, so it goes too: each error is its `type`, `loc` and `msg`.
+    """
+    detail = [
+        {
+            "type": str(error.get("type", "")),
+            "loc": [
+                part if isinstance(part, str | int) else str(part) for part in error.get("loc", ())
+            ],
+            "msg": str(error.get("msg", "")),
+        }
+        for error in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": detail})
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Lifespan manager for the FastAPI application.
 
     Handles startup and shutdown events for the application.
     """
-    runtime = Runtime(settings)
+    # One memo instance, shared by the API route and the Runtime: the route
+    # serves from it, the model-refresh loop invalidates into it when a tag's
+    # digest changes. Built here rather than lazily in the dependency so both
+    # halves provably hold the same object.
+    completion_cache = CompletionCache(
+        ttl_seconds=settings.completion_cache_ttl_seconds,
+        max_bytes=settings.completion_cache_max_bytes,
+    )
+    app.state.completion_cache = completion_cache
+    runtime = Runtime(settings, completion_cache=completion_cache)
     app.state.runtime = runtime
     app.state.ollama_client = runtime.ollama_client
     app.state.scheduler_client = runtime.scheduler_client
@@ -54,6 +88,23 @@ def create_app(cors_origins: list[str] | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
+    # `Settings` refuses `*`, and so does this: it is the function that installs
+    # the middleware, and a caller building the app directly passed `["*"]` straight
+    # through to reflected-origin credentials (M-72d4c320da, M-77b73a45b8).
+    # A string is not a list of origins. Starlette tests `origin in allow_origins`,
+    # which against one string is a substring match, and `"*"` was refused below
+    # only because iterating it yields `"*"`. Refused by type, before either.
+    if isinstance(cors_origins, str):
+        msg = "cors_origins must be a list of origins, not a string"
+        raise TypeError(msg)
+    if cors_origins and any(origin.strip() == "*" for origin in cors_origins):
+        msg = (
+            "cors_origins must not contain '*': with credentials enabled Starlette "
+            "does not send a wildcard, it reflects the caller's Origin back, allowing "
+            "every origin individually. List the origins instead."
+        )
+        raise ValueError(msg)
+
     # Not installed at all when there are no origins -- see the Scheduler's
     # create_app for why that is different from installing it with an empty list.
     if cors_origins:
@@ -65,6 +116,7 @@ def create_app(cors_origins: list[str] | None = None) -> FastAPI:
             allow_headers=["Authorization", "Content-Type", "X-Network-Auth-Token"],
         )
 
+    application.add_exception_handler(RequestValidationError, _validation_error)  # type: ignore[arg-type]
     application.include_router(router)
     application.include_router(control_router)
     return application

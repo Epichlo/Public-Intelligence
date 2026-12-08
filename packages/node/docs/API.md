@@ -60,6 +60,8 @@ data: {"model": "llama3-8b", "response": " holes", "done": false}
 data: {"model": "llama3-8b", "response": " are...", "done": true}
 ```
 
+An unknown model is still a `404` before any byte is sent: the node reads the first chunk before answering (`api/inference.py`). A failure after the stream has started cannot change the status, so it ends with one terminal frame, `data: {"ok": false, "status": 502, "error": "..."}` (500 for an unexpected error), which no Ollama chunk carries.
+
 ### Errors
 
 400 Bad Request
@@ -89,7 +91,7 @@ Returns the current health status of the Node and its connection to the local Ol
 }
 ```
 
-### Response (Degraded - Ollama offline)
+### Response (Degraded - Ollama offline, still HTTP 200)
 
 ```json
 {
@@ -149,14 +151,14 @@ POST /nodes/register
 
 The request contains:
 
-- Node ID
+- Node ID (chosen by the node; the Scheduler refuses an id already registered unless the caller proves that record's credential: 403, or 409 if proven)
 - Hostname
 - Region
-- IP Address
+- IP Address (self-reported; the Scheduler checks it is an IP or hostname, not that it belongs to the caller)
 - Hardware information
 - Hosted models
 
-Registration occurs once during startup.
+Registration runs at startup and retries with backoff until it succeeds. A heartbeat answered with 404 (the Scheduler restarted or evicted the node) makes the node register again.
 
 ---
 
@@ -240,13 +242,18 @@ Responses should be deterministic and human-readable.
 
 # Security
 
+Authentication is implemented. `POST /infer`, `GET /models` and every control
+route require `X-Network-Auth-Token` equal to `NODE_NETWORK_AUTH_TOKEN`
+(`src/node/api/auth.py`, `verify_node_auth`, compared with `hmac.compare_digest`).
+A node with no token configured refuses them all with 401. `/health` and
+`/health/ready` are public probes. Calls to the Scheduler carry the fleet's
+`X-Network-Auth-Token` and the node's own `X-Node-Credential`.
+
 Version 1.0 does not implement:
 
-- Authentication
-- Authorization
-- TLS
-- Rate limiting
+- Authorization beyond that one token (any holder may call every route)
+- TLS: the HTTP API is plaintext, so prompts and responses cross the network in
+  the clear. Bind it to a trusted network or put a TLS reverse proxy in front.
+- Rate limiting on the node
 
 These capabilities belong to future versions of Public Intelligence.
-
-The initial focus is functional correctness and simplicity.

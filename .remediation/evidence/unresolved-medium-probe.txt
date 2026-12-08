@@ -1,0 +1,43 @@
+node Settings env_prefix: NODE_
+node Settings ollama_host: <class 'str'> alias=None default='http://localhost:11434' meta=[]
+node Settings invite_code: str | None alias=AliasChoices(choices=['NODE_INVITE_CODE', 'INVITE_CODE']) default=None meta=[]
+node Settings host: <class 'str'> alias=AliasChoices(choices=['NODE_HOST', 'HOST']) default='0.0.0.0' meta=[]
+node Settings port: <class 'int'> alias=AliasChoices(choices=['NODE_PORT', 'PORT']) default=8080 meta=[]
+node Settings fleet_token: str | None alias=AliasChoices(choices=['NODE_FLEET_TOKEN', 'FLEET_TOKEN']) default=None meta=[]
+node Settings log_level: <class 'str'> alias=None default='INFO' meta=[]
+node Settings heartbeat_interval_seconds: <class 'int'> alias=None default=30 meta=[]
+node Settings zenoh_router_url: str | None alias=AliasChoices(choices=['NODE_ZENOH_ROUTER_URL', 'ZENOH_ROUTER_URL']) default=None meta=[]
+node Settings(fleet_token='').fleet_token = ''
+scheduler Settings zenoh_listen_endpoints: list[str] alias=AliasChoices(choices=['SCHEDULER_ZENOH_LISTEN_ENDPOINTS', 'ZENOH_LISTEN_ENDPOINTS']) default=['tcp/0.0.0.0:7447'] meta=[]
+scheduler Settings log_level: <class 'str'> alias=None default='info' meta=[]
+scheduler Settings jwt_public_key: str | None alias=AliasChoices(choices=['SCHEDULER_JWT_PUBLIC_KEY', 'JWT_PUBLIC_KEY']) default=None meta=[]
+scheduler Settings environment: <enum 'Environment'> alias=None default=<Environment.DEVELOPMENT: 'development'> meta=[]
+scheduler Settings node_stale_after_seconds: <class 'float'> alias=AliasChoices(choices=['SCHEDULER_NODE_STALE_AFTER', 'NODE_STALE_AFTER']) default=90.0 meta=[]
+scheduler Settings(log_level='debug') -> debug
+scheduler Settings(jwt_public_key='') -> ''
+node InferenceRequest fields: ['model', 'prompt', 'stream', 'worktree_target_branch']
+node InferenceResponse model: <class 'str'> alias=None default=PydanticUndefined meta=[]
+node InferenceResponse response: <class 'str'> alias=None default=PydanticUndefined meta=[]
+node ModelInfo digest: str | None alias=None default=None meta=[]
+node ModelInfo name: <class 'str'> alias=None default=PydanticUndefined meta=[]
+node NodeInfo available_models: list[node.models.model_info.ModelInfo] alias=None default=[] meta=[]
+node Heartbeat fields: ['node_id', 'timestamp', 'queue_length', 'cpu_utilization', 'ram_available_gb', 'gpu_utilization', 'vram_available_gb']
+node SchedulerClient.register (self, node_info: node.models.node_info.NodeInfo) -> bool
+node SchedulerError.__init__ (self, message: str, status_code: int | None = None) -> None
+scheduler Heartbeat node_id: <class 'str'> alias=None default=PydanticUndefined meta=["_PydanticGeneralMetadata(pattern='^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$')"]
+scheduler Heartbeat timestamp: <class 'datetime.datetime'> alias=None default=PydanticUndefined meta=[]
+scheduler Heartbeat status: <enum 'NodeStatus'> alias=None default=PydanticUndefined meta=[]
+scheduler Heartbeat queue_length: <class 'int'> alias=None default=PydanticUndefined meta=['Ge(ge=0)']
+scheduler Heartbeat cpu_utilization: <class 'float'> alias=None default=PydanticUndefined meta=['Ge(ge=0.0)', 'Le(le=100.0)']
+scheduler Heartbeat ram_available_gb: <class 'float'> alias=None default=PydanticUndefined meta=['Ge(ge=0.0)', 'Le(le=65536.0)', '_PydanticGeneralMetadata(allow_inf_nan=False)']
+scheduler Heartbeat gpu_utilization: <class 'float'> alias=None default=PydanticUndefined meta=['Ge(ge=0.0)', 'Le(le=100.0)']
+scheduler Heartbeat vram_available_gb: <class 'float'> alias=None default=PydanticUndefined meta=['Ge(ge=0.0)', 'Le(le=4096.0)', '_PydanticGeneralMetadata(allow_inf_nan=False)']
+scheduler Node hostname: <class 'str'> alias=None default=PydanticUndefined meta=[]
+scheduler Node ip_address: <class 'str'> alias=None default=PydanticUndefined meta=[]
+scheduler Node region: <class 'str'> alias=None default=PydanticUndefined meta=[]
+scheduler GPUInfo vram_total_gb: <class 'float'> alias=None default=PydanticUndefined meta=['Ge(ge=0)', 'Le(le=4096.0)', '_PydanticGeneralMetadata(allow_inf_nan=False)']
+SchedulerStore.close is async: True
+SQLiteStore.__init__ (self, path: 'str | PathLike[str]') -> 'None'
+SchedulingEngine.release_assignment is async: False
+SchedulingEngine.schedule_task (self, task: dict[str, typing.Any]) -> tuple[str, str]
+NodeRegistry.list is async: True

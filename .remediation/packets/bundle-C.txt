@@ -1,0 +1,55 @@
+BUNDLE C — Trust. Three classes: security, test_integrity, config.
+
+=== class: security ===
+Authn/authz gaps, unvalidated input, injection, secrets in source, trust extended
+to an untrusted caller.
+
+POSITIVE (this IS a defect):
+    if token == "dev" or settings.environment == "development":
+        return True
+Reasoning: an authentication path with a bypass branch. Whether the branch is
+reachable in production depends on configuration, which means it is one
+misconfigured environment variable away from authenticating everyone. An
+unconfigured auth path must refuse, not wave through.
+
+NEAR-MISS (this is NOT a defect):
+    if settings.environment == "development":
+        logger.debug("auth check for %s", token)
+Reasoning: the same environment test, but it gates logging, not the decision. Do
+not report every environment comparison. Report the ones on which an authorisation
+outcome depends.
+
+=== class: test_integrity ===
+Tests that assert nothing, tests that mock the thing under test, tests that pass
+against a broken implementation.
+
+POSITIVE (this IS a defect):
+    monkeypatch.setattr(store, "persist_node", lambda *a, **k: True)
+    store.persist_node(node)
+    assert store.persist_node(node) is True
+Reasoning: the test replaces the function under test with a stub and then asserts
+the stub's return value. It passes whether or not `persist_node` works, and it will
+keep passing after that function is deleted.
+
+NEAR-MISS (this is NOT a defect):
+    monkeypatch.setattr(store, "_now", lambda: FIXED_TIME)
+    store.persist_node(node)
+    assert store.load_node(node.id).registered_at == FIXED_TIME
+Reasoning: the mock pins a clock — a dependency — and the assertion then exercises
+the real persist/load path. Do not report the presence of a mock. Report a mock
+that stands in for the behaviour the assertion claims to check.
+
+=== class: config ===
+Version skew, environment variables read but never set, environment divergence,
+defaults that differ between deployments.
+
+POSITIVE (this IS a defect):
+    allow_origins=["*"], allow_credentials=True
+Reasoning: a wildcard origin combined with credentials does not fail safe —
+Starlette reflects the caller's Origin header back, so any site can make credentialed
+cross-origin requests. This needs an explicit allowlist, or no middleware at all.
+
+NEAR-MISS (this is NOT a defect):
+    allow_origins=["*"], allow_credentials=False
+Reasoning: a wildcard origin without credentials exposes only what an unauthenticated
+caller could already fetch. Do not report every wildcard. Report the combination.

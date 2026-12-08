@@ -21,7 +21,9 @@ def test_fp8_quantization_dequantization_precision() -> None:
     assert len(reconstructed) == len(original_floats)
 
     for orig, rec in zip(original_floats, reconstructed, strict=False):
-        assert math.isclose(orig, rec, rel_tol=0.05, abs_tol=0.05)
+        # 0.1% relative, no absolute floor: abs_tol=0.05 let 0.05 come back as 0.0
+        # (M-0210412228, M-a5538c32b8). Measured worst case today: 0.033%.
+        assert math.isclose(orig, rec, rel_tol=1e-3, abs_tol=0.0)
 
 
 def test_local_boundary_speculative_candidate_generation() -> None:

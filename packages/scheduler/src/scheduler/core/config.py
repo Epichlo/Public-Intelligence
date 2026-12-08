@@ -1,6 +1,8 @@
 """Application configuration via environment variables."""
 
 import json
+import os
+import sys
 from enum import StrEnum
 from functools import lru_cache
 from typing import Any
@@ -30,7 +32,17 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(
         env_prefix="SCHEDULER_",
-        env_file=".env",
+        # `.env` is a DEPLOYMENT artifact, not a test input. Reading it under
+        # pytest made every default-settings test inherit whatever the operator
+        # had configured on the machine running the tests: fail-open auth
+        # assertions met a real network token and 401'd, and persistence
+        # defaults pointed at the live database. Found 2026-08-23 as 12 gate
+        # failures locally with zero on CI, because CI runners have no `.env`.
+        # `packages/node` has carried exactly this guard since its own incident
+        # (configuration.py env_file); the Scheduler package predates it.
+        env_file=(
+            None if ("pytest" in sys.modules or "PYTEST_CURRENT_TEST" in os.environ) else ".env"
+        ),
         env_file_encoding="utf-8",
         case_sensitive=False,
         populate_by_name=True,
@@ -53,6 +65,16 @@ class Settings(BaseSettings):
         default=None,
         validation_alias=AliasChoices("SCHEDULER_NETWORK_AUTH_TOKEN", "NETWORK_AUTH_TOKEN"),
         description="Secure network authentication token.",
+    )
+    operator_token: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("SCHEDULER_OPERATOR_TOKEN", "OPERATOR_TOKEN"),
+        description=(
+            "The operator's own secret, presented as X-Operator-Token to evict a node "
+            "it does not hold the credential for. Distinct from the fleet token, which "
+            "every admitted node also holds (decision D10). Unset: operator eviction "
+            "is off and only a node can unregister itself."
+        ),
     )
     node_api_port: int = Field(
         default=8080,
@@ -102,10 +124,29 @@ class Settings(BaseSettings):
         ),
         description=(
             "Second PEM public key accepted during rotation, addressed as kid "
-            "'secondary'. Set this to the OUTGOING key while tokens minted under it "
-            "are still live, then clear it. Rotation without this is an outage: "
-            "replacing the single key invalidates every issued token at once."
+            "'secondary'. Set this to the INCOMING key and sign new tokens with it "
+            "while the primary (outgoing) key still verifies the old ones. Once the "
+            "last old token has expired, move the new key to SCHEDULER_JWT_PUBLIC_KEY "
+            "and clear this. Rotation without this is an outage: replacing the single "
+            "key invalidates every issued token at once. See docs/OPERATING.md."
         ),
+    )
+
+    jwt_public_key_path: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("SCHEDULER_JWT_PUBLIC_KEY_PATH", "JWT_PUBLIC_KEY_PATH"),
+        description=(
+            "Path to the PEM public key that verifies requester JWTs, as an "
+            "alternative to putting its contents in SCHEDULER_JWT_PUBLIC_KEY. Set one "
+            "or the other, not both. A path that cannot be read stops startup."
+        ),
+    )
+    jwt_public_key_path_secondary: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "SCHEDULER_JWT_PUBLIC_KEY_PATH_SECONDARY", "JWT_PUBLIC_KEY_PATH_SECONDARY"
+        ),
+        description="Path form of SCHEDULER_JWT_PUBLIC_KEY_SECONDARY.",
     )
 
     jwt_private_key_path: str | None = Field(
@@ -123,7 +164,10 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices(
             "SCHEDULER_JWT_PRIVATE_KEY_PATH_SECONDARY", "JWT_PRIVATE_KEY_PATH_SECONDARY"
         ),
-        description="Path to the second signing key, for issuing under kid 'secondary' during rotation.",
+        description=(
+            "Path to the INCOMING signing key, for issuing under kid 'secondary' "
+            "during rotation. Promoted to SCHEDULER_JWT_PRIVATE_KEY_PATH at the end."
+        ),
     )
     credential_max_ttl_hours: int = Field(
         default=720,
@@ -140,6 +184,7 @@ class Settings(BaseSettings):
 
     rate_limit_capacity: int = Field(
         default=5,
+        ge=1,
         validation_alias=AliasChoices("SCHEDULER_RATE_LIMIT_CAPACITY", "RATE_LIMIT_CAPACITY"),
         description=(
             "Burst capacity of the per-tenant token bucket. This limiter is "
@@ -151,6 +196,8 @@ class Settings(BaseSettings):
     )
     rate_limit_refill_per_second: float = Field(
         default=0.5,
+        gt=0,
+        allow_inf_nan=False,
         validation_alias=AliasChoices(
             "SCHEDULER_RATE_LIMIT_REFILL", "RATE_LIMIT_REFILL_PER_SECOND"
         ),
@@ -177,6 +224,27 @@ class Settings(BaseSettings):
         default=30.0,
         validation_alias=AliasChoices("SCHEDULER_STALE_SWEEP_INTERVAL", "STALE_SWEEP_INTERVAL"),
         description="How often to look for nodes that have gone quiet.",
+    )
+
+    canary_check_interval_seconds: float = Field(
+        default=45.0,
+        validation_alias=AliasChoices("SCHEDULER_CANARY_CHECK_INTERVAL", "CANARY_CHECK_INTERVAL"),
+        description=(
+            "Seconds between live canary probes (decision D1). Each tick dispatches ONE "
+            "node's canary down the ordinary inference path and scores the reply, so a "
+            "fleet of N nodes is fully sampled every ~N intervals. Set to 0 or negative "
+            "to disable probing entirely; quarantine then never flips on live evidence "
+            "and GET /nodes/canary stays empty."
+        ),
+    )
+
+    api_docs: bool = Field(
+        default=False,
+        description=(
+            "Serve FastAPI's /openapi.json, /docs and /redoc. Off by default: they "
+            "answer without a credential. For local development only; the Scheduler "
+            "logs api_docs_enabled at startup while it is on."
+        ),
     )
 
     # Mirrored by `node.core.configuration.Settings.cors_allow_origins` -- two FastAPI
@@ -206,7 +274,10 @@ class Settings(BaseSettings):
         description="Zenoh WAN endpoints of peer Schedulers.",
     )
     bootstrap_routers: list[str] = Field(
-        default_factory=lambda: ["tcp/bootstrap.public-intelligence.net:7447"],
+        # EMPTY, like the node's twin. D6: no network is operated and no domain is
+        # registered, so the old `tcp/bootstrap.public-intelligence.net:7447` was a
+        # name anyone could register and every Scheduler dialled (M-938792fed4).
+        default_factory=list,
         validation_alias=AliasChoices("SCHEDULER_BOOTSTRAP_ROUTERS", "BOOTSTRAP_ROUTERS"),
         description="Fallback Zenoh bootstrap routers for dynamic WAN peer join.",
     )
@@ -255,6 +326,20 @@ class Settings(BaseSettings):
         description="Timeout in seconds for remote split-stage activation responses.",
     )
 
+    @field_validator("network_auth_token", "operator_token")
+    @classmethod
+    def blank_token_is_unset(cls, v: str | None) -> str | None:
+        """A blank fleet token is no token, so it fails closed like None does.
+
+        `SCHEDULER_NETWORK_AUTH_TOKEN=` with nothing after it yields "", and a request
+        carrying no header presents "" as well: `compare_digest("", "")` then admitted
+        every caller. Normalising here, at the one source every consumer reads, closes
+        it for `verify_auth_token`, node dispatch and registration alike.
+        """
+        if v is None or not v.strip():
+            return None
+        return v
+
     @field_validator("cors_allow_origins")
     @classmethod
     def reject_wildcard_origin(cls, v: list[str]) -> list[str]:
@@ -296,15 +381,22 @@ class Settings(BaseSettings):
             if not val:
                 return []
             if val.startswith("[") and val.endswith("]"):
+                # Bracketed means JSON. `[tcp/a:7447,tcp/b:7447]` used to become one
+                # endpoint with the brackets in it (M-868c76fda4).
                 try:
                     parsed = json.loads(val)
-                    raw_items = parsed if isinstance(parsed, list) else [val]
-                except json.JSONDecodeError:
-                    raw_items = [val]
+                except json.JSONDecodeError as exc:
+                    msg = f"Bracketed value is not a JSON list: {exc}"
+                    raise ValueError(msg) from exc
+                raw_items = parsed if isinstance(parsed, list) else [val]
             else:
                 raw_items = val.split(",")
         else:
-            return []
+            # A JSON-decoded env value such as `7447`, `null` or an object. Turning it
+            # into [] emptied a bootstrap list or CORS allowlist from a typo, without a
+            # word (M-8923a73103).
+            msg = f"Expected a list or a comma-separated string, got {type(v).__name__}."
+            raise ValueError(msg)
 
         parsed_items: list[str] = []
         for item in raw_items:

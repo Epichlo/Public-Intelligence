@@ -87,12 +87,14 @@ checks; `zones/claimed/` is where a model records what it believes. CI remains t
 third tier and is unchanged — it runs the same script on a clean checkout, and
 `STATUS.md` continues to report its verdict against `HEAD`.
 
-**7. Hooks fail open on internal error, and closed only on a real verdict.** The
-blueprint does not say what happens when a hook throws. A Stop hook that raises on
-malformed JSON would wedge every session in the repo with no obvious cause. Every
-hook here wraps its logic and exits 0 on any unexpected exception — a broken enforcer
-must degrade to the status quo, not to a brick. The block cap and `stop_hook_active`
-guard are both honoured.
+**7. The Stop hook fails closed on everything but "no repository".** (Amended
+2026-11-11; this said hooks exit 0 on any unexpected exception.) That made a git
+timeout, a git error, or a crash an allow -- the hook's whole question is "did this
+session prove its work?", and a hook that could not ask has not got an answer. Now
+only malformed stdin and a genuine "not a git repository" allow; a timeout, a git
+error, a fingerprint it cannot compute (or a bundle recording `unknown`), and any
+unexpected exception block with the reason. It cannot brick the repo:
+`stop_hook_active` short-circuits the second attempt, and the block cap is honoured.
 
 **8. `.claude/` enters the gate, and the lint ratchet is widened to reach it.**
 `tests/test_source_parity.py::test_every_python_directory_is_linted_by_the_gate`

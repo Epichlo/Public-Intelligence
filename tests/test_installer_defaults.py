@@ -18,11 +18,13 @@ non-resolving name re-enters any shipped default.
 from __future__ import annotations
 
 import ast
+import os
 import re
 import sys
 from pathlib import Path
 
 import pytest
+from posix_shell import bash
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -70,10 +72,23 @@ def _code_only(rel: str) -> str:
     return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
 
 
+# The one line per installer allowed to NAME a dead host: the denylist a re-run
+# matches to REPLACE an old .env value (specs/rerun-replaces-dead-defaults.md). It is
+# exempt by exact shape only, and the test after the ratchet pins that the list is
+# never written anywhere.
+DEAD_HOST_DENYLIST = {
+    "install.sh": re.compile(r"^KNOWN_DEAD_HOSTS=\([^)]*\)$", flags=re.MULTILINE),
+    "install.ps1": re.compile(r"^\$KnownDeadHosts = @\([^)]*\)$", flags=re.MULTILINE),
+}
+
+
 @pytest.mark.parametrize("rel", SHIPPED_CONFIG_FILES)
 def test_no_shipped_default_points_at_a_host_we_do_not_operate(rel: str) -> None:
     """The ratchet. A dead hostname must not come back into any installer default."""
     text = _code_only(rel)
+    if rel in DEAD_HOST_DENYLIST:
+        text, n = DEAD_HOST_DENYLIST[rel].subn("", text)
+        assert n == 1, f"{rel} must define its dead-host denylist exactly once"
     found = [host for host in DEAD_HOSTS if host in text]
     assert not found, (
         f"{rel} references {found}, which this project does not operate "
@@ -82,6 +97,16 @@ def test_no_shipped_default_points_at_a_host_we_do_not_operate(rel: str) -> None
     )
 
 
+@pytest.fixture
+def no_node_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The shipped default, not the runner's: an ambient NODE_* variable decided the
+    two tests below (M-4325b235f9). The node reads no .env under pytest
+    (configuration.py, `env_file`), so the environment is the only leak."""
+    for key in [k for k in os.environ if k.upper().startswith("NODE_")]:
+        monkeypatch.delenv(key)
+
+
+@pytest.mark.usefixtures("no_node_env")
 def test_the_node_defaults_to_no_bootstrap_router() -> None:
     """An empty router list means multicast scouting only -- correct for a LAN.
 
@@ -97,6 +122,7 @@ def test_the_node_defaults_to_no_bootstrap_router() -> None:
     )
 
 
+@pytest.mark.usefixtures("no_node_env")
 def test_the_node_defaults_to_a_local_scheduler() -> None:
     from node.core.configuration import Settings
 
@@ -108,10 +134,30 @@ def test_the_node_defaults_to_a_local_scheduler() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("rel", "name"), [("install.sh", "KNOWN_DEAD_HOSTS"), ("install.ps1", "$KnownDeadHosts")]
+)
+def test_the_dead_host_denylist_is_only_ever_matched(rel: str, name: str) -> None:
+    """The exemption above is safe only while the list is read by the matcher alone."""
+    uses = [
+        ln.strip()
+        for ln in _code_only(rel).splitlines()
+        if name in ln and not DEAD_HOST_DENYLIST[rel].match(ln)
+    ]
+    assert len(uses) == 1, f"{rel} uses {name} outside its matcher: {uses}"
+    assert uses[0].startswith(("for host in", "foreach ($DeadHost in")), uses
+
+
 @pytest.mark.parametrize("rel", ["install.sh", "install.ps1"])
 def test_the_installer_defaults_to_a_local_scheduler(rel: str) -> None:
     text = _code_only(rel)
-    assert "localhost:8000" in text, f"{rel} does not default NODE_SCHEDULER_URL to localhost"
+    # The default itself, not any mention: install.sh's --help text also says
+    # localhost:8000, so a bare substring passed with the default changed.
+    default = {
+        "install.sh": r'SCHEDULER_URL="\$\{SCHEDULER_URL:-http://localhost:8000\}"',
+        "install.ps1": r'else \{ "http://localhost:8000" \}',
+    }[rel]
+    assert re.search(default, text), f"{rel} does not default NODE_SCHEDULER_URL to localhost"
 
 
 def test_the_dry_run_prints_what_the_real_run_writes() -> None:
@@ -134,16 +180,28 @@ def test_the_dry_run_prints_what_the_real_run_writes() -> None:
 
     written = dict(re.findall(r"^(NODE_[A-Z_]+)=(.*)$", text, flags=re.MULTILINE))
 
+    # Every key the dry-run prints must be one the real run writes; skipping the
+    # others let a key written indented or via echo go unchecked (M-f5634dd265).
+    unwritten = sorted({key for key, _ in printed} - set(written))
+    assert not unwritten, f"the dry-run prints keys the real run never writes: {unwritten}"
+
     mismatches = []
+    compared = []
     for key, dry_value in printed:
-        if key not in written:
-            continue
         real = written[key]
-        # Both sides interpolate shell variables; compare only concrete literals.
-        if "$" in real or "$" in dry_value or "<" in dry_value:
+        # A placeholder or interpolation in the dry-run line is not a value to compare.
+        if "$" in dry_value or "<" in dry_value:
             continue
+        # A concrete value printed for something the real run computes is a claim
+        # the dry-run cannot back; skipping it let every pair go uncompared
+        # (M-850d297a0b).
+        if "$" in real:
+            mismatches.append(f"{key}: dry-run says {dry_value!r}, real run computes {real!r}")
+            continue
+        compared.append(key)
         if real.replace("\\", "") != dry_value.replace("\\", ""):
             mismatches.append(f"{key}: dry-run says {dry_value!r}, real run writes {real!r}")
+    assert compared, "no dry-run value was compared with what the real run writes"
 
     assert not mismatches, (
         "install.sh --dry-run reports values the real run does not write. The "
@@ -181,7 +239,16 @@ def test_the_installer_gives_the_dashboard_the_node_credential(tmp_path: Path) -
         REPO_ROOT,
         work,
         ignore=shutil.ignore_patterns(
-            ".git", ".venv", "node_modules", "__pycache__", "*.db", ".next"
+            # The developer's own .env and .env.local stay out: copied, they made
+            # this a re-run over someone's real credential (M-17a69be054).
+            ".git",
+            ".venv",
+            "node_modules",
+            "__pycache__",
+            "*.db",
+            ".next",
+            ".env",
+            ".env.local",
         ),
         # Copy symlinks as symlinks. install.sh creates a runner symlink at the repo
         # root, and a dangling one -- which is what a stale link from a previous
@@ -190,7 +257,7 @@ def test_the_installer_gives_the_dashboard_the_node_credential(tmp_path: Path) -
     )
 
     result = subprocess.run(
-        ["bash", str(work / "install.sh"), "--skip-venv", "--skip-docker", "--force"],
+        [bash(), str(work / "install.sh"), "--skip-venv", "--skip-docker", "--force"],
         capture_output=True,
         text=True,
         timeout=300,

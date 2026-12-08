@@ -3,6 +3,7 @@
 import asyncio
 import os
 import sys
+import uuid
 
 import pytest
 
@@ -12,7 +13,9 @@ from node.core.runtime import WorktreeManager
 @pytest.mark.anyio
 async def test_worktree_manager_create_and_cleanup() -> None:
     """Verify that WorktreeManager can create and clean up a git worktree."""
-    branch_name = "tmp-test-worktree-branch"
+    # Unique per run: the worktree path derives from the name, and a fixed name made
+    # concurrent gates delete each other's branch and worktree.
+    branch_name = f"tmp-test-worktree-{uuid.uuid4().hex}"
     manager = WorktreeManager()
 
     # Pre-clean the branch and worktree if it already exists from a crashed run
@@ -58,7 +61,9 @@ async def test_worktree_manager_create_and_cleanup() -> None:
 async def test_worktree_manager_invalid_branch() -> None:
     """Verify that WorktreeManager raises an exception for invalid branch names."""
     manager = WorktreeManager()
-    with pytest.raises(RuntimeError):
+    # ValueError, not git's RuntimeError: the name is refused before it reaches git
+    # argv (audit finding M-4dc387263e).
+    with pytest.raises(ValueError):
         # Passing an invalid git branch name character like "*"
         await manager.create_worktree("invalid*branch*name")
 
@@ -95,7 +100,7 @@ async def test_execute_in_sandbox_integration() -> None:
     if not await _is_docker_available():
         pytest.skip("Docker is not available in the test environment")
 
-    branch_name = "tmp-test-sandbox-branch"
+    branch_name = f"tmp-test-sandbox-{uuid.uuid4().hex}"  # unique per run, as above
     manager = WorktreeManager()
 
     # Pre-clean the branch and worktree if it already exists from a crashed run
@@ -138,15 +143,28 @@ async def test_execute_in_sandbox_integration() -> None:
         res_net = await manager.execute_in_sandbox(branch_name, cmd_net)
         assert res_net.returncode != 0
 
-        # 3. Verify that attempts to escape worktree path are blocked
-        cmd_escape = [
-            "python",
-            "-c",
-            "import os; print(os.path.abspath('/workspace/../..'))",
-        ]
-        res_escape = await manager.execute_in_sandbox(branch_name, cmd_escape)
-        assert res_escape.returncode == 0
-        assert res_escape.stdout.decode().strip() == "/"
+        # 3. The host directory beside the worktree must be invisible from inside.
+        # The previous check printed os.path.abspath('/workspace/../..') and expected
+        # "/" -- string arithmetic that holds in any process, sandboxed or not (audit
+        # findings M-c1046a8475, M-65ce9d2de5). This plants a real file next to the
+        # worktree, proves the host sees it at that relative path, and requires the
+        # container not to.
+        marker = f"escape_marker_{uuid.uuid4().hex}"
+        marker_path = os.path.join(os.path.dirname(path), marker)
+        with open(marker_path, "w", encoding="utf-8") as f:
+            f.write("outside the sandbox")
+        try:
+            assert os.path.exists(os.path.join(path, "..", marker)), "control: host sees it"
+            cmd_escape = [
+                "python",
+                "-c",
+                f"import os; print(os.path.exists('/workspace/../{marker}'))",
+            ]
+            res_escape = await manager.execute_in_sandbox(branch_name, cmd_escape)
+            assert res_escape.returncode == 0
+            assert res_escape.stdout.decode().strip() == "False"
+        finally:
+            os.remove(marker_path)
 
     finally:
         # Clean up worktree and branch

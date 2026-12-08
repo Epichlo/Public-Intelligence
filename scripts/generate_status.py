@@ -16,11 +16,15 @@ Wired into VERIFY.md step 6.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -37,6 +41,11 @@ SUITES: list[tuple[str, Path, Path]] = [
 ]
 
 TEST_TIMEOUT_SECONDS = 900
+
+# REST fallback for when gh cannot look. Stdlib urllib only -- no new
+# dependencies, matching the rest of this file.
+GITHUB_API_ROOT = "https://api.github.com"
+REST_TIMEOUT_SECONDS = 15
 
 
 def run(cmd: list[str], cwd: Path = ROOT, timeout: int = 60) -> tuple[int, str]:
@@ -118,6 +127,10 @@ def run_suite(name: str, python: Path, tests: Path) -> SuiteResult:
 
     if code == 124:
         return SuiteResult(name, "NOT RUN", detail=f"timed out after {TEST_TIMEOUT_SECONDS}s")
+    # pytest's own "no tests were collected" exit. Reported FAIL, it said the suite
+    # ran and broke; the zero-tests check below only ever saw exit 0 (M-c74f2e9a27).
+    if code == 5:
+        return SuiteResult(name, "NOT RUN", detail="pytest collected no tests (exit 5)")
 
     result = SuiteResult(
         name=name,
@@ -145,13 +158,30 @@ def run_suite(name: str, python: Path, tests: Path) -> SuiteResult:
 # --------------------------------------------------------------------------
 
 
+# Greedy up to the LAST '@' before the path: a password may itself contain '@', and
+# stopping at the first one left the rest of it behind.
+_URL_USERINFO = re.compile(r"(\w+://)[^/\s]*@")
+
+
+def redact_url_credentials(text: str) -> str:
+    """Drop the `user:token@` part of any URL in `text`.
+
+    STATUS.md is committed and pushed, and a remote cloned with an embedded token
+    (`https://user:ghp_...@github.com/...`) would otherwise put that token in the
+    repository. SSH remotes (`git@host:path`) carry no secret and are left alone.
+    """
+    return _URL_USERINFO.sub(r"\1", text)
+
+
 def git_signals() -> dict[str, str]:
     """Collect commit, branch, remote, and working-tree state."""
     signals: dict[str, str] = {}
 
-    code, out = run(["git", "log", "-1", "--pretty=%h|%s|%an|%ad", "--date=iso"])
-    if code == 0 and "|" in out:
-        sha, subject, author, date = out.split("|", 3)
+    # Unit separator, not '|': a subject containing '|' shifted author and date
+    # (M-2d04e5a921). A commit subject cannot contain \x1f in practice.
+    code, out = run(["git", "log", "-1", "--pretty=%h%x1f%s%x1f%an%x1f%ad", "--date=iso"])
+    if code == 0 and out.count("\x1f") == 3:
+        sha, subject, author, date = out.split("\x1f")
         signals |= {
             "commit": sha,
             "subject": subject,
@@ -165,7 +195,9 @@ def git_signals() -> dict[str, str]:
     signals["branch"] = out if code == 0 else "UNKNOWN"
 
     code, out = run(["git", "remote", "-v"])
-    signals["remote"] = out.splitlines()[0] if (code == 0 and out) else "NONE CONFIGURED"
+    signals["remote"] = (
+        redact_url_credentials(out.splitlines()[0]) if (code == 0 and out) else "NONE CONFIGURED"
+    )
 
     code, out = run(["git", "status", "--porcelain"])
     if code == 0:
@@ -182,10 +214,68 @@ def git_signals() -> dict[str, str]:
     return signals
 
 
+def _runs_verdict(runs: list[dict], head: str) -> tuple[str, str]:
+    """Decide PASS / FAIL / UNVERIFIED by matching run history against HEAD.
+
+    Shared by the gh channel and the REST fallback so both channels cannot drift
+    apart about what a green badge means.
+
+    THE COMMIT MATTERS, NOT THE RECENCY.
+
+    This used to report the latest run's conclusion as this repo's CI status,
+    regardless of which commit that run covered. On 2026-08-09 that printed
+    "CI: PASS" while HEAD was EIGHT COMMITS ahead of anything CI had ever seen --
+    a green badge for code that had never been built.
+
+    It is the same failure this file exists to prevent, inside the file itself:
+    a measurement presented as current that describes a moment that has passed.
+    CLAUDE.md records a session reporting "CI unverifiable" for a change whose CI
+    run had already failed; this is that error with the sign flipped.
+    """
+    # EVERY run for HEAD counts, worst first. Taking the first match made the answer
+    # depend on list order when two workflows, or a push and a pull_request run,
+    # covered one commit (M-7b821a10e8).
+    conclusions = [entry.get("conclusion") for entry in runs if entry.get("headSha") == head]
+    for conclusion in conclusions:
+        if conclusion and conclusion not in ("success", "skipped", "neutral", "cancelled"):
+            return "FAIL", f"a run for HEAD ({head[:8]}) concluded {conclusion!r}"
+    # A run with no conclusion yet, or one that was skipped, neutral or cancelled,
+    # tested nothing: that is not a failure of this code, and not a pass either
+    # (M-2ef7187d69).
+    for conclusion in conclusions:
+        if not conclusion:
+            return "UNVERIFIED", f"a run for HEAD ({head[:8]}) is still in progress"
+    if "success" in conclusions:
+        return "PASS", f"every finished run for HEAD ({head[:8]}) concluded success"
+    if conclusions:
+        return "UNVERIFIED", f"runs for HEAD ({head[:8]}) concluded {conclusions!r}"
+
+    latest = runs[0]
+    behind = "unknown"
+    bcode, count = run(["git", "rev-list", "--count", f"{latest.get('headSha')}..HEAD"])
+    if bcode == 0 and count.strip():
+        behind = count.strip()
+    return (
+        "UNVERIFIED",
+        (
+            f"CI has never run for HEAD ({head[:8]}). The most recent run covers "
+            f"{str(latest.get('headSha'))[:8]}, which is {behind} commit(s) behind. "
+            f"Its conclusion ({latest.get('conclusion')!r}) says nothing about this code."
+        ),
+    )
+
+
 def ci_signal() -> tuple[str, str]:
     """Determine real CI status, or why it cannot be determined.
 
     Returns (status, reason). Never returns a passing status it did not observe.
+
+    Two independent ways to look, tried in order: the gh CLI (primary -- richer
+    auth context), then GitHub's REST API over stdlib urllib when gh is missing
+    or errors. Both must fail before anything reads UNVERIFIABLE, and even then
+    the reason names every concrete cause. A bare UNVERIFIABLE has historically
+    been read as "nothing is wrong": one masked a red CI run for eight days
+    across the v1.0.0 release.
     """
     workflow = ROOT / ".github/workflows"
     if not workflow.exists() or not any(workflow.iterdir()):
@@ -201,55 +291,186 @@ def ci_signal() -> tuple[str, str]:
             ),
         )
 
-    if shutil.which("gh") is None:
-        return "UNVERIFIABLE", "gh CLI not installed -- cannot query run history"
-
-    code, out = run(["gh", "run", "list", "--limit", "20", "--json", "conclusion,headSha"])
-    if code != 0:
-        return "UNVERIFIABLE", f"gh run list failed: {out[:160]}"
-    if not out.strip() or out.strip() == "[]":
-        return "UNVERIFIABLE", "gh returned no runs for this repo"
-
-    try:
-        runs = json.loads(out)
-    except json.JSONDecodeError:
-        return "UNVERIFIABLE", f"could not parse gh output: {out[:160]}"
-
-    # THE COMMIT MATTERS, NOT THE RECENCY.
-    #
-    # This used to report the latest run's conclusion as this repo's CI status,
-    # regardless of which commit that run covered. On 2026-08-09 that printed
-    # "CI: PASS" while HEAD was EIGHT COMMITS ahead of anything CI had ever seen --
-    # a green badge for code that had never been built.
-    #
-    # It is the same failure this file exists to prevent, inside the file itself:
-    # a measurement presented as current that describes a moment that has passed.
-    # CLAUDE.md records a session reporting "CI unverifiable" for a change whose CI
-    # run had already failed; this is that error with the sign flipped.
+    # Resolved before either lookup: both channels match runs against HEAD, and
+    # without HEAD there is nothing to match (see _runs_verdict).
     hcode, head = run(["git", "rev-parse", "HEAD"])
     head = head.strip()
     if hcode != 0 or not head:
         return "UNVERIFIABLE", "could not resolve HEAD to compare against run history"
 
-    for entry in runs:
-        if entry.get("headSha") == head:
-            if entry.get("conclusion") == "success":
-                return "PASS", f"run for HEAD ({head[:8]}) concluded success"
-            return "FAIL", f"run for HEAD ({head[:8]}) concluded {entry.get('conclusion')!r}"
+    gh_failure = ""
+    if shutil.which("gh") is None:
+        gh_failure = "gh CLI not installed"
+    else:
+        # Ask about origin's repository by name. Left to itself gh picks GH_REPO, or the
+        # upstream parent in a fork (M-f754daeab6). Runs are matched by headSha, so
+        # other branches in the list cannot produce a wrong verdict.
+        argv = ["gh", "run", "list", "--limit", "20", "--json", "conclusion,headSha"]
+        slug, _ = _origin_slug()
+        if slug:
+            argv += ["--repo", slug]
+        code, out = run(argv)
+        if code != 0:
+            gh_failure = f"gh ran but failed: {out[:160]}"
+        elif not out.strip() or out.strip() == "[]":
+            # gh WORKED and saw no runs at all. That is an answer about the whole
+            # repo, not a failure to look; no fallback can improve on it.
+            return "UNVERIFIABLE", "gh returned no runs for this repo"
+        else:
+            try:
+                runs = json.loads(out)
+            except json.JSONDecodeError:
+                gh_failure = f"could not parse gh output: {out[:160]}"
+            else:
+                return _runs_verdict(runs, head)
 
-    latest = runs[0]
-    behind = "unknown"
-    bcode, count = run(["git", "rev-list", "--count", f"{latest.get('headSha')}..HEAD"])
-    if bcode == 0 and count.strip():
-        behind = count.strip()
-    return (
-        "UNVERIFIED",
-        (
-            f"CI has never run for HEAD ({head[:8]}). The most recent run covers "
-            f"{str(latest.get('headSha'))[:8]}, which is {behind} commit(s) behind. "
-            f"Its conclusion ({latest.get('conclusion')!r}) says nothing about this code."
-        ),
-    )
+    status, reason = _ci_via_rest(head)
+    if status != "UNVERIFIABLE":
+        return status, reason
+
+    # Could not look through EITHER channel. Name every cause: an UNVERIFIABLE
+    # with an empty or generic reason is how a real failure hides.
+    detail = f"github api could not look either: {reason}"
+    if gh_failure:
+        detail = f"gh: {gh_failure}; {detail}"
+    return "UNVERIFIABLE", detail
+
+
+def _parse_github_slug(url: str) -> tuple[str, str]:
+    """Pull owner/repo out of an https or ssh origin URL.
+
+    Returns ("", reason) when the URL is unparseable or does not point at
+    GitHub -- each its own stated state, never folded into a generic failure.
+    """
+    # scp-like ssh form: git@github.com:owner/repo.git
+    scp_form = re.match(r"^git@([^:/]+):([^/]+)/(.+)$", url)
+    # https://github.com/owner/repo(.git) and ssh://git@github.com/owner/repo.git,
+    # including credentials embedded in the URL.
+    url_form = re.match(r"^(?:https?|ssh)://(?:[^/@]+@)?([^/]+)/([^/]+)/(.+)$", url)
+    matched = scp_form or url_form
+    if matched is None:
+        # Redacted: this reason is rendered into STATUS.md (M-46c849ebe1).
+        return "", f"could not parse the origin remote URL '{redact_url_credentials(url)[:80]}'"
+
+    host, owner, repo = matched.group(1), matched.group(2), matched.group(3)
+    if host.removeprefix("www.") != "github.com":
+        return "", f"origin points at {host}, not github.com -- there is no GitHub API to ask"
+    repo = repo.rstrip("/").removesuffix(".git")
+    if not owner or not repo:
+        shown = redact_url_credentials(url)[:80]
+        return "", f"could not derive owner/repo from the origin remote URL '{shown}'"
+    return f"{owner}/{repo}", ""
+
+
+def _origin_slug() -> tuple[str, str]:
+    """Derive 'owner/repo' from the origin remote URL."""
+    code, url = run(["git", "remote", "get-url", "origin"])
+    if code != 0 or not url.strip():
+        return "", "'origin' remote could not be resolved (git remote get-url failed)"
+    return _parse_github_slug(url.strip())
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse every redirect. The default handler copies Authorization to the new
+    location, cross-origin included, so a redirect would hand GH_TOKEN to whoever it
+    pointed at. A redirect surfaces as its own HTTP status instead (same as
+    scripts/watch_scheduler.py)."""
+
+    def redirect_request(self, *_args: object, **_kwargs: object) -> None:
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def _http_get(url: str, headers: dict[str, str]) -> tuple[int, str]:
+    """GET a URL over stdlib urllib. Returns (http_status, body text).
+
+    Mirrors run()'s (code, output) contract so both lookup channels read alike.
+    Status 0 means the request never got an HTTP answer -- DNS failure, refused
+    connection, timeout -- and the body carries the transport error instead.
+    An HTTP answer, even a refusal, is signal: the caller maps codes to distinct
+    honest reasons (unauthorized vs rate limited vs wrong slug).
+    """
+    request = urllib.request.Request(url, headers=headers)
+    try:
+        with _OPENER.open(request, timeout=REST_TIMEOUT_SECONDS) as response:
+            return response.status, response.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as exc:
+        try:
+            body = exc.read().decode("utf-8", "replace")
+        except OSError:
+            body = ""
+        return exc.code, body[:200]
+    # HTTPException: a truncated body (IncompleteRead) is not an OSError, and it
+    # crashed the generator instead of reading as "never got an answer" (M-432219d3af).
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError) as exc:
+        detail = getattr(exc, "reason", exc)
+        return 0, f"{type(exc).__name__}: {detail}"
+
+
+def _ci_via_rest(head: str) -> tuple[str, str]:
+    """Ask GitHub's REST API directly -- the fallback when gh cannot look.
+
+    Stdlib urllib only. Mirrors the gh path endpoint for endpoint (the workflow
+    runs list) and verdict for verdict, through the same _runs_verdict(). Returns
+    UNVERIFIABLE with the concrete cause when it could not look.
+    """
+    slug, why_not = _origin_slug()
+    if not slug:
+        return "UNVERIFIABLE", why_not
+
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "public-intelligence-generate-status",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    # Same credential gh would use, when present. Never logged, never rendered:
+    # it exists only in this request header.
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    status, body = _http_get(f"{GITHUB_API_ROOT}/repos/{slug}/actions/runs?per_page=20", headers)
+
+    if status == 0:
+        return "UNVERIFIABLE", f"github api unreachable ({body[:160]})"
+    if status == 401:
+        return "UNVERIFIABLE", "github api rejected the credentials (HTTP 401)"
+    if status == 403:
+        return (
+            "UNVERIFIABLE",
+            f"github api refused the request (HTTP 403 -- rate limited or forbidden): {body[:120]}",
+        )
+    if status == 404:
+        return (
+            "UNVERIFIABLE",
+            (
+                f"github api has no repository '{slug}' (HTTP 404 -- wrong remote slug, "
+                f"or a private repo queried without a token)"
+            ),
+        )
+    if status != 200:
+        return "UNVERIFIABLE", f"github api returned HTTP {status}: {body[:120]}"
+
+    try:
+        payload = json.loads(body)
+    except json.JSONDecodeError:
+        return "UNVERIFIABLE", "could not parse the github api response as JSON"
+    if not isinstance(payload, dict):
+        return "UNVERIFIABLE", "github api response was not the expected JSON object"
+
+    # REST fields are snake_case where gh emits camelCase. Normalize here so both
+    # channels feed the identical verdict function and cannot disagree.
+    runs = [
+        {"headSha": entry.get("head_sha"), "conclusion": entry.get("conclusion")}
+        for entry in payload.get("workflow_runs") or []
+        if isinstance(entry, dict)
+    ]
+    if not runs:
+        return "UNVERIFIABLE", "github api returned no workflow runs for this repo"
+
+    return _runs_verdict(runs, head)
 
 
 def submodule_signals() -> list[tuple[str, str, str]]:
@@ -280,10 +501,12 @@ def rel(path: Path) -> str:
 # --------------------------------------------------------------------------
 
 
-def render(results: list[SuiteResult], git: dict[str, str]) -> str:
+def render(
+    results: list[SuiteResult], git: dict[str, str], ci: tuple[str, str] | None = None
+) -> str:
     """Build STATUS.md from collected signals."""
     now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
-    ci_status, ci_reason = ci_signal()
+    ci_status, ci_reason = ci if ci is not None else ci_signal()
     submodules = submodule_signals()
 
     ran = [r for r in results if r.status in ("PASS", "FAIL")]
@@ -433,12 +656,15 @@ def repo_facts_section() -> list[str]:
         if not (path / ".git").exists():
             lines.append(f"| {name} | (not a git repo) | - | - |")
             continue
-        _, remote = run(["git", "remote", "get-url", "origin"], cwd=path)
+        rcode, remote = run(["git", "remote", "get-url", "origin"], cwd=path)
+        if rcode != 0:
+            remote = ""  # its error text is not a remote (M-27a032ee5d)
         _, branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=path)
         code, upstream = run(
             ["git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], cwd=path
         )
-        remote = remote.strip() or "**NONE**"
+        # STATUS.md is committed: a token embedded in the URL must not be (M-63203056af).
+        remote = redact_url_credentials(remote.strip()) or "**NONE**"
         tracking = upstream.strip() if code == 0 else "**none**"
         lines.append(f"| {name} | `{remote}` | {branch.strip()} | {tracking} |")
     lines.append("")
@@ -472,8 +698,11 @@ def repo_facts_section() -> list[str]:
         if py.exists():
             _, ver = run([str(py), "-V"])
             lines.append(f"- **{label} venv interpreter:** {ver.strip()}")
-    _, ruff_v = run([str(node_py), "-m", "ruff", "--version"])
-    if ruff_v.strip():
+    ruff_code, ruff_v = (
+        run([str(node_py), "-m", "ruff", "--version"]) if node_py.exists() else (127, "")
+    )
+    # Only a version ruff actually printed; an error is not one (M-7811202a65).
+    if ruff_code == 0 and ruff_v.strip():
         lines.append(f"- **ruff:** {ruff_v.strip()} (pinned in both pyproject `[dev]` extras)")
 
     # --- duplicate-module drift ---
@@ -562,6 +791,11 @@ def main() -> int:
 
     print("Collecting real signals (this runs the test suites)...", file=sys.stderr)
 
+    # Before the suites, so the commit and CI verdict describe the tree the tests ran
+    # against rather than whatever was checked out when they finished (M-57ca1330c0).
+    git = git_signals()
+    ci = ci_signal()
+
     results = []
     for name, python, tests in SUITES:
         print(f"  running {name}...", file=sys.stderr)
@@ -572,7 +806,7 @@ def main() -> int:
         )
         results.append(result)
 
-    content = render(results, git_signals())
+    content = render(results, git, ci)
 
     if args.stdout:
         print(content)
@@ -580,8 +814,12 @@ def main() -> int:
         STATUS_FILE.write_text(content, encoding="utf-8")
         print(f"Wrote {rel(STATUS_FILE)}", file=sys.stderr)
 
-    # Non-zero when a suite actually failed, so this can gate a hook or CI step.
-    return 1 if any(r.status == "FAIL" for r in results) else 0
+    # Non-zero when a suite actually failed, so this can gate a hook or CI step. A suite
+    # that did not run is not a pass either: 2, so "nothing ran" cannot read as green
+    # (M-ae7d1f1d0d).
+    if any(r.status == "FAIL" for r in results):
+        return 1
+    return 2 if any(r.status != "PASS" for r in results) else 0
 
 
 if __name__ == "__main__":

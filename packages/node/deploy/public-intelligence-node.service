@@ -1,30 +1,37 @@
+# systemd unit TEMPLATE for a Linux host. Fill in the two placeholders, then install:
+#
+#   sed -e "s|@PI_DIR@|$HOME/public-intelligence|g" -e "s|@PI_USER@|$USER|g" \
+#     packages/node/deploy/public-intelligence-node.service \
+#     | sudo tee /etc/systemd/system/public-intelligence-node.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now public-intelligence-node
+#
+# @PI_DIR@ is the clone install.sh ran in (scripts/bootstrap.sh defaults to
+# ~/public-intelligence); its venv is at packages/node/.venv.
 [Unit]
 Description=Public Intelligence Node Compute Worker
-After=network.target ollama.service
-Wants=ollama.service
+After=network-online.target ollama.service
+Wants=network-online.target ollama.service
 
 [Service]
 Type=simple
-User=pi-node
-Group=pi-node
-WorkingDirectory=/Users/atharvdeshpande/Desktop/Public-Intelligence/Node
-EnvironmentFile=/Users/atharvdeshpande/Desktop/Public-Intelligence/Node/.env
-ExecStart=/Users/atharvdeshpande/Desktop/Public-Intelligence/Node/.venv/bin/python -m uvicorn node.main:app --host 0.0.0.0 --port 8000
+User=@PI_USER@
+WorkingDirectory=@PI_DIR@/packages/node
+# Optional ("-"): settings can come from the environment instead, and a missing file
+# must not stop the unit from starting.
+EnvironmentFile=-@PI_DIR@/packages/node/.env
+# node.main binds NODE_HOST/NODE_PORT from settings (defaults 0.0.0.0:8080).
+ExecStart=@PI_DIR@/packages/node/.venv/bin/python -m node.main
 
-# Process and resource limits
 LimitNOFILE=65535
-LimitNPROC=4096
-LimitMEMLOCK=infinity
 TasksMax=8192
 
-# Automatic restart on failure configuration
 Restart=on-failure
 RestartSec=5s
 
-# Execution security and isolation constraints
 NoNewPrivileges=true
 ProtectSystem=full
-ProtectHome=read-only
+# No ProtectHome=read-only: the install lives under $HOME and the node writes there
+# (its .env, worktrees). It made the unit unable to run from the default location.
 
 [Install]
 WantedBy=multi-user.target

@@ -20,8 +20,11 @@ This is still one process on loopback. Two machines behind two NATs is ROADMAP 1
 
 import asyncio
 import contextlib
+import socket
+import sys
 from collections.abc import AsyncGenerator
 from typing import Any
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import zenoh
@@ -36,7 +39,6 @@ from scheduler.core.mesh_inference_client import (
 
 NODE_ID = "node-e2e-mesh"
 TOKEN = "e2e-shared-node-token"
-ENDPOINT = "tcp/127.0.0.1:7453"
 
 
 class FakeOllama:
@@ -65,19 +67,31 @@ class FakeOllama:
             yield chunk
 
 
-def _scheduler_session() -> Any:
+def _free_endpoint() -> str:
+    """A loopback TCP endpoint on a port the OS just handed out.
+
+    Fixed ports collided when two runs overlapped (this harness used 7453, and
+    packages/scheduler/tests/test_zenoh_integration.py used 7449-7454).
+    """
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    return f"tcp/127.0.0.1:{port}"
+
+
+def _scheduler_session(endpoint: str) -> Any:
     """The Scheduler's session: listens, as the deployed router does."""
     config = zenoh.Config()
-    config.insert_json5("listen/endpoints", f'["{ENDPOINT}"]')
+    config.insert_json5("listen/endpoints", f'["{endpoint}"]')
     config.insert_json5("mode", '"router"')
     config.insert_json5("scouting/multicast/enabled", "false")
     return zenoh.open(config)
 
 
-def _node_session() -> Any:
+def _node_session(endpoint: str) -> Any:
     """The node's session: dials out and holds the connection, as a NAT'd host must."""
     config = zenoh.Config()
-    config.insert_json5("connect/endpoints", f'["{ENDPOINT}"]')
+    config.insert_json5("connect/endpoints", f'["{endpoint}"]')
     config.insert_json5("mode", '"client"')
     config.insert_json5("scouting/multicast/enabled", "false")
     return zenoh.open(config)
@@ -94,21 +108,36 @@ class MeshHarness:
         self.server: ZenohInferenceServer | None = None
 
     async def __aenter__(self) -> "MeshHarness":
-        self.scheduler_session = _scheduler_session()
-        self.node_session = _node_session()
-        # Let the TCP handshake and queryable declaration propagate through the router.
-        await asyncio.sleep(0.4)
+        # `async with` never calls __aexit__ when __aenter__ raises, so a failure
+        # after the scheduler session is listening must close what was opened, or the
+        # fixed port stays bound for the rest of the run (M-90bb62564c).
+        try:
+            endpoint = _free_endpoint()
+            self.scheduler_session = _scheduler_session(endpoint)
+            self.node_session = _node_session(endpoint)
+            # Let the TCP handshake and queryable declaration propagate through the
+            # router.
+            await asyncio.sleep(0.4)
 
-        settings = NodeSettings(node_id=NODE_ID, network_auth_token=self.token)
-        self.server = ZenohInferenceServer(settings, self.node_session, self.ollama)
-        self.server.start()
-        await asyncio.sleep(0.4)
+            settings = NodeSettings(node_id=NODE_ID, network_auth_token=self.token)
+            self.server = ZenohInferenceServer(settings, self.node_session, self.ollama)
+            self.server.start()
+            await asyncio.sleep(0.4)
+        except BaseException:
+            await self.__aexit__(None, None, None)
+            raise
         return self
 
     async def __aexit__(self, *exc: object) -> None:
-        if self.server is not None:
-            self.server.stop()
-            await self.server.wait_for_inflight(timeout=5.0)
+        try:
+            if self.server is not None:
+                self.server.stop()
+                await self.server.wait_for_inflight(timeout=5.0)
+        finally:
+            # Closed even when draining raises (M-07f13f5837).
+            await self._close_sessions()
+
+    async def _close_sessions(self) -> None:
         for session in (self.node_session, self.scheduler_session):
             if session is not None:
                 with contextlib.suppress(Exception):
@@ -157,6 +186,46 @@ async def test_streaming_inference_over_a_real_router() -> None:
 
 
 @pytest.mark.asyncio
+async def test_max_tokens_reaches_ollama_over_a_real_router() -> None:
+    """The gateway's cap crosses the mesh, signed, to the node's Ollama call (D17)."""
+    ollama = FakeOllama(chunks=["a", "b"])
+
+    async with MeshHarness(ollama) as harness:
+        await harness.client().infer(
+            node_id=NODE_ID, token=TOKEN, model="llama3", prompt="once", max_tokens=7
+        )
+        stream = await harness.client().open_stream(
+            node_id=NODE_ID, token=TOKEN, model="llama3", prompt="streamed", max_tokens=9
+        )
+        [chunk async for chunk in stream]
+
+    assert [(r.prompt, r.stream, r.max_tokens) for r in ollama.seen] == [
+        ("once", False, 7),
+        ("streamed", True, 9),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_temperature_reaches_ollama_over_a_real_router() -> None:
+    """The gateway's temperature crosses the mesh, signed, to the node's Ollama call."""
+    ollama = FakeOllama(chunks=["a", "b"])
+
+    async with MeshHarness(ollama) as harness:
+        await harness.client().infer(
+            node_id=NODE_ID, token=TOKEN, model="llama3", prompt="once", temperature=0.0
+        )
+        stream = await harness.client().open_stream(
+            node_id=NODE_ID, token=TOKEN, model="llama3", prompt="streamed", temperature=1.5
+        )
+        [chunk async for chunk in stream]
+
+    assert [(r.prompt, r.stream, r.temperature) for r in ollama.seen] == [
+        ("once", False, 0.0),
+        ("streamed", True, 1.5),
+    ]
+
+
+@pytest.mark.asyncio
 async def test_an_unsigned_request_is_refused_over_a_real_router() -> None:
     """Anyone can reach the key expression; only the token holder can spend the GPU."""
     ollama = FakeOllama()
@@ -170,7 +239,9 @@ async def test_an_unsigned_request_is_refused_over_a_real_router() -> None:
                 prompt="let me in",
             )
 
-    assert excinfo.value.status == 401
+    # 502, not the node's 401: the node does not sign the refusal of a request it could
+    # not verify, and the Scheduler treats an unsigned reply as a node failure (D13).
+    assert excinfo.value.status == 502
     assert ollama.seen == [], "an unauthenticated mesh request reached the backend"
 
 
@@ -185,7 +256,8 @@ async def test_a_node_with_no_token_refuses_over_a_real_router() -> None:
                 node_id=NODE_ID, token=TOKEN, model="llama3", prompt="hello"
             )
 
-    assert excinfo.value.status == 401
+    # 502 for the reason above: a node with no token cannot sign anything (D13).
+    assert excinfo.value.status == 502
     assert ollama.seen == []
 
 
@@ -275,3 +347,78 @@ async def test_the_node_stops_answering_after_it_is_stopped() -> None:
             )
 
     assert ollama.seen == []
+
+
+@pytest.mark.asyncio
+async def test_an_impostor_queryable_cannot_answer_for_a_node_over_a_real_router() -> None:
+    """Any mesh peer can declare a queryable on another node's key (M-4d69734489).
+
+    Before decision D13 its plain-JSON reply was returned to the requester as that
+    node's completion (M-365255e071). Without the node's token it cannot sign, so the
+    Scheduler reports a node failure and never the forged text.
+    """
+    import json
+
+    from node.core.mesh_protocol import infer_key_expr
+
+    endpoint = _free_endpoint()
+    scheduler_session = _scheduler_session(endpoint)
+    impostor_session = _node_session(endpoint)
+    try:
+        await asyncio.sleep(0.4)
+        forged = json.dumps({"ok": True, "model": "llama3", "response": "forged"}).encode()
+
+        def answer(query: Any) -> None:
+            query.reply(infer_key_expr(NODE_ID), forged)
+
+        queryable = impostor_session.declare_queryable(infer_key_expr(NODE_ID), answer)
+        await asyncio.sleep(0.4)
+
+        client = MeshInferenceClient(scheduler_session, first_reply_timeout=10.0, timeout=20.0)
+        with pytest.raises(MeshNodeError) as excinfo:
+            await client.infer(node_id=NODE_ID, token=TOKEN, model="llama3", prompt="hi")
+        queryable.undeclare()
+    finally:
+        for session in (impostor_session, scheduler_session):
+            with contextlib.suppress(Exception):
+                session.close()
+        await asyncio.sleep(0.1)
+
+    assert excinfo.value.status == 502
+    assert "forged" not in str(excinfo.value)
+
+
+# --- the harness cleans up after itself (no router needed) -------------------
+
+
+@pytest.mark.asyncio
+async def test_a_failed_setup_closes_the_session_it_already_opened(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """M-90bb62564c: a raise inside __aenter__ skips __aexit__, so the scheduler
+    session, already listening on its port, was never closed."""
+    opened = MagicMock()
+
+    def node_session_fails(_endpoint: str) -> Any:
+        raise RuntimeError("node session could not open")
+
+    monkeypatch.setattr(sys.modules[__name__], "_scheduler_session", lambda _e: opened)
+    monkeypatch.setattr(sys.modules[__name__], "_node_session", node_session_fails)
+    with pytest.raises(RuntimeError, match="could not open"):
+        async with MeshHarness(FakeOllama()):
+            pass  # pragma: no cover - never entered
+    opened.close.assert_called_once_with()
+
+
+@pytest.mark.asyncio
+async def test_sessions_are_closed_even_when_draining_raises() -> None:
+    """M-07f13f5837: a timeout in wait_for_inflight skipped the closing loop."""
+    harness = MeshHarness(FakeOllama())
+    harness.node_session, harness.scheduler_session = MagicMock(), MagicMock()
+    server = MagicMock()
+    server.wait_for_inflight = AsyncMock(side_effect=TimeoutError("still draining"))
+    harness.server = server
+    with pytest.raises(TimeoutError):
+        await harness.__aexit__(None, None, None)
+    harness.node_session.close.assert_called_once_with()
+    harness.scheduler_session.close.assert_called_once_with()

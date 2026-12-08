@@ -1,5 +1,6 @@
 """Unit and integration tests for install.sh script and launch_host_node.sh launcher."""
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -46,6 +47,9 @@ def test_install_script_help() -> None:
         capture_output=True,
         text=True,
         check=False,
+        # A script that never returns fails here rather than hanging the suite
+        # (M-44661b453f: the dry-run runs hardware discovery).
+        timeout=60,
     )
 
     assert result.returncode == 0
@@ -63,6 +67,9 @@ def test_install_script_dry_run() -> None:
         capture_output=True,
         text=True,
         check=False,
+        # A script that never returns fails here rather than hanging the suite
+        # (M-44661b453f: the dry-run runs hardware discovery).
+        timeout=60,
     )
 
     assert result.returncode == 0
@@ -86,26 +93,36 @@ def test_launcher_script_help() -> None:
         capture_output=True,
         text=True,
         check=False,
+        # A script that never returns fails here rather than hanging the suite
+        # (M-44661b453f: the dry-run runs hardware discovery).
+        timeout=60,
     )
 
     assert "Usage: " in result.stdout or "Usage: " in result.stderr
     assert "start|stop|restart|status|logs" in result.stdout
 
 
-def test_launcher_script_status_stopped() -> None:
+def test_launcher_script_status_stopped(tmp_path: Path) -> None:
     """Verify launch_host_node.sh status indicates STOPPED when no daemon is running."""
-    project_root = _repo_root()
-    launcher_script = project_root / "scripts" / "launch_host_node.sh"
-
-    pid_file = project_root / "Node" / "node.pid"
-    if pid_file.exists():
-        pid_file.unlink()
+    # A throwaway tree, not the checkout (M-1242d5d66a): this used to unlink
+    # `Node/node.pid`, a path dead since the monorepo move, so it neither cleared
+    # the real PID file nor isolated the test from a running node. Deleting the real
+    # `packages/node/node.pid` instead would orphan a developer's daemon.
+    root = tmp_path / "repo"
+    (root / "scripts").mkdir(parents=True)
+    (root / "packages" / "node").mkdir(parents=True)
+    launcher_script = root / "scripts" / "launch_host_node.sh"
+    shutil.copy2(_repo_root() / "scripts" / "launch_host_node.sh", launcher_script)
+    assert not (root / "packages" / "node" / "node.pid").exists()
 
     result = subprocess.run(
         [str(launcher_script), "status"],
         capture_output=True,
         text=True,
         check=False,
+        # A script that never returns fails here rather than hanging the suite
+        # (M-44661b453f: the dry-run runs hardware discovery).
+        timeout=60,
     )
 
     assert result.returncode == 1

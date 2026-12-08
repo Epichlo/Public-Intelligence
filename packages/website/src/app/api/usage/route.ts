@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 
+import { schedulerHeaders } from "@/lib/credentials.server";
+import { refusalForNoSocketProof, refuseWithoutSocketProof } from "@/lib/socket-proof-gate";
+
 /**
  * Proxy for the Scheduler's usage endpoints (ROADMAP 3.4).
  *
@@ -11,6 +14,10 @@ import { NextResponse } from "next/server";
  * fleet-wide tail.
  */
 export async function GET(request: Request) {
+  // D18, second layer: the middleware already checked, and this route refuses
+  // again here. The credential getters check the proof a third time themselves.
+  const refused = refuseWithoutSocketProof(request);
+  if (refused) return refused;
   try {
     const schedulerUrl = (process.env.SCHEDULER_URL ?? "http://localhost:8000").replace(/\/$/, "");
     const nodeId = new URL(request.url).searchParams.get("node");
@@ -18,9 +25,9 @@ export async function GET(request: Request) {
       ? `${schedulerUrl}/nodes/${encodeURIComponent(nodeId)}/usage`
       : `${schedulerUrl}/usage`;
 
-    const token = process.env.SCHEDULER_NETWORK_AUTH_TOKEN;
-    const headers: Record<string, string> = {};
-    if (token) headers["X-Network-Auth-Token"] = token;
+    // Decision D11: dashboard reads need the operator's token as well as the fleet
+    // token. Both come from @/lib/credentials.server, for this proved request only.
+    const headers = schedulerHeaders(request, { operator: true });
 
     const response = await fetch(upstreamUrl, {
       cache: "no-store",
@@ -35,6 +42,8 @@ export async function GET(request: Request) {
 
     return NextResponse.json(await response.json());
   } catch (error: unknown) {
+    const refusal = refusalForNoSocketProof(error, request);
+    if (refusal) return refusal;
     return NextResponse.json(
       { detail: error instanceof Error ? error.message : "Usage fetch error" },
       { status: 502 }

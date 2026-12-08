@@ -24,8 +24,19 @@ and an unauthenticated request fails instead of silently succeeding.
       and was observed **failing before** the fix and passing after
 - [ ] An RS256 keypair is generated and a token-minting script exists, so the
       playground has a working auth path
+- [ ] The private key stays out of the repo: it is written under `.secrets/`, which
+      `.gitignore` ignores whole, with mode 0600 from creation, and the Scheduler
+      reads it by path (`SCHEDULER_JWT_PRIVATE_KEY_PATH`), never by value. *Added
+      2026-11-26 (M-e73a0268cc): the spec had not said where the key lives;
+      `scripts/mint_token.py` and `tests/test_mint_token_key_is_born_private.py`
+      already did this.*
 
 ## Out of scope
+
+*Every item below was closed later; see `VERIFY.md` step 3's list of removed rows.
+`TELEMETRY_SECRET_KEY` is gone (ROADMAP 2.7), CORS is an explicit allowlist that
+refuses `*` (2.3), the fallback key is gone (C4), and `/v1/batch` requires a JWT
+(`api/batch.py`, `Depends(verify_jwt)`).*
 
 - **`TELEMETRY_SECRET_KEY`** hardcoded default in `Node/src/node/core/telemetry.py:175`
   and `Scheduler/src/scheduler/core/zenoh_router.py:255` — explicitly excluded.

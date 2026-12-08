@@ -28,7 +28,7 @@ pinning the numbers, so a price update fails the test only if it changes the ans
 | Scenario | Cost / 1M output tokens | Commodity API price | Verdict |
 |---|---|---|---|
 | Consumer GPU, realistic home utilisation (10%), hardware amortised | **$2.256** | $0.150 | loses **15×** |
-| Consumer GPU, electricity only (hardware treated as sunk), single-stream | **$0.236** | $0.150 | loses 1.6× |
+| Consumer GPU, electricity while generating only (hardware sunk, idle not charged, so utilisation drops out), single-stream | **$0.236** | $0.150 | loses 1.6× |
 | Consumer GPU, electricity only, saturated with batching | **$0.024** | $0.150 | wins, *if saturated* |
 
 Break-even utilisation for the first row is **unreachable**: even a node generating
@@ -42,9 +42,10 @@ what makes their hardware available is precisely that they are not using it.
 ### The three findings that actually decide it
 
 1. **Hardware amortisation dominates everything else** — roughly $1.73 of the $2.256
-   above. Doubling every power and throughput assumption moves the total by under
-   50%, which is why the conclusion does not depend on estimates nobody has measured
-   (pinned by `test_hardware_amortisation_is_the_dominant_term`). Any pricing that
+   above. Doubling every power assumption moves the total by under 50%, which is why
+   the conclusion does not depend on estimates nobody has measured (pinned by
+   `test_hardware_amortisation_is_the_dominant_term`). Throughput is not such a test:
+   cost per token scales as 1/throughput in every term, so halving it doubles the total. Any pricing that
    recovers the card loses to a commodity API by an order of
    magnitude. Any pricing that does not recover the card is asking hosts to donate
    depreciation and call it earnings.

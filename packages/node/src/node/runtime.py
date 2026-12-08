@@ -13,6 +13,7 @@ from typing import Any
 
 from node.clients import OllamaClient, SchedulerClient, SchedulerError, ZenohHeartbeatClient
 from node.clients.mesh_inference_server import ZenohInferenceServer
+from node.core.completion_cache import CompletionCache
 from node.core.configuration import Settings
 from node.core.hardware import detect_gpu, detect_host_metrics, detect_ram_total_gb
 from node.core.telemetry import TelemetryEmitter
@@ -31,6 +32,7 @@ class Runtime:
         scheduler_client: SchedulerClient | None = None,
         ollama_client: OllamaClient | None = None,
         zenoh_client: ZenohHeartbeatClient | None = None,
+        completion_cache: CompletionCache | None = None,
     ) -> None:
         """Initialize the Runtime.
 
@@ -39,11 +41,18 @@ class Runtime:
             scheduler_client: Optional pre-configured Scheduler client.
             ollama_client: Optional pre-configured Ollama client.
             zenoh_client: Optional pre-configured Zenoh heartbeat client.
+            completion_cache: Optional shared /infer completion memo. The same
+                instance the API route serves from, so digest changes observed
+                here invalidate what the route would otherwise serve stale.
         """
         self.settings = settings
         self.scheduler_client = scheduler_client or SchedulerClient(settings)
         self.ollama_client = ollama_client or OllamaClient(settings)
         self.zenoh_client = zenoh_client or ZenohHeartbeatClient(settings)
+        self.completion_cache = completion_cache
+        # Tag -> digest as last observed by the refresh loop. The tag is a
+        # mutable name; this map is how a re-pull is told from name stasis.
+        self._seen_model_digests: dict[str, str | None] = {}
         self.heartbeat_task: asyncio.Task[None] | None = None
         self.model_refresh_task: asyncio.Task[None] | None = None
         # Runs only while registration is outstanding, and exits as soon as it lands.
@@ -75,24 +84,8 @@ class Runtime:
         self.mesh_inference_server: ZenohInferenceServer | None = None
         self.is_running = False
 
-        # Was `packages/node/src/shared/`, a top-level `shared` package installed
-        # into site-packages by this distribution -- so any other project shipping a
-        # module by that name collided with it. It reached here through a
-        # try/except ladder falling back to `src.shared...`, which only ever
-        # resolved when pytest was invoked from the package directory. Moved under
-        # `node.storage` so there is one import path that always works.
-        #
-        # ROADMAP C8 describes this module as "an orphan third copy ... imported by
-        # nothing". That was wrong: it is live on the task-queue path below, where
-        # every generated completion is written to disk.
-        from node.backends.base import InferenceBackend
-        from node.storage.local import LocalDiskArtifactStore
-
-        self.inference_backend: InferenceBackend | None = None
-        self.artifact_store = LocalDiskArtifactStore()
-        self.task_queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
-        self.worker_task: asyncio.Task[None] | None = None
         self.registration_status = "not_started"
+        self.last_registration_error: str | None = None
         self.last_heartbeat_at: datetime | None = None
         self.last_heartbeat_ok = False
         self.last_heartbeat_error: str | None = None
@@ -114,6 +107,9 @@ class Runtime:
                 # kill startup on the exact path meant to survive Ollama being down.
                 logger.warning("Ollama model discovery failed, advertising none: %s", e)
                 models = []
+            # The first refresh compares against this; without it a re-pull before
+            # that refresh went unnoticed (M-66610d4389).
+            self._record_digests(models)
 
             # 2. Discover real hardware. `detect_gpu` already degrades internally;
             # this guard is for the case where it fails in a way it did not expect,
@@ -149,14 +145,31 @@ class Runtime:
             # TypeError in a probe is a bug in this node, and starting degraded would
             # hide it. See specs/scheduler-outage-resilience.md.
             self.node_info = node_info
+            if not self.is_running:
+                # stop() ran while discovery was awaiting (M-387a444736).
+                return
             try:
                 await self._attempt_registration(node_info)
             except SchedulerError as e:
-                logger.warning(
-                    "Scheduler unreachable at startup, starting degraded and retrying: %s", e
+                # "Unreachable" only when nothing answered. A Scheduler that answered
+                # 401 is reachable, and calling it unreachable sent hosts to check
+                # their network when the fleet token was wrong.
+                reason = (
+                    "Scheduler unreachable"
+                    if e.status_code is None
+                    else f"Scheduler refused registration (HTTP {e.status_code})"
                 )
+                logger.warning("%s at startup, starting degraded and retrying: %s", reason, e)
                 self.registration_status = "pending"
                 self._arm_registration_retry()
+
+            if not self.is_running:
+                # stop() ran while registration was in flight. Its unregister may
+                # have landed first, so unregister again rather than leave a node
+                # the Scheduler believes is live, and start nothing.
+                with suppress(Exception):
+                    await self.scheduler_client.unregister(self.settings.node_id)
+                return
 
             # 3.5. Start Zenoh heartbeat client
             self.zenoh_client.start()
@@ -184,10 +197,13 @@ class Runtime:
             # 4.5. Start periodic model-catalogue refresh, so `ollama pull` and
             # `ollama rm` reach the Scheduler without restarting the node.
             self.model_refresh_task = asyncio.create_task(self._model_refresh_loop())
-
-            # 5. Start task consumer worker loop
-            self.worker_task = asyncio.create_task(self._worker_loop())
         except Exception:
+            # Tear down whatever had started -- Zenoh session, telemetry, mesh
+            # server, the registration itself. Only flipping is_running left them
+            # up behind a node reporting itself stopped (M-1b1b090cee).
+            if self.is_running:
+                with suppress(Exception):
+                    await self.stop()
             self.is_running = False
             self.registration_status = "failed"
             raise
@@ -221,8 +237,7 @@ class Runtime:
         # Cancel background heartbeat task
         if self.heartbeat_task is not None:
             self.heartbeat_task.cancel()
-            with suppress(asyncio.CancelledError):
-                await self.heartbeat_task
+            await self._reap(self.heartbeat_task)
             self.heartbeat_task = None
 
         # Cancel the registration retry task. Normally already finished -- it exits as
@@ -230,23 +245,14 @@ class Runtime:
         # the case where it is still sleeping on a backoff.
         if self.registration_retry_task is not None:
             self.registration_retry_task.cancel()
-            with suppress(asyncio.CancelledError):
-                await self.registration_retry_task
+            await self._reap(self.registration_retry_task)
             self.registration_retry_task = None
 
         # Cancel background model-catalogue refresh task
         if self.model_refresh_task is not None:
             self.model_refresh_task.cancel()
-            with suppress(asyncio.CancelledError):
-                await self.model_refresh_task
+            await self._reap(self.model_refresh_task)
             self.model_refresh_task = None
-
-        # Cancel task consumer worker task
-        if self.worker_task is not None:
-            self.worker_task.cancel()
-            with suppress(asyncio.CancelledError):
-                await self.worker_task
-            self.worker_task = None
 
         # Stop telemetry emitter
         if self.telemetry_emitter is not None:
@@ -262,55 +268,6 @@ class Runtime:
         with suppress(Exception):
             await self.scheduler_client.unregister(self.settings.node_id)
         self.registration_status = "unregistered"
-
-    async def _worker_loop(self) -> None:
-        """Background task consumer that processes tasks using the inference backend."""
-        import json
-
-        while self.is_running:
-            try:
-                task = await self.task_queue.get()
-                task_id = task["task_id"]
-                model_name = task.get("model_name") or task.get("model", "echo")
-                prompt = task["prompt"]
-                options = task.get("options")
-
-                # Setup default EchoBackend if none configured
-                if self.inference_backend is None:
-                    from node.backends.mock import EchoBackend
-
-                    self.inference_backend = EchoBackend()
-
-                # 1. Execute run pass using InferenceBackend client
-                output = await self.inference_backend.generate(
-                    model=model_name, prompt=prompt, options=options
-                )
-
-                # 2. Save generated response to ArtifactStore
-                metadata = await self.artifact_store.save_artifact(
-                    task_id=task_id,
-                    data=output.encode("utf-8"),
-                    metadata={
-                        "model": model_name,
-                        "prompt_length": len(prompt),
-                    },
-                )
-
-                # 3. Report only the resulting ArtifactMetadata block via Zenoh
-                if self.zenoh_client.session is not None:
-                    path = f"public-intelligence/net/tasks/{task_id}/result"
-                    self.zenoh_client.session.put(path, json.dumps(metadata.model_dump()))
-
-                self.task_queue.task_done()
-            except asyncio.CancelledError:
-                break
-            except Exception as e:
-                logger.error(
-                    "Error executing task in worker processor loop: %s",
-                    e,
-                    exc_info=True,
-                )
-                await async_sleep(0.1)
 
     async def _heartbeat_loop(self) -> None:
         """Periodic background loop that sends heartbeats to the Scheduler."""
@@ -386,7 +343,15 @@ class Runtime:
         the same state as an on-time one -- in particular so a node that registers
         after an outage still corrects a catalogue an earlier process left behind.
         """
-        created = await self.scheduler_client.register(node_info)
+        try:
+            created = await self.scheduler_client.register(node_info)
+        except SchedulerError as e:
+            # Kept so /health/ready can say why the node is not registered. Before
+            # this a refused node showed `scheduler_registered: false` and nothing
+            # else, and the reason was only in the log.
+            self.last_registration_error = str(e)
+            raise
+        self.last_registration_error = None
         self.registration_status = "registered"
 
         if created:
@@ -445,6 +410,15 @@ class Runtime:
                 continue
             except asyncio.CancelledError:
                 break
+            except Exception:
+                # Anything else ended this task silently: the exception sat on a task
+                # nobody awaits and the node stayed "pending" for good (M-df6b896314).
+                # Log it with its traceback and keep retrying on the same backoff.
+                interval = min(interval * 2, self.settings.registration_retry_max_seconds)
+                logger.exception(
+                    "Registration retry raised unexpectedly, next attempt in <=%.1fs", interval
+                )
+                continue
 
             logger.info("Registered with Scheduler after retrying: %s", self.settings.node_id)
             return
@@ -471,7 +445,12 @@ class Runtime:
             # nothing for this loop to do until then.
             if self.registration_status != "registered":
                 continue
-            await self._refresh_model_catalogue()
+            try:
+                await self._refresh_model_catalogue()
+            except Exception:
+                # One failed refresh used to end this task silently, for good
+                # (M-3c81c159b6). The next tick tries again.
+                logger.exception("Model catalogue refresh failed; retrying next interval")
 
     async def _refresh_model_catalogue(self) -> None:
         """Read the current catalogue and push it to the Scheduler if it differs."""
@@ -487,6 +466,28 @@ class Runtime:
             logger.warning("Model refresh failed, keeping the advertised catalogue: %s", e)
             return
 
+        # Digests are checked BEFORE the name-based early return below: a
+        # re-pull changes no names, so the name diff alone never saw it, and
+        # every previously-seen prompt kept serving the old weights' text
+        # under the new model's name. A moved digest drops that tag's entries
+        # from the completion memo; an unknown digest (Ollama reported none)
+        # proves nothing and invalidates nothing.
+        observed_digests: dict[str, str | None] = {model.name: model.digest for model in models}
+        if self.completion_cache is not None:
+            for name, digest in observed_digests.items():
+                previous = self._seen_model_digests.get(name)
+                if previous is not None and digest is not None and previous != digest:
+                    dropped = self.completion_cache.invalidate_model(name)
+                    if dropped:
+                        logger.info(
+                            "Model %s changed digest (%s -> %s); dropped %d memoized completion(s)",
+                            name,
+                            previous[:12],
+                            digest[:12],
+                            dropped,
+                        )
+        self._record_digests(models)
+
         # Names, not ModelInfo objects: names are all the Scheduler stores, so a
         # changed `size_gb` is not a change to anything it can act on. Sorted, because
         # a reordering of the same models is likewise not a change -- the matchmaker
@@ -497,6 +498,17 @@ class Runtime:
             return
 
         await self._publish_model_catalogue(models)
+
+    def _record_digests(self, models: list[ModelInfo]) -> None:
+        """Remember each tag's last KNOWN digest.
+
+        Merged, not replaced: a refresh where Ollama reports no digest, or briefly
+        omits a model, used to erase the previous one, so the re-pull after it
+        compared against nothing and invalidated nothing (M-5ddd2c86b8).
+        """
+        for model in models:
+            if model.digest is not None:
+                self._seen_model_digests[model.name] = model.digest
 
     @staticmethod
     def _model_names(models: list[ModelInfo]) -> list[str]:
@@ -526,13 +538,33 @@ class Runtime:
         )
         return True
 
+    @staticmethod
+    async def _reap(task: "asyncio.Task[Any]") -> None:
+        """Await a cancelled task, whatever it ended with.
+
+        A task that had already died with an error re-raised it here, and stop()
+        skipped the rest of its shutdown (M-bffdf8488a). It is logged instead.
+        """
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        except Exception:
+            logger.exception("A background task had failed before stop()")
+
     def _resolve_ip(self) -> str:
         """Resolve settings hostname to an IP address."""
         if self.settings.hostname == "localhost":
             return "127.0.0.1"
         try:
             return socket.gethostbyname(self.settings.hostname)
-        except socket.gaierror:
+        except socket.gaierror as e:
+            # Still 127.0.0.1, but said: it was silent (M-6ce0206e36).
+            logger.warning(
+                "Hostname %r does not resolve (%s); advertising 127.0.0.1",
+                self.settings.hostname,
+                e,
+            )
             return "127.0.0.1"
 
     def _get_cpu_cores(self) -> int:
@@ -556,7 +588,12 @@ class Runtime:
         """
         metrics = await detect_host_metrics()
         return {
-            "queue_length": self.task_queue.qsize(),
+            # The node has no internal work queue: requests are served as they
+            # arrive, by the HTTP route and the mesh server. This field stays in
+            # the heartbeat wire contract -- the Scheduler scores on it -- but its
+            # only producer was the deleted `task_queue` worker loop, which
+            # nothing ever fed, so it reported 0 on every live node already.
+            "queue_length": 0,
             "cpu_utilization": metrics.cpu_utilization,
             "ram_available_gb": metrics.ram_available_gb,
             "gpu_utilization": metrics.gpu_utilization,

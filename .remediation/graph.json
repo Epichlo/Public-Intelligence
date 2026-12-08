@@ -1,0 +1,3900 @@
+{
+ "edges": {
+  ".agents/challenger_1/extended_stress_harness.py": [
+   "packages/scheduler/src/scheduler/core/rate_limiter.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/models/openai.py"
+  ],
+  ".agents/challenger_1/stress_harness.py": [
+   "packages/scheduler/src/scheduler/core/rate_limiter.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/models/openai.py"
+  ],
+  ".agents/m1_challenger_1/test_empirical_m1.py": [
+   "packages/scheduler/src/scheduler/core/rate_limiter.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  ".agents/m1_challenger_2/verify_m1.py": [
+   "packages/scheduler/src/scheduler/core/rate_limiter.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  ".agents/m3_challenger_1/test_m3_split_pipeline_challenge.py": [
+   "packages/scheduler/src/scheduler/core/engine.py",
+   "packages/scheduler/src/scheduler/core/matchmaker.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/models/pipeline.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "experimental/node/boundary_engine.py": [
+   "experimental/node/local_boundary.py"
+  ],
+  "experimental/node/kv_cache.py": [
+   "packages/node/src/node/models/sharding.py"
+  ],
+  "experimental/node/local_boundary.py": [
+   "packages/node/src/node/models/sharding.py"
+  ],
+  "experimental/node/tests/test_kv_cache_checkpointing.py": [
+   "experimental/node/kv_cache.py",
+   "packages/node/src/node/models/sharding.py"
+  ],
+  "experimental/node/tests/test_local_boundary.py": [
+   "experimental/node/local_boundary.py",
+   "packages/node/src/node/models/sharding.py"
+  ],
+  "experimental/node/tests/test_local_boundary_challenger.py": [
+   "experimental/node/local_boundary.py",
+   "packages/node/src/node/models/sharding.py"
+  ],
+  "experimental/node/tests/test_speculative_fp8.py": [
+   "experimental/node/local_boundary.py",
+   "experimental/node/quantization.py",
+   "packages/node/src/node/models/sharding.py"
+  ],
+  "experimental/node/tests/test_transport.py": [
+   "experimental/node/transport.py",
+   "packages/node/src/node/models/sharding.py"
+  ],
+  "experimental/node/transport.py": [
+   "packages/node/src/node/models/sharding.py"
+  ],
+  "experimental/scheduler/boundary_engine.py": [
+   "experimental/scheduler/local_boundary.py"
+  ],
+  "experimental/scheduler/consensus.py": [
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "experimental/scheduler/kv_cache.py": [
+   "packages/scheduler/src/scheduler/models/pipeline.py"
+  ],
+  "experimental/scheduler/local_boundary.py": [
+   "packages/scheduler/src/scheduler/models/pipeline.py"
+  ],
+  "experimental/scheduler/tests/test_consensus.py": [
+   "experimental/scheduler/consensus.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "experimental/scheduler/tests/test_kv_cache_checkpointing.py": [
+   "experimental/scheduler/kv_cache.py",
+   "packages/scheduler/src/scheduler/core/engine.py",
+   "packages/scheduler/src/scheduler/core/matchmaker.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/models/pipeline.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "experimental/scheduler/tests/test_local_boundary_boundary_engine.py": [
+   "experimental/scheduler/boundary_engine.py",
+   "experimental/scheduler/local_boundary.py",
+   "packages/scheduler/src/scheduler/models/pipeline.py"
+  ],
+  "experimental/scheduler/tests/test_speculative_fp8.py": [
+   "experimental/scheduler/local_boundary.py",
+   "experimental/scheduler/quantization.py",
+   "packages/scheduler/src/scheduler/models/pipeline.py"
+  ],
+  "experimental/scheduler/tests/test_transport.py": [
+   "experimental/scheduler/transport.py"
+  ],
+  "experimental/scheduler/transport.py": [
+   "packages/scheduler/src/scheduler/models/pipeline.py"
+  ],
+  "packages/node/examples/demo.py": [
+   "packages/node/src/node/clients/__init__.py",
+   "packages/node/src/node/core/configuration.py"
+  ],
+  "packages/node/src/node/api/__init__.py": [
+   "packages/node/src/node/api/control.py",
+   "packages/node/src/node/api/inference.py"
+  ],
+  "packages/node/src/node/api/auth.py": [
+   "packages/node/src/node/core/configuration.py"
+  ],
+  "packages/node/src/node/api/control.py": [
+   "packages/node/src/node/api/auth.py",
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/core/runtime.py",
+   "packages/node/src/node/runtime.py",
+   "packages/node/src/node/telemetry/collector.py"
+  ],
+  "packages/node/src/node/api/inference.py": [
+   "packages/node/src/node/api/auth.py",
+   "packages/node/src/node/clients/__init__.py",
+   "packages/node/src/node/core/completion_cache.py",
+   "packages/node/src/node/models/__init__.py"
+  ],
+  "packages/node/src/node/clients/__init__.py": [
+   "packages/node/src/node/clients/ollama.py",
+   "packages/node/src/node/clients/scheduler.py",
+   "packages/node/src/node/clients/zenoh_heartbeat.py"
+  ],
+  "packages/node/src/node/clients/mesh_inference_server.py": [
+   "packages/node/src/node/clients/ollama.py",
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/core/mesh_protocol.py",
+   "packages/node/src/node/models/__init__.py"
+  ],
+  "packages/node/src/node/clients/ollama.py": [
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/models/__init__.py"
+  ],
+  "packages/node/src/node/clients/scheduler.py": [
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/models/__init__.py"
+  ],
+  "packages/node/src/node/clients/zenoh_heartbeat.py": [
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/core/mesh_auth.py",
+   "packages/node/src/node/models/__init__.py"
+  ],
+  "packages/node/src/node/core/hardware.py": [
+   "packages/node/src/node/core/apple_silicon.py",
+   "packages/node/src/node/models/gpu_info.py",
+   "packages/node/src/node/telemetry/collector.py"
+  ],
+  "packages/node/src/node/core/mesh_auth.py": [
+   "packages/shared/src/pi_shared/mesh_auth.py"
+  ],
+  "packages/node/src/node/core/mesh_protocol.py": [
+   "packages/shared/src/pi_shared/mesh_protocol.py"
+  ],
+  "packages/node/src/node/core/telemetry.py": [
+   "packages/node/src/node/core/mesh_auth.py"
+  ],
+  "packages/node/src/node/main.py": [
+   "packages/node/src/node/api/__init__.py",
+   "packages/node/src/node/core/completion_cache.py",
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/core/logging.py",
+   "packages/node/src/node/runtime.py"
+  ],
+  "packages/node/src/node/models/__init__.py": [
+   "packages/node/src/node/models/gpu_info.py",
+   "packages/node/src/node/models/heartbeat.py",
+   "packages/node/src/node/models/inference.py",
+   "packages/node/src/node/models/model_info.py",
+   "packages/node/src/node/models/node_info.py",
+   "packages/node/src/node/models/sharding.py"
+  ],
+  "packages/node/src/node/models/node_info.py": [
+   "packages/node/src/node/models/gpu_info.py",
+   "packages/node/src/node/models/model_info.py"
+  ],
+  "packages/node/src/node/runtime.py": [
+   "packages/node/src/node/clients/__init__.py",
+   "packages/node/src/node/clients/mesh_inference_server.py",
+   "packages/node/src/node/core/completion_cache.py",
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/core/hardware.py",
+   "packages/node/src/node/core/telemetry.py",
+   "packages/node/src/node/models/__init__.py",
+   "packages/node/src/node/models/gpu_info.py"
+  ],
+  "packages/node/src/node/telemetry/__init__.py": [
+   "packages/node/src/node/telemetry/collector.py"
+  ],
+  "packages/node/tests/conftest.py": [
+   "packages/node/src/node/api/auth.py",
+   "packages/node/src/node/core/completion_cache.py",
+   "packages/node/src/node/main.py"
+  ],
+  "packages/node/tests/test_completion_cache.py": [
+   "packages/node/src/node/core/completion_cache.py",
+   "packages/node/src/node/main.py"
+  ],
+  "packages/node/tests/test_configuration.py": [
+   "packages/node/src/node/core/configuration.py"
+  ],
+  "packages/node/tests/test_control_api.py": [
+   "packages/node/src/node/core/runtime.py",
+   "packages/node/src/node/main.py"
+  ],
+  "packages/node/tests/test_control_api_auth.py": [
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/main.py"
+  ],
+  "packages/node/tests/test_cors_policy.py": [
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/main.py"
+  ],
+  "packages/node/tests/test_hardware_profile.py": [
+   "packages/node/src/node/core/hardware.py"
+  ],
+  "packages/node/tests/test_heartbeat_metrics.py": [
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/core/hardware.py",
+   "packages/node/src/node/runtime.py"
+  ],
+  "packages/node/tests/test_logging.py": [
+   "packages/node/src/node/core/logging.py"
+  ],
+  "packages/node/tests/test_m2_adversarial.py": [
+   "packages/node/src/node/core/runtime.py",
+   "packages/node/src/node/main.py"
+  ],
+  "packages/node/tests/test_main.py": [
+   "packages/node/src/node/clients/__init__.py",
+   "packages/node/src/node/main.py",
+   "packages/node/src/node/models/__init__.py"
+  ],
+  "packages/node/tests/test_mesh_inference_server.py": [
+   "packages/node/src/node/clients/__init__.py",
+   "packages/node/src/node/clients/mesh_inference_server.py",
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/core/mesh_protocol.py",
+   "packages/node/src/node/models/__init__.py"
+  ],
+  "packages/node/tests/test_mesh_protocol.py": [
+   "packages/node/src/node/core/mesh_protocol.py"
+  ],
+  "packages/node/tests/test_mid_stream_failure_is_framed.py": [
+   "packages/node/src/node/api/inference.py",
+   "packages/node/src/node/clients/__init__.py",
+   "packages/node/src/node/main.py"
+  ],
+  "packages/node/tests/test_model_catalogue_refresh.py": [
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/models/__init__.py",
+   "packages/node/src/node/models/gpu_info.py",
+   "packages/node/src/node/runtime.py"
+  ],
+  "packages/node/tests/test_model_digest_invalidation.py": [
+   "packages/node/src/node/core/completion_cache.py",
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/models/__init__.py",
+   "packages/node/src/node/runtime.py"
+  ],
+  "packages/node/tests/test_models.py": [
+   "packages/node/src/node/models/__init__.py"
+  ],
+  "packages/node/tests/test_no_unauthenticated_split_stage_listener.py": [
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/runtime.py"
+  ],
+  "packages/node/tests/test_ollama_client.py": [
+   "packages/node/src/node/clients/__init__.py",
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/models/__init__.py"
+  ],
+  "packages/node/tests/test_phase4_9_apple_silicon.py": [
+   "packages/node/src/node/core/apple_silicon.py"
+  ],
+  "packages/node/tests/test_registration_hardware.py": [
+   "packages/node/src/node/clients/__init__.py",
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/models/__init__.py",
+   "packages/node/src/node/models/gpu_info.py",
+   "packages/node/src/node/runtime.py"
+  ],
+  "packages/node/tests/test_runtime.py": [
+   "packages/node/src/node/clients/__init__.py",
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/core/mesh_auth.py",
+   "packages/node/src/node/core/telemetry.py",
+   "packages/node/src/node/models/__init__.py",
+   "packages/node/src/node/runtime.py"
+  ],
+  "packages/node/tests/test_runtime_mesh_wiring.py": [
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/core/mesh_protocol.py",
+   "packages/node/src/node/models/__init__.py",
+   "packages/node/src/node/runtime.py"
+  ],
+  "packages/node/tests/test_scheduler_client.py": [
+   "packages/node/src/node/clients/__init__.py",
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/models/__init__.py"
+  ],
+  "packages/node/tests/test_scheduler_outage.py": [
+   "packages/node/src/node/clients/__init__.py",
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/main.py",
+   "packages/node/src/node/models/__init__.py",
+   "packages/node/src/node/models/gpu_info.py",
+   "packages/node/src/node/runtime.py"
+  ],
+  "packages/node/tests/test_sharding.py": [
+   "packages/node/src/node/models/__init__.py"
+  ],
+  "packages/node/tests/test_streaming_does_not_publish_to_the_mesh.py": [
+   "packages/node/src/node/api/inference.py",
+   "packages/node/src/node/main.py"
+  ],
+  "packages/node/tests/test_telemetry_collection.py": [
+   "packages/node/src/node/telemetry/collector.py"
+  ],
+  "packages/node/tests/test_unsigned_telemetry_heartbeat_is_gone.py": [
+   "packages/node/src/node/core/telemetry.py",
+   "packages/node/src/node/telemetry/__init__.py"
+  ],
+  "packages/node/tests/test_worker_loop_is_gone.py": [
+   "packages/node/src/node/clients/ollama.py",
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/runtime.py"
+  ],
+  "packages/node/tests/test_worktree_manager.py": [
+   "packages/node/src/node/core/runtime.py"
+  ],
+  "packages/node/tests/test_zenoh_client.py": [
+   "packages/node/src/node/clients/zenoh_heartbeat.py",
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/core/mesh_auth.py",
+   "packages/node/src/node/models/__init__.py"
+  ],
+  "packages/scheduler/examples/demo.py": [
+   "packages/scheduler/src/scheduler/models/heartbeat.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "packages/scheduler/src/scheduler/scheduler/algorithm.py"
+  ],
+  "packages/scheduler/src/scheduler/api/auth.py": [
+   "packages/scheduler/src/scheduler/core/config.py"
+  ],
+  "packages/scheduler/src/scheduler/api/batch.py": [
+   "packages/scheduler/src/scheduler/api/ingress.py"
+  ],
+  "packages/scheduler/src/scheduler/api/credentials.py": [
+   "packages/scheduler/src/scheduler/api/auth.py",
+   "packages/scheduler/src/scheduler/api/ingress.py",
+   "packages/scheduler/src/scheduler/core/config.py"
+  ],
+  "packages/scheduler/src/scheduler/api/health.py": [
+   "packages/scheduler/src/scheduler/__init__.py",
+   "packages/scheduler/src/scheduler/api/auth.py",
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/models/health.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/models/status.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/src/scheduler/api/heartbeat.py": [
+   "packages/scheduler/src/scheduler/api/auth.py",
+   "packages/scheduler/src/scheduler/api/nodes.py",
+   "packages/scheduler/src/scheduler/models/heartbeat.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/src/scheduler/api/nodes.py": [
+   "packages/scheduler/src/scheduler/api/auth.py",
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/core/mesh_inference_client.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/src/scheduler/api/openai.py": [
+   "packages/scheduler/src/scheduler/api/auth.py",
+   "packages/scheduler/src/scheduler/api/ingress.py",
+   "packages/scheduler/src/scheduler/api/nodes.py",
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "packages/scheduler/src/scheduler/core/metering.py",
+   "packages/scheduler/src/scheduler/core/node_dispatch.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/models/openai.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/src/scheduler/api/schedule.py": [
+   "packages/scheduler/src/scheduler/api/auth.py",
+   "packages/scheduler/src/scheduler/api/nodes.py",
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/core/mesh_inference_client.py",
+   "packages/scheduler/src/scheduler/core/node_dispatch.py",
+   "packages/scheduler/src/scheduler/models/inference.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "packages/scheduler/src/scheduler/scheduler/algorithm.py"
+  ],
+  "packages/scheduler/src/scheduler/api/telemetry.py": [
+   "packages/scheduler/src/scheduler/api/auth.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/src/scheduler/api/usage.py": [
+   "packages/scheduler/src/scheduler/api/auth.py",
+   "packages/scheduler/src/scheduler/core/canary.py",
+   "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "packages/scheduler/src/scheduler/core/metering.py"
+  ],
+  "packages/scheduler/src/scheduler/core/__init__.py": [
+   "packages/scheduler/src/scheduler/core/engine.py",
+   "packages/scheduler/src/scheduler/core/matchmaker.py",
+   "packages/scheduler/src/scheduler/core/strategy.py"
+  ],
+  "packages/scheduler/src/scheduler/core/canary.py": [
+   "packages/scheduler/src/scheduler/core/node_dispatch.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/src/scheduler/core/credit_ledger.py": [
+   "packages/scheduler/src/scheduler/persistence/__init__.py"
+  ],
+  "packages/scheduler/src/scheduler/core/engine.py": [
+   "packages/scheduler/src/scheduler/core/strategy.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/models/pipeline.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/src/scheduler/core/invites.py": [
+   "packages/scheduler/src/scheduler/persistence/__init__.py"
+  ],
+  "packages/scheduler/src/scheduler/core/matchmaker.py": [
+   "packages/scheduler/src/scheduler/core/canary.py",
+   "packages/scheduler/src/scheduler/core/strategy.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/src/scheduler/core/mesh_auth.py": [
+   "packages/shared/src/pi_shared/mesh_auth.py"
+  ],
+  "packages/scheduler/src/scheduler/core/mesh_inference_client.py": [
+   "packages/scheduler/src/scheduler/core/mesh_protocol.py"
+  ],
+  "packages/scheduler/src/scheduler/core/mesh_protocol.py": [
+   "packages/shared/src/pi_shared/mesh_protocol.py"
+  ],
+  "packages/scheduler/src/scheduler/core/metering.py": [
+   "packages/scheduler/src/scheduler/persistence/__init__.py"
+  ],
+  "packages/scheduler/src/scheduler/core/node_dispatch.py": [
+   "packages/scheduler/src/scheduler/core/mesh_inference_client.py"
+  ],
+  "packages/scheduler/src/scheduler/core/strategy.py": [
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  "packages/scheduler/src/scheduler/core/zenoh_router.py": [
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/core/mesh_auth.py",
+   "packages/scheduler/src/scheduler/models/heartbeat.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/src/scheduler/main.py": [
+   "packages/scheduler/src/scheduler/__init__.py",
+   "packages/scheduler/src/scheduler/api/auth.py",
+   "packages/scheduler/src/scheduler/api/batch.py",
+   "packages/scheduler/src/scheduler/api/credentials.py",
+   "packages/scheduler/src/scheduler/api/health.py",
+   "packages/scheduler/src/scheduler/api/heartbeat.py",
+   "packages/scheduler/src/scheduler/api/ingress.py",
+   "packages/scheduler/src/scheduler/api/nodes.py",
+   "packages/scheduler/src/scheduler/api/openai.py",
+   "packages/scheduler/src/scheduler/api/schedule.py",
+   "packages/scheduler/src/scheduler/api/telemetry.py",
+   "packages/scheduler/src/scheduler/api/usage.py",
+   "packages/scheduler/src/scheduler/core/canary.py",
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "packages/scheduler/src/scheduler/core/engine.py",
+   "packages/scheduler/src/scheduler/core/invites.py",
+   "packages/scheduler/src/scheduler/core/logging.py",
+   "packages/scheduler/src/scheduler/core/matchmaker.py",
+   "packages/scheduler/src/scheduler/core/mesh_inference_client.py",
+   "packages/scheduler/src/scheduler/core/metering.py",
+   "packages/scheduler/src/scheduler/core/rate_limiter.py",
+   "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "packages/scheduler/src/scheduler/persistence/__init__.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/src/scheduler/models/__init__.py": [
+   "packages/scheduler/src/scheduler/models/heartbeat.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/models/pipeline.py"
+  ],
+  "packages/scheduler/src/scheduler/models/heartbeat.py": [
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  "packages/scheduler/src/scheduler/models/status.py": [
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  "packages/scheduler/src/scheduler/persistence/__init__.py": [
+   "packages/scheduler/src/scheduler/persistence/sqlite_store.py",
+   "packages/scheduler/src/scheduler/persistence/store.py"
+  ],
+  "packages/scheduler/src/scheduler/persistence/sqlite_store.py": [
+   "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "packages/scheduler/src/scheduler/core/invites.py",
+   "packages/scheduler/src/scheduler/core/metering.py",
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  "packages/scheduler/src/scheduler/persistence/store.py": [
+   "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "packages/scheduler/src/scheduler/core/invites.py",
+   "packages/scheduler/src/scheduler/core/metering.py",
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  "packages/scheduler/src/scheduler/registry/__init__.py": [
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/src/scheduler/registry/node_registry.py": [
+   "packages/scheduler/src/scheduler/models/heartbeat.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/persistence/__init__.py"
+  ],
+  "packages/scheduler/src/scheduler/scheduler/__init__.py": [
+   "packages/scheduler/src/scheduler/scheduler/algorithm.py"
+  ],
+  "packages/scheduler/src/scheduler/scheduler/algorithm.py": [
+   "packages/scheduler/src/scheduler/core/canary.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/tests/api/test_auth.py": [
+   "packages/scheduler/src/scheduler/api/auth.py",
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/tests/api/test_model_catalogue_update.py": [
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  "packages/scheduler/tests/conftest.py": [
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/tests/factories.py": [
+   "packages/scheduler/src/scheduler/models/heartbeat.py",
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  "packages/scheduler/tests/test_auth_bypass_regression.py": [
+   "packages/scheduler/src/scheduler/__init__.py",
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/tests/test_batch_auth.py": [
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/tests/test_batch_is_refused_not_faked.py": [
+   "packages/scheduler/src/scheduler/api/__init__.py",
+   "packages/scheduler/src/scheduler/api/batch.py",
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/tests/test_canary_prober.py": [
+   "packages/scheduler/src/scheduler/core/canary.py",
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/core/node_dispatch.py",
+   "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/models/heartbeat.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "packages/scheduler/src/scheduler/scheduler/algorithm.py"
+  ],
+  "packages/scheduler/tests/test_canary_verification.py": [
+   "packages/scheduler/src/scheduler/core/canary.py",
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/core/matchmaker.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/models/heartbeat.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "packages/scheduler/src/scheduler/scheduler/algorithm.py"
+  ],
+  "packages/scheduler/tests/test_consensus_plane_is_not_open.py": [
+   "packages/scheduler/src/scheduler/core/__init__.py",
+   "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/registry/__init__.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/tests/test_cors_policy.py": [
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/tests/test_cpu_host_contribution.py": [
+   "packages/scheduler/src/scheduler/core/credit_ledger.py"
+  ],
+  "packages/scheduler/tests/test_cpu_only_node_advertisement.py": [
+   "packages/scheduler/src/scheduler/core/matchmaker.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/tests/test_credential_issuance.py": [
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/tests/test_eviction_reporting.py": [
+   "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/tests/test_graceful_degradation.py": [
+   "packages/scheduler/src/scheduler/core/node_dispatch.py",
+   "packages/scheduler/src/scheduler/core/rate_limiter.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  "packages/scheduler/tests/test_heartbeat_driven_scheduling.py": [
+   "packages/scheduler/src/scheduler/core/matchmaker.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "packages/scheduler/src/scheduler/scheduler/algorithm.py"
+  ],
+  "packages/scheduler/tests/test_ingress_gateway.py": [
+   "packages/scheduler/src/scheduler/core/rate_limiter.py",
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/tests/test_invite_admission.py": [
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/core/invites.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  "packages/scheduler/tests/test_jwt_key_rotation.py": [
+   "packages/scheduler/src/scheduler/__init__.py",
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/tests/test_mesh_dispatch_routing.py": [
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/core/mesh_inference_client.py",
+   "packages/scheduler/src/scheduler/core/rate_limiter.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/models/heartbeat.py",
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  "packages/scheduler/tests/test_mesh_inference_client.py": [
+   "packages/scheduler/src/scheduler/core/mesh_inference_client.py",
+   "packages/scheduler/src/scheduler/core/mesh_protocol.py",
+   "packages/scheduler/src/scheduler/core/node_dispatch.py"
+  ],
+  "packages/scheduler/tests/test_mesh_ingress_auth.py": [
+   "packages/scheduler/src/scheduler/core/mesh_auth.py",
+   "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/tests/test_metering_and_accrual.py": [
+   "packages/scheduler/src/scheduler/api/__init__.py",
+   "packages/scheduler/src/scheduler/api/openai.py",
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "packages/scheduler/src/scheduler/core/node_dispatch.py",
+   "packages/scheduler/src/scheduler/core/rate_limiter.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  "packages/scheduler/tests/test_models/test_heartbeat.py": [
+   "packages/scheduler/src/scheduler/models/heartbeat.py",
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  "packages/scheduler/tests/test_models/test_node.py": [
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  "packages/scheduler/tests/test_openai_gateway.py": [
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/core/rate_limiter.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  "packages/scheduler/tests/test_openai_split_inference_challenger.py": [
+   "packages/scheduler/src/scheduler/core/rate_limiter.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  "packages/scheduler/tests/test_persistence.py": [
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "packages/scheduler/src/scheduler/core/matchmaker.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/models/heartbeat.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/persistence/__init__.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/tests/test_persistence_and_limits_are_honest.py": [
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/core/rate_limiter.py",
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/tests/test_phase4_9_batch_credit.py": [
+   "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/tests/test_pipeline_scheduler.py": [
+   "packages/scheduler/src/scheduler/core/engine.py",
+   "packages/scheduler/src/scheduler/core/matchmaker.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/models/pipeline.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/tests/test_rate_limiter_clock.py": [
+   "packages/scheduler/src/scheduler/core/rate_limiter.py"
+  ],
+  "packages/scheduler/tests/test_read_surface_auth.py": [
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  "packages/scheduler/tests/test_registry/test_mesh_reachability.py": [
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/tests/test_registry/test_node_registry.py": [
+   "packages/scheduler/src/scheduler/models/heartbeat.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/tests/test_scheduler/test_algorithm.py": [
+   "packages/scheduler/src/scheduler/models/heartbeat.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "packages/scheduler/src/scheduler/scheduler/algorithm.py"
+  ],
+  "packages/scheduler/tests/test_scheduler_engine.py": [
+   "packages/scheduler/src/scheduler/core/engine.py",
+   "packages/scheduler/src/scheduler/core/matchmaker.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/tests/test_scheduler_node_auth.py": [
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/core/rate_limiter.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  "packages/scheduler/tests/test_split_inference_refused.py": [
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/tests/test_split_pipeline_scheduling.py": [
+   "packages/scheduler/src/scheduler/core/engine.py",
+   "packages/scheduler/src/scheduler/core/matchmaker.py",
+   "packages/scheduler/src/scheduler/core/strategy.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/models/pipeline.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/tests/test_zenoh_integration.py": [
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/core/mesh_auth.py",
+   "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/scheduler/tests/test_zenoh_mesh_reachability.py": [
+   "packages/scheduler/src/scheduler/core/mesh_auth.py",
+   "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "packages/scheduler/src/scheduler/models/node.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "packages/website/src/app/api/node/control/route.ts": [
+   "packages/website/src/lib/node-api.ts"
+  ],
+  "packages/website/src/app/api/node/telemetry/route.ts": [
+   "packages/website/src/lib/node-api.ts"
+  ],
+  "packages/website/src/app/api/sandbox/logs/stream/route.ts": [
+   "packages/website/src/lib/node-api.ts"
+  ],
+  "packages/website/src/app/architecture/page.tsx": [
+   "packages/website/src/components/architecture-diagrams.tsx",
+   "packages/website/src/components/page-header.tsx",
+   "packages/website/src/components/page-shell.tsx"
+  ],
+  "packages/website/src/app/contribute/page.tsx": [
+   "packages/website/src/components/page-header.tsx",
+   "packages/website/src/components/page-shell.tsx"
+  ],
+  "packages/website/src/app/dashboard/page.tsx": [
+   "packages/website/src/components/contribution-summary.tsx",
+   "packages/website/src/components/node-control-toggle.tsx",
+   "packages/website/src/components/page-shell.tsx",
+   "packages/website/src/components/sandbox-log-viewer.tsx",
+   "packages/website/src/components/telemetry-gauge.tsx"
+  ],
+  "packages/website/src/app/layout.tsx": [
+   "packages/website/src/app/globals.css",
+   "packages/website/src/components/site-header.tsx"
+  ],
+  "packages/website/src/app/page.tsx": [
+   "packages/website/src/components/landing/endpoint-console.tsx",
+   "packages/website/src/components/landing/hero.tsx",
+   "packages/website/src/components/landing/tenets.tsx",
+   "packages/website/src/components/landing/unredacted-truth.tsx"
+  ],
+  "packages/website/src/app/playground/page.tsx": [
+   "packages/website/src/components/page-shell.tsx",
+   "packages/website/src/components/playground/chat-messages.tsx",
+   "packages/website/src/components/playground/error-rate-limit-banner.tsx",
+   "packages/website/src/components/playground/latency-metrics-card.tsx",
+   "packages/website/src/components/playground/model-selector.tsx",
+   "packages/website/src/components/playground/playground-controls.tsx",
+   "packages/website/src/components/playground/prompt-input.tsx",
+   "packages/website/src/lib/sse.ts"
+  ],
+  "packages/website/src/app/research/page.tsx": [
+   "packages/website/src/components/page-header.tsx",
+   "packages/website/src/components/page-shell.tsx"
+  ],
+  "packages/website/src/app/roadmap/page.tsx": [
+   "packages/website/src/components/page-header.tsx",
+   "packages/website/src/components/page-shell.tsx"
+  ],
+  "packages/website/src/app/status/page.tsx": [
+   "packages/website/src/components/page-shell.tsx"
+  ],
+  "packages/website/src/app/vision/page.tsx": [
+   "packages/website/src/components/page-header.tsx",
+   "packages/website/src/components/page-shell.tsx"
+  ],
+  "packages/website/src/components/architecture-diagrams.tsx": [
+   "packages/website/src/components/diagram/diagram-tokens.ts",
+   "packages/website/src/components/diagram/index.ts"
+  ],
+  "packages/website/src/components/contribution-summary.test.ts": [
+   "packages/website/src/components/contribution-summary.tsx"
+  ],
+  "packages/website/src/components/diagram/ArrowheadDef.tsx": [
+   "packages/website/src/components/diagram/diagram-tokens.ts"
+  ],
+  "packages/website/src/components/diagram/DiagramCanvas.tsx": [
+   "packages/website/src/components/diagram/diagram-tokens.ts"
+  ],
+  "packages/website/src/components/diagram/DiagramCaption.tsx": [
+   "packages/website/src/components/diagram/diagram-tokens.ts"
+  ],
+  "packages/website/src/components/diagram/DiagramConnection.tsx": [
+   "packages/website/src/components/diagram/diagram-tokens.ts"
+  ],
+  "packages/website/src/components/diagram/DiagramGrid.tsx": [
+   "packages/website/src/components/diagram/diagram-tokens.ts"
+  ],
+  "packages/website/src/components/diagram/DiagramMarker.tsx": [
+   "packages/website/src/components/diagram/diagram-tokens.ts"
+  ],
+  "packages/website/src/components/diagram/DiagramNode.tsx": [
+   "packages/website/src/components/diagram/diagram-tokens.ts"
+  ],
+  "packages/website/src/components/diagram/index.ts": [
+   "packages/website/src/components/diagram/ArrowheadDef.tsx",
+   "packages/website/src/components/diagram/DiagramCanvas.tsx",
+   "packages/website/src/components/diagram/DiagramCaption.tsx",
+   "packages/website/src/components/diagram/DiagramConnection.tsx",
+   "packages/website/src/components/diagram/DiagramGrid.tsx",
+   "packages/website/src/components/diagram/DiagramMarker.tsx",
+   "packages/website/src/components/diagram/DiagramNode.tsx",
+   "packages/website/src/components/diagram/diagram-tokens.ts"
+  ],
+  "packages/website/src/components/landing/tenets.tsx": [
+   "packages/website/src/components/landing/reveal.tsx"
+  ],
+  "packages/website/src/components/page-shell.tsx": [
+   "packages/website/src/components/site-footer.tsx"
+  ],
+  "packages/website/src/components/playground/model-selector.test.ts": [
+   "packages/website/src/components/playground/model-selector.tsx"
+  ],
+  "packages/website/src/components/site-footer.tsx": [
+   "packages/website/src/components/logo.tsx",
+   "packages/website/src/components/site-navigation.ts"
+  ],
+  "packages/website/src/components/site-header.tsx": [
+   "packages/website/src/components/logo.tsx",
+   "packages/website/src/components/site-navigation.ts"
+  ],
+  "packages/website/src/components/system-diagram.tsx": [
+   "packages/website/src/components/diagram/diagram-tokens.ts",
+   "packages/website/src/components/diagram/index.ts"
+  ],
+  "packages/website/src/components/telemetry-gauge.test.ts": [
+   "packages/website/src/components/telemetry-gauge.tsx"
+  ],
+  "packages/website/src/lib/sse.test.ts": [
+   "packages/website/src/lib/sse.ts"
+  ],
+  "packages/website/src/security-headers.test.ts": [
+   "packages/website/next.config.ts"
+  ],
+  "scripts/mint_invite.py": [
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/core/invites.py",
+   "packages/scheduler/src/scheduler/persistence/__init__.py"
+  ],
+  "tests/test_admission_is_not_identity.py": [
+   "packages/node/src/node/clients/scheduler.py",
+   "packages/node/src/node/core/configuration.py",
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py"
+  ],
+  "tests/test_installer_defaults.py": [
+   "packages/node/src/node/core/configuration.py"
+  ],
+  "tests/test_installer_env_binds.py": [
+   "packages/node/src/node/core/configuration.py"
+  ],
+  "tests/test_mesh_inference_e2e.py": [
+   "packages/node/src/node/clients/__init__.py",
+   "packages/node/src/node/clients/mesh_inference_server.py",
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/models/__init__.py",
+   "packages/scheduler/src/scheduler/core/mesh_inference_client.py",
+   "packages/scheduler/src/scheduler/core/mesh_protocol.py"
+  ],
+  "tests/test_mesh_protocol_parity.py": [
+   "packages/node/src/node/core/__init__.py",
+   "packages/node/src/node/core/mesh_auth.py",
+   "packages/node/src/node/core/mesh_protocol.py",
+   "packages/scheduler/src/scheduler/core/__init__.py",
+   "packages/scheduler/src/scheduler/core/mesh_auth.py",
+   "packages/scheduler/src/scheduler/core/mesh_protocol.py"
+  ],
+  "tests/test_metering_privacy.py": [
+   "packages/scheduler/src/scheduler/core/metering.py"
+  ],
+  "tests/test_phase4_5_e2e.py": [
+   "packages/node/src/node/core/configuration.py",
+   "packages/node/src/node/core/runtime.py",
+   "packages/node/src/node/main.py",
+   "packages/scheduler/src/scheduler/core/config.py",
+   "packages/scheduler/src/scheduler/core/rate_limiter.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  "tests/test_runtime_annotations_resolve.py": [
+   "packages/scheduler/src/scheduler/api/__init__.py",
+   "packages/scheduler/src/scheduler/api/openai.py"
+  ],
+  "tests/test_source_parity.py": [
+   "packages/node/src/node/models/gpu_info.py",
+   "packages/scheduler/src/scheduler/models/node.py"
+  ],
+  "tests/test_wire_contract.py": [
+   "packages/node/src/node/clients/scheduler.py",
+   "packages/node/src/node/core/hardware.py",
+   "packages/node/src/node/models/__init__.py",
+   "packages/scheduler/src/scheduler/models/heartbeat.py",
+   "packages/scheduler/src/scheduler/models/node.py"
+  ]
+ },
+ "external_imports": {
+  ".agents/challenger_1/extended_stress_harness.py": [
+   "asyncio",
+   "cryptography",
+   "datetime",
+   "fastapi",
+   "httpx",
+   "json",
+   "jwt",
+   "time",
+   "unittest"
+  ],
+  ".agents/challenger_1/stress_harness.py": [
+   "asyncio",
+   "cryptography",
+   "datetime",
+   "fastapi",
+   "httpx",
+   "json",
+   "jwt",
+   "time",
+   "typing",
+   "unittest"
+  ],
+  ".agents/m1_challenger_1/test_empirical_m1.py": [
+   "cryptography",
+   "datetime",
+   "fastapi",
+   "httpx",
+   "json",
+   "jwt",
+   "unittest"
+  ],
+  ".agents/m1_challenger_2/verify_m1.py": [
+   "cryptography",
+   "datetime",
+   "fastapi",
+   "httpx",
+   "json",
+   "jwt",
+   "unittest"
+  ],
+  ".agents/m3_challenger_1/test_m3_split_pipeline_challenge.py": [
+   "pathlib",
+   "pytest",
+   "sys"
+  ],
+  ".claude/hooks/block-protected-paths.py": [
+   "json",
+   "shlex",
+   "sys"
+  ],
+  ".claude/hooks/require-proof-stop.py": [
+   "json",
+   "pathlib",
+   "state_fingerprint",
+   "subprocess",
+   "sys"
+  ],
+  ".claude/hooks/sessionstart-context.py": [
+   "json",
+   "pathlib",
+   "state_fingerprint",
+   "subprocess",
+   "sys"
+  ],
+  "experimental/node/kv_cache.py": [
+   "hashlib",
+   "logging",
+   "time"
+  ],
+  "experimental/node/local_boundary.py": [
+   "math",
+   "random",
+   "struct",
+   "typing"
+  ],
+  "experimental/node/quantization.py": [
+   "struct"
+  ],
+  "experimental/node/tests/test_local_boundary.py": [
+   "pytest",
+   "struct"
+  ],
+  "experimental/node/tests/test_local_boundary_challenger.py": [
+   "pytest",
+   "random",
+   "struct",
+   "typing"
+  ],
+  "experimental/node/tests/test_speculative_fp8.py": [
+   "math"
+  ],
+  "experimental/node/tests/test_transport.py": [
+   "asyncio",
+   "logging",
+   "pytest",
+   "zenoh"
+  ],
+  "experimental/node/transport.py": [
+   "asyncio",
+   "collections",
+   "json",
+   "logging",
+   "multiprocessing",
+   "threading",
+   "typing",
+   "uuid",
+   "zenoh"
+  ],
+  "experimental/scheduler/consensus.py": [
+   "asyncio",
+   "json",
+   "random",
+   "structlog",
+   "time",
+   "typing",
+   "zenoh"
+  ],
+  "experimental/scheduler/kv_cache.py": [
+   "hashlib",
+   "logging",
+   "time"
+  ],
+  "experimental/scheduler/local_boundary.py": [
+   "math",
+   "random",
+   "struct",
+   "typing"
+  ],
+  "experimental/scheduler/quantization.py": [
+   "struct"
+  ],
+  "experimental/scheduler/tests/test_consensus.py": [
+   "asyncio",
+   "pytest",
+   "unittest",
+   "zenoh"
+  ],
+  "experimental/scheduler/tests/test_kv_cache_checkpointing.py": [
+   "pytest"
+  ],
+  "experimental/scheduler/tests/test_local_boundary_boundary_engine.py": [
+   "pytest"
+  ],
+  "experimental/scheduler/tests/test_speculative_fp8.py": [
+   "math"
+  ],
+  "experimental/scheduler/tests/test_transport.py": [
+   "asyncio",
+   "json",
+   "logging",
+   "pytest",
+   "zenoh"
+  ],
+  "experimental/scheduler/transport.py": [
+   "asyncio",
+   "collections",
+   "json",
+   "logging",
+   "multiprocessing",
+   "threading",
+   "typing",
+   "uuid",
+   "zenoh"
+  ],
+  "packages/node/examples/check_health.py": [
+   "httpx"
+  ],
+  "packages/node/examples/demo.py": [
+   "asyncio",
+   "httpx",
+   "json",
+   "os",
+   "subprocess",
+   "sys",
+   "threading",
+   "time",
+   "typing"
+  ],
+  "packages/node/src/node/api/auth.py": [
+   "fastapi",
+   "hmac",
+   "structlog",
+   "typing"
+  ],
+  "packages/node/src/node/api/control.py": [
+   "asyncio",
+   "collections",
+   "fastapi",
+   "json",
+   "pydantic",
+   "typing"
+  ],
+  "packages/node/src/node/api/inference.py": [
+   "collections",
+   "fastapi",
+   "json",
+   "typing"
+  ],
+  "packages/node/src/node/clients/mesh_inference_server.py": [
+   "__future__",
+   "asyncio",
+   "concurrent",
+   "logging",
+   "threading",
+   "typing"
+  ],
+  "packages/node/src/node/clients/ollama.py": [
+   "collections",
+   "json",
+   "ollama"
+  ],
+  "packages/node/src/node/clients/scheduler.py": [
+   "http",
+   "httpx",
+   "logging",
+   "typing"
+  ],
+  "packages/node/src/node/clients/zenoh_heartbeat.py": [
+   "json",
+   "logging",
+   "time",
+   "typing",
+   "zenoh"
+  ],
+  "packages/node/src/node/core/apple_silicon.py": [
+   "os",
+   "subprocess",
+   "sys",
+   "typing"
+  ],
+  "packages/node/src/node/core/completion_cache.py": [
+   "collections",
+   "time",
+   "typing"
+  ],
+  "packages/node/src/node/core/configuration.py": [
+   "functools",
+   "json",
+   "os",
+   "pydantic",
+   "pydantic_settings",
+   "sys",
+   "typing"
+  ],
+  "packages/node/src/node/core/hardware.py": [
+   "dataclasses",
+   "logging",
+   "psutil",
+   "re",
+   "shutil",
+   "subprocess",
+   "typing"
+  ],
+  "packages/node/src/node/core/logging.py": [
+   "logging",
+   "sys"
+  ],
+  "packages/node/src/node/core/runtime.py": [
+   "asyncio",
+   "collections",
+   "contextlib",
+   "datetime",
+   "logging",
+   "os",
+   "shutil",
+   "subprocess",
+   "sys",
+   "tempfile",
+   "threading",
+   "typing"
+  ],
+  "packages/node/src/node/core/telemetry.py": [
+   "asyncio",
+   "contextlib",
+   "datetime",
+   "logging",
+   "psutil",
+   "subprocess",
+   "sys",
+   "typing"
+  ],
+  "packages/node/src/node/main.py": [
+   "argparse",
+   "collections",
+   "contextlib",
+   "fastapi",
+   "uvicorn"
+  ],
+  "packages/node/src/node/models/gpu_info.py": [
+   "pydantic"
+  ],
+  "packages/node/src/node/models/heartbeat.py": [
+   "datetime",
+   "pydantic"
+  ],
+  "packages/node/src/node/models/inference.py": [
+   "pydantic"
+  ],
+  "packages/node/src/node/models/model_info.py": [
+   "pydantic"
+  ],
+  "packages/node/src/node/models/node_info.py": [
+   "ipaddress",
+   "pydantic"
+  ],
+  "packages/node/src/node/models/sharding.py": [
+   "enum",
+   "hashlib",
+   "json",
+   "math",
+   "pydantic",
+   "time",
+   "typing"
+  ],
+  "packages/node/src/node/runtime.py": [
+   "asyncio",
+   "contextlib",
+   "datetime",
+   "http",
+   "logging",
+   "os",
+   "random",
+   "socket",
+   "sys",
+   "typing"
+  ],
+  "packages/node/src/node/telemetry/collector.py": [
+   "asyncio",
+   "psutil",
+   "shutil",
+   "subprocess",
+   "typing"
+  ],
+  "packages/node/tests/conftest.py": [
+   "collections",
+   "pytest"
+  ],
+  "packages/node/tests/test_completion_cache.py": [
+   "fastapi",
+   "unittest"
+  ],
+  "packages/node/tests/test_configuration.py": [
+   "os",
+   "pathlib",
+   "pydantic",
+   "pytest",
+   "unittest"
+  ],
+  "packages/node/tests/test_control_api.py": [
+   "fastapi",
+   "pytest",
+   "unittest"
+  ],
+  "packages/node/tests/test_control_api_auth.py": [
+   "collections",
+   "fastapi",
+   "pytest",
+   "typing"
+  ],
+  "packages/node/tests/test_cors_policy.py": [
+   "fastapi",
+   "pytest"
+  ],
+  "packages/node/tests/test_hardware_profile.py": [
+   "psutil",
+   "pytest",
+   "typing",
+   "unittest"
+  ],
+  "packages/node/tests/test_heartbeat_metrics.py": [
+   "psutil",
+   "pytest",
+   "typing",
+   "unittest"
+  ],
+  "packages/node/tests/test_installer_launcher.py": [
+   "pathlib",
+   "pytest",
+   "subprocess",
+   "sys"
+  ],
+  "packages/node/tests/test_logging.py": [
+   "logging"
+  ],
+  "packages/node/tests/test_m2_adversarial.py": [
+   "asyncio",
+   "concurrent",
+   "fastapi",
+   "pytest",
+   "typing",
+   "unittest"
+  ],
+  "packages/node/tests/test_main.py": [
+   "fastapi",
+   "pytest",
+   "unittest"
+  ],
+  "packages/node/tests/test_mesh_inference_server.py": [
+   "asyncio",
+   "collections",
+   "json",
+   "pytest",
+   "typing"
+  ],
+  "packages/node/tests/test_mesh_protocol.py": [
+   "json",
+   "pytest",
+   "time"
+  ],
+  "packages/node/tests/test_mid_stream_failure_is_framed.py": [
+   "collections",
+   "fastapi",
+   "json",
+   "pytest",
+   "typing",
+   "unittest"
+  ],
+  "packages/node/tests/test_model_catalogue_refresh.py": [
+   "asyncio",
+   "pytest",
+   "unittest"
+  ],
+  "packages/node/tests/test_model_digest_invalidation.py": [
+   "pytest",
+   "unittest"
+  ],
+  "packages/node/tests/test_models.py": [
+   "datetime",
+   "pydantic",
+   "pytest"
+  ],
+  "packages/node/tests/test_no_unauthenticated_split_stage_listener.py": [
+   "inspect",
+   "pytest",
+   "typing"
+  ],
+  "packages/node/tests/test_ollama_client.py": [
+   "ollama",
+   "pytest",
+   "unittest"
+  ],
+  "packages/node/tests/test_registration_hardware.py": [
+   "httpx",
+   "pytest",
+   "unittest"
+  ],
+  "packages/node/tests/test_runtime.py": [
+   "asyncio",
+   "pytest",
+   "unittest",
+   "zenoh"
+  ],
+  "packages/node/tests/test_runtime_mesh_wiring.py": [
+   "pytest",
+   "unittest"
+  ],
+  "packages/node/tests/test_scheduler_client.py": [
+   "datetime",
+   "httpx",
+   "pytest",
+   "unittest"
+  ],
+  "packages/node/tests/test_scheduler_outage.py": [
+   "asyncio",
+   "fastapi",
+   "pytest",
+   "unittest"
+  ],
+  "packages/node/tests/test_sharding.py": [
+   "pydantic",
+   "pytest"
+  ],
+  "packages/node/tests/test_streaming_does_not_publish_to_the_mesh.py": [
+   "collections",
+   "fastapi",
+   "pytest",
+   "typing"
+  ],
+  "packages/node/tests/test_telemetry_collection.py": [
+   "pytest"
+  ],
+  "packages/node/tests/test_unsigned_telemetry_heartbeat_is_gone.py": [
+   "importlib",
+   "pytest"
+  ],
+  "packages/node/tests/test_worker_loop_is_gone.py": [
+   "importlib",
+   "pathlib",
+   "pytest",
+   "unittest"
+  ],
+  "packages/node/tests/test_worktree_manager.py": [
+   "asyncio",
+   "os",
+   "pytest",
+   "sys"
+  ],
+  "packages/node/tests/test_zenoh_client.py": [
+   "datetime",
+   "json",
+   "pytest",
+   "time",
+   "unittest"
+  ],
+  "packages/scheduler/examples/demo.py": [
+   "datetime",
+   "pathlib",
+   "sys",
+   "time"
+  ],
+  "packages/scheduler/src/scheduler/api/auth.py": [
+   "fastapi",
+   "hmac",
+   "logging",
+   "typing"
+  ],
+  "packages/scheduler/src/scheduler/api/batch.py": [
+   "fastapi",
+   "pydantic",
+   "structlog",
+   "typing"
+  ],
+  "packages/scheduler/src/scheduler/api/credentials.py": [
+   "__future__",
+   "cryptography",
+   "datetime",
+   "fastapi",
+   "jwt",
+   "pydantic",
+   "structlog",
+   "typing"
+  ],
+  "packages/scheduler/src/scheduler/api/health.py": [
+   "datetime",
+   "fastapi",
+   "time",
+   "typing"
+  ],
+  "packages/scheduler/src/scheduler/api/heartbeat.py": [
+   "fastapi",
+   "typing"
+  ],
+  "packages/scheduler/src/scheduler/api/ingress.py": [
+   "fastapi",
+   "jwt",
+   "pydantic",
+   "structlog",
+   "typing"
+  ],
+  "packages/scheduler/src/scheduler/api/nodes.py": [
+   "fastapi",
+   "hmac",
+   "structlog",
+   "typing"
+  ],
+  "packages/scheduler/src/scheduler/api/openai.py": [
+   "collections",
+   "fastapi",
+   "structlog",
+   "time",
+   "typing",
+   "uuid"
+  ],
+  "packages/scheduler/src/scheduler/api/schedule.py": [
+   "fastapi",
+   "pydantic",
+   "typing"
+  ],
+  "packages/scheduler/src/scheduler/api/telemetry.py": [
+   "fastapi",
+   "typing"
+  ],
+  "packages/scheduler/src/scheduler/api/usage.py": [
+   "__future__",
+   "fastapi",
+   "typing"
+  ],
+  "packages/scheduler/src/scheduler/core/canary.py": [
+   "__future__",
+   "asyncio",
+   "contextlib",
+   "dataclasses",
+   "logging",
+   "re",
+   "time"
+  ],
+  "packages/scheduler/src/scheduler/core/config.py": [
+   "enum",
+   "functools",
+   "json",
+   "os",
+   "pydantic",
+   "pydantic_settings",
+   "sys",
+   "typing"
+  ],
+  "packages/scheduler/src/scheduler/core/credit_ledger.py": [
+   "__future__",
+   "logging",
+   "pydantic",
+   "time",
+   "typing"
+  ],
+  "packages/scheduler/src/scheduler/core/engine.py": [
+   "collections",
+   "hashlib",
+   "time",
+   "typing",
+   "uuid"
+  ],
+  "packages/scheduler/src/scheduler/core/invites.py": [
+   "__future__",
+   "asyncio",
+   "hashlib",
+   "logging",
+   "pydantic",
+   "secrets",
+   "time",
+   "typing"
+  ],
+  "packages/scheduler/src/scheduler/core/logging.py": [
+   "logging",
+   "structlog",
+   "sys"
+  ],
+  "packages/scheduler/src/scheduler/core/matchmaker.py": [
+   "collections",
+   "typing"
+  ],
+  "packages/scheduler/src/scheduler/core/mesh_inference_client.py": [
+   "__future__",
+   "asyncio",
+   "collections",
+   "structlog",
+   "typing",
+   "zenoh"
+  ],
+  "packages/scheduler/src/scheduler/core/metering.py": [
+   "__future__",
+   "collections",
+   "logging",
+   "pydantic",
+   "time",
+   "typing"
+  ],
+  "packages/scheduler/src/scheduler/core/node_dispatch.py": [
+   "__future__",
+   "collections",
+   "httpx",
+   "json",
+   "structlog",
+   "typing"
+  ],
+  "packages/scheduler/src/scheduler/core/rate_limiter.py": [
+   "asyncio",
+   "time"
+  ],
+  "packages/scheduler/src/scheduler/core/strategy.py": [
+   "abc",
+   "typing"
+  ],
+  "packages/scheduler/src/scheduler/core/zenoh_router.py": [
+   "asyncio",
+   "datetime",
+   "json",
+   "structlog",
+   "time",
+   "typing",
+   "zenoh"
+  ],
+  "packages/scheduler/src/scheduler/main.py": [
+   "collections",
+   "contextlib",
+   "fastapi",
+   "json",
+   "structlog",
+   "zenoh"
+  ],
+  "packages/scheduler/src/scheduler/models/health.py": [
+   "datetime",
+   "pydantic"
+  ],
+  "packages/scheduler/src/scheduler/models/heartbeat.py": [
+   "datetime",
+   "pydantic"
+  ],
+  "packages/scheduler/src/scheduler/models/inference.py": [
+   "pydantic"
+  ],
+  "packages/scheduler/src/scheduler/models/node.py": [
+   "enum",
+   "pydantic"
+  ],
+  "packages/scheduler/src/scheduler/models/openai.py": [
+   "pydantic",
+   "time"
+  ],
+  "packages/scheduler/src/scheduler/models/pipeline.py": [
+   "enum",
+   "hashlib",
+   "json",
+   "math",
+   "pydantic",
+   "time",
+   "typing"
+  ],
+  "packages/scheduler/src/scheduler/models/status.py": [
+   "datetime",
+   "pydantic"
+  ],
+  "packages/scheduler/src/scheduler/persistence/sqlite_store.py": [
+   "__future__",
+   "logging",
+   "os",
+   "pathlib",
+   "pydantic",
+   "sqlite3",
+   "typing"
+  ],
+  "packages/scheduler/src/scheduler/persistence/store.py": [
+   "__future__",
+   "typing"
+  ],
+  "packages/scheduler/src/scheduler/registry/node_registry.py": [
+   "__future__",
+   "asyncio",
+   "builtins",
+   "collections",
+   "logging",
+   "time",
+   "typing"
+  ],
+  "packages/scheduler/tests/api/test_auth.py": [
+   "httpx",
+   "pytest"
+  ],
+  "packages/scheduler/tests/api/test_heartbeat.py": [
+   "datetime",
+   "httpx"
+  ],
+  "packages/scheduler/tests/api/test_model_catalogue_update.py": [
+   "httpx",
+   "pytest",
+   "tests"
+  ],
+  "packages/scheduler/tests/api/test_nodes.py": [
+   "httpx"
+  ],
+  "packages/scheduler/tests/api/test_schedule.py": [
+   "datetime",
+   "httpx"
+  ],
+  "packages/scheduler/tests/conftest.py": [
+   "collections",
+   "httpx",
+   "pytest"
+  ],
+  "packages/scheduler/tests/factories.py": [
+   "datetime"
+  ],
+  "packages/scheduler/tests/test_auth_bypass_regression.py": [
+   "cryptography",
+   "datetime",
+   "fastapi",
+   "jwt",
+   "pathlib",
+   "pytest"
+  ],
+  "packages/scheduler/tests/test_batch_auth.py": [
+   "cryptography",
+   "datetime",
+   "fastapi",
+   "jwt",
+   "pytest",
+   "typing"
+  ],
+  "packages/scheduler/tests/test_batch_is_refused_not_faked.py": [
+   "__future__",
+   "ast",
+   "cryptography",
+   "datetime",
+   "fastapi",
+   "inspect",
+   "jwt",
+   "pytest",
+   "typing"
+  ],
+  "packages/scheduler/tests/test_canary_prober.py": [
+   "__future__",
+   "asyncio",
+   "datetime",
+   "fastapi",
+   "logging",
+   "pytest",
+   "typing"
+  ],
+  "packages/scheduler/tests/test_canary_verification.py": [
+   "__future__",
+   "datetime",
+   "fastapi",
+   "pytest"
+  ],
+  "packages/scheduler/tests/test_consensus_plane_is_not_open.py": [
+   "__future__",
+   "ast",
+   "inspect",
+   "pathlib"
+  ],
+  "packages/scheduler/tests/test_cors_policy.py": [
+   "fastapi",
+   "pytest",
+   "starlette"
+  ],
+  "packages/scheduler/tests/test_cpu_host_contribution.py": [
+   "pytest"
+  ],
+  "packages/scheduler/tests/test_cpu_only_node_advertisement.py": [
+   "pydantic",
+   "pytest"
+  ],
+  "packages/scheduler/tests/test_credential_issuance.py": [
+   "__future__",
+   "cryptography",
+   "datetime",
+   "fastapi",
+   "jwt",
+   "pathlib",
+   "pytest",
+   "typing"
+  ],
+  "packages/scheduler/tests/test_eviction_reporting.py": [
+   "logging",
+   "pytest",
+   "structlog",
+   "time"
+  ],
+  "packages/scheduler/tests/test_graceful_degradation.py": [
+   "__future__",
+   "collections",
+   "cryptography",
+   "datetime",
+   "fastapi",
+   "json",
+   "jwt",
+   "pytest",
+   "typing",
+   "unittest"
+  ],
+  "packages/scheduler/tests/test_heartbeat_driven_scheduling.py": [
+   "pytest",
+   "tests"
+  ],
+  "packages/scheduler/tests/test_ingress_gateway.py": [
+   "cryptography",
+   "datetime",
+   "fastapi",
+   "jwt",
+   "pytest"
+  ],
+  "packages/scheduler/tests/test_invite_admission.py": [
+   "__future__",
+   "asyncio",
+   "fastapi",
+   "httpx",
+   "pytest"
+  ],
+  "packages/scheduler/tests/test_jwt_key_rotation.py": [
+   "__future__",
+   "cryptography",
+   "datetime",
+   "fastapi",
+   "jwt",
+   "pathlib",
+   "pytest",
+   "typing"
+  ],
+  "packages/scheduler/tests/test_mesh_dispatch_routing.py": [
+   "cryptography",
+   "datetime",
+   "fastapi",
+   "jwt",
+   "pytest",
+   "typing",
+   "unittest"
+  ],
+  "packages/scheduler/tests/test_mesh_inference_client.py": [
+   "asyncio",
+   "pytest",
+   "threading",
+   "time",
+   "typing",
+   "unittest",
+   "zenoh"
+  ],
+  "packages/scheduler/tests/test_mesh_ingress_auth.py": [
+   "datetime",
+   "json",
+   "pathlib",
+   "pytest",
+   "re",
+   "time"
+  ],
+  "packages/scheduler/tests/test_metering_and_accrual.py": [
+   "__future__",
+   "cryptography",
+   "datetime",
+   "fastapi",
+   "inspect",
+   "jwt",
+   "pytest",
+   "time",
+   "typing",
+   "unittest"
+  ],
+  "packages/scheduler/tests/test_models/test_heartbeat.py": [
+   "datetime",
+   "pydantic",
+   "pytest"
+  ],
+  "packages/scheduler/tests/test_models/test_node.py": [
+   "pydantic",
+   "pytest"
+  ],
+  "packages/scheduler/tests/test_node_reachability_view.py": [
+   "pytest"
+  ],
+  "packages/scheduler/tests/test_openai_gateway.py": [
+   "collections",
+   "cryptography",
+   "datetime",
+   "fastapi",
+   "httpx",
+   "jwt",
+   "pytest",
+   "unittest"
+  ],
+  "packages/scheduler/tests/test_openai_split_inference_challenger.py": [
+   "collections",
+   "cryptography",
+   "datetime",
+   "fastapi",
+   "httpx",
+   "jwt",
+   "pytest",
+   "typing",
+   "unittest"
+  ],
+  "packages/scheduler/tests/test_persistence.py": [
+   "asyncio",
+   "datetime",
+   "fastapi",
+   "pathlib",
+   "pytest",
+   "sqlite3",
+   "unittest"
+  ],
+  "packages/scheduler/tests/test_persistence_and_limits_are_honest.py": [
+   "__future__",
+   "asyncio",
+   "inspect",
+   "pytest"
+  ],
+  "packages/scheduler/tests/test_phase4_9_batch_credit.py": [
+   "cryptography",
+   "datetime",
+   "fastapi",
+   "jwt",
+   "pytest"
+  ],
+  "packages/scheduler/tests/test_pipeline_scheduler.py": [
+   "pytest"
+  ],
+  "packages/scheduler/tests/test_rate_limiter_clock.py": [
+   "time",
+   "unittest"
+  ],
+  "packages/scheduler/tests/test_read_surface_auth.py": [
+   "fastapi",
+   "importlib",
+   "pytest"
+  ],
+  "packages/scheduler/tests/test_registry/test_mesh_reachability.py": [
+   "pytest"
+  ],
+  "packages/scheduler/tests/test_registry/test_node_registry.py": [
+   "asyncio",
+   "datetime",
+   "pytest",
+   "typing"
+  ],
+  "packages/scheduler/tests/test_scheduler/test_algorithm.py": [
+   "datetime",
+   "pytest"
+  ],
+  "packages/scheduler/tests/test_scheduler_engine.py": [
+   "pytest"
+  ],
+  "packages/scheduler/tests/test_scheduler_node_auth.py": [
+   "asyncio",
+   "cryptography",
+   "datetime",
+   "fastapi",
+   "jwt",
+   "pytest",
+   "typing",
+   "unittest"
+  ],
+  "packages/scheduler/tests/test_split_inference_refused.py": [
+   "cryptography",
+   "datetime",
+   "fastapi",
+   "jwt",
+   "pathlib",
+   "pytest",
+   "typing"
+  ],
+  "packages/scheduler/tests/test_split_pipeline_scheduling.py": [
+   "pytest"
+  ],
+  "packages/scheduler/tests/test_zenoh_integration.py": [
+   "asyncio",
+   "base64",
+   "datetime",
+   "json",
+   "pytest",
+   "unittest",
+   "zenoh"
+  ],
+  "packages/scheduler/tests/test_zenoh_mesh_reachability.py": [
+   "asyncio",
+   "datetime",
+   "json",
+   "pytest",
+   "typing",
+   "zenoh"
+  ],
+  "packages/shared/src/pi_shared/mesh_auth.py": [
+   "__future__",
+   "base64",
+   "cryptography",
+   "hashlib",
+   "json",
+   "os",
+   "typing"
+  ],
+  "packages/shared/src/pi_shared/mesh_protocol.py": [
+   "__future__",
+   "dataclasses",
+   "hashlib",
+   "hmac",
+   "json",
+   "secrets",
+   "threading",
+   "time",
+   "typing"
+  ],
+  "packages/website/eslint.config.mjs": [
+   "eslint",
+   "eslint-config-next"
+  ],
+  "packages/website/next.config.ts": [
+   "next"
+  ],
+  "packages/website/src/app/api/chat/completions/route.test.ts": [
+   "vitest"
+  ],
+  "packages/website/src/app/api/chat/completions/route.ts": [
+   "next"
+  ],
+  "packages/website/src/app/api/models/route.test.ts": [
+   "vitest"
+  ],
+  "packages/website/src/app/api/models/route.ts": [
+   "next"
+  ],
+  "packages/website/src/app/api/node/control/route.ts": [
+   "next"
+  ],
+  "packages/website/src/app/api/node/telemetry/route.ts": [
+   "next"
+  ],
+  "packages/website/src/app/api/sandbox/logs/stream/route.ts": [
+   "next"
+  ],
+  "packages/website/src/app/api/status/route.ts": [
+   "next"
+  ],
+  "packages/website/src/app/api/telemetry/all/route.test.ts": [
+   "vitest"
+  ],
+  "packages/website/src/app/api/telemetry/all/route.ts": [
+   "next"
+  ],
+  "packages/website/src/app/api/usage/route.test.ts": [
+   "vitest"
+  ],
+  "packages/website/src/app/api/usage/route.ts": [
+   "next"
+  ],
+  "packages/website/src/app/architecture/page.tsx": [
+   "react"
+  ],
+  "packages/website/src/app/dashboard/page.tsx": [
+   "react"
+  ],
+  "packages/website/src/app/layout.tsx": [
+   "next"
+  ],
+  "packages/website/src/app/page.tsx": [
+   "next"
+  ],
+  "packages/website/src/app/playground/page.tsx": [
+   "react"
+  ],
+  "packages/website/src/app/status/page.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/architecture-diagram.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/architecture-diagrams.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/contribution-summary.test.ts": [
+   "vitest"
+  ],
+  "packages/website/src/components/contribution-summary.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/diagram/ArrowheadDef.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/diagram/DiagramCanvas.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/diagram/DiagramCaption.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/diagram/DiagramConnection.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/diagram/DiagramGrid.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/diagram/DiagramMarker.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/diagram/DiagramNode.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/landing/endpoint-console.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/landing/hero.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/landing/reveal.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/landing/unredacted-truth.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/logo.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/node-control-toggle.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/page-header.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/page-shell.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/playground/chat-messages.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/playground/model-selector.test.ts": [
+   "vitest"
+  ],
+  "packages/website/src/components/playground/model-selector.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/playground/prompt-input.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/sandbox-log-viewer.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/site-footer.tsx": [
+   "next"
+  ],
+  "packages/website/src/components/site-header.tsx": [
+   "next"
+  ],
+  "packages/website/src/components/system-diagram.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/telemetry-gauge.test.ts": [
+   "vitest"
+  ],
+  "packages/website/src/components/telemetry-gauge.tsx": [
+   "react"
+  ],
+  "packages/website/src/components/twitter-timeline.tsx": [
+   "next",
+   "react"
+  ],
+  "packages/website/src/lib/sse.test.ts": [
+   "vitest"
+  ],
+  "packages/website/src/lib/utils.ts": [
+   "clsx",
+   "tailwind-merge"
+  ],
+  "packages/website/src/middleware.test.ts": [
+   "next",
+   "vitest"
+  ],
+  "packages/website/src/middleware.ts": [
+   "next"
+  ],
+  "packages/website/src/security-headers.test.ts": [
+   "vitest"
+  ],
+  "packages/website/vitest.config.mts": [
+   "node:url",
+   "vitest"
+  ],
+  "scripts/economics.py": [
+   "__future__",
+   "argparse",
+   "dataclasses",
+   "sys"
+  ],
+  "scripts/generate_status.py": [
+   "__future__",
+   "argparse",
+   "dataclasses",
+   "datetime",
+   "difflib",
+   "json",
+   "os",
+   "pathlib",
+   "re",
+   "shutil",
+   "subprocess",
+   "sys",
+   "urllib"
+  ],
+  "scripts/mint_invite.py": [
+   "__future__",
+   "argparse",
+   "asyncio",
+   "pathlib",
+   "sys"
+  ],
+  "scripts/mint_token.py": [
+   "__future__",
+   "argparse",
+   "cryptography",
+   "datetime",
+   "jwt",
+   "pathlib",
+   "sys"
+  ],
+  "scripts/spoof_ollama.py": [
+   "__future__",
+   "argparse",
+   "hashlib",
+   "http",
+   "json"
+  ],
+  "scripts/state_fingerprint.py": [
+   "hashlib",
+   "pathlib",
+   "subprocess",
+   "sys"
+  ],
+  "scripts/watch_scheduler.py": [
+   "argparse",
+   "dataclasses",
+   "json",
+   "sys",
+   "time",
+   "urllib"
+  ],
+  "tests/env_binding.py": [
+   "__future__",
+   "pydantic_settings"
+  ],
+  "tests/test_admission_is_not_identity.py": [
+   "__future__",
+   "collections",
+   "fastapi",
+   "httpx",
+   "pytest",
+   "typing",
+   "unittest"
+  ],
+  "tests/test_agent_governance.py": [
+   "json",
+   "pathlib",
+   "pytest",
+   "subprocess",
+   "sys"
+  ],
+  "tests/test_alerting.py": [
+   "json",
+   "pathlib",
+   "pytest",
+   "subprocess",
+   "sys",
+   "watch_scheduler"
+  ],
+  "tests/test_ci_rest_fallback.py": [
+   "__future__",
+   "email",
+   "importlib",
+   "io",
+   "json",
+   "pathlib",
+   "pytest",
+   "sys",
+   "typing",
+   "urllib"
+  ],
+  "tests/test_compose_env_matches_settings.py": [
+   "__future__",
+   "env_binding",
+   "importlib",
+   "pathlib",
+   "pydantic_settings",
+   "pytest",
+   "re"
+  ],
+  "tests/test_declared_dependencies.py": [
+   "ast",
+   "pathlib",
+   "pytest",
+   "sys",
+   "tomllib"
+  ],
+  "tests/test_economics.py": [
+   "__future__",
+   "dataclasses",
+   "importlib",
+   "pathlib",
+   "pytest",
+   "sys"
+  ],
+  "tests/test_experimental_is_quarantined.py": [
+   "__future__",
+   "ast",
+   "importlib",
+   "pathlib",
+   "pytest"
+  ],
+  "tests/test_installer_defaults.py": [
+   "__future__",
+   "ast",
+   "pathlib",
+   "pytest",
+   "re",
+   "shutil",
+   "subprocess",
+   "sys"
+  ],
+  "tests/test_installer_env_binds.py": [
+   "__future__",
+   "env_binding",
+   "importlib",
+   "pathlib",
+   "pydantic_settings",
+   "pytest",
+   "re"
+  ],
+  "tests/test_installer_parity.py": [
+   "pathlib",
+   "pytest",
+   "re"
+  ],
+  "tests/test_installer_paths.py": [
+   "pathlib",
+   "pytest",
+   "re"
+  ],
+  "tests/test_line_endings.py": [
+   "__future__",
+   "pathlib",
+   "pytest",
+   "subprocess"
+  ],
+  "tests/test_mesh_inference_e2e.py": [
+   "asyncio",
+   "collections",
+   "contextlib",
+   "json",
+   "pytest",
+   "typing",
+   "zenoh"
+  ],
+  "tests/test_mesh_protocol_parity.py": [
+   "pathlib",
+   "pytest"
+  ],
+  "tests/test_metering_privacy.py": [
+   "__future__",
+   "asyncio",
+   "inspect",
+   "pydantic",
+   "pytest"
+  ],
+  "tests/test_phase4_5_e2e.py": [
+   "collections",
+   "cryptography",
+   "datetime",
+   "fastapi",
+   "httpx",
+   "jwt",
+   "pytest",
+   "time",
+   "typing",
+   "unittest"
+  ],
+  "tests/test_runtime_annotations_resolve.py": [
+   "__future__",
+   "importlib",
+   "inspect",
+   "pkgutil",
+   "pytest",
+   "typing"
+  ],
+  "tests/test_single_command_host.py": [
+   "pathlib",
+   "re"
+  ],
+  "tests/test_source_parity.py": [
+   "difflib",
+   "json",
+   "pathlib",
+   "pytest",
+   "re",
+   "tomllib"
+  ],
+  "tests/test_status_reports_ci_honestly.py": [
+   "__future__",
+   "importlib",
+   "json",
+   "pathlib",
+   "pytest",
+   "sys",
+   "typing"
+  ],
+  "tests/test_wire_contract.py": [
+   "datetime",
+   "pydantic",
+   "pytest"
+  ]
+ },
+ "meta": {
+  "baseline_commit": "677bc9477d6de91ca579666e274c5732614a1671",
+  "generated_by": ".remediation/scripts/build_inventory.py",
+  "note": "edges are first-party only; third-party roots in external_imports"
+ },
+ "nodes": [
+  ".agents/BRIEFING.md",
+  ".agents/ORIGINAL_REQUEST.md",
+  ".agents/auditor_1/BRIEFING.md",
+  ".agents/auditor_1/DISPATCH.md",
+  ".agents/auditor_1/handoff.md",
+  ".agents/auditor_1/progress.md",
+  ".agents/challenger_1/BRIEFING.md",
+  ".agents/challenger_1/DISPATCH.md",
+  ".agents/challenger_1/extended_stress_harness.py",
+  ".agents/challenger_1/handoff.md",
+  ".agents/challenger_1/progress.md",
+  ".agents/challenger_1/stress_harness.py",
+  ".agents/challenger_2/BRIEFING.md",
+  ".agents/challenger_2/DISPATCH.md",
+  ".agents/challenger_2/handoff.md",
+  ".agents/challenger_2/progress.md",
+  ".agents/e2e_test_writer/BRIEFING.md",
+  ".agents/e2e_test_writer/DISPATCH.md",
+  ".agents/e2e_test_writer/changes.md",
+  ".agents/e2e_test_writer/handoff.md",
+  ".agents/e2e_test_writer/progress.md",
+  ".agents/explorer_1/BRIEFING.md",
+  ".agents/explorer_1/DISPATCH.md",
+  ".agents/explorer_1/analysis.md",
+  ".agents/explorer_1/handoff.md",
+  ".agents/explorer_1/progress.md",
+  ".agents/explorer_2/BRIEFING.md",
+  ".agents/explorer_2/DISPATCH.md",
+  ".agents/explorer_2/analysis.md",
+  ".agents/explorer_2/handoff.md",
+  ".agents/explorer_2/progress.md",
+  ".agents/explorer_3/BRIEFING.md",
+  ".agents/explorer_3/DISPATCH.md",
+  ".agents/explorer_3/analysis.md",
+  ".agents/explorer_3/handoff.md",
+  ".agents/explorer_3/progress.md",
+  ".agents/explorer_survey_1/BRIEFING.md",
+  ".agents/explorer_survey_1/DISPATCH.md",
+  ".agents/explorer_survey_1/handoff.md",
+  ".agents/explorer_survey_1/survey_report.md",
+  ".agents/explorer_survey_2/BRIEFING.md",
+  ".agents/explorer_survey_2/DISPATCH.md",
+  ".agents/explorer_survey_2/handoff.md",
+  ".agents/explorer_survey_2/progress.md",
+  ".agents/explorer_survey_2/survey_report.md",
+  ".agents/explorer_survey_3/BRIEFING.md",
+  ".agents/explorer_survey_3/DISPATCH.md",
+  ".agents/explorer_survey_3/handoff.md",
+  ".agents/explorer_survey_3/progress.md",
+  ".agents/explorer_survey_3/survey_report.md",
+  ".agents/m1_auditor_1/BRIEFING.md",
+  ".agents/m1_auditor_1/DISPATCH.md",
+  ".agents/m1_auditor_1/handoff.md",
+  ".agents/m1_auditor_re-eval/BRIEFING.md",
+  ".agents/m1_auditor_re-eval/DISPATCH.md",
+  ".agents/m1_auditor_re-eval/handoff.md",
+  ".agents/m1_challenger_1/BRIEFING.md",
+  ".agents/m1_challenger_1/DISPATCH.md",
+  ".agents/m1_challenger_1/handoff.md",
+  ".agents/m1_challenger_1/progress.md",
+  ".agents/m1_challenger_1/test_empirical_m1.py",
+  ".agents/m1_challenger_2/BRIEFING.md",
+  ".agents/m1_challenger_2/DISPATCH.md",
+  ".agents/m1_challenger_2/handoff.md",
+  ".agents/m1_challenger_2/progress.md",
+  ".agents/m1_challenger_2/verify_m1.py",
+  ".agents/m1_reviewer_1/BRIEFING.md",
+  ".agents/m1_reviewer_1/DISPATCH.md",
+  ".agents/m1_reviewer_1/handoff.md",
+  ".agents/m1_reviewer_1/progress.md",
+  ".agents/m1_reviewer_2/BRIEFING.md",
+  ".agents/m1_reviewer_2/DISPATCH.md",
+  ".agents/m1_reviewer_2/handoff.md",
+  ".agents/m1_reviewer_2/progress.md",
+  ".agents/m1_worker/BRIEFING.md",
+  ".agents/m1_worker/DISPATCH.md",
+  ".agents/m1_worker/handoff.md",
+  ".agents/m1_worker/progress.md",
+  ".agents/m1_worker_remediation/BRIEFING.md",
+  ".agents/m1_worker_remediation/DISPATCH.md",
+  ".agents/m1_worker_remediation/handoff.md",
+  ".agents/m1_worker_remediation/progress.md",
+  ".agents/m2_auditor_1/BRIEFING.md",
+  ".agents/m2_auditor_1/DISPATCH.md",
+  ".agents/m2_auditor_1/handoff.md",
+  ".agents/m2_auditor_re-eval/BRIEFING.md",
+  ".agents/m2_auditor_re-eval/DISPATCH.md",
+  ".agents/m2_auditor_re-eval/handoff.md",
+  ".agents/m2_auditor_re-eval/progress.md",
+  ".agents/m2_challenger_1/BRIEFING.md",
+  ".agents/m2_challenger_1/DISPATCH.md",
+  ".agents/m2_challenger_1/handoff.md",
+  ".agents/m2_challenger_1/progress.md",
+  ".agents/m2_challenger_2/BRIEFING.md",
+  ".agents/m2_challenger_2/DISPATCH.md",
+  ".agents/m2_challenger_2/handoff.md",
+  ".agents/m2_challenger_2/progress.md",
+  ".agents/m2_explorer_remediation_1/BRIEFING.md",
+  ".agents/m2_explorer_remediation_1/DISPATCH.md",
+  ".agents/m2_explorer_remediation_1/fix_strategy.md",
+  ".agents/m2_explorer_remediation_1/handoff.md",
+  ".agents/m2_reviewer_1/BRIEFING.md",
+  ".agents/m2_reviewer_1/DISPATCH.md",
+  ".agents/m2_reviewer_1/handoff.md",
+  ".agents/m2_reviewer_2/BRIEFING.md",
+  ".agents/m2_reviewer_2/DISPATCH.md",
+  ".agents/m2_reviewer_2/handoff.md",
+  ".agents/m2_reviewer_2/progress.md",
+  ".agents/m2_worker/BRIEFING.md",
+  ".agents/m2_worker/DISPATCH.md",
+  ".agents/m2_worker/handoff.md",
+  ".agents/m2_worker/progress.md",
+  ".agents/m2_worker_remediation/BRIEFING.md",
+  ".agents/m2_worker_remediation/DISPATCH.md",
+  ".agents/m2_worker_remediation/handoff.md",
+  ".agents/m2_worker_remediation/progress.md",
+  ".agents/m3_auditor_1/BRIEFING.md",
+  ".agents/m3_auditor_1/DISPATCH.md",
+  ".agents/m3_auditor_1/handoff.md",
+  ".agents/m3_auditor_1/progress.md",
+  ".agents/m3_challenger_1/BRIEFING.md",
+  ".agents/m3_challenger_1/DISPATCH.md",
+  ".agents/m3_challenger_1/handoff.md",
+  ".agents/m3_challenger_1/progress.md",
+  ".agents/m3_challenger_1/test_m3_split_pipeline_challenge.py",
+  ".agents/m3_challenger_2/BRIEFING.md",
+  ".agents/m3_challenger_2/DISPATCH.md",
+  ".agents/m3_challenger_2/progress.md",
+  ".agents/m3_reviewer_1/BRIEFING.md",
+  ".agents/m3_reviewer_1/DISPATCH.md",
+  ".agents/m3_reviewer_1/handoff.md",
+  ".agents/m3_reviewer_2/BRIEFING.md",
+  ".agents/m3_reviewer_2/DISPATCH.md",
+  ".agents/m3_reviewer_2/handoff.md",
+  ".agents/m4_auditor_1/BRIEFING.md",
+  ".agents/m4_auditor_1/DISPATCH.md",
+  ".agents/m4_auditor_1/handoff.md",
+  ".agents/m4_auditor_1/progress.md",
+  ".agents/m4_challenger_1/BRIEFING.md",
+  ".agents/m4_challenger_1/DISPATCH.md",
+  ".agents/m4_challenger_1/handoff.md",
+  ".agents/m4_challenger_1/progress.md",
+  ".agents/m4_reviewer_1/BRIEFING.md",
+  ".agents/m4_reviewer_1/DISPATCH.md",
+  ".agents/m4_reviewer_1/handoff.md",
+  ".agents/orchestrator/BRIEFING.md",
+  ".agents/orchestrator/DISPATCH.md",
+  ".agents/orchestrator/GATE_STATUS.md",
+  ".agents/orchestrator/handoff.md",
+  ".agents/orchestrator/progress.md",
+  ".agents/orchestrator_phase4_5/BRIEFING.md",
+  ".agents/orchestrator_phase4_5/DISPATCH.md",
+  ".agents/orchestrator_phase4_5/GATE_STATUS.md",
+  ".agents/orchestrator_phase4_5/SCOPE.md",
+  ".agents/orchestrator_phase4_5/handoff.md",
+  ".agents/orchestrator_phase4_5/progress.md",
+  ".agents/orchestrator_phase4_6/BRIEFING.md",
+  ".agents/orchestrator_phase4_6/DISPATCH.md",
+  ".agents/orchestrator_phase4_6/GATE_STATUS.md",
+  ".agents/orchestrator_phase4_6/PROJECT.md",
+  ".agents/orchestrator_phase4_6/handoff.md",
+  ".agents/orchestrator_phase4_6/progress.md",
+  ".agents/reviewer_1/BRIEFING.md",
+  ".agents/reviewer_1/DISPATCH.md",
+  ".agents/reviewer_1/handoff.md",
+  ".agents/reviewer_1/progress.md",
+  ".agents/reviewer_2/BRIEFING.md",
+  ".agents/reviewer_2/DISPATCH.md",
+  ".agents/reviewer_2/handoff.md",
+  ".agents/sentinel/BRIEFING.md",
+  ".agents/sentinel/handoff.md",
+  ".agents/victory_auditor_phase4_5/BRIEFING.md",
+  ".agents/victory_auditor_phase4_5/DISPATCH.md",
+  ".agents/victory_auditor_phase4_5/audit_report.md",
+  ".agents/victory_auditor_phase4_5/handoff.md",
+  ".agents/victory_auditor_phase4_5/progress.md",
+  ".agents/worker_doc_sync/BRIEFING.md",
+  ".agents/worker_doc_sync/DISPATCH.md",
+  ".agents/worker_doc_sync/changes.md",
+  ".agents/worker_doc_sync/handoff.md",
+  ".agents/worker_doc_sync/progress.md",
+  ".agents/worker_m1/BRIEFING.md",
+  ".agents/worker_m1/DISPATCH.md",
+  ".agents/worker_m1/progress.md",
+  ".agents/worker_m3/BRIEFING.md",
+  ".agents/worker_m3/DISPATCH.md",
+  ".agents/worker_m3/changes.md",
+  ".agents/worker_m3/handoff.md",
+  ".agents/worker_m3/progress.md",
+  ".agents/worker_m4/BRIEFING.md",
+  ".agents/worker_m4/DISPATCH.md",
+  ".agents/worker_m4/changes.md",
+  ".agents/worker_m4/handoff.md",
+  ".agents/worker_m4/progress.md",
+  ".claude/agents/explorer.md",
+  ".claude/agents/implementer.md",
+  ".claude/agents/independent-verifier.md",
+  ".claude/agents/planner.md",
+  ".claude/hooks/block-protected-paths.py",
+  ".claude/hooks/require-proof-stop.py",
+  ".claude/hooks/sessionstart-context.py",
+  ".claude/rules/node.md",
+  ".claude/rules/scheduler.md",
+  ".claude/rules/security.md",
+  ".claude/rules/verification.md",
+  ".claude/rules/website.md",
+  ".claude/settings.json",
+  ".claude/skills/test-first/SKILL.md",
+  ".claude/skills/verify-before-done/SKILL.md",
+  ".gitattributes",
+  ".github/workflows/ci.yml",
+  ".gitignore",
+  "AGENTS.md",
+  "CLAUDE.md",
+  "CONTRIBUTING.md",
+  "LICENSE",
+  "NOTICE",
+  "ORIGINAL_REQUEST.md",
+  "PROJECT.md",
+  "README.md",
+  "ROADMAP.md",
+  "SECURITY.md",
+  "STATUS.md",
+  "TEST_READY.md",
+  "VERIFY.md",
+  "docker-compose.test.yml",
+  "docs/ACCEPTABLE_USE.md",
+  "docs/CLAUDE_CODE_ARCHITECTURE.md",
+  "docs/OPERATING.md",
+  "docs/PREMISES.md",
+  "docs/decisions/D1-execution-integrity.md",
+  "docs/decisions/D2-economics.md",
+  "docs/decisions/D3-terms-and-liability.md",
+  "docs/decisions/D4-sybil-resistance.md",
+  "docs/decisions/D5-decentralisation-claim.md",
+  "docs/decisions/D6-is-there-a-network.md",
+  "docs/decisions/D7-second-pair-of-eyes.md",
+  "docs/decisions/D8-the-wedge.md",
+  "docs/decisions/D9-admission-is-not-identity.md",
+  "docs/decisions/README.md",
+  "docs/historical/ARCHITECTURE_OVERVIEW.md",
+  "docs/historical/DEVELOPMENT_WORKFLOW.md",
+  "docs/historical/ENGINEERING_PRINCIPLES.md",
+  "docs/historical/GLOSSARY.md",
+  "docs/historical/PROJECT_CONTEXT.md",
+  "docs/historical/README.md",
+  "docs/historical/ROADMAP.md",
+  "docs/historical/architecture/phase2_inference.md",
+  "docs/historical/architecture/phase2_scheduling.md",
+  "docs/historical/architecture/phase4_8_kv_cache_checkpointing.md",
+  "docs/review/desk-review-2026-08-14.md",
+  "docs/review/model-review-2026-08-23.md",
+  "experimental/README.md",
+  "experimental/__init__.py",
+  "experimental/node/__init__.py",
+  "experimental/node/boundary_engine.py",
+  "experimental/node/kv_cache.py",
+  "experimental/node/local_boundary.py",
+  "experimental/node/quantization.py",
+  "experimental/node/tests/__init__.py",
+  "experimental/node/tests/test_kv_cache_checkpointing.py",
+  "experimental/node/tests/test_local_boundary.py",
+  "experimental/node/tests/test_local_boundary_challenger.py",
+  "experimental/node/tests/test_speculative_fp8.py",
+  "experimental/node/tests/test_transport.py",
+  "experimental/node/transport.py",
+  "experimental/scheduler/__init__.py",
+  "experimental/scheduler/boundary_engine.py",
+  "experimental/scheduler/consensus.py",
+  "experimental/scheduler/kv_cache.py",
+  "experimental/scheduler/local_boundary.py",
+  "experimental/scheduler/quantization.py",
+  "experimental/scheduler/tests/__init__.py",
+  "experimental/scheduler/tests/test_consensus.py",
+  "experimental/scheduler/tests/test_kv_cache_checkpointing.py",
+  "experimental/scheduler/tests/test_local_boundary_boundary_engine.py",
+  "experimental/scheduler/tests/test_speculative_fp8.py",
+  "experimental/scheduler/tests/test_transport.py",
+  "experimental/scheduler/transport.py",
+  "install.ps1",
+  "install.sh",
+  "kilo.json",
+  "packages/node/.env.example",
+  "packages/node/.github/workflows/ci.yml",
+  "packages/node/.gitignore",
+  "packages/node/AGENTS.md",
+  "packages/node/Dockerfile",
+  "packages/node/LICENSE",
+  "packages/node/README.md",
+  "packages/node/deploy/public-intelligence-node.service",
+  "packages/node/docker-compose.yml",
+  "packages/node/docs/API.md",
+  "packages/node/docs/ARCHITECTURE.md",
+  "packages/node/docs/AUTOMATION_WORKFLOW.md",
+  "packages/node/docs/DECISIONS.md",
+  "packages/node/docs/ROADMAP.md",
+  "packages/node/docs/STATUS.md",
+  "packages/node/docs/VISION.md",
+  "packages/node/examples/__init__.py",
+  "packages/node/examples/check_health.py",
+  "packages/node/examples/demo.md",
+  "packages/node/examples/demo.py",
+  "packages/node/pyproject.toml",
+  "packages/node/scripts/lint.sh",
+  "packages/node/src/node/__init__.py",
+  "packages/node/src/node/api/__init__.py",
+  "packages/node/src/node/api/auth.py",
+  "packages/node/src/node/api/control.py",
+  "packages/node/src/node/api/inference.py",
+  "packages/node/src/node/clients/__init__.py",
+  "packages/node/src/node/clients/mesh_inference_server.py",
+  "packages/node/src/node/clients/ollama.py",
+  "packages/node/src/node/clients/scheduler.py",
+  "packages/node/src/node/clients/zenoh_heartbeat.py",
+  "packages/node/src/node/core/__init__.py",
+  "packages/node/src/node/core/apple_silicon.py",
+  "packages/node/src/node/core/completion_cache.py",
+  "packages/node/src/node/core/configuration.py",
+  "packages/node/src/node/core/hardware.py",
+  "packages/node/src/node/core/logging.py",
+  "packages/node/src/node/core/mesh_auth.py",
+  "packages/node/src/node/core/mesh_protocol.py",
+  "packages/node/src/node/core/runtime.py",
+  "packages/node/src/node/core/telemetry.py",
+  "packages/node/src/node/main.py",
+  "packages/node/src/node/models/__init__.py",
+  "packages/node/src/node/models/gpu_info.py",
+  "packages/node/src/node/models/heartbeat.py",
+  "packages/node/src/node/models/inference.py",
+  "packages/node/src/node/models/model_info.py",
+  "packages/node/src/node/models/node_info.py",
+  "packages/node/src/node/models/sharding.py",
+  "packages/node/src/node/py.typed",
+  "packages/node/src/node/runtime.py",
+  "packages/node/src/node/telemetry/__init__.py",
+  "packages/node/src/node/telemetry/collector.py",
+  "packages/node/tests/__init__.py",
+  "packages/node/tests/conftest.py",
+  "packages/node/tests/test_completion_cache.py",
+  "packages/node/tests/test_configuration.py",
+  "packages/node/tests/test_control_api.py",
+  "packages/node/tests/test_control_api_auth.py",
+  "packages/node/tests/test_cors_policy.py",
+  "packages/node/tests/test_hardware_profile.py",
+  "packages/node/tests/test_heartbeat_metrics.py",
+  "packages/node/tests/test_installer_launcher.py",
+  "packages/node/tests/test_logging.py",
+  "packages/node/tests/test_m2_adversarial.py",
+  "packages/node/tests/test_main.py",
+  "packages/node/tests/test_mesh_inference_server.py",
+  "packages/node/tests/test_mesh_protocol.py",
+  "packages/node/tests/test_mid_stream_failure_is_framed.py",
+  "packages/node/tests/test_model_catalogue_refresh.py",
+  "packages/node/tests/test_model_digest_invalidation.py",
+  "packages/node/tests/test_models.py",
+  "packages/node/tests/test_no_unauthenticated_split_stage_listener.py",
+  "packages/node/tests/test_ollama_client.py",
+  "packages/node/tests/test_phase4_9_apple_silicon.py",
+  "packages/node/tests/test_registration_hardware.py",
+  "packages/node/tests/test_runtime.py",
+  "packages/node/tests/test_runtime_mesh_wiring.py",
+  "packages/node/tests/test_scheduler_client.py",
+  "packages/node/tests/test_scheduler_outage.py",
+  "packages/node/tests/test_sharding.py",
+  "packages/node/tests/test_streaming_does_not_publish_to_the_mesh.py",
+  "packages/node/tests/test_telemetry_collection.py",
+  "packages/node/tests/test_unsigned_telemetry_heartbeat_is_gone.py",
+  "packages/node/tests/test_worker_loop_is_gone.py",
+  "packages/node/tests/test_worktree_manager.py",
+  "packages/node/tests/test_zenoh_client.py",
+  "packages/scheduler/.env.example",
+  "packages/scheduler/.github/workflows/ci.yml",
+  "packages/scheduler/.gitignore",
+  "packages/scheduler/AGENTS.md",
+  "packages/scheduler/Dockerfile",
+  "packages/scheduler/LICENSE",
+  "packages/scheduler/README.md",
+  "packages/scheduler/docker-compose.yml",
+  "packages/scheduler/docs/.gitkeep",
+  "packages/scheduler/docs/API.md",
+  "packages/scheduler/docs/ARCHITECTURE.md",
+  "packages/scheduler/docs/DECISIONS.md",
+  "packages/scheduler/docs/ROADMAP.md",
+  "packages/scheduler/docs/STATUS.md",
+  "packages/scheduler/docs/VISION.md",
+  "packages/scheduler/examples/.gitkeep",
+  "packages/scheduler/examples/demo.py",
+  "packages/scheduler/pyproject.toml",
+  "packages/scheduler/scripts/.gitkeep",
+  "packages/scheduler/scripts/lint.sh",
+  "packages/scheduler/src/scheduler/__init__.py",
+  "packages/scheduler/src/scheduler/api/__init__.py",
+  "packages/scheduler/src/scheduler/api/auth.py",
+  "packages/scheduler/src/scheduler/api/batch.py",
+  "packages/scheduler/src/scheduler/api/credentials.py",
+  "packages/scheduler/src/scheduler/api/health.py",
+  "packages/scheduler/src/scheduler/api/heartbeat.py",
+  "packages/scheduler/src/scheduler/api/ingress.py",
+  "packages/scheduler/src/scheduler/api/nodes.py",
+  "packages/scheduler/src/scheduler/api/openai.py",
+  "packages/scheduler/src/scheduler/api/schedule.py",
+  "packages/scheduler/src/scheduler/api/telemetry.py",
+  "packages/scheduler/src/scheduler/api/usage.py",
+  "packages/scheduler/src/scheduler/clients/__init__.py",
+  "packages/scheduler/src/scheduler/core/__init__.py",
+  "packages/scheduler/src/scheduler/core/canary.py",
+  "packages/scheduler/src/scheduler/core/config.py",
+  "packages/scheduler/src/scheduler/core/credit_ledger.py",
+  "packages/scheduler/src/scheduler/core/engine.py",
+  "packages/scheduler/src/scheduler/core/invites.py",
+  "packages/scheduler/src/scheduler/core/logging.py",
+  "packages/scheduler/src/scheduler/core/matchmaker.py",
+  "packages/scheduler/src/scheduler/core/mesh_auth.py",
+  "packages/scheduler/src/scheduler/core/mesh_inference_client.py",
+  "packages/scheduler/src/scheduler/core/mesh_protocol.py",
+  "packages/scheduler/src/scheduler/core/metering.py",
+  "packages/scheduler/src/scheduler/core/node_dispatch.py",
+  "packages/scheduler/src/scheduler/core/rate_limiter.py",
+  "packages/scheduler/src/scheduler/core/strategy.py",
+  "packages/scheduler/src/scheduler/core/zenoh_router.py",
+  "packages/scheduler/src/scheduler/main.py",
+  "packages/scheduler/src/scheduler/models/__init__.py",
+  "packages/scheduler/src/scheduler/models/health.py",
+  "packages/scheduler/src/scheduler/models/heartbeat.py",
+  "packages/scheduler/src/scheduler/models/inference.py",
+  "packages/scheduler/src/scheduler/models/node.py",
+  "packages/scheduler/src/scheduler/models/openai.py",
+  "packages/scheduler/src/scheduler/models/pipeline.py",
+  "packages/scheduler/src/scheduler/models/status.py",
+  "packages/scheduler/src/scheduler/persistence/__init__.py",
+  "packages/scheduler/src/scheduler/persistence/sqlite_store.py",
+  "packages/scheduler/src/scheduler/persistence/store.py",
+  "packages/scheduler/src/scheduler/py.typed",
+  "packages/scheduler/src/scheduler/registry/__init__.py",
+  "packages/scheduler/src/scheduler/registry/node_registry.py",
+  "packages/scheduler/src/scheduler/scheduler/__init__.py",
+  "packages/scheduler/src/scheduler/scheduler/algorithm.py",
+  "packages/scheduler/src/scheduler/services/__init__.py",
+  "packages/scheduler/tests/.gitkeep",
+  "packages/scheduler/tests/__init__.py",
+  "packages/scheduler/tests/api/__init__.py",
+  "packages/scheduler/tests/api/test_auth.py",
+  "packages/scheduler/tests/api/test_heartbeat.py",
+  "packages/scheduler/tests/api/test_model_catalogue_update.py",
+  "packages/scheduler/tests/api/test_nodes.py",
+  "packages/scheduler/tests/api/test_schedule.py",
+  "packages/scheduler/tests/conftest.py",
+  "packages/scheduler/tests/factories.py",
+  "packages/scheduler/tests/test_auth_bypass_regression.py",
+  "packages/scheduler/tests/test_batch_auth.py",
+  "packages/scheduler/tests/test_batch_is_refused_not_faked.py",
+  "packages/scheduler/tests/test_canary_prober.py",
+  "packages/scheduler/tests/test_canary_verification.py",
+  "packages/scheduler/tests/test_consensus_plane_is_not_open.py",
+  "packages/scheduler/tests/test_cors_policy.py",
+  "packages/scheduler/tests/test_cpu_host_contribution.py",
+  "packages/scheduler/tests/test_cpu_only_node_advertisement.py",
+  "packages/scheduler/tests/test_credential_issuance.py",
+  "packages/scheduler/tests/test_eviction_reporting.py",
+  "packages/scheduler/tests/test_graceful_degradation.py",
+  "packages/scheduler/tests/test_heartbeat_driven_scheduling.py",
+  "packages/scheduler/tests/test_ingress_gateway.py",
+  "packages/scheduler/tests/test_invite_admission.py",
+  "packages/scheduler/tests/test_jwt_key_rotation.py",
+  "packages/scheduler/tests/test_mesh_dispatch_routing.py",
+  "packages/scheduler/tests/test_mesh_inference_client.py",
+  "packages/scheduler/tests/test_mesh_ingress_auth.py",
+  "packages/scheduler/tests/test_metering_and_accrual.py",
+  "packages/scheduler/tests/test_models/__init__.py",
+  "packages/scheduler/tests/test_models/test_heartbeat.py",
+  "packages/scheduler/tests/test_models/test_node.py",
+  "packages/scheduler/tests/test_node_reachability_view.py",
+  "packages/scheduler/tests/test_openai_gateway.py",
+  "packages/scheduler/tests/test_openai_split_inference_challenger.py",
+  "packages/scheduler/tests/test_persistence.py",
+  "packages/scheduler/tests/test_persistence_and_limits_are_honest.py",
+  "packages/scheduler/tests/test_phase4_9_batch_credit.py",
+  "packages/scheduler/tests/test_pipeline_scheduler.py",
+  "packages/scheduler/tests/test_rate_limiter_clock.py",
+  "packages/scheduler/tests/test_read_surface_auth.py",
+  "packages/scheduler/tests/test_registry/__init__.py",
+  "packages/scheduler/tests/test_registry/test_mesh_reachability.py",
+  "packages/scheduler/tests/test_registry/test_node_registry.py",
+  "packages/scheduler/tests/test_scheduler/__init__.py",
+  "packages/scheduler/tests/test_scheduler/test_algorithm.py",
+  "packages/scheduler/tests/test_scheduler_engine.py",
+  "packages/scheduler/tests/test_scheduler_node_auth.py",
+  "packages/scheduler/tests/test_split_inference_refused.py",
+  "packages/scheduler/tests/test_split_pipeline_scheduling.py",
+  "packages/scheduler/tests/test_zenoh_integration.py",
+  "packages/scheduler/tests/test_zenoh_mesh_reachability.py",
+  "packages/shared/README.md",
+  "packages/shared/pyproject.toml",
+  "packages/shared/src/pi_shared/__init__.py",
+  "packages/shared/src/pi_shared/mesh_auth.py",
+  "packages/shared/src/pi_shared/mesh_protocol.py",
+  "packages/shared/src/pi_shared/py.typed",
+  "packages/website/.aider.chat.history.md",
+  "packages/website/.aider.input.history",
+  "packages/website/.aider.tags.cache.v4/cache.db",
+  "packages/website/.aider.tags.cache.v4/cache.db-shm",
+  "packages/website/.aider.tags.cache.v4/cache.db-wal",
+  "packages/website/.gitignore",
+  "packages/website/LICENSE",
+  "packages/website/README.md",
+  "packages/website/components.json",
+  "packages/website/docs/BRAND_GUIDELINES.md",
+  "packages/website/docs/DEVELOPMENT.md",
+  "packages/website/docs/STYLE_GUIDE.md",
+  "packages/website/docs/WEBSITE_SPEC.md",
+  "packages/website/eslint.config.mjs",
+  "packages/website/model",
+  "packages/website/next.config.ts",
+  "packages/website/openrouter/free",
+  "packages/website/package-lock.json",
+  "packages/website/package.json",
+  "packages/website/postcss.config.mjs",
+  "packages/website/src/app/api/chat/completions/route.test.ts",
+  "packages/website/src/app/api/chat/completions/route.ts",
+  "packages/website/src/app/api/models/route.test.ts",
+  "packages/website/src/app/api/models/route.ts",
+  "packages/website/src/app/api/node/control/route.ts",
+  "packages/website/src/app/api/node/telemetry/route.ts",
+  "packages/website/src/app/api/sandbox/logs/stream/route.ts",
+  "packages/website/src/app/api/status/route.ts",
+  "packages/website/src/app/api/telemetry/all/route.test.ts",
+  "packages/website/src/app/api/telemetry/all/route.ts",
+  "packages/website/src/app/api/usage/route.test.ts",
+  "packages/website/src/app/api/usage/route.ts",
+  "packages/website/src/app/architecture/page.tsx",
+  "packages/website/src/app/contribute/page.tsx",
+  "packages/website/src/app/dashboard/page.tsx",
+  "packages/website/src/app/globals.css",
+  "packages/website/src/app/icon.svg",
+  "packages/website/src/app/layout.tsx",
+  "packages/website/src/app/page.tsx",
+  "packages/website/src/app/playground/page.tsx",
+  "packages/website/src/app/research/page.tsx",
+  "packages/website/src/app/roadmap/page.tsx",
+  "packages/website/src/app/status/page.tsx",
+  "packages/website/src/app/vision/page.tsx",
+  "packages/website/src/components/architecture-diagram.tsx",
+  "packages/website/src/components/architecture-diagrams.tsx",
+  "packages/website/src/components/contribution-summary.test.ts",
+  "packages/website/src/components/contribution-summary.tsx",
+  "packages/website/src/components/diagram/ArrowheadDef.tsx",
+  "packages/website/src/components/diagram/DiagramCanvas.tsx",
+  "packages/website/src/components/diagram/DiagramCaption.tsx",
+  "packages/website/src/components/diagram/DiagramConnection.tsx",
+  "packages/website/src/components/diagram/DiagramGrid.tsx",
+  "packages/website/src/components/diagram/DiagramMarker.tsx",
+  "packages/website/src/components/diagram/DiagramNode.tsx",
+  "packages/website/src/components/diagram/diagram-tokens.ts",
+  "packages/website/src/components/diagram/index.ts",
+  "packages/website/src/components/landing/endpoint-console.tsx",
+  "packages/website/src/components/landing/hero.tsx",
+  "packages/website/src/components/landing/reveal.tsx",
+  "packages/website/src/components/landing/tenets.tsx",
+  "packages/website/src/components/landing/unredacted-truth.tsx",
+  "packages/website/src/components/logo.tsx",
+  "packages/website/src/components/node-control-toggle.tsx",
+  "packages/website/src/components/page-header.tsx",
+  "packages/website/src/components/page-shell.tsx",
+  "packages/website/src/components/playground/chat-messages.tsx",
+  "packages/website/src/components/playground/error-rate-limit-banner.tsx",
+  "packages/website/src/components/playground/latency-metrics-card.tsx",
+  "packages/website/src/components/playground/model-selector.test.ts",
+  "packages/website/src/components/playground/model-selector.tsx",
+  "packages/website/src/components/playground/playground-controls.tsx",
+  "packages/website/src/components/playground/prompt-input.tsx",
+  "packages/website/src/components/sandbox-log-viewer.tsx",
+  "packages/website/src/components/site-footer.tsx",
+  "packages/website/src/components/site-header.tsx",
+  "packages/website/src/components/site-navigation.ts",
+  "packages/website/src/components/system-diagram.tsx",
+  "packages/website/src/components/telemetry-gauge.test.ts",
+  "packages/website/src/components/telemetry-gauge.tsx",
+  "packages/website/src/components/twitter-timeline.tsx",
+  "packages/website/src/lib/node-api.ts",
+  "packages/website/src/lib/sse.test.ts",
+  "packages/website/src/lib/sse.ts",
+  "packages/website/src/lib/utils.ts",
+  "packages/website/src/middleware.test.ts",
+  "packages/website/src/middleware.ts",
+  "packages/website/src/security-headers.test.ts",
+  "packages/website/tsconfig.json",
+  "packages/website/vitest.config.mts",
+  "ruff.toml",
+  "scripts/bootstrap.sh",
+  "scripts/economics.py",
+  "scripts/generate_status.py",
+  "scripts/install-hooks.sh",
+  "scripts/launch_host_node.sh",
+  "scripts/mint_invite.py",
+  "scripts/mint_token.py",
+  "scripts/spoof_ollama.py",
+  "scripts/state_fingerprint.py",
+  "scripts/verify.sh",
+  "scripts/verify_install.sh",
+  "scripts/watch_scheduler.py",
+  "specs/TEMPLATE.md",
+  "specs/authenticate-the-read-surface.md",
+  "specs/authenticated-mesh-ingress.md",
+  "specs/ci-green-on-windows.md",
+  "specs/close-the-open-http-surface.md",
+  "specs/desk-review-of-the-premises.md",
+  "specs/eviction-reports-what-it-did.md",
+  "specs/fix-ci-failures.md",
+  "specs/fix-consensus-apply-and-bandit.md",
+  "specs/installer-actually-installs.md",
+  "specs/lint-the-tests-and-the-encodings.md",
+  "specs/monorepo-migration.md",
+  "specs/node-control-api-auth.md",
+  "specs/node-reachability.md",
+  "specs/real-hardware-advertisement.md",
+  "specs/real-heartbeat-metrics.md",
+  "specs/remove-dev-token-bypass.md",
+  "specs/scheduler-node-auth.md",
+  "specs/scheduler-outage-resilience.md",
+  "specs/scheduler-persistence.md",
+  "specs/single-command-node-hosting.md",
+  "specs/something-outside-the-process-notices.md",
+  "specs/stage-d-decisions-and-licence.md",
+  "specs/stop-returning-fabricated-completions.md",
+  "specs/the-agent-cannot-certify-itself.md",
+  "specs/the-gate-cannot-check-its-own-premises.md",
+  "specs/the-gate-sees-the-website.md",
+  "specs/truthful-model-catalogue.md",
+  "specs/what-two-machines-found.md",
+  "tests/env_binding.py",
+  "tests/test_admission_is_not_identity.py",
+  "tests/test_agent_governance.py",
+  "tests/test_alerting.py",
+  "tests/test_ci_rest_fallback.py",
+  "tests/test_compose_env_matches_settings.py",
+  "tests/test_declared_dependencies.py",
+  "tests/test_economics.py",
+  "tests/test_experimental_is_quarantined.py",
+  "tests/test_installer_defaults.py",
+  "tests/test_installer_env_binds.py",
+  "tests/test_installer_parity.py",
+  "tests/test_installer_paths.py",
+  "tests/test_line_endings.py",
+  "tests/test_mesh_inference_e2e.py",
+  "tests/test_mesh_protocol_parity.py",
+  "tests/test_metering_privacy.py",
+  "tests/test_phase4_5_e2e.py",
+  "tests/test_runtime_annotations_resolve.py",
+  "tests/test_single_command_host.py",
+  "tests/test_source_parity.py",
+  "tests/test_status_reports_ci_honestly.py",
+  "tests/test_wire_contract.py",
+  "zones/README.md"
+ ],
+ "reverse_edges": {
+  "experimental/node/kv_cache.py": [
+   "experimental/node/tests/test_kv_cache_checkpointing.py"
+  ],
+  "experimental/node/local_boundary.py": [
+   "experimental/node/boundary_engine.py",
+   "experimental/node/tests/test_local_boundary.py",
+   "experimental/node/tests/test_local_boundary_challenger.py",
+   "experimental/node/tests/test_speculative_fp8.py"
+  ],
+  "experimental/node/quantization.py": [
+   "experimental/node/tests/test_speculative_fp8.py"
+  ],
+  "experimental/node/transport.py": [
+   "experimental/node/tests/test_transport.py"
+  ],
+  "experimental/scheduler/boundary_engine.py": [
+   "experimental/scheduler/tests/test_local_boundary_boundary_engine.py"
+  ],
+  "experimental/scheduler/consensus.py": [
+   "experimental/scheduler/tests/test_consensus.py"
+  ],
+  "experimental/scheduler/kv_cache.py": [
+   "experimental/scheduler/tests/test_kv_cache_checkpointing.py"
+  ],
+  "experimental/scheduler/local_boundary.py": [
+   "experimental/scheduler/boundary_engine.py",
+   "experimental/scheduler/tests/test_local_boundary_boundary_engine.py",
+   "experimental/scheduler/tests/test_speculative_fp8.py"
+  ],
+  "experimental/scheduler/quantization.py": [
+   "experimental/scheduler/tests/test_speculative_fp8.py"
+  ],
+  "experimental/scheduler/transport.py": [
+   "experimental/scheduler/tests/test_transport.py"
+  ],
+  "packages/node/src/node/api/__init__.py": [
+   "packages/node/src/node/main.py"
+  ],
+  "packages/node/src/node/api/auth.py": [
+   "packages/node/src/node/api/control.py",
+   "packages/node/src/node/api/inference.py",
+   "packages/node/tests/conftest.py"
+  ],
+  "packages/node/src/node/api/control.py": [
+   "packages/node/src/node/api/__init__.py"
+  ],
+  "packages/node/src/node/api/inference.py": [
+   "packages/node/src/node/api/__init__.py",
+   "packages/node/tests/test_mid_stream_failure_is_framed.py",
+   "packages/node/tests/test_streaming_does_not_publish_to_the_mesh.py"
+  ],
+  "packages/node/src/node/clients/__init__.py": [
+   "packages/node/examples/demo.py",
+   "packages/node/src/node/api/inference.py",
+   "packages/node/src/node/runtime.py",
+   "packages/node/tests/test_main.py",
+   "packages/node/tests/test_mesh_inference_server.py",
+   "packages/node/tests/test_mid_stream_failure_is_framed.py",
+   "packages/node/tests/test_ollama_client.py",
+   "packages/node/tests/test_registration_hardware.py",
+   "packages/node/tests/test_runtime.py",
+   "packages/node/tests/test_scheduler_client.py",
+   "packages/node/tests/test_scheduler_outage.py",
+   "tests/test_mesh_inference_e2e.py"
+  ],
+  "packages/node/src/node/clients/mesh_inference_server.py": [
+   "packages/node/src/node/runtime.py",
+   "packages/node/tests/test_mesh_inference_server.py",
+   "tests/test_mesh_inference_e2e.py"
+  ],
+  "packages/node/src/node/clients/ollama.py": [
+   "packages/node/src/node/clients/__init__.py",
+   "packages/node/src/node/clients/mesh_inference_server.py",
+   "packages/node/tests/test_worker_loop_is_gone.py"
+  ],
+  "packages/node/src/node/clients/scheduler.py": [
+   "packages/node/src/node/clients/__init__.py",
+   "tests/test_admission_is_not_identity.py",
+   "tests/test_wire_contract.py"
+  ],
+  "packages/node/src/node/clients/zenoh_heartbeat.py": [
+   "packages/node/src/node/clients/__init__.py",
+   "packages/node/tests/test_zenoh_client.py"
+  ],
+  "packages/node/src/node/core/__init__.py": [
+   "tests/test_mesh_protocol_parity.py"
+  ],
+  "packages/node/src/node/core/apple_silicon.py": [
+   "packages/node/src/node/core/hardware.py",
+   "packages/node/tests/test_phase4_9_apple_silicon.py"
+  ],
+  "packages/node/src/node/core/completion_cache.py": [
+   "packages/node/src/node/api/inference.py",
+   "packages/node/src/node/main.py",
+   "packages/node/src/node/runtime.py",
+   "packages/node/tests/conftest.py",
+   "packages/node/tests/test_completion_cache.py",
+   "packages/node/tests/test_model_digest_invalidation.py"
+  ],
+  "packages/node/src/node/core/configuration.py": [
+   "packages/node/examples/demo.py",
+   "packages/node/src/node/api/auth.py",
+   "packages/node/src/node/api/control.py",
+   "packages/node/src/node/clients/mesh_inference_server.py",
+   "packages/node/src/node/clients/ollama.py",
+   "packages/node/src/node/clients/scheduler.py",
+   "packages/node/src/node/clients/zenoh_heartbeat.py",
+   "packages/node/src/node/main.py",
+   "packages/node/src/node/runtime.py",
+   "packages/node/tests/test_configuration.py",
+   "packages/node/tests/test_control_api_auth.py",
+   "packages/node/tests/test_cors_policy.py",
+   "packages/node/tests/test_heartbeat_metrics.py",
+   "packages/node/tests/test_mesh_inference_server.py",
+   "packages/node/tests/test_model_catalogue_refresh.py",
+   "packages/node/tests/test_model_digest_invalidation.py",
+   "packages/node/tests/test_no_unauthenticated_split_stage_listener.py",
+   "packages/node/tests/test_ollama_client.py",
+   "packages/node/tests/test_registration_hardware.py",
+   "packages/node/tests/test_runtime.py",
+   "packages/node/tests/test_runtime_mesh_wiring.py",
+   "packages/node/tests/test_scheduler_client.py",
+   "packages/node/tests/test_scheduler_outage.py",
+   "packages/node/tests/test_worker_loop_is_gone.py",
+   "packages/node/tests/test_zenoh_client.py",
+   "tests/test_admission_is_not_identity.py",
+   "tests/test_installer_defaults.py",
+   "tests/test_installer_env_binds.py",
+   "tests/test_mesh_inference_e2e.py",
+   "tests/test_phase4_5_e2e.py"
+  ],
+  "packages/node/src/node/core/hardware.py": [
+   "packages/node/src/node/runtime.py",
+   "packages/node/tests/test_hardware_profile.py",
+   "packages/node/tests/test_heartbeat_metrics.py",
+   "tests/test_wire_contract.py"
+  ],
+  "packages/node/src/node/core/logging.py": [
+   "packages/node/src/node/main.py",
+   "packages/node/tests/test_logging.py"
+  ],
+  "packages/node/src/node/core/mesh_auth.py": [
+   "packages/node/src/node/clients/zenoh_heartbeat.py",
+   "packages/node/src/node/core/telemetry.py",
+   "packages/node/tests/test_runtime.py",
+   "packages/node/tests/test_zenoh_client.py",
+   "tests/test_mesh_protocol_parity.py"
+  ],
+  "packages/node/src/node/core/mesh_protocol.py": [
+   "packages/node/src/node/clients/mesh_inference_server.py",
+   "packages/node/tests/test_mesh_inference_server.py",
+   "packages/node/tests/test_mesh_protocol.py",
+   "packages/node/tests/test_runtime_mesh_wiring.py",
+   "tests/test_mesh_protocol_parity.py"
+  ],
+  "packages/node/src/node/core/runtime.py": [
+   "packages/node/src/node/api/control.py",
+   "packages/node/tests/test_control_api.py",
+   "packages/node/tests/test_m2_adversarial.py",
+   "packages/node/tests/test_worktree_manager.py",
+   "tests/test_phase4_5_e2e.py"
+  ],
+  "packages/node/src/node/core/telemetry.py": [
+   "packages/node/src/node/runtime.py",
+   "packages/node/tests/test_runtime.py",
+   "packages/node/tests/test_unsigned_telemetry_heartbeat_is_gone.py"
+  ],
+  "packages/node/src/node/main.py": [
+   "packages/node/tests/conftest.py",
+   "packages/node/tests/test_completion_cache.py",
+   "packages/node/tests/test_control_api.py",
+   "packages/node/tests/test_control_api_auth.py",
+   "packages/node/tests/test_cors_policy.py",
+   "packages/node/tests/test_m2_adversarial.py",
+   "packages/node/tests/test_main.py",
+   "packages/node/tests/test_mid_stream_failure_is_framed.py",
+   "packages/node/tests/test_scheduler_outage.py",
+   "packages/node/tests/test_streaming_does_not_publish_to_the_mesh.py",
+   "tests/test_phase4_5_e2e.py"
+  ],
+  "packages/node/src/node/models/__init__.py": [
+   "packages/node/src/node/api/inference.py",
+   "packages/node/src/node/clients/mesh_inference_server.py",
+   "packages/node/src/node/clients/ollama.py",
+   "packages/node/src/node/clients/scheduler.py",
+   "packages/node/src/node/clients/zenoh_heartbeat.py",
+   "packages/node/src/node/runtime.py",
+   "packages/node/tests/test_main.py",
+   "packages/node/tests/test_mesh_inference_server.py",
+   "packages/node/tests/test_model_catalogue_refresh.py",
+   "packages/node/tests/test_model_digest_invalidation.py",
+   "packages/node/tests/test_models.py",
+   "packages/node/tests/test_ollama_client.py",
+   "packages/node/tests/test_registration_hardware.py",
+   "packages/node/tests/test_runtime.py",
+   "packages/node/tests/test_runtime_mesh_wiring.py",
+   "packages/node/tests/test_scheduler_client.py",
+   "packages/node/tests/test_scheduler_outage.py",
+   "packages/node/tests/test_sharding.py",
+   "packages/node/tests/test_zenoh_client.py",
+   "tests/test_mesh_inference_e2e.py",
+   "tests/test_wire_contract.py"
+  ],
+  "packages/node/src/node/models/gpu_info.py": [
+   "packages/node/src/node/core/hardware.py",
+   "packages/node/src/node/models/__init__.py",
+   "packages/node/src/node/models/node_info.py",
+   "packages/node/src/node/runtime.py",
+   "packages/node/tests/test_model_catalogue_refresh.py",
+   "packages/node/tests/test_registration_hardware.py",
+   "packages/node/tests/test_scheduler_outage.py",
+   "tests/test_source_parity.py"
+  ],
+  "packages/node/src/node/models/heartbeat.py": [
+   "packages/node/src/node/models/__init__.py"
+  ],
+  "packages/node/src/node/models/inference.py": [
+   "packages/node/src/node/models/__init__.py"
+  ],
+  "packages/node/src/node/models/model_info.py": [
+   "packages/node/src/node/models/__init__.py",
+   "packages/node/src/node/models/node_info.py"
+  ],
+  "packages/node/src/node/models/node_info.py": [
+   "packages/node/src/node/models/__init__.py"
+  ],
+  "packages/node/src/node/models/sharding.py": [
+   "experimental/node/kv_cache.py",
+   "experimental/node/local_boundary.py",
+   "experimental/node/tests/test_kv_cache_checkpointing.py",
+   "experimental/node/tests/test_local_boundary.py",
+   "experimental/node/tests/test_local_boundary_challenger.py",
+   "experimental/node/tests/test_speculative_fp8.py",
+   "experimental/node/tests/test_transport.py",
+   "experimental/node/transport.py",
+   "packages/node/src/node/models/__init__.py"
+  ],
+  "packages/node/src/node/runtime.py": [
+   "packages/node/src/node/api/control.py",
+   "packages/node/src/node/main.py",
+   "packages/node/tests/test_heartbeat_metrics.py",
+   "packages/node/tests/test_model_catalogue_refresh.py",
+   "packages/node/tests/test_model_digest_invalidation.py",
+   "packages/node/tests/test_no_unauthenticated_split_stage_listener.py",
+   "packages/node/tests/test_registration_hardware.py",
+   "packages/node/tests/test_runtime.py",
+   "packages/node/tests/test_runtime_mesh_wiring.py",
+   "packages/node/tests/test_scheduler_outage.py",
+   "packages/node/tests/test_worker_loop_is_gone.py"
+  ],
+  "packages/node/src/node/telemetry/__init__.py": [
+   "packages/node/tests/test_unsigned_telemetry_heartbeat_is_gone.py"
+  ],
+  "packages/node/src/node/telemetry/collector.py": [
+   "packages/node/src/node/api/control.py",
+   "packages/node/src/node/core/hardware.py",
+   "packages/node/src/node/telemetry/__init__.py",
+   "packages/node/tests/test_telemetry_collection.py"
+  ],
+  "packages/scheduler/src/scheduler/__init__.py": [
+   "packages/scheduler/src/scheduler/api/health.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/tests/test_auth_bypass_regression.py",
+   "packages/scheduler/tests/test_jwt_key_rotation.py"
+  ],
+  "packages/scheduler/src/scheduler/api/__init__.py": [
+   "packages/scheduler/tests/test_batch_is_refused_not_faked.py",
+   "packages/scheduler/tests/test_metering_and_accrual.py",
+   "tests/test_runtime_annotations_resolve.py"
+  ],
+  "packages/scheduler/src/scheduler/api/auth.py": [
+   "packages/scheduler/src/scheduler/api/credentials.py",
+   "packages/scheduler/src/scheduler/api/health.py",
+   "packages/scheduler/src/scheduler/api/heartbeat.py",
+   "packages/scheduler/src/scheduler/api/nodes.py",
+   "packages/scheduler/src/scheduler/api/openai.py",
+   "packages/scheduler/src/scheduler/api/schedule.py",
+   "packages/scheduler/src/scheduler/api/telemetry.py",
+   "packages/scheduler/src/scheduler/api/usage.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/tests/api/test_auth.py"
+  ],
+  "packages/scheduler/src/scheduler/api/batch.py": [
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/tests/test_batch_is_refused_not_faked.py"
+  ],
+  "packages/scheduler/src/scheduler/api/credentials.py": [
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/src/scheduler/api/health.py": [
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/src/scheduler/api/heartbeat.py": [
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/src/scheduler/api/ingress.py": [
+   "packages/scheduler/src/scheduler/api/batch.py",
+   "packages/scheduler/src/scheduler/api/credentials.py",
+   "packages/scheduler/src/scheduler/api/openai.py",
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/src/scheduler/api/nodes.py": [
+   "packages/scheduler/src/scheduler/api/heartbeat.py",
+   "packages/scheduler/src/scheduler/api/openai.py",
+   "packages/scheduler/src/scheduler/api/schedule.py",
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/src/scheduler/api/openai.py": [
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/tests/test_metering_and_accrual.py",
+   "tests/test_runtime_annotations_resolve.py"
+  ],
+  "packages/scheduler/src/scheduler/api/schedule.py": [
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/src/scheduler/api/telemetry.py": [
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/src/scheduler/api/usage.py": [
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/src/scheduler/core/__init__.py": [
+   "packages/scheduler/tests/test_consensus_plane_is_not_open.py",
+   "tests/test_mesh_protocol_parity.py"
+  ],
+  "packages/scheduler/src/scheduler/core/canary.py": [
+   "packages/scheduler/src/scheduler/api/usage.py",
+   "packages/scheduler/src/scheduler/core/matchmaker.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/scheduler/algorithm.py",
+   "packages/scheduler/tests/test_canary_prober.py",
+   "packages/scheduler/tests/test_canary_verification.py"
+  ],
+  "packages/scheduler/src/scheduler/core/config.py": [
+   "packages/scheduler/src/scheduler/api/auth.py",
+   "packages/scheduler/src/scheduler/api/credentials.py",
+   "packages/scheduler/src/scheduler/api/health.py",
+   "packages/scheduler/src/scheduler/api/nodes.py",
+   "packages/scheduler/src/scheduler/api/openai.py",
+   "packages/scheduler/src/scheduler/api/schedule.py",
+   "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/tests/api/test_auth.py",
+   "packages/scheduler/tests/conftest.py",
+   "packages/scheduler/tests/test_canary_prober.py",
+   "packages/scheduler/tests/test_canary_verification.py",
+   "packages/scheduler/tests/test_cors_policy.py",
+   "packages/scheduler/tests/test_credential_issuance.py",
+   "packages/scheduler/tests/test_invite_admission.py",
+   "packages/scheduler/tests/test_mesh_dispatch_routing.py",
+   "packages/scheduler/tests/test_metering_and_accrual.py",
+   "packages/scheduler/tests/test_openai_gateway.py",
+   "packages/scheduler/tests/test_persistence.py",
+   "packages/scheduler/tests/test_persistence_and_limits_are_honest.py",
+   "packages/scheduler/tests/test_read_surface_auth.py",
+   "packages/scheduler/tests/test_scheduler_node_auth.py",
+   "packages/scheduler/tests/test_split_inference_refused.py",
+   "packages/scheduler/tests/test_zenoh_integration.py",
+   "scripts/mint_invite.py",
+   "tests/test_admission_is_not_identity.py",
+   "tests/test_phase4_5_e2e.py"
+  ],
+  "packages/scheduler/src/scheduler/core/credit_ledger.py": [
+   "packages/scheduler/src/scheduler/api/openai.py",
+   "packages/scheduler/src/scheduler/api/usage.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/persistence/sqlite_store.py",
+   "packages/scheduler/src/scheduler/persistence/store.py",
+   "packages/scheduler/tests/test_cpu_host_contribution.py",
+   "packages/scheduler/tests/test_metering_and_accrual.py",
+   "packages/scheduler/tests/test_persistence.py",
+   "packages/scheduler/tests/test_phase4_9_batch_credit.py"
+  ],
+  "packages/scheduler/src/scheduler/core/engine.py": [
+   ".agents/m3_challenger_1/test_m3_split_pipeline_challenge.py",
+   "experimental/scheduler/tests/test_kv_cache_checkpointing.py",
+   "packages/scheduler/src/scheduler/core/__init__.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/tests/test_pipeline_scheduler.py",
+   "packages/scheduler/tests/test_scheduler_engine.py",
+   "packages/scheduler/tests/test_split_pipeline_scheduling.py"
+  ],
+  "packages/scheduler/src/scheduler/core/invites.py": [
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/persistence/sqlite_store.py",
+   "packages/scheduler/src/scheduler/persistence/store.py",
+   "packages/scheduler/tests/test_invite_admission.py",
+   "scripts/mint_invite.py"
+  ],
+  "packages/scheduler/src/scheduler/core/logging.py": [
+   "packages/scheduler/src/scheduler/main.py"
+  ],
+  "packages/scheduler/src/scheduler/core/matchmaker.py": [
+   ".agents/m3_challenger_1/test_m3_split_pipeline_challenge.py",
+   "experimental/scheduler/tests/test_kv_cache_checkpointing.py",
+   "packages/scheduler/src/scheduler/core/__init__.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/tests/test_canary_verification.py",
+   "packages/scheduler/tests/test_cpu_only_node_advertisement.py",
+   "packages/scheduler/tests/test_heartbeat_driven_scheduling.py",
+   "packages/scheduler/tests/test_persistence.py",
+   "packages/scheduler/tests/test_pipeline_scheduler.py",
+   "packages/scheduler/tests/test_scheduler_engine.py",
+   "packages/scheduler/tests/test_split_pipeline_scheduling.py"
+  ],
+  "packages/scheduler/src/scheduler/core/mesh_auth.py": [
+   "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "packages/scheduler/tests/test_mesh_ingress_auth.py",
+   "packages/scheduler/tests/test_zenoh_integration.py",
+   "packages/scheduler/tests/test_zenoh_mesh_reachability.py",
+   "tests/test_mesh_protocol_parity.py"
+  ],
+  "packages/scheduler/src/scheduler/core/mesh_inference_client.py": [
+   "packages/scheduler/src/scheduler/api/nodes.py",
+   "packages/scheduler/src/scheduler/api/schedule.py",
+   "packages/scheduler/src/scheduler/core/node_dispatch.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/tests/test_mesh_dispatch_routing.py",
+   "packages/scheduler/tests/test_mesh_inference_client.py",
+   "tests/test_mesh_inference_e2e.py"
+  ],
+  "packages/scheduler/src/scheduler/core/mesh_protocol.py": [
+   "packages/scheduler/src/scheduler/core/mesh_inference_client.py",
+   "packages/scheduler/tests/test_mesh_inference_client.py",
+   "tests/test_mesh_inference_e2e.py",
+   "tests/test_mesh_protocol_parity.py"
+  ],
+  "packages/scheduler/src/scheduler/core/metering.py": [
+   "packages/scheduler/src/scheduler/api/openai.py",
+   "packages/scheduler/src/scheduler/api/usage.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/persistence/sqlite_store.py",
+   "packages/scheduler/src/scheduler/persistence/store.py",
+   "tests/test_metering_privacy.py"
+  ],
+  "packages/scheduler/src/scheduler/core/node_dispatch.py": [
+   "packages/scheduler/src/scheduler/api/openai.py",
+   "packages/scheduler/src/scheduler/api/schedule.py",
+   "packages/scheduler/src/scheduler/core/canary.py",
+   "packages/scheduler/tests/test_canary_prober.py",
+   "packages/scheduler/tests/test_graceful_degradation.py",
+   "packages/scheduler/tests/test_mesh_inference_client.py",
+   "packages/scheduler/tests/test_metering_and_accrual.py"
+  ],
+  "packages/scheduler/src/scheduler/core/rate_limiter.py": [
+   ".agents/challenger_1/extended_stress_harness.py",
+   ".agents/challenger_1/stress_harness.py",
+   ".agents/m1_challenger_1/test_empirical_m1.py",
+   ".agents/m1_challenger_2/verify_m1.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/tests/test_graceful_degradation.py",
+   "packages/scheduler/tests/test_ingress_gateway.py",
+   "packages/scheduler/tests/test_mesh_dispatch_routing.py",
+   "packages/scheduler/tests/test_metering_and_accrual.py",
+   "packages/scheduler/tests/test_openai_gateway.py",
+   "packages/scheduler/tests/test_openai_split_inference_challenger.py",
+   "packages/scheduler/tests/test_persistence_and_limits_are_honest.py",
+   "packages/scheduler/tests/test_rate_limiter_clock.py",
+   "packages/scheduler/tests/test_scheduler_node_auth.py",
+   "tests/test_phase4_5_e2e.py"
+  ],
+  "packages/scheduler/src/scheduler/core/strategy.py": [
+   "packages/scheduler/src/scheduler/core/__init__.py",
+   "packages/scheduler/src/scheduler/core/engine.py",
+   "packages/scheduler/src/scheduler/core/matchmaker.py",
+   "packages/scheduler/tests/test_split_pipeline_scheduling.py"
+  ],
+  "packages/scheduler/src/scheduler/core/zenoh_router.py": [
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/tests/test_canary_prober.py",
+   "packages/scheduler/tests/test_consensus_plane_is_not_open.py",
+   "packages/scheduler/tests/test_eviction_reporting.py",
+   "packages/scheduler/tests/test_mesh_ingress_auth.py",
+   "packages/scheduler/tests/test_zenoh_integration.py",
+   "packages/scheduler/tests/test_zenoh_mesh_reachability.py"
+  ],
+  "packages/scheduler/src/scheduler/main.py": [
+   ".agents/challenger_1/extended_stress_harness.py",
+   ".agents/challenger_1/stress_harness.py",
+   ".agents/m1_challenger_1/test_empirical_m1.py",
+   ".agents/m1_challenger_2/verify_m1.py",
+   "packages/scheduler/tests/api/test_auth.py",
+   "packages/scheduler/tests/conftest.py",
+   "packages/scheduler/tests/test_auth_bypass_regression.py",
+   "packages/scheduler/tests/test_batch_auth.py",
+   "packages/scheduler/tests/test_batch_is_refused_not_faked.py",
+   "packages/scheduler/tests/test_canary_prober.py",
+   "packages/scheduler/tests/test_canary_verification.py",
+   "packages/scheduler/tests/test_consensus_plane_is_not_open.py",
+   "packages/scheduler/tests/test_cors_policy.py",
+   "packages/scheduler/tests/test_credential_issuance.py",
+   "packages/scheduler/tests/test_graceful_degradation.py",
+   "packages/scheduler/tests/test_ingress_gateway.py",
+   "packages/scheduler/tests/test_invite_admission.py",
+   "packages/scheduler/tests/test_jwt_key_rotation.py",
+   "packages/scheduler/tests/test_mesh_dispatch_routing.py",
+   "packages/scheduler/tests/test_metering_and_accrual.py",
+   "packages/scheduler/tests/test_openai_gateway.py",
+   "packages/scheduler/tests/test_openai_split_inference_challenger.py",
+   "packages/scheduler/tests/test_persistence.py",
+   "packages/scheduler/tests/test_persistence_and_limits_are_honest.py",
+   "packages/scheduler/tests/test_phase4_9_batch_credit.py",
+   "packages/scheduler/tests/test_read_surface_auth.py",
+   "packages/scheduler/tests/test_scheduler_node_auth.py",
+   "packages/scheduler/tests/test_split_inference_refused.py",
+   "tests/test_admission_is_not_identity.py",
+   "tests/test_phase4_5_e2e.py"
+  ],
+  "packages/scheduler/src/scheduler/models/health.py": [
+   "packages/scheduler/src/scheduler/api/health.py"
+  ],
+  "packages/scheduler/src/scheduler/models/heartbeat.py": [
+   "packages/scheduler/examples/demo.py",
+   "packages/scheduler/src/scheduler/api/heartbeat.py",
+   "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "packages/scheduler/src/scheduler/models/__init__.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "packages/scheduler/tests/factories.py",
+   "packages/scheduler/tests/test_canary_prober.py",
+   "packages/scheduler/tests/test_canary_verification.py",
+   "packages/scheduler/tests/test_mesh_dispatch_routing.py",
+   "packages/scheduler/tests/test_models/test_heartbeat.py",
+   "packages/scheduler/tests/test_persistence.py",
+   "packages/scheduler/tests/test_registry/test_node_registry.py",
+   "packages/scheduler/tests/test_scheduler/test_algorithm.py",
+   "tests/test_wire_contract.py"
+  ],
+  "packages/scheduler/src/scheduler/models/inference.py": [
+   "packages/scheduler/src/scheduler/api/schedule.py"
+  ],
+  "packages/scheduler/src/scheduler/models/node.py": [
+   ".agents/challenger_1/extended_stress_harness.py",
+   ".agents/challenger_1/stress_harness.py",
+   ".agents/m1_challenger_1/test_empirical_m1.py",
+   ".agents/m1_challenger_2/verify_m1.py",
+   ".agents/m3_challenger_1/test_m3_split_pipeline_challenge.py",
+   "experimental/scheduler/consensus.py",
+   "experimental/scheduler/tests/test_consensus.py",
+   "experimental/scheduler/tests/test_kv_cache_checkpointing.py",
+   "packages/scheduler/examples/demo.py",
+   "packages/scheduler/src/scheduler/api/health.py",
+   "packages/scheduler/src/scheduler/api/nodes.py",
+   "packages/scheduler/src/scheduler/api/openai.py",
+   "packages/scheduler/src/scheduler/core/engine.py",
+   "packages/scheduler/src/scheduler/core/matchmaker.py",
+   "packages/scheduler/src/scheduler/core/strategy.py",
+   "packages/scheduler/src/scheduler/models/__init__.py",
+   "packages/scheduler/src/scheduler/models/heartbeat.py",
+   "packages/scheduler/src/scheduler/models/status.py",
+   "packages/scheduler/src/scheduler/persistence/sqlite_store.py",
+   "packages/scheduler/src/scheduler/persistence/store.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "packages/scheduler/src/scheduler/scheduler/algorithm.py",
+   "packages/scheduler/tests/api/test_model_catalogue_update.py",
+   "packages/scheduler/tests/factories.py",
+   "packages/scheduler/tests/test_canary_prober.py",
+   "packages/scheduler/tests/test_canary_verification.py",
+   "packages/scheduler/tests/test_cpu_only_node_advertisement.py",
+   "packages/scheduler/tests/test_eviction_reporting.py",
+   "packages/scheduler/tests/test_graceful_degradation.py",
+   "packages/scheduler/tests/test_invite_admission.py",
+   "packages/scheduler/tests/test_mesh_dispatch_routing.py",
+   "packages/scheduler/tests/test_mesh_ingress_auth.py",
+   "packages/scheduler/tests/test_metering_and_accrual.py",
+   "packages/scheduler/tests/test_models/test_heartbeat.py",
+   "packages/scheduler/tests/test_models/test_node.py",
+   "packages/scheduler/tests/test_openai_gateway.py",
+   "packages/scheduler/tests/test_openai_split_inference_challenger.py",
+   "packages/scheduler/tests/test_persistence.py",
+   "packages/scheduler/tests/test_pipeline_scheduler.py",
+   "packages/scheduler/tests/test_read_surface_auth.py",
+   "packages/scheduler/tests/test_registry/test_mesh_reachability.py",
+   "packages/scheduler/tests/test_registry/test_node_registry.py",
+   "packages/scheduler/tests/test_scheduler/test_algorithm.py",
+   "packages/scheduler/tests/test_scheduler_engine.py",
+   "packages/scheduler/tests/test_scheduler_node_auth.py",
+   "packages/scheduler/tests/test_split_pipeline_scheduling.py",
+   "packages/scheduler/tests/test_zenoh_integration.py",
+   "packages/scheduler/tests/test_zenoh_mesh_reachability.py",
+   "tests/test_phase4_5_e2e.py",
+   "tests/test_source_parity.py",
+   "tests/test_wire_contract.py"
+  ],
+  "packages/scheduler/src/scheduler/models/openai.py": [
+   ".agents/challenger_1/extended_stress_harness.py",
+   ".agents/challenger_1/stress_harness.py",
+   "packages/scheduler/src/scheduler/api/openai.py"
+  ],
+  "packages/scheduler/src/scheduler/models/pipeline.py": [
+   ".agents/m3_challenger_1/test_m3_split_pipeline_challenge.py",
+   "experimental/scheduler/kv_cache.py",
+   "experimental/scheduler/local_boundary.py",
+   "experimental/scheduler/tests/test_kv_cache_checkpointing.py",
+   "experimental/scheduler/tests/test_local_boundary_boundary_engine.py",
+   "experimental/scheduler/tests/test_speculative_fp8.py",
+   "experimental/scheduler/transport.py",
+   "packages/scheduler/src/scheduler/core/engine.py",
+   "packages/scheduler/src/scheduler/models/__init__.py",
+   "packages/scheduler/tests/test_pipeline_scheduler.py",
+   "packages/scheduler/tests/test_split_pipeline_scheduling.py"
+  ],
+  "packages/scheduler/src/scheduler/models/status.py": [
+   "packages/scheduler/src/scheduler/api/health.py"
+  ],
+  "packages/scheduler/src/scheduler/persistence/__init__.py": [
+   "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "packages/scheduler/src/scheduler/core/invites.py",
+   "packages/scheduler/src/scheduler/core/metering.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "packages/scheduler/tests/test_persistence.py",
+   "scripts/mint_invite.py"
+  ],
+  "packages/scheduler/src/scheduler/persistence/sqlite_store.py": [
+   "packages/scheduler/src/scheduler/persistence/__init__.py"
+  ],
+  "packages/scheduler/src/scheduler/persistence/store.py": [
+   "packages/scheduler/src/scheduler/persistence/__init__.py"
+  ],
+  "packages/scheduler/src/scheduler/registry/__init__.py": [
+   "packages/scheduler/tests/test_consensus_plane_is_not_open.py"
+  ],
+  "packages/scheduler/src/scheduler/registry/node_registry.py": [
+   ".agents/m3_challenger_1/test_m3_split_pipeline_challenge.py",
+   "experimental/scheduler/consensus.py",
+   "experimental/scheduler/tests/test_consensus.py",
+   "experimental/scheduler/tests/test_kv_cache_checkpointing.py",
+   "packages/scheduler/examples/demo.py",
+   "packages/scheduler/src/scheduler/api/health.py",
+   "packages/scheduler/src/scheduler/api/heartbeat.py",
+   "packages/scheduler/src/scheduler/api/nodes.py",
+   "packages/scheduler/src/scheduler/api/openai.py",
+   "packages/scheduler/src/scheduler/api/schedule.py",
+   "packages/scheduler/src/scheduler/api/telemetry.py",
+   "packages/scheduler/src/scheduler/core/canary.py",
+   "packages/scheduler/src/scheduler/core/engine.py",
+   "packages/scheduler/src/scheduler/core/matchmaker.py",
+   "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "packages/scheduler/src/scheduler/main.py",
+   "packages/scheduler/src/scheduler/registry/__init__.py",
+   "packages/scheduler/src/scheduler/scheduler/algorithm.py",
+   "packages/scheduler/tests/test_canary_prober.py",
+   "packages/scheduler/tests/test_canary_verification.py",
+   "packages/scheduler/tests/test_consensus_plane_is_not_open.py",
+   "packages/scheduler/tests/test_cpu_only_node_advertisement.py",
+   "packages/scheduler/tests/test_eviction_reporting.py",
+   "packages/scheduler/tests/test_heartbeat_driven_scheduling.py",
+   "packages/scheduler/tests/test_mesh_ingress_auth.py",
+   "packages/scheduler/tests/test_persistence.py",
+   "packages/scheduler/tests/test_pipeline_scheduler.py",
+   "packages/scheduler/tests/test_registry/test_mesh_reachability.py",
+   "packages/scheduler/tests/test_registry/test_node_registry.py",
+   "packages/scheduler/tests/test_scheduler/test_algorithm.py",
+   "packages/scheduler/tests/test_scheduler_engine.py",
+   "packages/scheduler/tests/test_split_pipeline_scheduling.py",
+   "packages/scheduler/tests/test_zenoh_integration.py",
+   "packages/scheduler/tests/test_zenoh_mesh_reachability.py",
+   "tests/test_admission_is_not_identity.py"
+  ],
+  "packages/scheduler/src/scheduler/scheduler/algorithm.py": [
+   "packages/scheduler/examples/demo.py",
+   "packages/scheduler/src/scheduler/api/schedule.py",
+   "packages/scheduler/src/scheduler/scheduler/__init__.py",
+   "packages/scheduler/tests/test_canary_prober.py",
+   "packages/scheduler/tests/test_canary_verification.py",
+   "packages/scheduler/tests/test_heartbeat_driven_scheduling.py",
+   "packages/scheduler/tests/test_scheduler/test_algorithm.py"
+  ],
+  "packages/shared/src/pi_shared/mesh_auth.py": [
+   "packages/node/src/node/core/mesh_auth.py",
+   "packages/scheduler/src/scheduler/core/mesh_auth.py"
+  ],
+  "packages/shared/src/pi_shared/mesh_protocol.py": [
+   "packages/node/src/node/core/mesh_protocol.py",
+   "packages/scheduler/src/scheduler/core/mesh_protocol.py"
+  ],
+  "packages/website/next.config.ts": [
+   "packages/website/src/security-headers.test.ts"
+  ],
+  "packages/website/src/app/globals.css": [
+   "packages/website/src/app/layout.tsx"
+  ],
+  "packages/website/src/components/architecture-diagrams.tsx": [
+   "packages/website/src/app/architecture/page.tsx"
+  ],
+  "packages/website/src/components/contribution-summary.tsx": [
+   "packages/website/src/app/dashboard/page.tsx",
+   "packages/website/src/components/contribution-summary.test.ts"
+  ],
+  "packages/website/src/components/diagram/ArrowheadDef.tsx": [
+   "packages/website/src/components/diagram/index.ts"
+  ],
+  "packages/website/src/components/diagram/DiagramCanvas.tsx": [
+   "packages/website/src/components/diagram/index.ts"
+  ],
+  "packages/website/src/components/diagram/DiagramCaption.tsx": [
+   "packages/website/src/components/diagram/index.ts"
+  ],
+  "packages/website/src/components/diagram/DiagramConnection.tsx": [
+   "packages/website/src/components/diagram/index.ts"
+  ],
+  "packages/website/src/components/diagram/DiagramGrid.tsx": [
+   "packages/website/src/components/diagram/index.ts"
+  ],
+  "packages/website/src/components/diagram/DiagramMarker.tsx": [
+   "packages/website/src/components/diagram/index.ts"
+  ],
+  "packages/website/src/components/diagram/DiagramNode.tsx": [
+   "packages/website/src/components/diagram/index.ts"
+  ],
+  "packages/website/src/components/diagram/diagram-tokens.ts": [
+   "packages/website/src/components/architecture-diagrams.tsx",
+   "packages/website/src/components/diagram/ArrowheadDef.tsx",
+   "packages/website/src/components/diagram/DiagramCanvas.tsx",
+   "packages/website/src/components/diagram/DiagramCaption.tsx",
+   "packages/website/src/components/diagram/DiagramConnection.tsx",
+   "packages/website/src/components/diagram/DiagramGrid.tsx",
+   "packages/website/src/components/diagram/DiagramMarker.tsx",
+   "packages/website/src/components/diagram/DiagramNode.tsx",
+   "packages/website/src/components/diagram/index.ts",
+   "packages/website/src/components/system-diagram.tsx"
+  ],
+  "packages/website/src/components/diagram/index.ts": [
+   "packages/website/src/components/architecture-diagrams.tsx",
+   "packages/website/src/components/system-diagram.tsx"
+  ],
+  "packages/website/src/components/landing/endpoint-console.tsx": [
+   "packages/website/src/app/page.tsx"
+  ],
+  "packages/website/src/components/landing/hero.tsx": [
+   "packages/website/src/app/page.tsx"
+  ],
+  "packages/website/src/components/landing/reveal.tsx": [
+   "packages/website/src/components/landing/tenets.tsx"
+  ],
+  "packages/website/src/components/landing/tenets.tsx": [
+   "packages/website/src/app/page.tsx"
+  ],
+  "packages/website/src/components/landing/unredacted-truth.tsx": [
+   "packages/website/src/app/page.tsx"
+  ],
+  "packages/website/src/components/logo.tsx": [
+   "packages/website/src/components/site-footer.tsx",
+   "packages/website/src/components/site-header.tsx"
+  ],
+  "packages/website/src/components/node-control-toggle.tsx": [
+   "packages/website/src/app/dashboard/page.tsx"
+  ],
+  "packages/website/src/components/page-header.tsx": [
+   "packages/website/src/app/architecture/page.tsx",
+   "packages/website/src/app/contribute/page.tsx",
+   "packages/website/src/app/research/page.tsx",
+   "packages/website/src/app/roadmap/page.tsx",
+   "packages/website/src/app/vision/page.tsx"
+  ],
+  "packages/website/src/components/page-shell.tsx": [
+   "packages/website/src/app/architecture/page.tsx",
+   "packages/website/src/app/contribute/page.tsx",
+   "packages/website/src/app/dashboard/page.tsx",
+   "packages/website/src/app/playground/page.tsx",
+   "packages/website/src/app/research/page.tsx",
+   "packages/website/src/app/roadmap/page.tsx",
+   "packages/website/src/app/status/page.tsx",
+   "packages/website/src/app/vision/page.tsx"
+  ],
+  "packages/website/src/components/playground/chat-messages.tsx": [
+   "packages/website/src/app/playground/page.tsx"
+  ],
+  "packages/website/src/components/playground/error-rate-limit-banner.tsx": [
+   "packages/website/src/app/playground/page.tsx"
+  ],
+  "packages/website/src/components/playground/latency-metrics-card.tsx": [
+   "packages/website/src/app/playground/page.tsx"
+  ],
+  "packages/website/src/components/playground/model-selector.tsx": [
+   "packages/website/src/app/playground/page.tsx",
+   "packages/website/src/components/playground/model-selector.test.ts"
+  ],
+  "packages/website/src/components/playground/playground-controls.tsx": [
+   "packages/website/src/app/playground/page.tsx"
+  ],
+  "packages/website/src/components/playground/prompt-input.tsx": [
+   "packages/website/src/app/playground/page.tsx"
+  ],
+  "packages/website/src/components/sandbox-log-viewer.tsx": [
+   "packages/website/src/app/dashboard/page.tsx"
+  ],
+  "packages/website/src/components/site-footer.tsx": [
+   "packages/website/src/components/page-shell.tsx"
+  ],
+  "packages/website/src/components/site-header.tsx": [
+   "packages/website/src/app/layout.tsx"
+  ],
+  "packages/website/src/components/site-navigation.ts": [
+   "packages/website/src/components/site-footer.tsx",
+   "packages/website/src/components/site-header.tsx"
+  ],
+  "packages/website/src/components/telemetry-gauge.tsx": [
+   "packages/website/src/app/dashboard/page.tsx",
+   "packages/website/src/components/telemetry-gauge.test.ts"
+  ],
+  "packages/website/src/lib/node-api.ts": [
+   "packages/website/src/app/api/node/control/route.ts",
+   "packages/website/src/app/api/node/telemetry/route.ts",
+   "packages/website/src/app/api/sandbox/logs/stream/route.ts"
+  ],
+  "packages/website/src/lib/sse.ts": [
+   "packages/website/src/app/playground/page.tsx",
+   "packages/website/src/lib/sse.test.ts"
+  ]
+ }
+}

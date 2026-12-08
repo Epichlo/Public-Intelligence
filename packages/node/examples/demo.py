@@ -10,9 +10,13 @@ import time
 from typing import Any
 
 import httpx
+from pi_shared.locality import trust_env_for
 
 from node.clients import OllamaClient
 from node.core.configuration import get_settings
+
+# The node this demo starts. Local, so no proxy from the environment may route it (D21).
+NODE_URL = "http://localhost:8000"
 
 
 def log_reader(pipe: Any, prefix: str) -> None:
@@ -35,6 +39,17 @@ async def run_demo() -> None:
     settings = get_settings()
     scheduler_url = settings.scheduler_url
     node_id = settings.node_id
+    # Every Scheduler route except /health needs the fleet admission token (D9: the
+    # fleet token, falling back to the node's own secret). Without it the /nodes
+    # checks below were always 401, so registration could never be confirmed.
+    admission = settings.fleet_token or settings.network_auth_token or ""
+    scheduler_headers = {"X-Network-Auth-Token": admission}
+    # `GET /nodes` is an operator read (decision D11): every node holds the fleet
+    # token, so the inventory also needs the operator's. It comes from the
+    # environment, never from the node's settings -- a node must not hold it.
+    operator_token = os.environ.get("SCHEDULER_OPERATOR_TOKEN", "")
+    if operator_token:
+        scheduler_headers["X-Operator-Token"] = operator_token
 
     # STEP 1: Verify Ollama is available
     print("\n[STEP 1] Verifying Ollama daemon is running...")
@@ -68,7 +83,7 @@ async def run_demo() -> None:
     # STEP 3: Wait until the Scheduler is reachable
     print(f"\n[STEP 3] Verifying Scheduler is reachable at {scheduler_url}...")
     scheduler_healthy = False
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(trust_env=trust_env_for(scheduler_url)) as client:
         try:
             resp = await client.get(f"{scheduler_url}/health")
             if resp.status_code == 200:
@@ -86,7 +101,7 @@ async def run_demo() -> None:
         print("\nWaiting for Scheduler to start...")
         while not scheduler_healthy:
             try:
-                async with httpx.AsyncClient() as client:
+                async with httpx.AsyncClient(trust_env=trust_env_for(scheduler_url)) as client:
                     resp = await client.get(f"{scheduler_url}/health")
                     if resp.status_code == 200:
                         scheduler_healthy = True
@@ -138,7 +153,7 @@ async def run_demo() -> None:
         print("Waiting for Node HTTP server to start...")
         for _ in range(30):
             try:
-                async with httpx.AsyncClient() as client:
+                async with httpx.AsyncClient(trust_env=trust_env_for(NODE_URL)) as client:
                     resp = await client.get("http://localhost:8000/health")
                     if resp.status_code == 200:
                         node_ready = True
@@ -157,8 +172,14 @@ async def run_demo() -> None:
         registered_node = None
         for _ in range(10):
             try:
-                async with httpx.AsyncClient() as client:
-                    resp = await client.get(f"{scheduler_url}/nodes")
+                async with httpx.AsyncClient(trust_env=trust_env_for(scheduler_url)) as client:
+                    resp = await client.get(f"{scheduler_url}/nodes", headers=scheduler_headers)
+                    if resp.status_code == 403:
+                        print(
+                            "\033[91m✗ GET /nodes needs the operator's token: set "
+                            "SCHEDULER_OPERATOR_TOKEN to the Scheduler's value.\033[0m"
+                        )
+                        return
                     if resp.status_code == 200:
                         nodes = resp.json()
                         for node in nodes:
@@ -187,10 +208,13 @@ async def run_demo() -> None:
         start_time = time.time()
         inference_succeeded = False
         try:
-            async with httpx.AsyncClient() as client:
+            async with httpx.AsyncClient(trust_env=trust_env_for(NODE_URL)) as client:
                 resp = await client.post(
                     "http://localhost:8000/infer",
                     json={"model": target_model, "prompt": prompt},
+                    # /infer spends the host's GPU and fails closed without the node's
+                    # own token; the demo sent none, so this step could only 401.
+                    headers={"X-Network-Auth-Token": settings.network_auth_token or ""},
                     timeout=60.0,
                 )
                 latency = time.time() - start_time
@@ -206,11 +230,25 @@ async def run_demo() -> None:
         except Exception as e:
             print(f"\033[91m✗ Inference failed: {e}\033[0m")
 
-        # STEP 7: Verify heartbeats continue
+        # STEP 7: Verify heartbeats continue -- by observing one, not by sleeping and
+        # announcing success, which is what this step used to do.
         print("\n[STEP 7] Verifying that heartbeats continue...")
-        print("Waiting to observe periodic heartbeat log outputs (interval: 2s)...")
-        await asyncio.sleep(5)
-        print("✓ Heartbeat loop verified.")
+        async with httpx.AsyncClient(trust_env=trust_env_for(NODE_URL)) as client:
+            before = (await client.get("http://localhost:8000/health/ready")).json()
+            await asyncio.sleep(5)
+            after = (await client.get("http://localhost:8000/health/ready")).json()
+        advanced = (
+            after.get("last_heartbeat_at") is not None
+            and after.get("last_heartbeat_at") != before.get("last_heartbeat_at")
+            and after.get("last_heartbeat_ok") is True
+        )
+        if advanced:
+            print(f"✓ A new heartbeat was accepted at {after['last_heartbeat_at']}.")
+        else:
+            print(
+                "\033[91m✗ No new accepted heartbeat in 5s: "
+                f"{after.get('last_heartbeat_error') or 'last_heartbeat_at unchanged'}\033[0m"
+            )
 
     finally:
         # STEP 8: Gracefully stop the Node and verify unregistration
@@ -224,8 +262,8 @@ async def run_demo() -> None:
         unregistered = False
         for _ in range(10):
             try:
-                async with httpx.AsyncClient() as client:
-                    resp = await client.get(f"{scheduler_url}/nodes")
+                async with httpx.AsyncClient(trust_env=trust_env_for(scheduler_url)) as client:
+                    resp = await client.get(f"{scheduler_url}/nodes", headers=scheduler_headers)
                     if resp.status_code == 200:
                         nodes = resp.json()
                         found = False

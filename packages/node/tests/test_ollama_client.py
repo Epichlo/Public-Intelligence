@@ -1,5 +1,7 @@
 """Tests for the OllamaClient."""
 
+import json
+from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock, MagicMock
 
 import ollama
@@ -48,6 +50,9 @@ async def test_list_models_success(settings: Settings) -> None:
     mock_model_data.model = "llama3-8b"
     mock_model_data.size = int(4.7 * (1024**3))
     mock_model_data.details.family = "llama"
+    # Ollama's list() carries a content digest per tag; ModelInfo now passes
+    # it through so the runtime can detect a re-pull behind an unchanged name.
+    mock_model_data.digest = "sha256:abc123"
     mock_client.list.return_value = MagicMock(models=[mock_model_data])
 
     # Mock return value of show("llama3-8b")
@@ -63,6 +68,7 @@ async def test_list_models_success(settings: Settings) -> None:
     assert models[0].size_gb == 4.7
     assert models[0].family == "llama"
     assert models[0].context_length == 8192
+    assert models[0].digest == "sha256:abc123"  # M-a33ef06c2a
 
     mock_client.list.assert_called_once()
     mock_client.show.assert_called_once_with("llama3-8b")
@@ -134,7 +140,7 @@ async def test_generate_stream_success(settings: Settings) -> None:
     """Verify that generate_stream yields formatted SSE chunks."""
     mock_client = AsyncMock()
 
-    async def mock_generator():
+    async def mock_generator() -> AsyncIterator[dict[str, object]]:
         yield {"model": "llama3-8b", "response": "chunk1", "done": False}
         yield {"model": "llama3-8b", "response": "chunk2", "done": True}
 
@@ -150,6 +156,35 @@ async def test_generate_stream_success(settings: Settings) -> None:
     assert chunks[0] == ('data: {"model": "llama3-8b", "response": "chunk1", "done": false}\n\n')
     assert chunks[1] == ('data: {"model": "llama3-8b", "response": "chunk2", "done": true}\n\n')
     mock_client.generate.assert_called_once_with(model="llama3-8b", prompt="Hello", stream=True)
+
+
+@pytest.mark.asyncio
+async def test_generate_stream_forwards_the_chunk_type_ollama_really_yields(
+    settings: Settings,
+) -> None:
+    """ollama.AsyncClient.generate(stream=True) yields GenerateResponse models, not dicts.
+
+    The test above feeds dicts, which take the first branch of generate_stream and
+    leave the path real chunks take unexercised (M-f674b66072).
+    """
+    mock_client = AsyncMock()
+
+    async def real_chunks() -> AsyncIterator[ollama.GenerateResponse]:
+        yield ollama.GenerateResponse(model="llama3-8b", response="Hel", done=False)
+        yield ollama.GenerateResponse(model="llama3-8b", response="lo", done=True)
+
+    mock_client.generate.return_value = real_chunks()
+    client = OllamaClient(settings, client=mock_client)
+    req = InferenceRequest(model="llama3-8b", prompt="Hello", stream=True)
+
+    frames = [chunk async for chunk in client.generate_stream(req)]
+
+    assert all(f.startswith("data: ") and f.endswith("\n\n") for f in frames)
+    payloads = [json.loads(f[len("data: ") : -2]) for f in frames]
+    assert [(p["model"], p["response"], p["done"]) for p in payloads] == [
+        ("llama3-8b", "Hel", False),
+        ("llama3-8b", "lo", True),
+    ]
 
 
 def _listed_model(name: str, digest: str, size_gb: float = 4.7) -> MagicMock:
@@ -228,3 +263,26 @@ async def test_a_failed_show_is_not_cached(settings: Settings) -> None:
     mock_client.show.return_value = mock_show
 
     assert (await client.list_models())[0].context_length == 8192
+
+
+def test_the_real_client_has_a_finite_timeout() -> None:
+    """ollama.AsyncClient defaults to timeout=None, so a wedged Ollama blocked every
+    call forever. Audit findings M-9845e1e736, M-8356cbdd16."""
+    s = Settings(ollama_host="http://mock-ollama:11434", ollama_request_timeout_seconds=42.0)
+    timeout = OllamaClient(s).client._client.timeout
+    assert timeout.read == 42.0 and timeout.connect is not None
+
+
+@pytest.mark.anyio
+async def test_health_returns_false_when_ollama_hangs() -> None:
+    """A health probe that hangs is not healthy. Audit finding M-1955457ce4."""
+    import asyncio
+
+    async def never() -> None:
+        await asyncio.Event().wait()
+
+    mock_client = AsyncMock()
+    mock_client.list.side_effect = never
+    s = Settings(ollama_host="http://mock-ollama:11434", ollama_health_timeout_seconds=0.05)
+    client = OllamaClient(s, client=mock_client)
+    assert await asyncio.wait_for(client.health(), timeout=2.0) is False

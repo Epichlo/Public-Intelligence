@@ -12,16 +12,18 @@ import pytest
 
 from node.core.mesh_protocol import (
     MAX_CLOCK_SKEW_SECONDS,
+    MeshReplyError,
     MeshRequestError,
     NonceCache,
     build_request,
-    decode_reply,
     encode_chunk,
     encode_done,
     encode_error,
     encode_request,
     encode_result,
+    encode_unsigned_error,
     infer_key_expr,
+    verify_reply,
     verify_request,
 )
 
@@ -39,7 +41,7 @@ def _signed(**overrides: object) -> bytes:
         "token": TOKEN,
     }
     kwargs.update(overrides)
-    return encode_request(**kwargs)  # type: ignore[arg-type]
+    return encode_request(**kwargs)
 
 
 def test_key_expression_is_per_node() -> None:
@@ -104,6 +106,18 @@ def test_edited_model_breaks_the_signature() -> None:
 
     with pytest.raises(MeshRequestError):
         verify_request(json.dumps(envelope).encode(), node_id=NODE_ID, token=TOKEN)
+
+
+@pytest.mark.parametrize("field", ["timestamp", "nonce"])
+def test_edited_timestamp_or_nonce_breaks_the_signature(field: str) -> None:
+    """Both are signed. Unsigned, a captured request could be re-dated to stay fresh
+    or re-nonced past the replay cache (M-7603621d2f)."""
+    envelope = json.loads(_signed().decode())
+    envelope[field] = envelope[field] + 1 if field == "timestamp" else "a-nonce-never-signed"
+
+    with pytest.raises(MeshRequestError) as excinfo:
+        verify_request(json.dumps(envelope).encode(), node_id=NODE_ID, token=TOKEN)
+    assert "signature" in str(excinfo.value).lower()
 
 
 def test_request_for_another_node_is_rejected() -> None:
@@ -174,7 +188,12 @@ def test_failed_verification_does_not_burn_the_nonce() -> None:
 
 
 def test_nonce_cache_evicts_without_unbounded_growth() -> None:
-    """The cache is bounded, and eviction takes the oldest entry."""
+    """The cache is bounded, and a full cache forgets only STALE nonces.
+
+    Timestamps 1.0-4.0 are 1970, far outside MAX_CLOCK_SKEW_SECONDS, so every entry
+    here is one verify_request would refuse anyway. A full cache of live nonces
+    refuses with 503 instead (tests/test_mesh_nonces_are_never_forgotten_early.py).
+    """
     cache = NonceCache(capacity=2)
 
     assert cache.claim("first", 1.0)
@@ -207,8 +226,11 @@ def test_non_bool_stream_is_rejected() -> None:
     envelope = json.loads(_signed().decode())
     envelope["stream"] = "yes"
 
-    with pytest.raises(MeshRequestError):
+    # The type check's own refusal (400). Without `match`, the signature check that
+    # follows (401: `stream` is in the digest) stood in when the type check was gone.
+    with pytest.raises(MeshRequestError, match="Malformed") as excinfo:
         verify_request(json.dumps(envelope).encode(), node_id=NODE_ID, token=TOKEN)
+    assert excinfo.value.status == 400
 
 
 def test_streaming_flag_survives_verification() -> None:
@@ -217,20 +239,71 @@ def test_streaming_flag_survives_verification() -> None:
     assert verified.stream is True
 
 
+REPLY_KEYS = {"node_id": NODE_ID, "nonce": "request-nonce", "token": TOKEN}
+
+
+def _open(
+    raw: bytes, *, node_id: str = NODE_ID, nonce: str = "request-nonce", token: str = TOKEN
+) -> dict[str, object]:
+    return verify_reply(raw, node_id=node_id, nonce=nonce, token=token)
+
+
 def test_reply_encoders_round_trip() -> None:
-    """Every reply shape the node can send must decode to what the client expects."""
-    assert decode_reply(encode_result("llama3", "hi")) == {
+    """Every reply shape the node can send must verify to what the client expects.
+
+    Signed since decision D13; `verify_reply` replaced `decode_reply`, which accepted
+    any JSON object.
+    """
+    assert _open(encode_result("llama3", "hi", **REPLY_KEYS)) == {
         "ok": True,
         "model": "llama3",
         "response": "hi",
     }
-    assert decode_reply(encode_chunk(3, "tok")) == {"ok": True, "i": 3, "chunk": "tok"}
-    assert decode_reply(encode_done()) == {"ok": True, "done": True}
-    assert decode_reply(encode_error("boom", status=404)) == {
+    assert _open(encode_chunk(3, "tok", **REPLY_KEYS)) == {"ok": True, "i": 3, "chunk": "tok"}
+    assert _open(encode_done(**REPLY_KEYS)) == {"ok": True, "done": True}
+    assert _open(encode_error("boom", status=404, **REPLY_KEYS)) == {
         "ok": False,
         "status": 404,
         "error": "boom",
     }
+
+
+def test_a_verified_request_carries_its_nonce_for_the_replies() -> None:
+    envelope = json.loads(_signed().decode())
+    verified = verify_request(json.dumps(envelope).encode(), node_id=NODE_ID, token=TOKEN)
+    assert verified.nonce == envelope["nonce"]
+
+
+@pytest.mark.parametrize(
+    ("raw", "overrides"),
+    [
+        pytest.param(encode_unsigned_error("refused", 401), {}, id="unsigned"),
+        pytest.param(b'{"ok": true, "response": "x"}', {}, id="plain-json"),
+        pytest.param(b"not json", {}, id="not-json"),
+        pytest.param(b"[1]", {}, id="not-an-object"),
+        pytest.param(b"\xff\xfe", {}, id="not-utf8"),
+        pytest.param(encode_done(**REPLY_KEYS), {"nonce": "another"}, id="other-request"),
+        pytest.param(encode_done(**REPLY_KEYS), {"node_id": "node-x"}, id="other-node"),
+        pytest.param(encode_done(**REPLY_KEYS), {"token": "wrong"}, id="wrong-token"),
+        pytest.param(encode_done(**REPLY_KEYS), {"token": ""}, id="no-token"),
+    ],
+)
+def test_a_reply_that_does_not_verify_is_refused(raw: bytes, overrides: dict[str, str]) -> None:
+    with pytest.raises(MeshReplyError):
+        _open(raw, **overrides)
+
+
+@pytest.mark.parametrize("forged", ["é" * 64, "☃" * 64])
+def test_a_non_ascii_reply_signature_is_refused_not_a_crash(forged: str) -> None:
+    body = json.loads(encode_done(**REPLY_KEYS))
+    body["sig"] = forged
+    with pytest.raises(MeshReplyError):
+        _open(json.dumps(body).encode())
+
+
+def test_a_reply_cannot_be_signed_without_a_token() -> None:
+    with pytest.raises(MeshReplyError):
+        encode_done(node_id=NODE_ID, nonce="n", token="")
 
 
 def test_build_request_generates_a_fresh_nonce_each_time() -> None:
@@ -242,3 +315,16 @@ def test_build_request_generates_a_fresh_nonce_each_time() -> None:
 
     assert first["nonce"] != second["nonce"]
     assert first["signature"] != second["signature"]
+
+
+@pytest.mark.parametrize("forged", ["é" * 64, "☃" * 64, "ü"])
+def test_a_non_ascii_signature_is_a_401_not_a_crash(forged: str) -> None:
+    """The signature is attacker-controlled, and `hmac.compare_digest` raises TypeError
+    on a str holding non-ASCII characters. That escaped as an unexpected exception
+    instead of the MeshRequestError every caller handles (audit finding M-32c19b8cb6).
+    """
+    envelope = json.loads(_signed().decode())
+    envelope["signature"] = forged
+    with pytest.raises(MeshRequestError) as info:
+        verify_request(json.dumps(envelope).encode(), node_id=NODE_ID, token=TOKEN)
+    assert info.value.status == 401

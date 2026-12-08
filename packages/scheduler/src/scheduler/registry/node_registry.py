@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import builtins
 import logging
+import time
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -58,6 +60,52 @@ class NodeRegistry:
         # Held outside the Node model for the same reason as the tokens: it must not be
         # serialisable into an API response, and a node must not be able to assert it.
         self._mesh_nodes: set[str] = set()
+        # When each node last (re-)registered, on the monotonic clock. Read by the
+        # Zenoh router so a freshly re-registered node is not evicted before its
+        # first verified heartbeat can arrive.
+        self._registered_at: dict[str, float] = {}
+        # Synchronous callbacks fired when a node leaves by ANY path. The Zenoh
+        # router uses one to drop its per-node liveness clocks; a stale clock
+        # surviving a graceful DELETE otherwise evicts the alive re-registered
+        # node at the next sweep. Listeners must be fast and non-blocking: they
+        # run inside the registry lock.
+        self._departure_listeners: list[Callable[[str], None]] = []
+
+    def add_departure_listener(self, listener: Callable[[str], None]) -> None:
+        """Register a callback invoked with the node_id when a node leaves.
+
+        Fires for graceful unregistration (`unregister` / `local_unregister`),
+        eviction and deathrattle removal (`local_unregister_node`), and `clear`.
+        Adding the same listener twice is a no-op.
+        """
+        if listener not in self._departure_listeners:
+            self._departure_listeners.append(listener)
+
+    def _fire_departure(self, node_id: str) -> None:
+        """Run every departure listener. A failing listener cannot block departure."""
+        for listener in self._departure_listeners:
+            try:
+                listener(node_id)
+            except Exception:
+                logger.exception("departure_listener_failed: node_id=%s", node_id)
+
+    def _forget_locked(self, node_id: str) -> None:
+        """Drop every in-memory trace of `node_id`. Caller holds `self._lock`."""
+        self._nodes.pop(node_id, None)
+        self._heartbeats.pop(node_id, None)
+        self._dampeners.pop(node_id, None)
+        self._telemetry.pop(node_id, None)
+        self._node_tokens.pop(node_id, None)
+        self._registered_at.pop(node_id, None)
+        self._mesh_nodes.discard(node_id)
+
+    def registered_at(self, node_id: str) -> float | None:
+        """Monotonic timestamp of the node's most recent registration, or None.
+
+        Single dict get, no await -- lock-free for the same reason as
+        `get_node_token`: nothing here can interleave.
+        """
+        return self._registered_at.get(node_id)
 
     async def load(self) -> None:
         """Refill the in-memory state from the store. Call once, at startup.
@@ -80,7 +128,10 @@ class NodeRegistry:
             for node in nodes:
                 self._nodes[node.node_id] = node
                 self._dampeners[node.node_id] = 0.0
-            self._node_tokens.update(tokens)
+                self._registered_at[node.node_id] = time.monotonic()
+            # Only for nodes that were loaded: a token whose node row is gone would
+            # sit in memory, and be presented, for a node nobody registered (M-75719f32c0).
+            self._node_tokens.update({k: v for k, v in tokens.items() if k in self._nodes})
         logger.info("persistence_loaded: nodes=%d tokens=%d", len(nodes), len(tokens))
 
     # `get_node_token` is deliberately synchronous and does not take `self._lock`,
@@ -98,22 +149,30 @@ class NodeRegistry:
     # `set_node_token` *is* async, and was made so by ROADMAP 2.1. It is not on a
     # hot path -- it runs once per registration -- and it has to reach the store, or
     # a rotated credential would live only in memory and a restart would resurrect
-    # the stale one. It still does not take the lock, for the deadlock reason above.
+    # the stale one. It takes the lock: its only callers are the registration
+    # route and tests, none inside a locked section, so the deadlock above cannot
+    # arise. Unlocked, its store write interleaved with an unregister's delete and
+    # left a credential row for a node that no longer exists (M-a04d0990d9).
 
     async def set_node_token(self, node_id: str, token: str | None) -> None:
         """Remember the credential a node presented, for use when calling it back.
+
+        Store first, memory only on success, like `local_register`: a failed save
+        used to leave the new token in memory with the old one on disk
+        (M-53cf8163ac).
 
         Args:
             node_id: Node the credential belongs to.
             token: The credential. A falsy value clears any stored token.
         """
-        if token:
-            self._node_tokens[node_id] = token
-        else:
-            self._node_tokens.pop(node_id, None)
-            self._mesh_nodes.discard(node_id)
-        if self._store is not None:
-            await self._store.save_node_token(node_id, token)
+        async with self._lock:
+            if self._store is not None:
+                await self._store.save_node_token(node_id, token)
+            if token:
+                self._node_tokens[node_id] = token
+            else:
+                self._node_tokens.pop(node_id, None)
+                self._mesh_nodes.discard(node_id)
 
     def get_node_token(self, node_id: str) -> str | None:
         """Return the stored credential for a node, or None if unknown."""
@@ -129,8 +188,14 @@ class NodeRegistry:
         Called from the Zenoh router when a heartbeat, telemetry envelope, or liveliness
         token is seen -- evidence the node holds a live session, rather than a claim it
         made about itself.
+
+        Ignored for an id that is not registered. The router verifies, then awaits,
+        then marks, so a node unregistered in between was re-added here after
+        unregister had discarded it, and a later registration under that id inherited
+        reachability it never showed (M-0b787dc409).
         """
-        self._mesh_nodes.add(node_id)
+        if node_id in self._nodes:
+            self._mesh_nodes.add(node_id)
 
     def is_mesh_reachable(self, node_id: str) -> bool:
         """Return whether this node has been observed on the mesh."""
@@ -157,10 +222,14 @@ class NodeRegistry:
             if node.node_id in self._nodes:
                 msg = f"Node already registered: {node.node_id}"
                 raise ValueError(msg)
-            self._nodes[node.node_id] = node
-            self._dampeners[node.node_id] = 0.0
+            # Persisted first: a failed save used to leave a node in memory that a
+            # restart would forget, and block its retry as "already registered"
+            # (M-790b9ea38d).
             if self._store is not None:
                 await self._store.save_node(node)
+            self._nodes[node.node_id] = node
+            self._dampeners[node.node_id] = 0.0
+            self._registered_at[node.node_id] = time.monotonic()
 
     async def unregister(self, node_id: str) -> None:
         """Remove a node and its heartbeat from the registry."""
@@ -173,14 +242,19 @@ class NodeRegistry:
             if node_id not in self._nodes:
                 msg = f"Node not found: {node_id}"
                 raise ValueError(msg)
-            self._nodes.pop(node_id, None)
-            self._heartbeats.pop(node_id, None)
-            self._dampeners.pop(node_id, None)
-            self._telemetry.pop(node_id, None)
-            self._node_tokens.pop(node_id, None)
-            self._mesh_nodes.discard(node_id)
+            # Store first, memory only on success -- the mirror of local_register.
+            # Dropping memory first meant a failed delete left the row behind and
+            # the node resurrected on restart while this process had forgotten it.
+            # Fail closed: on error nothing changes and the caller sees the error
+            # (the DELETE route returns 500; eviction retries next sweep). A retry
+            # queue or tombstone would need its own persistence to survive the
+            # very restart it exists for, so it buys nothing over refusing.
             if self._store is not None:
                 await self._store.delete_node(node_id)
+            self._forget_locked(node_id)
+            # Fired inside the lock: a re-register racing this departure must not
+            # be mistaken for the departed record by a listener (M-20baab6605).
+            self._fire_departure(node_id)
         # The two ways a node can leave used to be asymmetric: eviction announced
         # itself whether or not it happened, and this path said nothing at all.
         # Both now log, so "where did node X go" is one grep rather than an
@@ -278,14 +352,19 @@ class NodeRegistry:
     async def clear(self) -> None:
         """Remove all nodes and heartbeats from the registry."""
         async with self._lock:
+            departed = list(self._nodes)
+            # Store first, as in `local_unregister` (M-9de377655d).
+            if self._store is not None:
+                await self._store.clear_nodes()
             self._nodes.clear()
             self._heartbeats.clear()
             self._dampeners.clear()
             self._telemetry.clear()
             self._node_tokens.clear()
+            self._registered_at.clear()
             self._mesh_nodes.clear()
-            if self._store is not None:
-                await self._store.clear_nodes()
+            for node_id in departed:
+                self._fire_departure(node_id)
 
     async def count(self) -> int:
         """Return the number of registered nodes.
@@ -352,7 +431,40 @@ class NodeRegistry:
                 raise ValueError(msg)
             self._dampeners[node_id] = self._dampeners.get(node_id, 0.0) + 0.1
 
-    async def unregister_node(self, node_id: str) -> bool:
+    async def reserve_lowest(
+        self, score: Callable[[Node, Heartbeat, float], float | None]
+    ) -> Node | None:
+        """Score every node from one snapshot and reserve the lowest, atomically.
+
+        `score(node, heartbeat, dampener)` returns the node's score, or None to
+        exclude it; it is called synchronously, under the lock, so it must not
+        await. The winner's dampener goes up by 0.1 in the same critical section.
+
+        Reading dampeners one await at a time and incrementing at a later await let
+        two concurrent selections both read 0.0 and both reserve the same node
+        (M-059619614c, M-4e544052eb). Ties go to the first node in insertion order.
+
+        Returns:
+            The reserved node, or None if `score` excluded every node.
+        """
+        async with self._lock:
+            best: tuple[Node, float] | None = None
+            for node_id, node in self._nodes.items():
+                heartbeat = self._heartbeats.get(node_id)
+                if heartbeat is None:
+                    continue
+                value = score(node, heartbeat, self._dampeners.get(node_id, 0.0))
+                if value is not None and (best is None or value < best[1]):
+                    best = (node, value)
+            if best is None:
+                return None
+            chosen = best[0].node_id
+            self._dampeners[chosen] = self._dampeners.get(chosen, 0.0) + 0.1
+            return best[0]
+
+    async def unregister_node(
+        self, node_id: str, *, only_if: Callable[[], bool] | None = None
+    ) -> bool:
         """Unregister a node and clear its dynamic herd dampeners.
 
         Returns:
@@ -366,14 +478,24 @@ class NodeRegistry:
             so the answer is now simply whether the removal happened. The weaker
             wording is kept in `local_unregister_node` where it is still accurate.
         """
-        return await self.local_unregister_node(node_id)
+        return await self.local_unregister_node(node_id, only_if=only_if)
 
-    async def local_unregister_node(self, node_id: str) -> bool:
+    async def local_unregister_node(
+        self, node_id: str, *, only_if: Callable[[], bool] | None = None
+    ) -> bool:
         """Actually perform local unregistration of the node (safe if not present).
 
         This is the path stale eviction and deathrattles take, so the store write
         matters as much as it does on the explicit `DELETE /nodes/{id}`: without it
         every eviction would be undone by the next restart.
+
+        Args:
+            node_id: The node to remove.
+            only_if: Evaluated under the lock, immediately before removing; False
+                keeps the node. Eviction passes its staleness test here, so a
+                heartbeat or re-registration that arrived while it awaited cannot
+                be overruled by a decision made before it (M-3990390722,
+                M-ab60eddd57). Must not await.
 
         Returns:
             True if the node was present and has been removed. Tolerating an absent
@@ -381,15 +503,17 @@ class NodeRegistry:
             the caller's log untrustworthy.
         """
         async with self._lock:
+            if only_if is not None and not only_if():
+                return False
             was_present = node_id in self._nodes
-            self._nodes.pop(node_id, None)
-            self._heartbeats.pop(node_id, None)
-            self._dampeners.pop(node_id, None)
-            self._telemetry.pop(node_id, None)
-            self._node_tokens.pop(node_id, None)
-            self._mesh_nodes.discard(node_id)
+            # Store first, as in `local_unregister`: a failed delete keeps the node in
+            # memory, so the next sweep retries rather than a restart resurrecting it.
             if self._store is not None:
                 await self._store.delete_node(node_id)
+            self._forget_locked(node_id)
+            if was_present:
+                # Same lock discipline as `local_unregister` above (M-11f82f250a).
+                self._fire_departure(node_id)
         if was_present:
             logger.info("node_departed: node_id=%s reason=evicted", node_id)
         return was_present

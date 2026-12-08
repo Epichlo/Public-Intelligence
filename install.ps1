@@ -16,7 +16,10 @@ param(
     # admission mechanism and install.sh gained --invite-code; this file did not,
     # so a Windows host was refused by any Scheduler that had issued one and had to
     # append the line to .env by hand.
-    [string]$InviteCode = "",
+    # The environment is the quiet path for both secrets, as in install.sh: a
+    # parameter is kept in PSReadLine's history file and shown in a process
+    # listing (M-0e0182bae2). Passing one still works, and is warned about below.
+    [string]$InviteCode = $(if ($env:INVITE_CODE) { $env:INVITE_CODE } else { "" }),
 
     # The operator's shared ADMISSION secret. /nodes/register is guarded by
     # verify_auth_token, which compares this against the Scheduler's own token --
@@ -32,10 +35,23 @@ param(
     # -FleetToken is the accurate name; -NetworkAuthToken is kept as an alias
     # because it is what the parameter was called when it shipped.
     [Alias("FleetToken")]
-    [string]$NetworkAuthToken = ""
+    [string]$NetworkAuthToken = $(if ($env:NETWORK_AUTH_TOKEN) { $env:NETWORK_AUTH_TOKEN } else { "" })
 )
 
 $ErrorActionPreference = "Stop"
+
+# Same warning install.sh gives (M-79cdf85a40): keyed on the parameter having been
+# passed, so a value that came from the environment says nothing. A foreach
+# statement, not Where-Object: inside a pipeline script block $PSBoundParameters is
+# that block's own (empty) dictionary, not this script's.
+$SecretParams = @()
+foreach ($Name in @('NetworkAuthToken', 'InviteCode')) {
+    if ($PSBoundParameters.ContainsKey($Name)) { $SecretParams += $Name }
+}
+if ($SecretParams) {
+    Write-Host "[WARN] -$($SecretParams -join ', -') put a secret on the command line, where shell history and the process list can show it." -ForegroundColor Yellow
+    Write-Host "[WARN] Prefer the environment: set `$env:NETWORK_AUTH_TOKEN and `$env:INVITE_CODE before running this script." -ForegroundColor Yellow
+}
 
 # PowerShell's $ErrorActionPreference does NOT trap a native command's exit code.
 # Without this, pip could fail and the script would continue to print
@@ -52,6 +68,67 @@ function Assert-LastExitCode {
         Write-Host "[FAIL] Installation aborted. The node was NOT installed and has NOT started." -ForegroundColor Red
         exit 1
     }
+}
+
+# Replace KEY's line in .env with KEY=VALUE, taking VALUE literally. `-replace` hands
+# its replacement string to Regex.Replace, which reads `$&`, `$1` and `$$` in a fleet
+# token, URL or invite code as substitutions, so the value was written altered
+# (M-690927d327). The install.sh twin is set_env_line (M-dd9fd4fdea). Anchored on the
+# key at the start of the line, as there; an ordinal compare, not the culture's.
+# A key with no line is appended, as install.sh does: rewriting nothing and then
+# printing "[OK] Updated" left the node on its default (M-90013bf68d).
+function Set-EnvLine {
+    param([string]$Path, [string]$Key, [string]$Value)
+    $Found = $false
+    $Lines = @(@(Get-Content $Path) | ForEach-Object {
+        if ($_.StartsWith("$Key=", [System.StringComparison]::Ordinal)) { $Found = $true; "$Key=$Value" } else { $_ }
+    })
+    if (-not $Found) { $Lines += "$Key=$Value" }
+    $Lines | Set-Content $Path
+}
+
+# Hosts that installers before D6 wrote as DEFAULTS and that this project does not
+# operate. Never written: matched only so that a re-run replaces such a value in an
+# existing .env instead of keeping it forever. The install.sh twin is KNOWN_DEAD_HOSTS.
+$KnownDeadHosts = @("public-intelligence.net", "scheduler-publicintelligence.onrender.com")
+
+# True when $Value names a known-dead host (or a subdomain of one) as a host, not as
+# a substring of someone else's name. Twin of install.sh names_a_dead_host.
+function Test-NamesDeadHost {
+    param([string]$Value)
+    foreach ($DeadHost in $KnownDeadHosts) {
+        if ($Value -match ('(^|[/.@"])' + [regex]::Escape($DeadHost) + '([:/"]|$)')) { return $true }
+    }
+    return $false
+}
+
+# The router list $Value with every entry naming a known-dead host removed, as JSON.
+# An operator's own router beside a dead one is kept: a mixed list used to be
+# replaced by [] as a whole. A value that is not a flat list of quoted strings gives
+# [] -- it named a dead host, and nothing in it can be kept with confidence.
+# Twin of install.sh without_dead_routers.
+function Remove-DeadRouters {
+    param([string]$Value)
+    $Trimmed = "$Value".Trim()
+    if ($Trimmed -notmatch '^\[(.*)\]$') { return "[]" }
+    $Inner = $Matches[1]
+    $Kept = @()
+    foreach ($Item in ($Inner -split ',')) {
+        $Item = $Item.Trim()
+        if ($Item -eq "") { continue }
+        if ($Item -notmatch '^"[^"\\]*"$') { return "[]" }
+        if (Test-NamesDeadHost $Item) { continue }
+        $Kept += $Item
+    }
+    return "[" + ($Kept -join ",") + "]"
+}
+
+# The value of KEY in an env file, or $null.
+function Get-EnvValue {
+    param([string]$Path, [string]$Key)
+    $Line = @(Get-Content $Path) | Where-Object { $_.StartsWith("$Key=", [System.StringComparison]::Ordinal) } | Select-Object -First 1
+    if ($Line) { return $Line.Substring($Key.Length + 1) }
+    return $null
 }
 
 Write-Host "==============================================================================" -ForegroundColor Cyan
@@ -85,7 +162,9 @@ $PythonCmd = $null
 function Test-PythonCandidate ($cmd) {
     try {
         $res = (& $cmd --version 2>&1).ToString()
-        if ($res -like "Python 3*") { return $true }
+        # 3.11+, as the error below and the package require. "Python 3*" accepted a
+        # 3.8 that then failed inside pip (M-038d4495a1).
+        if ($res -match '^Python 3\.(\d+)') { return ([int]$Matches[1] -ge 11) }
     } catch {}
     return $false
 }
@@ -111,7 +190,7 @@ if (-not $PythonCmd) {
 }
 
 if (-not $PythonCmd) {
-    Write-Host "[ERROR] Python 3.10+ is required but could not be auto-installed." -ForegroundColor Red
+    Write-Host "[ERROR] Python 3.11+ is required but could not be auto-installed." -ForegroundColor Red
     Write-Host "[ERROR] Please download & install Python 3.12 from https://www.python.org/downloads/ and check 'Add Python to PATH'." -ForegroundColor Red
     exit 1
 }
@@ -142,15 +221,34 @@ if (-not (Test-Path (Join-Path $NodeDir "pyproject.toml"))) {
     $WorkDir = Join-Path $env:USERPROFILE "PublicIntelligence"
     if (Test-Path (Join-Path $WorkDir ".git")) {
         Write-Host "[INFO] Updating existing Public Intelligence checkout..." -ForegroundColor Blue
+        # $ErrorActionPreference does not trap native exit codes, and without this
+        # guard an offline or partial pull silently installed whatever stale tree
+        # already sat there -- reported as a fresh install. Same lesson as pip.
         git -C $WorkDir pull origin main --quiet
+        Assert-LastExitCode "Could not update the existing checkout at $WorkDir (offline or partial fetch?)"
     } else {
         Write-Host "[INFO] Downloading Public Intelligence from GitHub..." -ForegroundColor Blue
+        # A zip download has no .git, so the next run lands here and deletes it. The
+        # node's .env holds this host's credential, which the Scheduler already has;
+        # losing it orphaned the host (M-d2ee53a536). Carried across the re-download.
+        $SavedEnv = $null
+        $OldEnv = Join-Path $WorkDir "packages/node/.env"
+        if (Test-Path $OldEnv) {
+            $SavedEnv = Join-Path $env:TEMP "public-intelligence-node.env.keep"
+            Copy-Item -Path $OldEnv -Destination $SavedEnv -Force
+        }
         if (Test-Path $WorkDir) { Remove-Item -Path $WorkDir -Recurse -Force }
         if (Get-Command "git" -ErrorAction SilentlyContinue) {
+            # A failed clone otherwise left the previous message standing over
+            # nothing, or over a half-written directory. Fail like every pip step.
             git clone --depth 1 https://github.com/Epichlo/Public-Intelligence.git $WorkDir --quiet
+            Assert-LastExitCode "Could not download Public Intelligence from GitHub"
         } else {
             $ZipPath = Join-Path $env:TEMP "public_intelligence_main.zip"
-            Invoke-WebRequest -Uri "https://github.com/Epichlo/Public-Intelligence/archive/refs/heads/main.zip" -OutFile $ZipPath
+            # A stalled download otherwise hung the install with no bound (M-d921ca22b0).
+            # A timeout or a truncated archive throws under $ErrorActionPreference =
+            # "Stop", from here or from Expand-Archive, so neither is installed.
+            Invoke-WebRequest -Uri "https://github.com/Epichlo/Public-Intelligence/archive/refs/heads/main.zip" -OutFile $ZipPath -UseBasicParsing -TimeoutSec 300
             Expand-Archive -Path $ZipPath -DestinationPath $env:TEMP -Force
             $Extracted = Join-Path $env:TEMP "Public-Intelligence-main"
             if (Test-Path $Extracted) {
@@ -159,6 +257,11 @@ if (-not (Test-Path (Join-Path $NodeDir "pyproject.toml"))) {
                 Remove-Item -Path $Extracted -Recurse -Force
             }
             if (Test-Path $ZipPath) { Remove-Item -Path $ZipPath -Force }
+        }
+        if ($SavedEnv) {
+            Copy-Item -Path $SavedEnv -Destination (Join-Path $WorkDir "packages/node/.env") -Force
+            Remove-Item -Path $SavedEnv -Force
+            Write-Host "[OK] Kept the existing packages/node/.env across the re-download." -ForegroundColor Green
         }
     }
     $RepoRoot = $WorkDir
@@ -197,10 +300,19 @@ if ($NetworkAuthToken) {
     Write-Host "[INFO] This host keeps its own generated NODE_NETWORK_AUTH_TOKEN. See docs/decisions/D9." -ForegroundColor Blue
 }
 
+# Same three steps install.sh applies to `hostname`: keep [a-z0-9], fall back to
+# "host", cut to 119 so "node-win-" + it fits the Scheduler's 128-char NODE_ID_PATTERN.
+# COMPUTERNAME went in verbatim, so an unusual one produced a node that could never register.
+# Invariant lowercasing and case-sensitive -creplace: a Turkish culture's ToLower() maps
+# "I" to a non-ASCII dotless i, which case-insensitive -replace need not strip.
+$HostnameRaw = ($env:COMPUTERNAME + "").ToLowerInvariant() -creplace '[^a-z0-9]', ''
+if (-not $HostnameRaw) { $HostnameRaw = "host" }
+if ($HostnameRaw.Length -gt 119) { $HostnameRaw = $HostnameRaw.Substring(0, 119) }
+
 if (-not (Test-Path $EnvFile)) {
     Write-Host "[INFO] Creating packages/node/.env configuration..." -ForegroundColor Blue
     $EnvContent = @"
-NODE_ID=node-win-$($env:COMPUTERNAME.ToLower())
+NODE_ID=node-win-$HostnameRaw
 NODE_HOST=0.0.0.0
 NODE_PORT=8080
 NODE_SCHEDULER_URL=$SchedulerUrl
@@ -212,12 +324,31 @@ NODE_NETWORK_AUTH_TOKEN=$AuthToken
 NODE_FLEET_TOKEN=$NetworkAuthToken
 NODE_INVITE_CODE=$InviteCode
 "@
-    Set-Content -Path $EnvFile -Value $EnvContent -Encoding UTF8
+    # NOT Set-Content: under Windows PowerShell 5.1, `-Encoding UTF8` writes a
+    # UTF-8 BOM, and python-dotenv reads env files as utf-8 WITHOUT stripping
+    # one -- so the first key arrived as \ufeffNODE_ID, pydantic-settings never
+    # matched it, and every such host silently registered as the default id
+    # "node-local", colliding with any second host queryable through the mesh.
+    # WriteAllText with UTF8Encoding($false) emits BOM-less UTF-8 identically
+    # under powershell.exe and pwsh.
+    [System.IO.File]::WriteAllText($EnvFile, $EnvContent, (New-Object System.Text.UTF8Encoding($false)))
     Write-Host "[OK] Environment configured: $EnvFile" -ForegroundColor Green
     Write-Host "[OK] Generated NODE_NETWORK_AUTH_TOKEN for the local control API." -ForegroundColor Green
 } else {
-    (Get-Content $EnvFile) -replace "NODE_SCHEDULER_URL=.*", "NODE_SCHEDULER_URL=$SchedulerUrl" | Set-Content $EnvFile
-    Write-Host "[OK] Updated NODE_SCHEDULER_URL in $EnvFile to $SchedulerUrl" -ForegroundColor Green
+    # A re-run without -SchedulerUrl used to reset the URL to the default
+    # (M-85e357fd15). Only a URL the caller chose replaces the existing one.
+    if ($PSBoundParameters.ContainsKey('SchedulerUrl') -or $env:SCHEDULER_URL -or
+        -not (Select-String -Path $EnvFile -Pattern '^NODE_SCHEDULER_URL=' -Quiet)) {
+        Set-EnvLine -Path $EnvFile -Key "NODE_SCHEDULER_URL" -Value $SchedulerUrl
+        Write-Host "[OK] Updated NODE_SCHEDULER_URL in $EnvFile to $SchedulerUrl" -ForegroundColor Green
+    } elseif (Test-NamesDeadHost (Get-EnvValue -Path $EnvFile -Key "NODE_SCHEDULER_URL")) {
+        # A value an old installer chose, pointing at a host nobody runs (D6).
+        $DeadUrl = Get-EnvValue -Path $EnvFile -Key "NODE_SCHEDULER_URL"
+        Set-EnvLine -Path $EnvFile -Key "NODE_SCHEDULER_URL" -Value $SchedulerUrl
+        Write-Host "[WARN] NODE_SCHEDULER_URL=$DeadUrl is a pre-D6 default that no one operates; replaced with $SchedulerUrl (pass -SchedulerUrl to choose another)." -ForegroundColor Yellow
+    } else {
+        Write-Host "[INFO] Kept NODE_SCHEDULER_URL in $EnvFile (pass -SchedulerUrl to change it)." -ForegroundColor Blue
+    }
 
     # Upgrade path: installs predating the control-API credential have no token,
     # and the API fails closed, so add one rather than leave the node unreachable.
@@ -232,7 +363,7 @@ NODE_INVITE_CODE=$InviteCode
     # resolve by parse order rather than by intent.
     if ($NetworkAuthToken) {
         if (Select-String -Path $EnvFile -Pattern '^NODE_FLEET_TOKEN=' -Quiet) {
-            (Get-Content $EnvFile) -replace "NODE_FLEET_TOKEN=.*", "NODE_FLEET_TOKEN=$NetworkAuthToken" | Set-Content $EnvFile
+            Set-EnvLine -Path $EnvFile -Key "NODE_FLEET_TOKEN" -Value $NetworkAuthToken
         } else {
             Add-Content -Path $EnvFile -Value "NODE_FLEET_TOKEN=$NetworkAuthToken"
         }
@@ -243,14 +374,24 @@ NODE_INVITE_CODE=$InviteCode
     # and re-running with -InviteCode has to be able to set one.
     if ($InviteCode) {
         if (Select-String -Path $EnvFile -Pattern '^NODE_INVITE_CODE=' -Quiet) {
-            (Get-Content $EnvFile) -replace "NODE_INVITE_CODE=.*", "NODE_INVITE_CODE=$InviteCode" | Set-Content $EnvFile
+            Set-EnvLine -Path $EnvFile -Key "NODE_INVITE_CODE" -Value $InviteCode
         } else {
             Add-Content -Path $EnvFile -Value "NODE_INVITE_CODE=$InviteCode"
         }
         Write-Host "[OK] Set NODE_INVITE_CODE in $EnvFile (decision D4)." -ForegroundColor Green
     }
 
-    (Get-Content $EnvFile) -replace "NODE_BOOTSTRAP_ROUTERS=.*", "NODE_BOOTSTRAP_ROUTERS=$BootstrapRoutersJson" | Set-Content $EnvFile
+    # Only when routers were passed: install.sh leaves them alone on re-run, and an
+    # unconditional rewrite reset a WAN host's routers to [] (M-3375f93430).
+    if ($BootstrapRouter.Count -gt 0) {
+        Set-EnvLine -Path $EnvFile -Key "NODE_BOOTSTRAP_ROUTERS" -Value $BootstrapRoutersJson
+        Write-Host "[OK] Set NODE_BOOTSTRAP_ROUTERS in $EnvFile." -ForegroundColor Green
+    } elseif (Test-NamesDeadHost (Get-EnvValue -Path $EnvFile -Key "NODE_BOOTSTRAP_ROUTERS")) {
+        $DeadRouters = Get-EnvValue -Path $EnvFile -Key "NODE_BOOTSTRAP_ROUTERS"
+        $KeptRouters = Remove-DeadRouters $DeadRouters
+        Set-EnvLine -Path $EnvFile -Key "NODE_BOOTSTRAP_ROUTERS" -Value $KeptRouters
+        Write-Host "[WARN] NODE_BOOTSTRAP_ROUTERS=$DeadRouters names a pre-D6 router no one operates; replaced with $KeptRouters (only the dead entries dropped; [] is multicast scouting; pass -BootstrapRouter to choose one)." -ForegroundColor Yellow
+    }
 }
 
 Write-Host "[INFO] Control API credential is in $EnvFile as NODE_NETWORK_AUTH_TOKEN." -ForegroundColor Blue
@@ -266,8 +407,6 @@ if (-not (Test-Path $VenvDir)) {
 }
 
 $VenvPython = Join-Path $VenvDir "Scripts\python.exe"
-$VenvPythonw = Join-Path $VenvDir "Scripts\pythonw.exe"
-if (-not (Test-Path $VenvPythonw)) { $VenvPythonw = $VenvPython }
 $VenvPip = Join-Path $VenvDir "Scripts\pip.exe"
 
 # packages/shared FIRST. `public-intelligence-node` depends on
@@ -292,9 +431,113 @@ Write-Host "               Installation Complete! Host Node is Ready.           
 Write-Host "==============================================================================" -ForegroundColor Green
 Write-Host ""
 
-# Launch detached background daemon using native Windows pythonw.exe
+# Launch detached background daemon with both output streams on record.
+#
+# python.exe, not pythonw: under pythonw the interpreter's sys.stdout and
+# sys.stderr are None, so an import-time traceback prints NOWHERE -- not to a
+# console, not to a redirected pipe, simply nowhere -- and a daemon that died
+# in its first second was undiagnosable forever (the exact failure the first
+# real CI execution of this installer hit). The POSIX launcher has always kept
+# `nohup >> node.log`; this is that, in PowerShell's idiom. Start-Process
+# refuses to redirect both streams into one file, so stderr gets its own.
 Write-Host "Launching Host Node Daemon in persistent background..." -ForegroundColor Yellow
-Start-Process -FilePath $VenvPythonw -ArgumentList "-m node.main --host 0.0.0.0 --port 8080" -WorkingDirectory $NodeDir -WindowStyle Hidden
+$NodePort = 8080
+$DaemonLog = Join-Path $NodeDir "node.log"
+$DaemonErrLog = Join-Path $NodeDir "node.err.log"
+
+# Refuse to launch onto a port something already holds. The health probe below cannot
+# tell a new daemon from a STALE one on the same port: the new process fails to bind
+# and exits, but a probe landing first gets the old daemon's 200 and reports success
+# while traffic keeps hitting the old node. Matching PIDs afterwards is unreliable --
+# a venv's python.exe is a launcher that spawns the real interpreter -- so check first.
+$PortHolder = Get-NetTCPConnection -LocalPort $NodePort -State Listen -ErrorAction SilentlyContinue |
+    Select-Object -First 1
+if ($PortHolder) {
+    $HolderPid = $PortHolder.OwningProcess
+    $HolderName = (Get-Process -Id $HolderPid -ErrorAction SilentlyContinue).ProcessName
+    Write-Host "[ERROR] Port $NodePort is already in use by PID $HolderPid ($HolderName)." -ForegroundColor Red
+    Write-Host "        Likely a node from an earlier install. Stop it, then re-run:" -ForegroundColor Red
+    Write-Host "          Stop-Process -Id $HolderPid" -ForegroundColor Red
+    exit 1
+}
+
+$Daemon = Start-Process -FilePath $VenvPython `
+    -ArgumentList "-m node.main --host 0.0.0.0 --port $NodePort" `
+    -WorkingDirectory $NodeDir -WindowStyle Hidden -PassThru `
+    -RedirectStandardOutput $DaemonLog -RedirectStandardError $DaemonErrLog
+
+# A detached process reports nothing back: its output is discarded and
+# $ErrorActionPreference traps nothing for it. The success message below used to
+# print unconditionally, which is the launch twin of the pip defect Assert-LastExitCode
+# fixed above: a daemon whose imports fail, or whose port a STALE pre-update daemon
+# already holds -- so a re-run "succeeded" while traffic kept hitting the old node --
+# looked identical to a working one. /health answers 200 ("degraded") even when Ollama
+# and the Scheduler are down, so reaching it proves exactly what an installer can
+# honestly prove: the process survived startup and is serving.
+# 127.0.0.1, not localhost: the daemon binds 0.0.0.0 (IPv4-only), and on Windows
+# `localhost` resolves to ::1 first -- the second real CI execution watched a
+# fully healthy daemon ("Uvicorn running on http://0.0.0.0:8080" in its own log)
+# fail every localhost probe for 90 seconds because they dialed the IPv6 door.
+$HealthUrl = "http://127.0.0.1:$NodePort/health"
+$Serving = $false
+for ($Attempt = 1; $Attempt -le 30; $Attempt++) {
+    if ($Daemon.HasExited) { break }
+    try {
+        $Probe = Invoke-WebRequest -Uri $HealthUrl -UseBasicParsing -TimeoutSec 5
+        if ($Probe.StatusCode -eq 200) { $Serving = $true; break }
+    } catch {
+        # Silence here cost a full diagnosis cycle: refused, timed out, proxied and
+        # answered-by-nobody all looked identical while the daemon swore it was
+        # serving. Say WHY each knock failed (first, then every tenth).
+        if (($Attempt -eq 1) -or ($Attempt % 10 -eq 0)) {
+            Write-Host "[INFO] Health probe attempt ${Attempt} failed: $($_.Exception.Message)" -ForegroundColor DarkGray
+        }
+    }
+    Start-Sleep -Seconds 1
+}
+
+if (-not $Serving) {
+    # Who owns the port, if anyone? A LISTENING entry means the daemon bound but
+    # never served; its absence means it never bound at all despite its own log.
+    $PortOwner = netstat -ano | Select-String ":$NodePort\s"
+    foreach ($Line in $PortOwner) { Write-Host "[ERROR] netstat: $($Line.ToString().Trim())" -ForegroundColor Red }
+    # Cross-examination with a second, independent HTTP stack: if curl.exe gets an
+    # answer that Invoke-WebRequest's HttpClient never sees, the daemon serves and
+    # the .NET probe stack lies; if curl also hangs, the daemon truly is mute --
+    # bound but not serving, which points inside the process, not at the probe.
+    $CurlVerdict = & curl.exe -s -m 12 -o NUL -w "HTTP %{http_code} after %{time_total}s" $HealthUrl 2>&1
+    Write-Host "[ERROR] curl.exe cross-check: ${CurlVerdict}" -ForegroundColor Red
+    $Established = (Get-NetTCPConnection -LocalPort $NodePort -State Established -ErrorAction SilentlyContinue | Measure-Object).Count
+    Write-Host "[ERROR] established connections on port ${NodePort}: ${Established}" -ForegroundColor Red
+    Write-Host ""
+    Write-Host "[ERROR] The Host Node daemon did not answer ${HealthUrl} within 30 seconds." -ForegroundColor Red
+    if ($Daemon.HasExited) {
+        Write-Host "[ERROR] Its process exited immediately with code $($Daemon.ExitCode)." -ForegroundColor Red
+        # The daemon's own words are the diagnosis. Print them here, where a host
+        # operator (or CI) sees them, instead of leaving them buried in a file.
+        foreach ($Log in @($DaemonErrLog, $DaemonLog)) {
+            if (Test-Path $Log) {
+                $Lines = Get-Content $Log -ErrorAction SilentlyContinue
+                if ($Lines) {
+                    Write-Host "[ERROR] --- $((Split-Path $Log -Leaf)) ---" -ForegroundColor Red
+                    $Lines | Select-Object -Last 40 | ForEach-Object { Write-Host "[ERROR] $_" -ForegroundColor Red }
+                }
+            }
+        }
+    }
+    Write-Host "[ERROR] Full daemon output: ${DaemonLog} and ${DaemonErrLog}" -ForegroundColor Red
+    Write-Host "[ERROR] If a node was installed here before and still runs, THAT stale pre-update" -ForegroundColor Red
+    Write-Host "[ERROR] process holds the port: stop it (Task Manager -> python.exe under" -ForegroundColor Red
+    Write-Host "[ERROR] packages\node\.venv), then re-run this installer." -ForegroundColor Red
+    # Ours, still alive but not serving: stop it, or it keeps the port and the next
+    # re-run fails exactly as the message above describes (M-0672b8d525).
+    if (-not $Daemon.HasExited) {
+        Stop-Process -Id $Daemon.Id -Force -ErrorAction SilentlyContinue
+        Write-Host "[ERROR] Stopped the daemon this run started (PID $($Daemon.Id))." -ForegroundColor Red
+    }
+    Write-Host "[ERROR] Installation aborted before claiming success." -ForegroundColor Red
+    exit 1
+}
 
 Write-Host "[OK] Host Node daemon launched successfully in persistent background!" -ForegroundColor Green
 Write-Host "[INFO] The node will continue running even if you close PowerShell." -ForegroundColor Blue

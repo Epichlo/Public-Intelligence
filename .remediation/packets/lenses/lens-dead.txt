@@ -1,0 +1,19 @@
+LENS: dead
+
+Code that cannot execute, stubs that return plausible fake values, names that
+promise more than the body delivers.
+
+POSITIVE (this IS a defect):
+    def get_gpu_utilisation(self) -> float:
+        """Return current GPU utilisation as a fraction."""
+        return 0.0
+Reasoning: the name and docstring promise a measurement; the body is a constant.
+A caller scheduling on this value believes every host is idle. A stub returning a
+plausible value is worse than one that raises, because nothing ever notices.
+
+NEAR-MISS (this is NOT a defect):
+    def get_gpu_utilisation(self) -> float:
+        raise NotImplementedError("no GPU backend on this platform")
+Reasoning: also unimplemented, but it announces itself and fails loudly at the
+first call. Do not report unimplemented code that refuses. Report unimplemented
+code that answers.

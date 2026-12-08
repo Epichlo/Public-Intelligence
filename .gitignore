@@ -47,6 +47,10 @@ zones/verified/
 # the permission deny list and the hooks, which are project policy rather than taste.
 .claude/settings.local.json
 
+# The harness's subagent worktrees: a full checkout of this repo per agent, nested
+# here. Not source. Listing it here is what keeps it out of the fingerprint (D14).
+.claude/worktrees/
+
 # The runner symlink is created by install.sh (setup_executables), so it is a build
 # artifact and was never a source file. It had been TRACKED and DANGLING since the
 # 2026-08-04 monorepo migration, pointing at `Node/.venv/bin/public-intelligence-node`
@@ -60,3 +64,22 @@ packages/website/.env.local
 # Default Scheduler state file (ROADMAP C3 turned persistence on by default).
 scheduler-state.db
 scheduler-state.db-*
+
+# Raw reader replies from a calibration run. Regenerable, and 180 files that churn
+# for the duration of the run; committed deliberately at the end as evidence, not
+# incidentally mid-run.
+.remediation/calibration-out/
+.remediation/phase1-out/
+.remediation/adjudication/*-out/
+.remediation/followup-out/
+
+# Kilo Code's local agent state. Kilo writes these rules into .git/info/exclude, which
+# the state fingerprint no longer honours (D14: only committed ignore rules may hide a
+# file from it), so without them here every Kilo worktree -- a full checkout each --
+# was hashed on every Stop (M-9060e5ce8c).
+.kilo/worktrees/
+.kilo/agent-manager.json
+.kilo/setup-script*
+.kilocode/worktrees/
+.kilocode/agent-manager.json
+.kilocode/setup-script*

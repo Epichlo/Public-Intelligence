@@ -5,13 +5,40 @@ import os
 import sys
 from functools import lru_cache
 from typing import Any
+from urllib.parse import urlsplit
 
+from pi_shared.locality import host_is_local
 from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
     SettingsConfigDict,
 )
+
+# Where plain http:// may carry this node's credential (decision D12). One
+# definition, shared with the Scheduler and with the rule that local traffic is
+# never proxied (D21); the old private name stays importable.
+_host_is_local = host_is_local
+
+
+def require_https_unless_local(url: str) -> str:
+    """Refuse plain http:// to a host off the local network (decision D12).
+
+    The node sends X-Node-Credential and the fleet token to the Scheduler on every
+    request; over http:// to a public host a passive observer reads both
+    (M-70bfa11d56). There is no opt-out flag.
+    """
+    parts = urlsplit(url)
+    if parts.scheme == "https":
+        return url
+    if parts.scheme == "http" and _host_is_local(parts.hostname or ""):
+        return url
+    raise ValueError(
+        f"NODE_SCHEDULER_URL {url!r} must use https://: plain http:// is allowed only "
+        "for localhost, loopback, private (RFC1918/ULA), link-local, single-label or "
+        ".local hosts, because the node sends its credential to this URL "
+        "(docs/decisions/D12-https-off-the-local-network.md)."
+    )
 
 
 class Settings(BaseSettings):
@@ -116,6 +143,23 @@ class Settings(BaseSettings):
             "if it changed. Also the worst-case staleness after an `ollama pull`/`rm`."
         ),
     )
+    completion_cache_ttl_seconds: int = Field(
+        default=600,
+        description=(
+            "Maximum age of a memoized /infer completion; 0 disables the memo. "
+            "Bounds how long an HTTP answer can trail an `ollama pull` that "
+            "swapped a tag's underlying model."
+        ),
+    )
+    completion_cache_max_bytes: int = Field(
+        default=32 * 1024 * 1024,
+        description=(
+            "Approximate memory budget for the /infer completion memo, across "
+            "prompt and completion text. Enforced alongside the 500-entry cap "
+            "after every insert; prompts are unbounded in size, so entry count "
+            "alone would let a few huge requests pin RAM permanently."
+        ),
+    )
 
     # Logging
     log_level: str = Field(
@@ -196,6 +240,26 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("NODE_ZENOH_GOSSIP_SCOUTING", "ZENOH_GOSSIP_SCOUTING"),
         description="Enable/disable Zenoh gossip scouting for dynamic WAN peer join.",
     )
+    ollama_request_timeout_seconds: float = Field(
+        default=600.0,
+        gt=0,
+        validation_alias=AliasChoices(
+            "NODE_OLLAMA_REQUEST_TIMEOUT_SECONDS", "OLLAMA_REQUEST_TIMEOUT_SECONDS"
+        ),
+        description=(
+            "Upper bound on one Ollama HTTP call. Generous because a large model on "
+            "modest hardware is slow, but finite: ollama's default is no timeout, so "
+            "a wedged Ollama blocked the node forever."
+        ),
+    )
+    ollama_health_timeout_seconds: float = Field(
+        default=5.0,
+        gt=0,
+        validation_alias=AliasChoices(
+            "NODE_OLLAMA_HEALTH_TIMEOUT_SECONDS", "OLLAMA_HEALTH_TIMEOUT_SECONDS"
+        ),
+        description="How long the Ollama health probe waits before reporting unhealthy.",
+    )
     zenoh_connect_timeout_seconds: float = Field(
         default=5.0,
         description="Timeout in seconds for Zenoh peer connection attempts.",
@@ -228,7 +292,12 @@ class Settings(BaseSettings):
         env_file=(
             None if ("pytest" in sys.modules or "PYTEST_CURRENT_TEST" in os.environ) else ".env"
         ),
-        env_file_encoding="utf-8",
+        # utf-8-sig, not utf-8: the Windows PowerShell 5.1 installer wrote this
+        # file with a UTF-8 BOM, and read as plain utf-8 the first key became
+        # "\ufeffNODE_ID", matched nothing, and the node silently registered
+        # under its default id. utf-8-sig strips a leading BOM and reads
+        # BOM-less files unchanged.
+        env_file_encoding="utf-8-sig",
         extra="ignore",
         populate_by_name=True,
     )
@@ -249,6 +318,12 @@ class Settings(BaseSettings):
         if not stripped.startswith(("http://", "https://")):
             raise ValueError("URL must start with http:// or https://")
         return stripped
+
+    @field_validator("scheduler_url")
+    @classmethod
+    def scheduler_url_needs_https_off_the_local_network(cls, v: str) -> str:
+        """The node's credential goes to this URL; see `require_https_unless_local`."""
+        return require_https_unless_local(v)
 
     @field_validator("port")
     @classmethod
@@ -292,6 +367,24 @@ class Settings(BaseSettings):
             raise ValueError("Model refresh interval must be between 1 and 3600 seconds inclusive.")
         return v
 
+    @field_validator("completion_cache_ttl_seconds")
+    @classmethod
+    def validate_completion_cache_ttl(cls, v: int) -> int:
+        """Validate that the completion memo TTL is in range [0, 86400]."""
+        if not (0 <= v <= 86400):
+            raise ValueError("Completion cache TTL must be between 0 and 86400 seconds inclusive.")
+        return v
+
+    @field_validator("completion_cache_max_bytes")
+    @classmethod
+    def validate_completion_cache_max_bytes(cls, v: int) -> int:
+        """Validate that the memo byte budget is in range [1 MiB, 1 GiB]."""
+        if not (1024 * 1024 <= v <= 1024 * 1024 * 1024):
+            raise ValueError(
+                "Completion cache max bytes must be between 1 MiB and 1 GiB inclusive."
+            )
+        return v
+
     @field_validator("cors_allow_origins")
     @classmethod
     def reject_wildcard_origin(cls, v: list[str]) -> list[str]:
@@ -332,15 +425,22 @@ class Settings(BaseSettings):
             if not val:
                 return []
             if val.startswith("[") and val.endswith("]"):
+                # Bracketed means JSON. `[tcp/a:7447,tcp/b:7447]` used to become one
+                # endpoint with the brackets in it (M-868c76fda4).
                 try:
                     parsed = json.loads(val)
-                    raw_items = parsed if isinstance(parsed, list) else [val]
-                except json.JSONDecodeError:
-                    raw_items = [val]
+                except json.JSONDecodeError as exc:
+                    msg = f"Bracketed value is not a JSON list: {exc}"
+                    raise ValueError(msg) from exc
+                raw_items = parsed if isinstance(parsed, list) else [val]
             else:
                 raw_items = val.split(",")
         else:
-            return []
+            # As the Scheduler's twin (M-8923a73103): a JSON-decoded `7447`, `null` or
+            # object used to become [] and empty the endpoint list without a word
+            # (M-6a3eeacdaa).
+            msg = f"Expected a list or a comma-separated string, got {type(v).__name__}."
+            raise ValueError(msg)
 
         parsed_items: list[str] = []
         for item in raw_items:

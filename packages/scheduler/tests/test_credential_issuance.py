@@ -22,10 +22,17 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.core.config import Settings, get_settings
 from scheduler.main import create_app
+from tests.responses import HTTPResponse
 
 TOKEN = "operator-fleet-token"
+OPERATOR = "operator-secret"
+# Issuing needs the OPERATOR token as well as the fleet token: since decision D9 every
+# admitted node holds the fleet token, so it alone let any node mint requester JWTs
+# for any tenant (audit finding M-a24d6f3b97).
+OPERATOR_HEADERS = {"X-Network-Auth-Token": TOKEN, "X-Operator-Token": OPERATOR}
 
 
 @pytest.fixture
@@ -58,6 +65,7 @@ def client(keys: tuple[Path, str], monkeypatch: pytest.MonkeyPatch) -> TestClien
 
     settings = Settings(
         network_auth_token=TOKEN,
+        operator_token=OPERATOR,
         jwt_private_key_path=str(key_path),
         credential_max_ttl_hours=720,
     )
@@ -66,10 +74,10 @@ def client(keys: tuple[Path, str], monkeypatch: pytest.MonkeyPatch) -> TestClien
     return TestClient(app)
 
 
-def _issue(client: TestClient, **body: Any) -> Any:
+def _issue(client: TestClient, **body: Any) -> HTTPResponse:
     payload = {"tenant_id": "acme"}
     payload.update(body)
-    return client.post("/v1/credentials", json=payload, headers={"X-Network-Auth-Token": TOKEN})
+    return client.post("/v1/credentials", json=payload, headers=OPERATOR_HEADERS)
 
 
 # --- who may issue ---------------------------------------------------------
@@ -83,6 +91,35 @@ def test_issuing_without_the_operator_credential_is_refused(client: TestClient) 
     another tenant's batches, and bypass the rate limit by rotating tenant ids.
     """
     assert client.post("/v1/credentials", json={"tenant_id": "acme"}).status_code == 401
+
+
+def test_a_node_holding_only_the_fleet_token_cannot_mint(client: TestClient) -> None:
+    """Every admitted node holds the fleet token (D9). It must not be enough."""
+    response = client.post(
+        "/v1/credentials", json={"tenant_id": "acme"}, headers={"X-Network-Auth-Token": TOKEN}
+    )
+    assert response.status_code == 403
+
+
+def test_a_wrong_operator_token_cannot_mint(client: TestClient) -> None:
+    response = client.post(
+        "/v1/credentials",
+        json={"tenant_id": "acme"},
+        headers={"X-Network-Auth-Token": TOKEN, "X-Operator-Token": "guess"},
+    )
+    assert response.status_code == 403
+
+
+def test_the_operator_token_without_the_fleet_token_cannot_mint(client: TestClient) -> None:
+    """Both credentials are required. A wrong or empty fleet token beside a valid
+    operator token must be refused by the fleet check itself (M-d8bc20c197)."""
+    for fleet in ("wrong-fleet-token", ""):
+        response = client.post(
+            "/v1/credentials",
+            json={"tenant_id": "acme"},
+            headers={"X-Network-Auth-Token": fleet, "X-Operator-Token": OPERATOR},
+        )
+        assert response.status_code == 401, response.text
 
 
 def test_a_requester_jwt_cannot_mint_more_credentials(
@@ -123,6 +160,19 @@ def test_an_issued_credential_is_accepted_by_the_gateway(client: TestClient) -> 
         headers={"Authorization": f"Bearer {token}"},
     )
     assert completion.status_code == 503, completion.text
+    assert "node available" in completion.json()["detail"]
+
+    # Control: the same route with a token the gateway cannot verify must be 401.
+    # Without it, 503 could mean the gateway never checked the token at all
+    # (M-50ae38f348).
+    head, body, signature = token.split(".")
+    forged = f"{head}.{body}.{signature[:-4]}AAAA"
+    refused = client.post(
+        "/v1/chat/completions",
+        json={"model": "llama3", "messages": [{"role": "user", "content": "hi"}]},
+        headers={"Authorization": f"Bearer {forged}"},
+    )
+    assert refused.status_code == 401, refused.text
 
 
 def test_the_issued_token_carries_the_tenant_claim_the_gateway_requires(
@@ -137,8 +187,12 @@ def test_the_issued_token_carries_the_tenant_claim_the_gateway_requires(
     _, public_pem = keys
     token = _issue(client, tenant_id="acme", subject="dev-1").json()["token"]
 
-    claims = jwt.decode(token, public_pem, algorithms=["RS256"])
+    claims = jwt.decode(
+        token, public_pem, algorithms=["RS256"], audience=JWT_AUDIENCE, issuer=JWT_ISSUER
+    )
     assert claims["tenant_id"] == "acme"
+    assert claims["aud"] == JWT_AUDIENCE
+    assert claims["iss"] == JWT_ISSUER
     assert claims["sub"] == "dev-1"
     assert claims["exp"] > datetime.now(UTC).timestamp()
 
@@ -161,7 +215,9 @@ def test_an_excessive_lifetime_is_capped_not_honoured(client: TestClient) -> Non
     claims = jwt.decode(token, options={"verify_signature": False})
 
     lifetime_hours = (claims["exp"] - claims["iat"]) / 3600
-    assert lifetime_hours <= 720 + 1
+    # Capped to the maximum, not cut to something shorter: an upper bound alone
+    # passed a token that expired in an hour (M-b25f44a6f7).
+    assert lifetime_hours == pytest.approx(720, abs=1 / 60)
 
 
 def test_unknown_fields_are_refused_rather_than_ignored(client: TestClient) -> None:
@@ -173,7 +229,7 @@ def test_unknown_fields_are_refused_rather_than_ignored(client: TestClient) -> N
     response = client.post(
         "/v1/credentials",
         json={"tenant_id": "acme", "admin": True},
-        headers={"X-Network-Auth-Token": TOKEN},
+        headers=OPERATOR_HEADERS,
     )
     assert response.status_code == 422
 
@@ -190,12 +246,14 @@ def test_no_signing_key_configured_answers_503_and_says_what_to_do(
     place they will look.
     """
     app = create_app()
-    settings = Settings(network_auth_token=TOKEN, jwt_private_key_path=None)
+    settings = Settings(
+        network_auth_token=TOKEN, operator_token=OPERATOR, jwt_private_key_path=None
+    )
     app.dependency_overrides[get_settings] = lambda: settings
     monkeypatch.setattr("scheduler.api.credentials.get_settings", lambda: settings)
 
     response = TestClient(app).post(
-        "/v1/credentials", json={"tenant_id": "acme"}, headers={"X-Network-Auth-Token": TOKEN}
+        "/v1/credentials", json={"tenant_id": "acme"}, headers=OPERATOR_HEADERS
     )
 
     assert response.status_code == 503
@@ -212,12 +270,14 @@ def test_an_unreadable_key_does_not_leak_its_path_contents(
     bad.write_text("-----BEGIN PRIVATE KEY-----\nnonsense\n-----END PRIVATE KEY-----\n")
 
     app = create_app()
-    settings = Settings(network_auth_token=TOKEN, jwt_private_key_path=str(bad))
+    settings = Settings(
+        network_auth_token=TOKEN, operator_token=OPERATOR, jwt_private_key_path=str(bad)
+    )
     app.dependency_overrides[get_settings] = lambda: settings
     monkeypatch.setattr("scheduler.api.credentials.get_settings", lambda: settings)
 
     response = TestClient(app).post(
-        "/v1/credentials", json={"tenant_id": "acme"}, headers={"X-Network-Auth-Token": TOKEN}
+        "/v1/credentials", json={"tenant_id": "acme"}, headers=OPERATOR_HEADERS
     )
 
     assert response.status_code == 503

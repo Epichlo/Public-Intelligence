@@ -9,12 +9,29 @@ name: Public Intelligence Multi-OS CI/CD Pipeline
 # answers to "does this pass". There is now one.
 #
 # If you want to add a check, add it to scripts/verify.sh. Do not add a step here.
+# (The fresh-clone job and the two scenario jobs below are not checks of the tree;
+# they are proofs that the things this repo ships -- an installer, a compose stack --
+# actually work. verify.sh cannot host them: they need a specific OS, Docker, or a
+# throwaway copy, and each pins one shipped artefact rather than gate-listing.)
 
 on:
   push:
-    branches: [ main, master ]
+    # Every branch, not just main/master. Work on a feature branch previously got NO
+    # CI at all: the first run it ever saw was the PR opening, which is the latest
+    # moment a defect can be found and the most expensive one to fix.
+    branches: [ "**" ]
   pull_request:
     branches: [ main, master ]
+
+# One group per event kind and target. A push run tests the branch head and a
+# pull_request run tests the merge commit (refs/pull/N/merge): different trees, so
+# sharing a group let whichever started second cancel the other (M-8738647708). PRs
+# are keyed on their NUMBER, not the head branch name: a fork's branch called `main`
+# used to land in main's push group and cancel it (M-0b2725fa03). A newer run of the
+# same group still supersedes an older one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   verify:
@@ -106,6 +123,10 @@ jobs:
         run: |
           git clone "https://github.com/${GITHUB_REPOSITORY}.git" fresh
           cd fresh
+          # The clone lands on the default branch; check out the commit under test,
+          # or this job checks main on every branch and PR and never the change.
+          git fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach "${GITHUB_SHA}"
           test ! -f .gitmodules || { echo "::error::.gitmodules came back"; exit 1; }
           for d in packages/node packages/scheduler packages/website packages/shared; do
             test -n "$(ls -A "$d" 2>/dev/null)" || {
@@ -131,3 +152,237 @@ jobs:
           # The re-export shims are the seam a fresh clone is most likely to get
           # wrong, because they are the only place the three packages meet.
           python -c "from node.core.mesh_auth import seal; from scheduler.core.mesh_auth import seal as s2; assert seal is s2"
+
+  install-windows:
+    name: install.ps1 actually installs (Windows)
+    timeout-minutes: 30
+    runs-on: windows-latest
+    # The POSIX installer has been executed for real by scripts/verify_install.sh
+    # since the monorepo migration silently broke it. install.ps1 has NEVER been
+    # executed by anything: the gate is bash, so every Windows install defect found
+    # so far was found by a human mid-install. This job runs it for real, against a
+    # throwaway copy, and then demands POSITIVE evidence -- exit code 0 is not
+    # evidence. W3 shipped an installer that printed "Installation Complete!" over a
+    # failed pip and exited 0.
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run the installer for real against a throwaway copy
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dest = Join-Path $env:RUNNER_TEMP "pi-windows-install"
+          if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
+          # The WORKING TREE, mirroring verify_install.sh's rsync: exclude the venv,
+          # git metadata and caches so the installer builds its environment from
+          # nothing, the way a host's would.
+          robocopy "$env:GITHUB_WORKSPACE" $dest /E `
+            /XD .git .venv node_modules __pycache__ .kilo zones .secrets `
+            /XF *.pyc /NFL /NDL /NJH /NJS /NP
+          if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit code $LASTEXITCODE" }
+          $global:LASTEXITCODE = 0
+
+          Push-Location $dest
+          try {
+            try {
+              & .\install.ps1
+            } catch {
+              # A terminating PowerShell error inside the script does not set
+              # $LASTEXITCODE, so without this a crashed installer could look like a
+              # passing one -- the exact success-over-failure shape W3 shipped.
+              throw "install.ps1 raised: $_"
+            }
+            if ($LASTEXITCODE -ne 0) { throw "install.ps1 exited with code $LASTEXITCODE" }
+          } finally {
+            Pop-Location
+          }
+
+      - name: Assert positive evidence of a working install
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $nodeDir = Join-Path $env:RUNNER_TEMP "pi-windows-install\packages\node"
+          $py = Join-Path $nodeDir ".venv\Scripts\python.exe"
+          if (-not (Test-Path $py)) { throw "installer produced no usable venv interpreter at $py" }
+
+          $envFile = Join-Path $nodeDir ".env"
+          if (-not (Test-Path $envFile)) { throw "installer did not create packages\node\.env" }
+          $lines = Get-Content $envFile
+          # A key line with nothing after `=` is a missing value, not a present key
+          # (M-b90c056236). NODE_FLEET_TOKEN may be empty: this job passes none.
+          foreach ($key in @("NODE_ID", "NODE_SCHEDULER_URL", "NODE_NETWORK_AUTH_TOKEN")) {
+            if (-not ($lines | Where-Object { $_ -match "^$key=\S" })) { throw ".env has no value for $key" }
+          }
+          if (-not ($lines | Where-Object { $_ -match "^NODE_FLEET_TOKEN=" })) { throw ".env is missing NODE_FLEET_TOKEN" }
+          # The control API fails closed without its credential; a token shorter than
+          # 16 hex chars means the generator did not really run.
+          $own = ($lines | Select-String '^NODE_NETWORK_AUTH_TOKEN=(.+)$').Matches[0].Groups[1].Value
+          if ($own.Length -lt 16) { throw "generated NODE_NETWORK_AUTH_TOKEN is implausibly short" }
+
+          # The weakest claim worth making: pip can succeed and still leave a package
+          # that cannot be imported.
+          & $py -c "import node, node.main, pi_shared; print('installed venv imports the node package')"
+          if ($LASTEXITCODE -ne 0) { throw "the installed interpreter cannot import the node package" }
+          Write-Host "OK: env written, venv built, node package importable from it"
+
+      - name: Dump daemon logs on failure
+        if: failure()
+        shell: pwsh
+        run: |
+          # install.ps1 now launches the daemon with both streams redirected into
+          # packages\node\node.{log,err.log} -- pythonw used to leave tracebacks
+          # literally nowhere, which made the first real run of this job
+          # undiagnosable. Whatever killed the daemon is in those files.
+          $nodeDir = Join-Path $env:RUNNER_TEMP "pi-windows-install\packages\node"
+          foreach ($name in @("node.err.log", "node.log")) {
+            $p = Join-Path $nodeDir $name
+            if (Test-Path $p) {
+              Write-Host "===== ${name} ====="
+              Get-Content $p -ErrorAction SilentlyContinue | Select-Object -Last 60
+            } else {
+              Write-Host "${name}: does not exist (daemon never started or installer died earlier)"
+            }
+          }
+
+      - name: Stop the daemon the installer launched, then delete the copy
+        if: always()
+        shell: pwsh
+        run: |
+          # install.ps1 unconditionally starts a detached background daemon via
+          # Start-Process on the venv's python.exe with both streams redirected.
+          # Nothing in this job asserts on that daemon --
+          # Ollama and the Scheduler do not exist here -- but nothing may leave one
+          # running either.
+          $dest = Join-Path $env:RUNNER_TEMP "pi-windows-install"
+          # A venv's python.exe is a launcher that runs the base interpreter (from the
+          # hostedtoolcache) as a CHILD, so the real daemon's ExecutablePath is not under
+          # $dest (M-8bdb950deb). Stop the matched processes and their children.
+          $all = @(Get-CimInstance Win32_Process)
+          $roots = @($all | Where-Object { $_.ExecutablePath -like "$dest*" } | ForEach-Object { $_.ProcessId })
+          $children = @($all | Where-Object { $roots -contains $_.ParentProcessId } | ForEach-Object { $_.ProcessId })
+          foreach ($procId in ($children + $roots | Select-Object -Unique)) {
+            Write-Host "stopping leftover daemon pid $procId"
+            Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+          }
+          Start-Sleep -Seconds 2
+          if (Test-Path $dest) { Remove-Item -Recurse -Force $dest -ErrorAction SilentlyContinue }
+
+  compose-e2e:
+    name: Two-node compose stack serves a request end to end
+    timeout-minutes: 25
+    runs-on: ubuntu-latest
+    # docker-compose.test.yml had never been run anywhere: its images could not
+    # build (public-intelligence-shared is a local-path dependency invisible from
+    # their build contexts), and its scheduler healthcheck called curl, which the
+    # runtime image does not contain -- so even a successful build would never have
+    # gone healthy and the nodes would never have started. This job runs the stack
+    # for real and drives ONE request through gateway -> scheduler -> mesh -> node,
+    # which is docs/PREMISES.md P2, the load-bearing claim of the project.
+    #
+    # Ollama itself is out of scope for a container topology: the node talks to it
+    # over HTTP as an external service, exactly as it would on a host. The stack's
+    # optional `fake-ollama` profile supplies a stand-in speaking those endpoints;
+    # everything between the gateway and the model server is the real system.
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # mint_token.py imports the gateway's JWT issuer/audience from `scheduler`
+      # (imported, not copied: M-508fa74716), so the package must be installed --
+      # shared first, since scheduler depends on it by local path (D23).
+      - name: Install the gateway credential tooling
+        run: |
+          python -m pip install --quiet -e ./packages/shared
+          python -m pip install --quiet -e ./packages/scheduler
+
+      - name: Mint the keypair the stack will verify against, and a caller token
+        run: |
+          python scripts/mint_token.py --generate-keypair --force
+          TOKEN="$(python scripts/mint_token.py --tenant ci-compose-e2e --hours 1 | head -n1)"
+          test -n "$TOKEN" || { echo "::error::minted no caller token"; exit 1; }
+          echo "CALLER_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          # `GET /nodes` is an operator read (decision D11); a fresh one per run.
+          OPERATOR="$(openssl rand -hex 16)"
+          echo "::add-mask::$OPERATOR"
+          echo "SCHEDULER_OPERATOR_TOKEN=$OPERATOR" >> "$GITHUB_ENV"
+          # The fleet admission token too: docker-compose.test.yml requires it.
+          FLEET="$(openssl rand -hex 16)"
+          echo "::add-mask::$FLEET"
+          echo "PI_FLEET_TOKEN=$FLEET" >> "$GITHUB_ENV"
+          # Each worker's own credential (decision D9), one draw each.
+          WORKER1="$(openssl rand -hex 16)"
+          echo "::add-mask::$WORKER1"
+          echo "PI_WORKER_1_TOKEN=$WORKER1" >> "$GITHUB_ENV"
+          WORKER2="$(openssl rand -hex 16)"
+          echo "::add-mask::$WORKER2"
+          echo "PI_WORKER_2_TOKEN=$WORKER2" >> "$GITHUB_ENV"
+
+      - name: Bring the stack up
+        run: |
+          export SCHEDULER_JWT_PUBLIC_KEY="$(cat .secrets/jwt_public_key.pem)"
+          export NODE_OLLAMA_HOST="http://ollama-spoof:11434"
+          docker compose -f docker-compose.test.yml --profile fake-ollama up -d --build
+
+      - name: Both nodes register through the fleet credential
+        run: |
+          deadline=$((SECONDS + 180))
+          until curl --noproxy "*" -fsS -H "X-Network-Auth-Token: $PI_FLEET_TOKEN" \
+              -H "X-Operator-Token: $SCHEDULER_OPERATOR_TOKEN" http://localhost:8000/nodes \
+              | tee /tmp/nodes.json | jq -e '
+                ([.[].node_id] | sort) == ["node-worker-1", "node-worker-2"]' >/dev/null 2>&1; do
+            if [ $SECONDS -ge $deadline ]; then
+              echo "::error::timed out waiting for both workers to register"
+              cat /tmp/nodes.json 2>/dev/null || true
+              docker compose -f docker-compose.test.yml ps -a || true
+              docker compose -f docker-compose.test.yml logs --tail 80 || true
+              exit 1
+            fi
+            sleep 3
+          done
+          echo "--- registered nodes ---"
+          jq . /tmp/nodes.json
+
+      - name: An uncredentialed gateway request is refused
+        run: |
+          code=$(curl --noproxy "*" -sS -o /dev/null -w "%{http_code}" -X POST http://localhost:8000/v1/chat/completions \
+            -H 'Content-Type: application/json' \
+            -d '{"model":"ci-test-model","messages":[{"role":"user","content":"ping"}]}')
+          echo "unauthenticated POST -> HTTP $code"
+          [ "$code" = "401" ] || { echo "::error::expected 401 without a bearer token, got $code"; exit 1; }
+
+      - name: One request crosses gateway, scheduler, mesh and node
+        run: |
+          deadline=$((SECONDS + 120))
+          while true; do
+            # `|| true`: the step runs under bash -e, so a transport error (curl exit
+            # 7, 52, 56) aborted the step instead of retrying (M-136e8d7a1e). curl
+            # still prints 000 for http_code then.
+            code=$(curl --noproxy "*" -sS -o /tmp/completion.json -w "%{http_code}" \
+              -X POST http://localhost:8000/v1/chat/completions \
+              -H "Authorization: Bearer $CALLER_TOKEN" \
+              -H 'Content-Type: application/json' \
+              -d '{"model":"ci-test-model","messages":[{"role":"user","content":"ping"}]}') || true
+            [ "$code" = "200" ] && break
+            if [ $SECONDS -ge $deadline ]; then
+              echo "::error::chat completion never returned 200 (last: $code)"
+              cat /tmp/completion.json 2>/dev/null || true
+              docker compose -f docker-compose.test.yml logs --tail 120 || true
+              exit 1
+            fi
+            sleep 3
+          done
+          cat /tmp/completion.json
+          # Positive content evidence, not just a status line: the completion body
+          # must carry text produced by the model server behind worker 1 or 2.
+          jq -e '.choices[0].message.content | test("\\[spoof-ollama:")' /tmp/completion.json \
+            || { echo "::error::completion carried no generated content"; exit 1; }
+          jq -e '.usage.total_tokens > 0' /tmp/completion.json \
+            || { echo "::error::completion was not metered as usage"; exit 1; }
+
+      - name: Tear the stack down
+        if: always()
+        run: |
+          docker compose -f docker-compose.test.yml --profile fake-ollama down -v --remove-orphans || true

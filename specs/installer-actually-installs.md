@@ -181,3 +181,5 @@ grep -rn "Node/" install.sh install.ps1 scripts/launch_host_node.sh   # expect n
   every `.env` it generates. Left exactly as-is here, because changing it is
   ROADMAP 2.7 and doing it inside an installer fix would bury a protocol decision
   in a path change.
+  *Closed later by ROADMAP 2.7:* no install path writes it now
+  (`test_the_fleet_wide_secret_is_no_longer_used_anywhere`).

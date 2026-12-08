@@ -132,7 +132,7 @@ def fully_loaded_cost(a: Assumptions) -> float:
 def scenarios(a: Assumptions) -> list[Scenario]:
     return [
         Scenario(
-            "Fully loaded (hardware + idle + power, 10% utilisation)",
+            f"Fully loaded (hardware + idle + power, {a.utilisation:.0%} utilisation)",
             fully_loaded_cost(a),
             "the honest number a host should use",
         ),
@@ -152,9 +152,11 @@ def scenarios(a: Assumptions) -> list[Scenario]:
 def breakeven_utilisation(a: Assumptions) -> float | None:
     """Utilisation at which the fully loaded cost meets commodity pricing.
 
-    Returns None when no utilisation reaches it -- i.e. even a permanently saturated
-    node cannot amortise the hardware at that price, which is the strongest possible
-    form of "the economics do not close".
+    Returns None when no utilisation reaches it: a host generating ONE stream 100% of
+    the time still cannot amortise the hardware at that price. This uses single-stream
+    throughput, because that is what a residential host serving one request at a time
+    delivers. A continuously batched node at full load is a datacentre, and it does
+    break even (`marginal_cost_saturated`; M-3c782ac2ec).
     """
     lo, hi = 1e-6, 1.0
     if fully_loaded_cost(replace(a, utilisation=hi)) > a.commodity_api_usd_per_1m_tokens:
@@ -215,8 +217,10 @@ def main(argv: list[str] | None = None) -> int:
 
     be = breakeven_utilisation(a)
     if be is None:
-        print("  Break-even utilisation:  UNREACHABLE -- a permanently saturated node")
-        print("                           still cannot amortise the hardware at this price.")
+        print("  Break-even utilisation:  UNREACHABLE at single-stream throughput -- a host")
+        print("                           generating one stream 100% of the time still cannot")
+        print("                           amortise the hardware at this price. Only continuous")
+        print("                           batching (datacentre conditions) would.")
     else:
         print(f"  Break-even utilisation:  {be:.1%} of wall-clock time generating tokens")
         if be > 0.5:
@@ -239,9 +243,11 @@ def main(argv: list[str] | None = None) -> int:
 # fleet, because there is no fleet (see docs/decisions/D6-is-there-a-network.md).
 # What makes the conclusion usable anyway is its size: the fully loaded figure loses
 # by more than an order of magnitude, and the dominant term is hardware amortisation,
-# which is not sensitive to any throughput or power number here. A 2x error in every
-# input does not change the answer. A change in what hardware hosts run, or a
-# reversal in commodity pricing, would -- so re-run this rather than citing it.
+# which is not sensitive to any throughput or power number here.
+# A 2x error in any one input does not change the answer
+# (tests/test_economics_claims_hold.py checks each, both ways); 2x errors in every
+# input at once, all in the worst direction, can. A change in what hardware hosts run,
+# or a reversal in commodity pricing, would -- so re-run this rather than citing it.
 
 if __name__ == "__main__":
     sys.exit(main())

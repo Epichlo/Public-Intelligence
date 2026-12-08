@@ -100,10 +100,16 @@ async def test_placeholder_metrics_hide_real_load_from_selection() -> None:
 
 @pytest.mark.anyio
 async def test_idle_node_is_selected_over_a_loaded_one() -> None:
-    """The point of 1.3: measured load must actually steer selection."""
+    """The point of 1.3: measured load must actually steer selection.
+
+    The LOADED node is registered first. Registered the other way round, a selector
+    that ignored load and took the first node -- the registration-order tie-break the
+    test above calls the defect -- also chose idle-node and passed (audit findings
+    M-b6e9154551, M-aa8d0f11fa).
+    """
     registry = NodeRegistry()
-    await registry.register(make_node("idle-node"))
     await registry.register(make_node("loaded-node"))
+    await registry.register(make_node("idle-node"))
 
     await registry.update_heartbeat(
         make_heartbeat(

@@ -10,6 +10,8 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { provedRequest, withdrawProof } from "@/testing/proved-request";
+
 const UPSTREAM_BODY = { "node-1": { cpu_utilization: 12 } };
 
 function mockFetch(status = 200, body: unknown = UPSTREAM_BODY) {
@@ -24,9 +26,11 @@ function mockFetch(status = 200, body: unknown = UPSTREAM_BODY) {
 }
 
 afterEach(() => {
+  withdrawProof();
   vi.unstubAllGlobals();
   vi.resetModules();
   delete process.env.SCHEDULER_NETWORK_AUTH_TOKEN;
+  delete process.env.SCHEDULER_OPERATOR_TOKEN;
   delete process.env.SCHEDULER_URL;
 });
 
@@ -37,7 +41,7 @@ describe("GET /api/telemetry/all", () => {
     const spy = mockFetch();
 
     const { GET } = await import("./route");
-    await GET();
+    await GET(provedRequest("http://localhost:3000/api/telemetry/all"));
 
     expect(spy).toHaveBeenCalledOnce();
     const [url, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
@@ -50,7 +54,7 @@ describe("GET /api/telemetry/all", () => {
     mockFetch();
 
     const { GET } = await import("./route");
-    const response = await GET();
+    const response = await GET(provedRequest("http://localhost:3000/api/telemetry/all"));
     const text = await response.text();
 
     // The whole point of proxying server-side: the credential stays on the server.
@@ -62,18 +66,42 @@ describe("GET /api/telemetry/all", () => {
     const spy = mockFetch();
 
     const { GET } = await import("./route");
-    await GET();
+    await GET(provedRequest("http://localhost:3000/api/telemetry/all"));
 
     const [, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
     // An empty string would be sent as a header and read as a wrong credential.
     expect(init.headers).not.toHaveProperty("X-Network-Auth-Token");
   });
 
+  it("forwards the operator token, which decision D11 requires, and never leaks it", async () => {
+    process.env.SCHEDULER_NETWORK_AUTH_TOKEN = "s3cret-token";
+    process.env.SCHEDULER_OPERATOR_TOKEN = "op-s3cret";
+    const spy = mockFetch();
+
+    const { GET } = await import("./route");
+    const response = await GET(provedRequest("http://localhost:3000/api/telemetry/all"));
+
+    const [, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
+    expect((init.headers as Record<string, string>)["X-Operator-Token"]).toBe("op-s3cret");
+    expect(await response.text()).not.toContain("op-s3cret");
+    expect(JSON.stringify([...response.headers])).not.toContain("op-s3cret");
+  });
+
+  it("sends no operator header when none is configured", async () => {
+    const spy = mockFetch();
+
+    const { GET } = await import("./route");
+    await GET(provedRequest("http://localhost:3000/api/telemetry/all"));
+
+    const [, init] = spy.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.headers).not.toHaveProperty("X-Operator-Token");
+  });
+
   it("passes an upstream failure through instead of masking it as success", async () => {
     mockFetch(401, { detail: "Unauthorized" });
 
     const { GET } = await import("./route");
-    const response = await GET();
+    const response = await GET(provedRequest("http://localhost:3000/api/telemetry/all"));
 
     expect(response.status).toBe(401);
   });

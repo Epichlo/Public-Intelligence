@@ -8,7 +8,7 @@ It receives inference requests, determines the most appropriate compute node, fo
 
 The Scheduler does NOT execute AI models.
 
-The Scheduler does NOT perform distributed inference.
+The Scheduler does NOT perform distributed inference. It is not implemented anywhere in v1.
 
 Its only responsibility is intelligent request routing.
 
@@ -88,7 +88,7 @@ Defined in src/scheduler/models/heartbeat.py. Exported from src/scheduler/models
 
 ### NodeRegistry
 
-Thread-safe in-memory registry using non-blocking native `asyncio.Lock`. Stores Node objects keyed by node_id in insertion order. Tracks runtime Heartbeat updates and a scheduling dampener for concurrency protection. Provides register, unregister, get, list, update, exists, clear, count, update_heartbeat, get_heartbeat, get_dampener, and increment_dampener operations.
+Coroutine-safe registry using `asyncio.Lock`, which serialises coroutines on one event loop and does not protect against OS threads. Stores Node objects keyed by node_id in insertion order. Tracks runtime Heartbeat updates and a scheduling dampener for concurrency protection. Provides register, unregister, get, list, update, exists, clear, count, update_heartbeat, get_heartbeat, get_dampener, and increment_dampener operations.
 
 Raises ValueError on duplicate registration, updating a missing node, removing a missing node, or updating a heartbeat for an unregistered node.
 
@@ -104,6 +104,13 @@ Thin API layer translating HTTP requests to NodeRegistry operations.
 
 Endpoints: POST /nodes/register, GET /nodes, GET /nodes/{node_id}.
 
+Every route takes `X-Network-Auth-Token`. Registration also takes the node's own
+`X-Node-Credential` and an `X-Invite-Code` when invites exist; see `docs/API.md`.
+The caller-supplied `ip_address` and `hostname` are validated (a hostname is a name,
+IPv6 scope ids are refused) but are not proof of identity. `GET /nodes` and `GET /nodes/{node_id}`
+expose hostnames, addresses and hardware, so they also need the operator's
+`X-Operator-Token` (decision D11): every node holds the fleet token.
+
 NodeRegistry is created in create_app() and stored on app.state. Retrieved via FastAPI dependency injection using Annotated[NodeRegistry, Depends(get_registry)].
 
 Handlers contain no business logic. The registry is solely responsible for node management.
@@ -118,7 +125,7 @@ Thin API layer receiving compute node heartbeats.
 
 Endpoint: POST /heartbeat.
 
-Uses NodeRegistry to store the latest heartbeat metrics for the reporting node. Maps NodeRegistry ValueErrors to HTTP 404 (Not Found) when the node is unknown.
+Uses NodeRegistry to store the latest heartbeat metrics for the reporting node. Requires the fleet token and, for a registered node, that node's own `X-Node-Credential` (HTTP 403 otherwise). Maps NodeRegistry ValueErrors to HTTP 404 (Not Found) when the node is unknown.
 
 Defined in src/scheduler/api/heartbeat.py. Mounted in src/scheduler/main.py.
 
@@ -128,7 +135,7 @@ Defined in src/scheduler/api/heartbeat.py. Mounted in src/scheduler/main.py.
 
 Thin edge proxy router exposing `/api/v1/tasks/submit`:
 - Asymmetric `RS256` JWT token signature validation.
-- In-memory `TokenBucketLimiter` per `tenant_id` (Burst Capacity: 5 tokens, Refill Rate: 1 token / 2.0s, Overflow Trigger: instant HTTP 429 Too Many Requests response).
+- In-memory `TokenBucketLimiter` per `tenant_id` (defaults: burst 5, refill 0.5/s, set by `SCHEDULER_RATE_LIMIT_CAPACITY` / `SCHEDULER_RATE_LIMIT_REFILL_PER_SECOND`; over quota is HTTP 429). The same JWT check and limiter guard `/v1/chat/completions`. `/schedule` takes the fleet token instead, and is not rate-limited. `/infer` was removed by D20: it takes the JWT and answers 410.
 
 ---
 
@@ -140,9 +147,9 @@ Two-stage compute node selection logic based on node capacity, status, and resou
 
 **Stage 1: Constraint Filtering Matrix**
 Eligible candidate nodes must satisfy:
-- Hardware runtime `backend` matching (e.g., `ollama`, `vllm`).
+- Hardware runtime `backend_type` matching, read from the node's verified telemetry (e.g., `ollama`, `vllm`).
 - Model support matching (`model_id` in `available_models`).
-- VRAM requirement matching (`available_vram_bytes`).
+- VRAM requirement matching (`min_vram_gb` against the heartbeat's `vram_available_gb`, both in GB).
 - Active pulse check ($\Delta t \le 15.0\text{s}$ from last valid heartbeat).
 
 **Stage 2: Score Ranking**
@@ -167,13 +174,14 @@ Prioritizes high historical reliability, minimal queue depth, and low CPU load. 
 
 Thin endpoint exposing the scheduling capabilities to clients.
 
-Endpoints: POST /schedule and POST /infer.
+Endpoint: POST /schedule. (POST /infer was removed by D20; it answers 410 Gone and points at `/v1/chat/completions`.)
 
-Accepts a model request (`ScheduleRequest`) and invokes the `Scheduler` algorithm via dependency injection. Returns a `ScheduleResponse` containing node credentials on success, or raises HTTP 404 (Not Found) if no eligible nodes are found.
+Accepts a model request (`ScheduleRequest`) and invokes the `Scheduler` algorithm via dependency injection. Returns a `ScheduleResponse` (`node_id`, `hostname`, `ip_address`, `region`; no credential) on success, or raises HTTP 404 (Not Found) if no eligible nodes are found.
 
-`POST /infer` selects a node using the same scheduling algorithm and forwards
-the request to that node's HTTP inference API. The Scheduler remains a routing
-and coordination layer; it does not execute model inference locally.
+Inference goes through `POST /v1/chat/completions`, which selects a node with the
+same algorithm and forwards the request over the mesh or the node's HTTP API. The
+Scheduler remains a routing and coordination layer; it does not execute model
+inference locally.
 
 Defined in src/scheduler/api/schedule.py. Mounted in src/scheduler/main.py.
 
@@ -181,17 +189,17 @@ Defined in src/scheduler/api/schedule.py. Mounted in src/scheduler/main.py.
 
 ## Out of Scope (v1)
 
-- Tensor Parallelism
-- Pipeline Parallelism
+- Tensor Parallelism (not in v1)
+- Pipeline Parallelism (not in v1)
 - Geographic Scheduling
 - Adaptive Model Placement
-- Authentication
+- Per-requester authentication on `/schedule` (it takes the fleet token; `/infer` is gone, D20)
 - Persistent Database
 - Metrics Dashboard
-- Distributed KV Cache
+- Distributed KV Cache (not in v1)
 
 ---
 
 ## Future
 
-Future versions will introduce adaptive scheduling, intelligent model placement, distributed inference, and geographically aware routing.
+Future versions will introduce adaptive scheduling, intelligent model placement, distributed inference (not in v1), and geographically aware routing.

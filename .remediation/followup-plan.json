@@ -1,0 +1,3831 @@
+{
+ "seed": 20261004,
+ "entries": [
+  {
+   "unit": "U-0205",
+   "lens": "dead",
+   "kind": "need",
+   "with": ".claude/hooks/require-proof-stop.py",
+   "state": "recorded 6"
+  },
+  {
+   "unit": "U-0256",
+   "lens": "correctness",
+   "kind": "need",
+   "with": "experimental/node/local_boundary.py",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0257",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/node/src/node/models/sharding.py",
+   "state": "recorded 5"
+  },
+  {
+   "unit": "U-0257",
+   "lens": "correctness",
+   "kind": "need",
+   "with": "packages/node/src/node/models/sharding.py",
+   "state": "recorded 4"
+  },
+  {
+   "unit": "U-0261",
+   "lens": "contract",
+   "kind": "need",
+   "with": "experimental/node/kv_cache.py",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0270",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/scheduler/src/scheduler/models/pipeline.py",
+   "state": "recorded 6"
+  },
+  {
+   "unit": "U-0270",
+   "lens": "failure",
+   "kind": "need",
+   "with": "packages/scheduler/src/scheduler/models/pipeline.py",
+   "state": "recorded 3"
+  },
+  {
+   "unit": "U-0308",
+   "lens": "config",
+   "kind": "need",
+   "with": "packages/node/src/node/core/configuration.py",
+   "state": "recorded 4"
+  },
+  {
+   "unit": "U-0308",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/node/src/node/core/configuration.py",
+   "state": "recorded 4"
+  },
+  {
+   "unit": "U-0355",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/node/src/node/models/__init__.py",
+   "state": "recorded 6"
+  },
+  {
+   "unit": "U-0369",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/node/src/node/core/runtime.py",
+   "state": "recorded 4"
+  },
+  {
+   "unit": "U-0394",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0400",
+   "lens": "config",
+   "kind": "need",
+   "with": "packages/scheduler/src/scheduler/api/auth.py",
+   "state": "recorded 3"
+  },
+  {
+   "unit": "U-0446",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/scheduler/src/scheduler/main.py",
+   "state": "recorded 5"
+  },
+  {
+   "unit": "U-0452",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0466",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/scheduler/src/scheduler/models/heartbeat.py",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0467",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/scheduler/src/scheduler/models/node.py",
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0475",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/scheduler/src/scheduler/core/rate_limiter.py",
+   "state": "recorded 4"
+  },
+  {
+   "unit": "U-0478",
+   "lens": "contract",
+   "kind": "need",
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "state": "escalated"
+  },
+  {
+   "unit": "U-0543",
+   "lens": "contract",
+   "kind": "need",
+   "with": "scripts/economics.py",
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0558",
+   "lens": "contract",
+   "kind": "need",
+   "with": "scripts/generate_status.py",
+   "state": "recorded 3"
+  },
+  {
+   "unit": "U-0008",
+   "lens": "security",
+   "kind": "resample",
+   "group": 0,
+   "state": "recorded 3"
+  },
+  {
+   "unit": "U-0003",
+   "lens": "contract",
+   "kind": "resample",
+   "group": 0,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0041",
+   "lens": "config",
+   "kind": "resample",
+   "group": 0,
+   "state": "recorded 3"
+  },
+  {
+   "unit": "U-0082",
+   "lens": "correctness",
+   "kind": "resample",
+   "group": 1,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0090",
+   "lens": "security",
+   "kind": "resample",
+   "group": 1,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0079",
+   "lens": "dead",
+   "kind": "resample",
+   "group": 1,
+   "state": "recorded 3"
+  },
+  {
+   "unit": "U-0132",
+   "lens": "test_integrity",
+   "kind": "resample",
+   "group": 2,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0110",
+   "lens": "dead",
+   "kind": "resample",
+   "group": 2,
+   "state": "recorded 5"
+  },
+  {
+   "unit": "U-0149",
+   "lens": "correctness",
+   "kind": "resample",
+   "group": 2,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0158",
+   "lens": "dead",
+   "kind": "resample",
+   "group": 3,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0176",
+   "lens": "config",
+   "kind": "resample",
+   "group": 3,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0159",
+   "lens": "config",
+   "kind": "resample",
+   "group": 3,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0235",
+   "lens": "contract",
+   "kind": "resample",
+   "group": 4,
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0244",
+   "lens": "security",
+   "kind": "resample",
+   "group": 4,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0227",
+   "lens": "test_integrity",
+   "kind": "resample",
+   "group": 4,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0267",
+   "lens": "contract",
+   "kind": "resample",
+   "group": 5,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0267",
+   "lens": "correctness",
+   "kind": "resample",
+   "group": 5,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0256",
+   "lens": "failure",
+   "kind": "resample",
+   "group": 5,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0311",
+   "lens": "contract",
+   "kind": "resample",
+   "group": 6,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0307",
+   "lens": "security",
+   "kind": "resample",
+   "group": 6,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0311",
+   "lens": "failure",
+   "kind": "resample",
+   "group": 6,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0384",
+   "lens": "correctness",
+   "kind": "resample",
+   "group": 7,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0376",
+   "lens": "contract",
+   "kind": "resample",
+   "group": 7,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0371",
+   "lens": "state",
+   "kind": "resample",
+   "group": 7,
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0417",
+   "lens": "security",
+   "kind": "resample",
+   "group": 8,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0423",
+   "lens": "test_integrity",
+   "kind": "resample",
+   "group": 8,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0408",
+   "lens": "test_integrity",
+   "kind": "resample",
+   "group": 8,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0466",
+   "lens": "dead",
+   "kind": "resample",
+   "group": 9,
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0488",
+   "lens": "security",
+   "kind": "resample",
+   "group": 9,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0488",
+   "lens": "test_integrity",
+   "kind": "resample",
+   "group": 9,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0510",
+   "lens": "security",
+   "kind": "resample",
+   "group": 10,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0536",
+   "lens": "state",
+   "kind": "resample",
+   "group": 10,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0506",
+   "lens": "concurrency",
+   "kind": "resample",
+   "group": 10,
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0555",
+   "lens": "security",
+   "kind": "resample",
+   "group": 11,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0556",
+   "lens": "concurrency",
+   "kind": "resample",
+   "group": 11,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0557",
+   "lens": "concurrency",
+   "kind": "resample",
+   "group": 11,
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0199",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0207",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0207",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0207",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0210",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0210",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0210",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0210",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0210",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0210",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0212",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0212",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0212",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0216",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0216",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0216",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0216",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0216",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0216",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0217",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0217",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0217",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0217",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0217",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0217",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0254",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0254",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0254",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0254",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0254",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0254",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0254",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0254",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0254",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0255",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0255",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0255",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0255",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0255",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0255",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0255",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0255",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0255",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0256",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0256",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0256",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0256",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0256",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0257",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0259",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0259",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0260",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0260",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0260",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0260",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0260",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0260",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0260",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0260",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0260",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0261",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 3"
+  },
+  {
+   "unit": "U-0261",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0261",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0262",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0262",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0263",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0263",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0264",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0264",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0264",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0266",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0267",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0267",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0267",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0267",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0267",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0267",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0267",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0268",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0268",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0268",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0268",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0268",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0268",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0269",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0270",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0272",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0272",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0273",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0273",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0273",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0273",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0273",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0273",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0273",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0273",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0273",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0275",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0276",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0276",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0277",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0277",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0281",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0281",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0281",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0283",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0283",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0284",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0284",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0284",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0285",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0286",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0286",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0286",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0286",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0286",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0288",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0288",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0289",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0289",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0289",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0289",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0289",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0289",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0291",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0292",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0292",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0300",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0300",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0300",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0300",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0300",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0300",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0300",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0300",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0300",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0301",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0301",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0301",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0301",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0304",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0305",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0305",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 3"
+  },
+  {
+   "unit": "U-0305",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0305",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0306",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0306",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0306",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0306",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0306",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0306",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0306",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0306",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0306",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0307",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0307",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0307",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0307",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0307",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0308",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0308",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0308",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0310",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0311",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0311",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0311",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0311",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0311",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0311",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0311",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0313",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0314",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0315",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0316",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0316",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0316",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0316",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0316",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0316",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0316",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0316",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0316",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0318",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0321",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0322",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0322",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0322",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0322",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0322",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0322",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0323",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0323",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0323",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0323",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0323",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0324",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0326",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0327",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0327",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0327",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0327",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0327",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0327",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0327",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0327",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0327",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0328",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0328",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0328",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0329",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0329",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0329",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0329",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0329",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0330",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0330",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0330",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0330",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0330",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0331",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0331",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0331",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0331",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0331",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0332",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0332",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0332",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0333",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0334",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0335",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0335",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0335",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0335",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0335",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0335",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0335",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0335",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0335",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0336",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0337",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0337",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0337",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0337",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0337",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0337",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0337",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0337",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0337",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0340",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 3"
+  },
+  {
+   "unit": "U-0343",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0344",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0345",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0347",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0349",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0349",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0353",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0354",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0355",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0355",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0355",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0355",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0356",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0357",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0357",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0358",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0358",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0358",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0358",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0358",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0358",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0359",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0359",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0362",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0364",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0366",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0366",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0367",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0367",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0368",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0371",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0373",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0373",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0373",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0373",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0373",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0375",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0376",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0376",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0376",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0376",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0376",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0378",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0378",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0385",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0385",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0386",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0386",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0386",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0387",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0387",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0387",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0387",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0388",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0388",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0388",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0388",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0388",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0388",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0388",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0389",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0389",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0389",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0389",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0389",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0389",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0389",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0389",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0389",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0390",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0390",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0390",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0392",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0393",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0394",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0394",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0394",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0395",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0397",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0399",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0400",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0401",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0402",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0402",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0402",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0402",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0402",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0402",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0402",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0402",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0402",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0403",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0403",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0403",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0403",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0403",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0403",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0403",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0403",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0409",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0410",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0411",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0411",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0411",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0411",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0412",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0413",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0413",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0413",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0413",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0413",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0413",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0415",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0416",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 3"
+  },
+  {
+   "unit": "U-0417",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0417",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0417",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0417",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0417",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0417",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0417",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0418",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0420",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0420",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0420",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0420",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0420",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0420",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0420",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0420",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0420",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0421",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0421",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0421",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0421",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0421",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0421",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0422",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0422",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0422",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0423",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0423",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0424",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0424",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0425",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0425",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0425",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0426",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0427",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0427",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0427",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0427",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0427",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0428",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0428",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0428",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0428",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0428",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0428",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0428",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0428",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0428",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0429",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0430",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0430",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0431",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0431",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0431",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0431",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0431",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0431",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0431",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0431",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0431",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0432",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0433",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0433",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0433",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0433",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0433",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0433",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0433",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0433",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0433",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0434",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0435",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0435",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0435",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0435",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0435",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0435",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0435",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0435",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0435",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0436",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0436",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0436",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0436",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0436",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0436",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0436",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0436",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0436",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0437",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0437",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0437",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0437",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0437",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0437",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0437",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0437",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0437",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0438",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0439",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0439",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0439",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0440",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0441",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0444",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0444",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0444",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0444",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0447",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0450",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0451",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0452",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0452",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0452",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0453",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0457",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0460",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0465",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0465",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0465",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0465",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0465",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0465",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0465",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0465",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0465",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0466",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0466",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0466",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0466",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0467",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0467",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0467",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0467",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0467",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0473",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0474",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0474",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0475",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0477",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0477",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0477",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0477",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0477",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0477",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0477",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0477",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0477",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0478",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0480",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0480",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0480",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0480",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0480",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0480",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0480",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0480",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0480",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0482",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0484",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0489",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0489",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0489",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0489",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0490",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0490",
+   "lens": "config",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0490",
+   "lens": "contract",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0490",
+   "lens": "correctness",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0490",
+   "lens": "dead",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0490",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0490",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0490",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0490",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0491",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0491",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0493",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0493",
+   "lens": "failure",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0493",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0493",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0495",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0495",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0500",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0501",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0506",
+   "lens": "test_integrity",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0536",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0536",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 2"
+  },
+  {
+   "unit": "U-0539",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0541",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0541",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0542",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0542",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0542",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0543",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0544",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0546",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0547",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0549",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0549",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0549",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0551",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0551",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0555",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0556",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0557",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0558",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0559",
+   "lens": "concurrency",
+   "kind": "reread",
+   "state": "recorded 0"
+  },
+  {
+   "unit": "U-0559",
+   "lens": "security",
+   "kind": "reread",
+   "state": "recorded 1"
+  },
+  {
+   "unit": "U-0559",
+   "lens": "state",
+   "kind": "reread",
+   "state": "recorded 0"
+  }
+ ],
+ "groups": 12
+}

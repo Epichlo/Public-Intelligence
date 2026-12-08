@@ -18,7 +18,7 @@ from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 
-from scheduler.core.config import get_settings
+from scheduler.core.config import Settings, get_settings
 from scheduler.core.credit_ledger import CreditLedger
 from scheduler.main import build_store, create_app, lifespan
 from scheduler.models.heartbeat import Heartbeat
@@ -219,6 +219,10 @@ async def test_live_observations_are_not_restored(db: Path) -> None:
         )
     )
     await first.increment_dampener("node-1")
+    # Set as the Zenoh router does after verifying an envelope: there is no public
+    # setter, and the spec's table says telemetry must not come back either
+    # (M-e05841a5b4: only mesh and heartbeat were checked).
+    first._telemetry["node-1"] = {"cpu_utilization": 91.0}
 
     second = await reopen(db)
 
@@ -226,6 +230,7 @@ async def test_live_observations_are_not_restored(db: Path) -> None:
     assert second.is_mesh_reachable("node-1") is False
     assert await second.get_heartbeat("node-1") is None
     assert await second.get_dampener("node-1") == 0.0
+    assert "node-1" not in second._telemetry
 
 
 @pytest.mark.anyio
@@ -565,9 +570,14 @@ def test_a_node_registered_over_http_is_there_after_a_restart(db: Path) -> None:
     """End to end through the API, which is where the token ordering actually lives.
 
     `TestClient` as a context manager is what runs the lifespan, and so the load.
+    The fleet token is configured explicitly: an unconfigured token refuses
+    everyone, and this test exercises persistence, not admission.
     """
     with patch("scheduler.main.ZenohRouter"):
         first_app = create_app(store=SQLiteStore(db))
+        first_app.dependency_overrides[get_settings] = lambda: Settings(
+            network_auth_token="tok-from-the-wire"
+        )
         with TestClient(first_app) as client:
             response = client.post(
                 "/nodes/register",
@@ -577,8 +587,17 @@ def test_a_node_registered_over_http_is_there_after_a_restart(db: Path) -> None:
             assert response.status_code == 201
 
         second_app = create_app(store=SQLiteStore(db))
+        second_app.dependency_overrides[get_settings] = lambda: Settings(
+            network_auth_token="tok-from-the-wire", operator_token="op-from-the-wire"
+        )
         with TestClient(second_app) as client:
-            listed = client.get(f"/nodes/{'node-1'}")
+            listed = client.get(
+                f"/nodes/{'node-1'}",
+                headers={
+                    "X-Network-Auth-Token": "tok-from-the-wire",
+                    "X-Operator-Token": "op-from-the-wire",
+                },
+            )
             assert listed.status_code == 200
             assert listed.json()["gpu"]["vram_total_gb"] == 24.0
             # Restored, but not claimed to be on the mesh -- that session is gone.

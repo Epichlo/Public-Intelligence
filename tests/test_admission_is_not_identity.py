@@ -84,7 +84,7 @@ def _register(client: TestClient, node_id: str, credential: str | None) -> int:
     if credential is not None:
         headers["X-Node-Credential"] = credential
     response = client.post("/nodes/register", json=_node_payload(node_id), headers=headers)
-    return response.status_code
+    return int(response.status_code)
 
 
 def test_two_nodes_do_not_share_one_credential(client: TestClient) -> None:
@@ -168,6 +168,27 @@ async def test_the_node_client_sends_two_different_secrets() -> None:
     headers = transport.request.call_args.kwargs["headers"]
     assert headers["X-Network-Auth-Token"] == FLEET_TOKEN
     assert headers["X-Node-Credential"] == "secret-belonging-to-a"
+
+    # Registration is the call whose credential the Scheduler stores; unregister alone
+    # passed for a client that left the header off POST /nodes/register (M-b37ed67fcd).
+    from node.models.node_info import NodeInfo
+
+    info = NodeInfo(
+        node_id="node-a",
+        hostname="node-a",
+        region="local",
+        ip_address="127.0.0.1",
+        cpu_cores=4,
+        ram_total_gb=8.0,
+    )
+    transport.request.return_value = httpx.Response(
+        201, request=httpx.Request("POST", "http://scheduler:8080/nodes/register")
+    )
+    assert await SchedulerClient(settings, client=transport).register(info) is True
+    sent = transport.request.call_args
+    assert sent.args[:2] == ("POST", "http://scheduler:8080/nodes/register"), sent
+    assert sent.kwargs["headers"]["X-Network-Auth-Token"] == FLEET_TOKEN
+    assert sent.kwargs["headers"]["X-Node-Credential"] == "secret-belonging-to-a"
 
 
 @pytest.mark.anyio

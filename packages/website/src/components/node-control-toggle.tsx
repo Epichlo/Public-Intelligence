@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { readControlResult } from "@/lib/dashboard-effects";
+
 interface NodeControlToggleProps {
   status: "ready" | "running" | "stopped" | "unreachable" | "transitioning";
   nodeId?: string;
@@ -10,7 +12,7 @@ interface NodeControlToggleProps {
 
 export function NodeControlToggle({
   status,
-  nodeId = "local-host-node",
+  nodeId,
   onStatusChange,
 }: NodeControlToggleProps) {
   const [loading, setLoading] = useState(false);
@@ -30,15 +32,12 @@ export function NodeControlToggle({
         body: JSON.stringify({ action: targetAction }),
       });
 
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.detail || `Node control call failed (${response.status})`);
+      const result = await readControlResult(response);
+      if ("error" in result) {
+        throw new Error(result.error);
       }
-
-      const result = await response.json();
-      const nextStatus = result.runtime_running ? "running" : "stopped";
       if (onStatusChange) {
-        onStatusChange(nextStatus);
+        onStatusChange(result.status);
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to communicate with node API");
@@ -78,9 +77,11 @@ export function NodeControlToggle({
                 : "STOPPED"}
             </span>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground font-mono">
-            Node ID: <span className="text-foreground">{nodeId}</span>
-          </p>
+          {nodeId && (
+            <p className="mt-1 text-sm text-muted-foreground font-mono">
+              Node ID: <span className="text-foreground">{nodeId}</span>
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-3">

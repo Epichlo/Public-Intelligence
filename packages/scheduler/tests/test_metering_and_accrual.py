@@ -15,23 +15,30 @@ later by a host asking why their balance is zero.
 from __future__ import annotations
 
 import time as _real_time
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock, patch
 
 import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.core.config import Settings, get_settings
 from scheduler.core.rate_limiter import TokenBucketLimiter
 from scheduler.main import create_app
 from scheduler.models.node import GPUInfo, Node
+from tests.responses import HTTPResponse
 
 NODE_ID = "node-meter-1"
 FLEET_TOKEN = "test-token"
+# Dashboard reads (/usage, /nodes/{id}/usage) are operator-only since decision D11.
+OPERATOR_TOKEN = "test-operator-token"
+OPERATOR_READ = {"X-Network-Auth-Token": FLEET_TOKEN, "X-Operator-Token": OPERATOR_TOKEN}
 
 
 class _FrozenWallClock:
@@ -81,10 +88,14 @@ def client(key_pair: tuple[rsa.RSAPrivateKey, str]) -> TestClient:
         # one test would trip.
         rate_limiter=TokenBucketLimiter(capacity=100, refill_rate=100.0),
     )
-    # The read surface is guarded by the fleet credential, and `verify_auth_token`
-    # is a no-op when none is configured -- so without this the 401 tests would pass
-    # for the wrong reason on an unconfigured app.
-    app.dependency_overrides[get_settings] = lambda: Settings(network_auth_token=FLEET_TOKEN)
+    # The read surface is guarded by the fleet credential. `verify_auth_token` fails
+    # CLOSED when none is configured (every request 401s), so without this override
+    # the 401 tests would pass for the wrong reason and the 200 tests could not pass
+    # at all. (Corrected 2026-11-25, M-56104d9a98: this said "a no-op when none is
+    # configured", which stopped being true when the fail-open default was removed.)
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        network_auth_token=FLEET_TOKEN, operator_token=OPERATOR_TOKEN
+    )
     app.state.registry._nodes[NODE_ID] = Node(
         node_id=NODE_ID,
         hostname="host-1",
@@ -106,6 +117,8 @@ def auth(key_pair: tuple[rsa.RSAPrivateKey, str]) -> dict[str, str]:
             "sub": "u",
             "tenant_id": "tenant-a",
             "iat": datetime.now(UTC),
+            "iss": JWT_ISSUER,
+            "aud": JWT_AUDIENCE,
             "exp": datetime.now(UTC) + timedelta(minutes=10),
         },
         private,
@@ -114,7 +127,7 @@ def auth(key_pair: tuple[rsa.RSAPrivateKey, str]) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def _complete(client: TestClient, auth: dict[str, str], stream: bool = False) -> Any:
+def _complete(client: TestClient, auth: dict[str, str], stream: bool = False) -> HTTPResponse:
     return client.post(
         "/v1/chat/completions",
         headers=auth,
@@ -134,7 +147,7 @@ def test_a_completed_request_is_metered(client: TestClient, auth: dict[str, str]
     ):
         assert _complete(client, auth).status_code == 200
 
-    records = client.app.state.usage_meter.recent()
+    records = cast(FastAPI, client.app).state.usage_meter.recent()
     assert len(records) == 1
 
     record = records[0]
@@ -153,7 +166,7 @@ def test_the_serving_node_is_credited(client: TestClient, auth: dict[str, str]) 
     VRAM-hours over a real elapsed duration, so pinning a value would pin the speed
     of the test machine.
     """
-    ledger = client.app.state.ledger
+    ledger = cast(FastAPI, client.app).state.ledger
     assert ledger.balances().get(NODE_ID, 0.0) == 0.0
 
     with patch(
@@ -180,7 +193,7 @@ def test_a_host_is_credited_even_when_the_wall_clock_is_too_coarse_to_move(
     only one whose clock is coarse enough to reveal it. A host fast enough to
     serve a request inside one tick was credited nothing on every platform.
     """
-    ledger = client.app.state.ledger
+    ledger = cast(FastAPI, client.app).state.ledger
     assert ledger.balances().get(NODE_ID, 0.0) == 0.0
 
     with (
@@ -217,7 +230,7 @@ def test_the_recorded_duration_survives_a_frozen_wall_clock(
     ):
         assert _complete(client, auth).status_code == 200
 
-    records = client.app.state.usage_meter.recent()
+    records = cast(FastAPI, client.app).state.usage_meter.recent()
     assert len(records) == 1
     assert records[0].duration_seconds > 0.0, (
         "duration_seconds is 0.0 under a frozen wall clock -- it is being "
@@ -240,13 +253,13 @@ def test_a_failed_dispatch_credits_nobody(client: TestClient, auth: dict[str, st
     ):
         assert _complete(client, auth).status_code == 502
 
-    assert client.app.state.ledger.balances().get(NODE_ID, 0.0) == 0.0
+    assert cast(FastAPI, client.app).state.ledger.balances().get(NODE_ID, 0.0) == 0.0
 
     # The failure must also be RECORDED, not merely uncredited. Asserting only the
     # zero balance let a mutation removing the `and succeeded` guard survive, because
     # nothing was metered on this path at all -- the request raised before reaching
     # the meter, so `UsageRecord.succeeded=False` was documented but unreachable.
-    records = client.app.state.usage_meter.recent()
+    records = cast(FastAPI, client.app).state.usage_meter.recent()
     assert len(records) == 1, "a failed dispatch must still be metered"
     assert records[0].succeeded is False
     assert records[0].node_id == NODE_ID
@@ -264,7 +277,7 @@ def test_a_streamed_request_is_metered_when_the_stream_ends(
     the ledger.
     """
 
-    async def _fake_stream() -> Any:
+    async def _fake_stream() -> AsyncIterator[str]:
         for token in ("Paris", " is", " the", " capital"):
             yield token
 
@@ -278,11 +291,11 @@ def test_a_streamed_request_is_metered_when_the_stream_ends(
 
     assert "Paris" in body
 
-    records = client.app.state.usage_meter.recent()
+    records = cast(FastAPI, client.app).state.usage_meter.recent()
     assert len(records) == 1
     assert records[0].node_id == NODE_ID
     assert records[0].succeeded is True
-    assert client.app.state.ledger.balances()[NODE_ID] > 0.0
+    assert cast(FastAPI, client.app).state.ledger.balances()[NODE_ID] > 0.0
 
     # The count must come from the GENERATED TEXT, not from the SSE frames wrapping
     # it. "Paris is the capital" is 20 characters, so ~5 tokens at this estimator's
@@ -308,7 +321,9 @@ def test_metering_failure_does_not_fail_the_request(
     record, logged loudly. This is the behaviour that keeps a metering bug from
     becoming an outage.
     """
-    client.app.state.usage_meter.record = AsyncMock(side_effect=RuntimeError("disk full"))
+    cast(FastAPI, client.app).state.usage_meter.record = AsyncMock(
+        side_effect=RuntimeError("disk full")
+    )
 
     with patch(
         "scheduler.api.openai.infer_once",
@@ -318,6 +333,8 @@ def test_metering_failure_does_not_fail_the_request(
 
     assert response.status_code == 200
     assert "Paris" in response.text
+    # Otherwise this passes for a gateway that never meters at all (M-197080c980).
+    cast(FastAPI, client.app).state.usage_meter.record.assert_awaited_once()
 
 
 def test_a_hosts_totals_are_reported_for_their_node_only(
@@ -330,7 +347,7 @@ def test_a_hosts_totals_are_reported_for_their_node_only(
     ):
         _complete(client, auth)
 
-    meter = client.app.state.usage_meter
+    meter = cast(FastAPI, client.app).state.usage_meter
     assert meter.totals_for_node(NODE_ID)["requests"] == 1.0
     assert meter.totals_for_node("some-other-node")["requests"] == 0.0
 
@@ -357,9 +374,7 @@ def test_a_host_sees_contributed_never_earned(client: TestClient, auth: dict[str
     ):
         _complete(client, auth)
 
-    body = client.get(
-        f"/nodes/{NODE_ID}/usage", headers={"X-Network-Auth-Token": FLEET_TOKEN}
-    ).json()
+    body = client.get(f"/nodes/{NODE_ID}/usage", headers=OPERATOR_READ).json()
 
     assert "credits_contributed" in body
     assert "credits_earned" not in body
@@ -372,13 +387,11 @@ def test_usage_responses_state_that_their_totals_are_windowed(
 ) -> None:
     """A counter read as all-time that silently resets when the buffer wraps is worse
     than no counter, so every windowed figure is labelled at the point of use."""
-    headers = {"X-Network-Auth-Token": FLEET_TOKEN}
-
-    fleet = client.get("/usage", headers=headers).json()
+    fleet = client.get("/usage", headers=OPERATOR_READ).json()
     assert fleet["window"] == "recent"
-    assert fleet["window_size"] == client.app.state.usage_meter.MAX_RECENT
+    assert fleet["window_size"] == cast(FastAPI, client.app).state.usage_meter.MAX_RECENT
 
-    metrics = client.get("/metrics", headers=headers).json()
+    metrics = client.get("/metrics", headers=OPERATOR_READ).json()
     assert metrics["window"] == "recent"
     assert "not since process start" in metrics["note"]
 
@@ -400,9 +413,71 @@ def test_metrics_reports_the_failure_ratio_an_operator_watches(
     ):
         _complete(client, auth)
 
-    body = client.get("/metrics", headers={"X-Network-Auth-Token": FLEET_TOKEN}).json()
+    body = client.get("/metrics", headers=OPERATOR_READ).json()
 
     assert body["requests_in_window"] == 2
     assert body["requests_failed_in_window"] == 1
     assert body["failure_ratio_in_window"] == 0.5
     assert body["requests_by_node_in_window"][NODE_ID] == 2
+
+
+# --- clock hazards ---------------------------------------------------------
+
+# Tombstone for `test_a_request_faster_than_the_clock_still_credits_the_host`,
+# which asserted that a duration of exactly 0.0 still credits the host, because
+# `time.monotonic()`'s ~15.6ms Windows granularity made a genuinely fast request
+# measure 0.0 ("faster than I can measure" is not "took no time" -- two
+# Windows-only CI failures). The gateway now measures with `time.perf_counter()`,
+# whose resolution makes an exactly-0.0 real request unobservable, so exactly 0.0
+# can only mean nothing was served -- and the opposite contract is pinned by
+# `test_a_host_that_did_nothing_still_accrues_nothing` in test_cpu_host_contribution.py.
+# The minimum-billable floor this test protected was removed with the clock that
+# needed it; see `CreditLedger.record_host_contribution`.
+
+
+async def test_a_negative_duration_cannot_reduce_a_balance() -> None:
+    """Credits are monotonic. A clock going backwards must not claw them back.
+
+    Guarded twice over -- the gateway measures with `time.monotonic()`, which cannot
+    step backwards, and this clamps anything that reaches it anyway. Belt and braces
+    because the failure is silent and the state is the one thing nothing else can
+    reconstruct (ROADMAP 2.1).
+    """
+    from scheduler.core.credit_ledger import CreditLedger
+
+    ledger = CreditLedger()
+    await ledger.record_host_contribution("n1", vram_gb=24.0, duration_seconds=10.0)
+    before = ledger.balances()["n1"]
+
+    await ledger.record_host_contribution("n1", vram_gb=24.0, duration_seconds=-3600.0)
+
+    # Exactly unchanged -- not merely "not lower". `>= before` would pass even if
+    # the negative duration fell through to the minimum billable floor and paid
+    # the host for time that was never served; the floor is for UNMEASURABLE
+    # requests (exactly 0.0), never for measured-negative ones.
+    assert ledger.balances()["n1"] == before
+
+
+def test_the_gateway_measures_elapsed_time_with_a_monotonic_clock() -> None:
+    """A wall clock can step backwards; an interval measured with one can be negative.
+
+    Asserted on the source because the failure needs an NTP correction to reproduce,
+    and a test that cannot run is not a guard. The clock is `time.perf_counter()`:
+    monotonic like `monotonic()`, but with the high resolution whose absence forced
+    a minimum-billable floor when the measurement used `time.monotonic()`. That
+    floor is gone (see `CreditLedger.record_host_contribution`), so the clock must
+    not quietly regress to a coarse one either.
+    """
+    import inspect
+
+    from scheduler.api import openai
+
+    source = inspect.getsource(openai.create_chat_completion)
+    assert "time.perf_counter()" in source, "the gateway no longer uses a monotonic clock"
+    assert "started_at = time.time()" not in source, (
+        "elapsed time is being measured with a wall clock again"
+    )
+    assert "time.monotonic()" not in source, (
+        "the gateway regressed to coarse `monotonic()`; its 15.6ms Windows "
+        "granularity is what made fast requests unmeasurable"
+    )

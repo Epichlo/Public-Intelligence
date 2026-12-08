@@ -16,7 +16,10 @@ directory removes the need to remember.
 Code the Node and the Scheduler must agree on **byte for byte**, where a
 disagreement is silent rather than loud. Today that is the mesh protocol: if the two
 copies of `mesh_auth` drift, the Scheduler stops accepting envelopes from real
-nodes — and nothing raises, the fleet just goes quiet.
+nodes — and nothing raises, the fleet just goes quiet. Both services pin it exactly
+(`public-intelligence-shared==1.0.0` in each `pyproject.toml`, kept equal to this
+package by `tests/test_shared_version_is_pinned.py`), and a node and a Scheduler must
+also agree on `PROTOCOL_VERSION` (`docs/OPERATING.md`, Upgrading).
 
 ## What does not
 

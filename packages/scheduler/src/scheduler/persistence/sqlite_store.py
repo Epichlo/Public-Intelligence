@@ -18,7 +18,9 @@ the assumption to revisit first.
 from __future__ import annotations
 
 import logging
+import os
 import sqlite3
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -135,6 +137,13 @@ class SQLiteStore:
         """Connect on first use, creating the file and schema if needed."""
         if self._connection is None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
+            # Owner-only: the file holds every node's credential in the clear (the
+            # Scheduler presents it to the node, so it cannot be a hash). Created
+            # 0600 rather than chmod-ed after, so it is never briefly readable, and
+            # an existing file is tightened too. SQLite gives the -wal and -shm
+            # sidecars the database file's mode (audit finding M-43865eacc2).
+            os.close(os.open(self.path, os.O_CREAT | os.O_WRONLY, 0o600))
+            os.chmod(self.path, 0o600)
             # check_same_thread=False: the event loop is one thread today, but
             # TestClient and any future to_thread offload are not, and the
             # alternative failure is an opaque ProgrammingError rather than anything
@@ -146,6 +155,15 @@ class SQLiteStore:
             conn.executescript(_SCHEMA)
             self._connection = conn
             self._check_schema_version()
+            # Written once, by the first Scheduler that counts streamed mesh replies
+            # exactly to open this file. Usage rows older than it may carry the
+            # overstated `completion_tokens` of specs/past-streamed-token-counts.md;
+            # this lets a read say how many, without touching a row.
+            conn.execute(
+                "INSERT OR IGNORE INTO schema_meta (key, value) "
+                "VALUES ('token_counts_exact_from', ?)",
+                (repr(time.time()),),
+            )
             conn.commit()
         return self._connection
 
@@ -191,24 +209,24 @@ class SQLiteStore:
 
     async def save_node(self, node: Node) -> None:
         """Insert or replace the stored record for `node`."""
-        self._conn.execute(
-            "INSERT INTO nodes (node_id, payload) VALUES (?, ?) "
-            "ON CONFLICT(node_id) DO UPDATE SET payload = excluded.payload",
-            (node.node_id, node.model_dump_json()),
-        )
-        self._conn.commit()
+        with self._conn as conn:  # commit, or roll back on error (M-ac39ca532f)
+            conn.execute(
+                "INSERT INTO nodes (node_id, payload) VALUES (?, ?) "
+                "ON CONFLICT(node_id) DO UPDATE SET payload = excluded.payload",
+                (node.node_id, node.model_dump_json()),
+            )
 
     async def delete_node(self, node_id: str) -> None:
         """Remove a node and its credential."""
-        self._conn.execute("DELETE FROM nodes WHERE node_id = ?", (node_id,))
-        self._conn.execute("DELETE FROM node_tokens WHERE node_id = ?", (node_id,))
-        self._conn.commit()
+        with self._conn as conn:  # commit, or roll back on error (M-ac39ca532f)
+            conn.execute("DELETE FROM nodes WHERE node_id = ?", (node_id,))
+            conn.execute("DELETE FROM node_tokens WHERE node_id = ?", (node_id,))
 
     async def clear_nodes(self) -> None:
         """Remove every node and every credential."""
-        self._conn.execute("DELETE FROM nodes")
-        self._conn.execute("DELETE FROM node_tokens")
-        self._conn.commit()
+        with self._conn as conn:  # commit, or roll back on error (M-ac39ca532f)
+            conn.execute("DELETE FROM nodes")
+            conn.execute("DELETE FROM node_tokens")
 
     # --- credentials -------------------------------------------------------
 
@@ -221,15 +239,15 @@ class SQLiteStore:
 
     async def save_node_token(self, node_id: str, token: str | None) -> None:
         """Store a node's credential, or remove it when `token` is falsy."""
-        if token:
-            self._conn.execute(
-                "INSERT INTO node_tokens (node_id, token) VALUES (?, ?) "
-                "ON CONFLICT(node_id) DO UPDATE SET token = excluded.token",
-                (node_id, token),
-            )
-        else:
-            self._conn.execute("DELETE FROM node_tokens WHERE node_id = ?", (node_id,))
-        self._conn.commit()
+        with self._conn as conn:  # commit, or roll back on error (M-ac39ca532f)
+            if token:
+                conn.execute(
+                    "INSERT INTO node_tokens (node_id, token) VALUES (?, ?) "
+                    "ON CONFLICT(node_id) DO UPDATE SET token = excluded.token",
+                    (node_id, token),
+                )
+            else:
+                conn.execute("DELETE FROM node_tokens WHERE node_id = ?", (node_id,))
 
     # --- credit accounts ---------------------------------------------------
 
@@ -255,21 +273,21 @@ class SQLiteStore:
         stores the same IEEE 754 doubles the ledger computed. Nothing here formats
         them into text, which is what would quietly shave credits off every host.
         """
-        self._conn.execute(
-            "INSERT INTO credit_accounts "
-            "(account_id, earned_credits, consumed_credits, updated_at) VALUES (?, ?, ?, ?) "
-            "ON CONFLICT(account_id) DO UPDATE SET "
-            "earned_credits = excluded.earned_credits, "
-            "consumed_credits = excluded.consumed_credits, "
-            "updated_at = excluded.updated_at",
-            (
-                account.account_id,
-                account.earned_credits,
-                account.consumed_credits,
-                account.updated_at,
-            ),
-        )
-        self._conn.commit()
+        with self._conn as conn:  # commit, or roll back on error (M-ac39ca532f)
+            conn.execute(
+                "INSERT INTO credit_accounts "
+                "(account_id, earned_credits, consumed_credits, updated_at) VALUES (?, ?, ?, ?) "
+                "ON CONFLICT(account_id) DO UPDATE SET "
+                "earned_credits = excluded.earned_credits, "
+                "consumed_credits = excluded.consumed_credits, "
+                "updated_at = excluded.updated_at",
+                (
+                    account.account_id,
+                    account.earned_credits,
+                    account.consumed_credits,
+                    account.updated_at,
+                ),
+            )
 
     # --- lifecycle ---------------------------------------------------------
 
@@ -297,27 +315,38 @@ class SQLiteStore:
             except ValidationError:
                 # Skipping here is NOT the same trade as skipping a node row. An
                 # unparseable invite fails OPEN -- the code it represents stops
-                # being enforced -- so it is logged at ERROR rather than WARNING.
-                logger.error("persistence_skipped_unparseable_invite_row")
+                # being enforced -- so it is logged at ERROR rather than WARNING,
+                # naming the row and the cause (M-d603af9456).
+                logger.exception(
+                    "persistence_skipped_unparseable_invite_row: code_hash=%s",
+                    row["code_hash"],
+                )
         return invites
 
     async def save_invite(self, invite: InviteCode) -> None:
-        """Insert or replace an invite, keyed on its hash."""
-        self._conn.execute(
-            "INSERT INTO invites (code_hash, label, max_uses, uses, revoked, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(code_hash) DO UPDATE SET "
-            "label=excluded.label, max_uses=excluded.max_uses, uses=excluded.uses, "
-            "revoked=excluded.revoked",
-            (
-                invite.code_hash,
-                invite.label,
-                invite.max_uses,
-                invite.uses,
-                int(invite.revoked),
-                invite.created_at,
-            ),
-        )
-        self._conn.commit()
+        """Insert or replace an invite, keyed on its hash. A revocation is never undone.
+
+        The Scheduler and scripts/mint_invite.py write this table from two processes,
+        each under only its own lock. A reserve that read the row before the script's
+        revoke committed wrote `revoked = 0` back, and the code admitted nodes again
+        (M-30734c0000). Nothing un-revokes a stored code, so MAX keeps it revoked. A
+        stale `uses` can still land, but only on a code that is then revoked.
+        """
+        with self._conn as conn:  # commit, or roll back on error (M-ac39ca532f)
+            conn.execute(
+                "INSERT INTO invites (code_hash, label, max_uses, uses, revoked, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(code_hash) DO UPDATE SET "
+                "label=excluded.label, max_uses=excluded.max_uses, uses=excluded.uses, "
+                "revoked=MAX(invites.revoked, excluded.revoked)",
+                (
+                    invite.code_hash,
+                    invite.label,
+                    invite.max_uses,
+                    invite.uses,
+                    int(invite.revoked),
+                    invite.created_at,
+                ),
+            )
 
     # --- usage -------------------------------------------------------------
 
@@ -356,23 +385,34 @@ class SQLiteStore:
 
     async def save_usage(self, usage: UsageRecord) -> None:
         """Append one served request. There is no update path, by design."""
-        self._conn.execute(
-            "INSERT INTO usage_records (request_id, tenant_id, node_id, model, "
-            "prompt_tokens, completion_tokens, duration_seconds, succeeded, recorded_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                usage.request_id,
-                usage.tenant_id,
-                usage.node_id,
-                usage.model,
-                usage.prompt_tokens,
-                usage.completion_tokens,
-                usage.duration_seconds,
-                int(usage.succeeded),
-                usage.recorded_at,
-            ),
-        )
-        self._conn.commit()
+        with self._conn as conn:  # commit, or roll back on error (M-ac39ca532f)
+            conn.execute(
+                "INSERT INTO usage_records (request_id, tenant_id, node_id, model, "
+                "prompt_tokens, completion_tokens, duration_seconds, succeeded, recorded_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    usage.request_id,
+                    usage.tenant_id,
+                    usage.node_id,
+                    usage.model,
+                    usage.prompt_tokens,
+                    usage.completion_tokens,
+                    usage.duration_seconds,
+                    int(usage.succeeded),
+                    usage.recorded_at,
+                ),
+            )
+
+    async def token_counts_exact_from(self) -> float | None:
+        """When this database was first opened by a Scheduler that counts exactly."""
+        row = self._conn.execute(
+            "SELECT value FROM schema_meta WHERE key = 'token_counts_exact_from'"
+        ).fetchone()
+        try:
+            return float(row["value"]) if row is not None else None
+        except ValueError:
+            logger.error("persistence_unreadable_token_count_marker: file=%s", self.path)
+            return None
 
     async def close(self) -> None:
         """Close the connection. Safe to call more than once.

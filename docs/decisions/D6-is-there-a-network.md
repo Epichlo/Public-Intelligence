@@ -19,15 +19,21 @@ and the website describe a network. There is no network.
 
 **Ship a self-hosted product. Do not operate a network.**
 
-- **The installer defaults to `localhost`** for both the Scheduler URL and the
-  bootstrap router. A fresh install produces a node that works — against a Scheduler
+- **The installer defaults the Scheduler URL to `localhost` and the bootstrap
+  router list to empty** (multicast scouting only, below). A fresh install produces a node that works — against a Scheduler
   the same person runs — instead of one that appears to work and does not.
 - **Pointing at a remote Scheduler is an explicit act**: `--scheduler-url`, or the
   environment variable, or answering the prompt. Nothing is assumed.
 - **No domain is registered and no bootstrap router is operated**, and every
   reference to `public-intelligence.net` as a live service is removed from the
   shipped tree. It survives only in `docs/historical/`, which is already framed as
-  describing intentions rather than reality.
+  describing intentions rather than reality. An install from before this decision may
+  still name it in its `.env`. Re-running the installer replaces a `NODE_SCHEDULER_URL`
+  or `NODE_BOOTSTRAP_ROUTERS` that names one of these dead hosts with today's default
+  (or the value you pass), and prints a warning. A router list loses only its dead
+  entries; an operator's own router in the same list is kept (2026-11-24). It still
+  keeps any other existing value (2026-11-23, `specs/rerun-replaces-dead-defaults.md`). The installers name
+  the hosts only in the list they match against.
 
 ## Why this rather than standing up the network
 
@@ -56,7 +62,9 @@ other is not.
 - `install.sh` and `install.ps1`: default `NODE_SCHEDULER_URL=http://localhost:8000`
   and `NODE_BOOTSTRAP_ROUTERS=[]`, with a `--scheduler-url` flag and a prompt.
 - Empty bootstrap routers means **multicast scouting only** — correct for a LAN,
-  and it does not silently dial a dead name.
+  and it does not silently dial a dead name. Across networks a node also needs
+  `--bootstrap-router` for mesh dispatch, since `--scheduler-url` sets only the HTTP
+  Scheduler; without one, dispatch falls back to the node's HTTP `/infer`.
 - `tests/test_installer_defaults.py` fails if a non-resolving hostname re-enters any
   shipped default. This is the durable half: the bug was not that the name was
   wrong, it was that nothing would have noticed.

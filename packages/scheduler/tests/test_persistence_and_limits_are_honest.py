@@ -24,6 +24,7 @@ without bound, one entry per tenant, forever.
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 
 import pytest
 
@@ -33,12 +34,22 @@ from scheduler.core.rate_limiter import TokenBucketLimiter
 # --- C3: persistence -------------------------------------------------------
 
 
-def test_persistence_is_on_by_default() -> None:
-    """A Scheduler started with no configuration keeps its ledger across restarts."""
-    assert Settings(network_auth_token="t" * 64).database_path, (
+def test_persistence_is_on_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A Scheduler started with no configuration keeps its ledger across restarts.
+
+    Both names the field reads are removed first, so an ambient
+    `SCHEDULER_DATABASE_PATH` cannot stand in for the code default (M-56a4e7b690).
+    The value is pinned, not just truthy: the predictable path is the documented
+    `scheduler-state.db`, relative to the working directory (M-2800de9807).
+    """
+    for name in ("SCHEDULER_DATABASE_PATH", "DATABASE_PATH"):
+        monkeypatch.delenv(name, raising=False)
+    path = Settings(network_auth_token="t" * 64).database_path
+    assert path, (
         "database_path is empty by default, so nothing persists and every restart "
         "silently loses every credit balance."
     )
+    assert path == "scheduler-state.db", path
 
 
 def test_persistence_can_still_be_turned_off_explicitly() -> None:
@@ -66,6 +77,32 @@ def test_create_app_still_does_not_read_the_setting() -> None:
     )
 
 
+def test_create_app_opens_no_database_the_settings_name(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Behaviour, not source text: a substring search misses an indirect read such as
+    `store = store or build_store()` (M-562d414edf). Settings naming a file, a full
+    lifespan, and the file must not exist and the app must hold no store."""
+    from fastapi.testclient import TestClient
+
+    from scheduler.main import create_app
+
+    target = tmp_path / "must-not-exist.db"
+    settings = Settings(
+        network_auth_token="t" * 64,
+        database_path=str(target),
+        zenoh_multicast_scouting=False,
+        canary_check_interval_seconds=3600.0,
+    )
+    monkeypatch.setattr("scheduler.main.get_settings", lambda: settings)
+    monkeypatch.setenv("SCHEDULER_DATABASE_PATH", str(target))
+    app = create_app()
+    with TestClient(app) as client:
+        assert client.get("/health").status_code == 200
+    assert app.state.store is None
+    assert not target.exists(), "create_app opened the database the settings name"
+
+
 def test_build_store_is_the_only_reader() -> None:
     import inspect
 
@@ -77,7 +114,7 @@ def test_build_store_is_the_only_reader() -> None:
 # --- C5: rate limiting -----------------------------------------------------
 
 
-def test_rate_limit_is_configurable_by_an_operator() -> None:
+def test_rate_limit_is_configurable_by_an_operator(monkeypatch: pytest.MonkeyPatch) -> None:
     """Capacity and refill were constructor defaults nothing exposed.
 
     An operator could not change the limit without editing source, which makes
@@ -90,6 +127,15 @@ def test_rate_limit_is_configurable_by_an_operator() -> None:
     )
     assert settings.rate_limit_capacity == 42
     assert settings.rate_limit_refill_per_second == 7.5
+
+    # And the deployed limiter is built from them. The fields alone being stored
+    # by pydantic says nothing about whether anything reads them (M-bbc208a0c9).
+    import scheduler.main as main_module
+
+    monkeypatch.setattr(main_module, "get_settings", lambda: settings)
+    limiter = main_module.build_rate_limiter()
+    assert limiter.capacity == 42
+    assert limiter.refill_rate == 7.5
 
 
 async def test_idle_tenants_are_evicted_so_the_bucket_map_stays_bounded() -> None:
@@ -111,6 +157,11 @@ async def test_idle_tenants_are_evicted_so_the_bucket_map_stays_bounded() -> Non
     for i in range(60):
         await limiter.acquire(f"sweeper-{i}")
 
+    # Every idle tenant, not "fewer than 200": the 60 sweeper buckets alone met
+    # that bound with 61 of the 200 evicted (M-ec4e958ed1).
+    idle_left = sorted(t for t in limiter.buckets if t.startswith("tenant-"))
+    assert idle_left == [], f"{len(idle_left)} idle tenants survived the sweep"
+    assert sorted(limiter.last_updated) == sorted(limiter.buckets)
     assert len(limiter.buckets) < 200, (
         f"{len(limiter.buckets)} buckets retained; idle tenants are never evicted, "
         f"so the map grows without bound for the lifetime of the process."

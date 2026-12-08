@@ -18,19 +18,30 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Request
+import structlog
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 
-from scheduler.api.auth import verify_auth_token
+from scheduler.api.auth import _matches, verify_auth_token, verify_operator_read
 
 # Runtime imports, not TYPE_CHECKING. FastAPI and pydantic resolve annotations at
 # runtime, and on Python 3.11/3.12 they are evaluated at definition time regardless.
 # A TYPE_CHECKING-only name here is a NameError waiting for the right interpreter --
 # see tests/test_runtime_annotations_resolve.py and the CI failure of 2026-08-09.
 from scheduler.core.canary import CanaryVerifier
+from scheduler.core.config import Settings, get_settings
 from scheduler.core.credit_ledger import CreditLedger
 from scheduler.core.metering import UsageMeter
 
+logger = structlog.get_logger(__name__)
+
 router = APIRouter(tags=["usage"], dependencies=[Depends(verify_auth_token)])
+
+# The dashboard reads below name tenants, nodes, balances and canary evidence, and
+# since D9 every node holds the fleet token -- so they also need the operator's
+# (decision D11; M-e46b9782dd, M-b410ca7d39, M-9522e4072b). `/metrics` too: its
+# `requests_by_node_in_window` is per-node data, and its one caller,
+# scripts/watch_scheduler.py, is the operator's tool and sends the operator token.
+_OPERATOR = [Depends(verify_operator_read)]
 
 
 def get_meter(request: Request) -> UsageMeter:
@@ -49,7 +60,7 @@ MeterDep = Annotated[UsageMeter, Depends(get_meter)]
 LedgerDep = Annotated[CreditLedger, Depends(get_ledger)]
 
 
-@router.get("/usage")
+@router.get("/usage", dependencies=_OPERATOR)
 async def list_recent_usage(meter: MeterDep, limit: int = 50) -> dict[str, Any]:
     """Recent served requests across the fleet, newest first.
 
@@ -65,10 +76,11 @@ async def list_recent_usage(meter: MeterDep, limit: int = 50) -> dict[str, Any]:
         "window_size": meter.MAX_RECENT,
         "count": len(records),
         "records": [r.model_dump() for r in records],
+        **meter.token_count_marker(),
     }
 
 
-@router.get("/nodes/{node_id}/usage")
+@router.get("/nodes/{node_id}/usage", dependencies=_OPERATOR)
 async def node_usage(node_id: str, meter: MeterDep, ledger: LedgerDep) -> dict[str, Any]:
     """One host's own numbers: what their machine served, and what it contributed.
 
@@ -78,7 +90,7 @@ async def node_usage(node_id: str, meter: MeterDep, ledger: LedgerDep) -> dict[s
     would be right about one half and wrong about the other.
     """
     totals = meter.totals_for_node(node_id)
-    account = ledger.get_or_create_account(node_id)
+    account = ledger.peek_account(node_id)
 
     return {
         "node_id": node_id,
@@ -88,11 +100,63 @@ async def node_usage(node_id: str, meter: MeterDep, ledger: LedgerDep) -> dict[s
         "totals_window": "recent",
         "totals_window_size": meter.MAX_RECENT,
         "totals": totals,
+        **meter.token_count_marker(node_id),
         "recent": [r.model_dump() for r in meter.recent(node_id=node_id, limit=25)],
     }
 
 
-@router.get("/nodes/canary")
+@router.get("/nodes/{node_id}/contribution")
+async def node_contribution(
+    node_id: str,
+    request: Request,
+    meter: MeterDep,
+    ledger: LedgerDep,
+    settings: Annotated[Settings, Depends(get_settings)],
+    x_node_credential: Annotated[str | None, Header(alias="X-Node-Credential")] = None,
+) -> dict[str, Any]:
+    """A host's own figures, read with that host's own credential (decision D15).
+
+    `/nodes/{node_id}/usage` above needs the operator token, which no host holds
+    (D10), so a host's dashboard could never show what the host's machine had done.
+    This is the narrow path D11 left room for: the caller's own record, keyed on
+    `X-Node-Credential`. The router's fleet-token check still applies.
+
+    An unknown node, a missing credential and a wrong one get the same 403, so the
+    answer does not say which node ids exist. A node whose stored credential is the
+    fleet token registered without one of its own (D9's legacy path); every node
+    holds that value, so it proves nothing here and is refused.
+    """
+    stored = request.app.state.registry.get_node_token(node_id)
+    is_own_credential = not _matches(stored, settings.network_auth_token)
+    if not (is_own_credential and _matches(x_node_credential, stored)):
+        logger.warning("contribution_read_refused", node_id=node_id)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Reading a node's contribution needs that node's own X-Node-Credential. "
+                "A node registered without one must re-register with "
+                "NODE_NETWORK_AUTH_TOKEN set."
+            ),
+        )
+
+    account = ledger.peek_account(node_id)
+    return {
+        "node_id": node_id,
+        "credits_contributed": account.earned_credits,
+        "credits_are_redeemable": False,
+        "totals_window": "recent",
+        "totals_window_size": meter.MAX_RECENT,
+        "totals": meter.totals_for_node(node_id),
+        **meter.token_count_marker(node_id),
+        # Without the tenant: who sent a request is the operator's data, not the
+        # host's. Everything else in a record is a count the host's machine produced.
+        "recent": [
+            r.model_dump(exclude={"tenant_id"}) for r in meter.recent(node_id=node_id, limit=25)
+        ],
+    }
+
+
+@router.get("/nodes/canary", dependencies=_OPERATOR)
 async def canary_status(request: Request) -> dict[str, Any]:
     """Which nodes have failed canary checks, and on what evidence (decision D1).
 
@@ -120,7 +184,7 @@ async def canary_status(request: Request) -> dict[str, Any]:
     }
 
 
-@router.get("/metrics")
+@router.get("/metrics", dependencies=_OPERATOR)
 async def metrics(request: Request, meter: MeterDep) -> dict[str, Any]:
     """Aggregate counters for an operator or a scrape (ROADMAP 4.2).
 
@@ -161,6 +225,7 @@ async def metrics(request: Request, meter: MeterDep) -> dict[str, Any]:
         "prompt_tokens_in_window": sum(r.prompt_tokens for r in records),
         "completion_tokens_in_window": sum(r.completion_tokens for r in records),
         "requests_by_node_in_window": by_node,
+        **meter.token_count_marker(),
         # Named so nobody reads the block above as lifetime totals.
         "note": (
             "All counters are over the most recent window_size requests held in "

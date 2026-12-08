@@ -22,9 +22,17 @@ dependencies = [
     # The shared mesh protocol (ROADMAP C8). Both services must agree on these
     # BYTE FOR BYTE -- if the two former copies drifted, the Scheduler silently
     # stopped accepting envelopes from real nodes, with nothing raised.
-    "public-intelligence-shared",
-    "pyjwt",
+    # Exact: both services must run one pi_shared (mesh signing and sealing).
+    # tests/test_shared_version_is_pinned.py keeps this equal to packages/shared.
+    "public-intelligence-shared==1.0.0",
+    # 2.x: 1.x jwt.encode returns bytes, so mint_token printed b'eyJ...' (M-fab53a6d8e).
+    "pyjwt>=2.8,<3",
     "httpx>=0.27.0",
+    # Not imported here: a cap on fastapi's own dependency. opentelemetry-api 1.46.0
+    # made `get_logger`'s arguments keyword-only; fastapi 0.165.1 still passes them
+    # positionally, so every request 500s with a TypeError. Found by the gate's real
+    # installer step on a fresh resolve. Lift when fastapi passes them by keyword.
+    "opentelemetry-api<1.46",
 ]
 
 [project.optional-dependencies]
@@ -48,10 +56,17 @@ dev = [
     # does not exist. The first run after installing it found the scripts clean;
     # that is now a measurement rather than an assumption.
     "shellcheck-py==0.11.0.1",
+    # tests/test_ci_workflow_hazards.py parses ci.yml. Declared rather than left to
+    # arrive through bandit's dependencies.
+    "pyyaml==6.0.3",
     "pytest==9.1.1",
     "pytest-asyncio==1.4.0",
     "pytest-cov==7.0.0",
     "httpx>=0.24.0",
+    # The client "OpenAI-compatible" is a claim about. tests/test_openai_sdk.py runs
+    # it against a real Scheduler and Node; pinned exactly because a new major can
+    # change what it raises, and a result recorded against "the SDK" means this one.
+    "openai==3.50.0",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -121,7 +136,5 @@ strict = true
 warn_return_any = true
 warn_unused_configs = true
 plugins = ["pydantic.mypy"]
-
-[[tool.mypy.overrides]]
-module = "tests.*"
-disallow_untyped_defs = false
+# No `tests.*` override: the gate type-checks packages/scheduler/tests with this file,
+# at the same full strict as src and root tests/ (tests/test_mypy_checks_every_test_suite.py).

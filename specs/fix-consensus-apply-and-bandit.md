@@ -30,6 +30,9 @@ replacing a hardcoded `/tmp` path with the OS temp directory.
   (start/stop) and the telemetry and sandbox-log endpoints are unauthenticated
   while bound to `0.0.0.0` on contributor machines. This is the real risk the
   B104 finding sits next to. Recorded here, deliberately not fixed.
+  *Closed later by `specs/node-control-api-auth.md`:* every control route requires
+  `X-Network-Auth-Token` (`api/control.py`, router `dependencies`), so the `0.0.0.0`
+  default no longer exposes an unauthenticated API.
 - **The 21 remaining Low-severity Bandit findings** (B404/B603/B607 subprocess
   use, B110 try/except/pass around optional hardware probes). Reported by CI but
   not gating.
@@ -63,3 +66,8 @@ Node/.venv/bin/python      -m ruff check ./Node
   is why this went unnoticed.
 - Production impact of the consensus bug: the Render Scheduler is a single
   instance with no peers, the exact configuration that stranded every proposal.
+
+Superseded (2026-12-06): the per-repo venvs are gone. One root `.venv` has all three
+packages installed and runs every suite, the root `tests/` included; the check is
+`./scripts/verify.sh` (CLAUDE.md, "Running things"). The commands under Verification
+are kept as they were run then.

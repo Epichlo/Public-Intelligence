@@ -1,7 +1,7 @@
 # experimental/
 
 **Nothing in here is part of the shipped system.** No module under `packages/`
-imports it, no application mounts it, and the gate does not run its tests.
+imports it, and no application mounts it. The gate runs its tests as a separate step.
 
 This is ROADMAP C2. The code implements features on the "deliberately not in v1"
 list — layer sharding and split inference, FP8 activation compression, speculative
@@ -54,10 +54,10 @@ argument for this directory, and it is a stronger one than tidiness.
 ## Running these
 
 ```bash
-.venv/bin/python -m pytest experimental -q      # 41 tests, not part of the gate
+.venv/bin/python -m pytest experimental -q      # 36 tests; gate step "pytest (experimental, unshipped)"
 ```
 
-They are **collected** by `scripts/verify.sh` and never run. That distinction is the
+They are **collected** by `scripts/verify.sh`, and since 2026-11-19 also run, as their own step so the shipping suites' counts never include them. Collection was the
 difference between "not in the gate" and "dead": when this directory was first
 created, every one of these 41 tests still imported `node.core.transport` and friends
 -- the modules that had just been moved out from under them -- so the whole suite was
@@ -76,7 +76,7 @@ while an unimportable quarantined test still fails the gate.
 | `kv_cache.py` | KV-cache checkpointing and restitching | ~98 × 2 |
 | `quantization.py` | FP8/FP4 activation compression | 49 × 2 |
 | `consensus.py` | Raft leader election and log replication (scheduler only) | 530 |
-| `*/tests/` | The suites covering them | 11 files |
+| `*/tests/` | The suites covering them | 10 files |
 
 Two copies of each, because Node and Scheduler were separate repositories before the
 2026-08-04 monorepo migration. They are duplicated here as they were duplicated there;

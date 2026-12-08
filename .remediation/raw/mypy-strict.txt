@@ -1,0 +1,54 @@
+scripts/spoof_ollama.py:55: [1m[31merror:(B[m Missing type arguments for generic type (B[m[1m"dict"(B[m  (B[m[33m[type-arg](B[m
+scripts/spoof_ollama.py:63: [1m[31merror:(B[m Missing type arguments for generic type (B[m[1m"dict"(B[m  (B[m[33m[type-arg](B[m
+scripts/watch_scheduler.py:82: [1m[31merror:(B[m No overload variant of (B[m[1m"int"(B[m matches argument type (B[m[1m"object"(B[m  (B[m[33m[call-overload](B[m
+scripts/watch_scheduler.py:82: [34mnote:(B[m Possible overload variants:(B[m
+scripts/watch_scheduler.py:82: [34mnote:(B[m     def int(str | Buffer | SupportsInt | SupportsIndex = ..., /) -> int(B[m
+scripts/watch_scheduler.py:82: [34mnote:(B[m     def int(str | bytes | bytearray, /, base: SupportsIndex) -> int(B[m
+scripts/watch_scheduler.py:83: [1m[31merror:(B[m No overload variant of (B[m[1m"int"(B[m matches argument type (B[m[1m"object"(B[m  (B[m[33m[call-overload](B[m
+scripts/watch_scheduler.py:83: [34mnote:(B[m Possible overload variants:(B[m
+scripts/watch_scheduler.py:83: [34mnote:(B[m     def int(str | Buffer | SupportsInt | SupportsIndex = ..., /) -> int(B[m
+scripts/watch_scheduler.py:83: [34mnote:(B[m     def int(str | bytes | bytearray, /, base: SupportsIndex) -> int(B[m
+scripts/watch_scheduler.py:84: [1m[31merror:(B[m Argument 1 to (B[m[1m"float"(B[m has incompatible type (B[m[1m"object"(B[m; expected (B[m[1m"str | Buffer | SupportsFloat | SupportsIndex"(B[m  (B[m[33m[arg-type](B[m
+scripts/generate_status.py:193: [1m[31merror:(B[m Missing type arguments for generic type (B[m[1m"dict"(B[m  (B[m[33m[type-arg](B[m
+packages/scheduler/src/scheduler/core/mesh_inference_client.py:417: [1m[31merror:(B[m Returning Any from function declared to return (B[m[1m"dict[str, Any]"(B[m  (B[m[33m[no-any-return](B[m
+tests/test_status_reports_ci_honestly.py:49: [1m[31merror:(B[m Function is missing a return type annotation  (B[m[33m[no-untyped-def](B[m
+tests/test_source_parity.py:192: [1m[31merror:(B[m Missing type arguments for generic type (B[m[1m"dict"(B[m  (B[m[33m[type-arg](B[m
+tests/test_source_parity.py:193: [1m[31merror:(B[m Returning Any from function declared to return (B[m[1m"dict[Any, Any]"(B[m  (B[m[33m[no-any-return](B[m
+tests/test_source_parity.py:349: [1m[31merror:(B[m Function is missing a return type annotation  (B[m[33m[no-untyped-def](B[m
+tests/test_source_parity.py:349: [34mnote:(B[m Use (B[m[1m"-> None"(B[m if function does not return a value(B[m
+tests/test_economics.py:25: [1m[31merror:(B[m Function is missing a return type annotation  (B[m[33m[no-untyped-def](B[m
+tests/test_economics.py:36: [1m[31merror:(B[m Call to untyped function (B[m[1m"_load_economics"(B[m in typed context  (B[m[33m[no-untyped-call](B[m
+tests/test_economics.py:39: [1m[31merror:(B[m Function is missing a return type annotation  (B[m[33m[no-untyped-def](B[m
+tests/test_economics.py:39: [34mnote:(B[m Use (B[m[1m"-> None"(B[m if function does not return a value(B[m
+tests/test_economics.py:44: [1m[31merror:(B[m Function is missing a return type annotation  (B[m[33m[no-untyped-def](B[m
+tests/test_economics.py:44: [34mnote:(B[m Use (B[m[1m"-> None"(B[m if function does not return a value(B[m
+tests/test_economics.py:55: [1m[31merror:(B[m Function is missing a return type annotation  (B[m[33m[no-untyped-def](B[m
+tests/test_economics.py:55: [34mnote:(B[m Use (B[m[1m"-> None"(B[m if function does not return a value(B[m
+tests/test_economics.py:74: [1m[31merror:(B[m Function is missing a return type annotation  (B[m[33m[no-untyped-def](B[m
+tests/test_economics.py:74: [34mnote:(B[m Use (B[m[1m"-> None"(B[m if function does not return a value(B[m
+tests/test_economics.py:89: [1m[31merror:(B[m Function is missing a return type annotation  (B[m[33m[no-untyped-def](B[m
+tests/test_economics.py:89: [34mnote:(B[m Use (B[m[1m"-> None"(B[m if function does not return a value(B[m
+tests/test_economics.py:98: [1m[31merror:(B[m Function is missing a return type annotation  (B[m[33m[no-untyped-def](B[m
+tests/test_economics.py:98: [34mnote:(B[m Use (B[m[1m"-> None"(B[m if function does not return a value(B[m
+tests/test_economics.py:103: [1m[31merror:(B[m Function is missing a return type annotation  (B[m[33m[no-untyped-def](B[m
+tests/test_economics.py:103: [34mnote:(B[m Use (B[m[1m"-> None"(B[m if function does not return a value(B[m
+tests/test_economics.py:117: [1m[31merror:(B[m Function is missing a return type annotation  (B[m[33m[no-untyped-def](B[m
+tests/test_economics.py:117: [34mnote:(B[m Use (B[m[1m"-> None"(B[m if function does not return a value(B[m
+tests/test_economics.py:127: [1m[31merror:(B[m Function is missing a return type annotation  (B[m[33m[no-untyped-def](B[m
+tests/test_economics.py:127: [34mnote:(B[m Use (B[m[1m"-> None"(B[m if function does not return a value(B[m
+tests/test_ci_rest_fallback.py:57: [1m[31merror:(B[m Function is missing a return type annotation  (B[m[33m[no-untyped-def](B[m
+tests/test_ci_rest_fallback.py:94: [1m[31merror:(B[m Missing type arguments for generic type (B[m[1m"tuple"(B[m  (B[m[33m[type-arg](B[m
+tests/test_ci_rest_fallback.py:95: [1m[31merror:(B[m Missing type arguments for generic type (B[m[1m"tuple"(B[m  (B[m[33m[type-arg](B[m
+tests/test_alerting.py:54: [1m[31merror:(B[m Unused (B[m[1m"type: ignore"(B[m comment  (B[m[33m[unused-ignore](B[m
+tests/test_alerting.py:67: [1m[31merror:(B[m Unused (B[m[1m"type: ignore"(B[m comment  (B[m[33m[unused-ignore](B[m
+tests/test_alerting.py:80: [1m[31merror:(B[m Unused (B[m[1m"type: ignore"(B[m comment  (B[m[33m[unused-ignore](B[m
+tests/test_alerting.py:91: [1m[31merror:(B[m Unused (B[m[1m"type: ignore"(B[m comment  (B[m[33m[unused-ignore](B[m
+tests/test_alerting.py:106: [1m[31merror:(B[m Unused (B[m[1m"type: ignore"(B[m comment  (B[m[33m[unused-ignore](B[m
+tests/test_alerting.py:124: [1m[31merror:(B[m Unused (B[m[1m"type: ignore"(B[m comment  (B[m[33m[unused-ignore](B[m
+tests/test_alerting.py:176: [1m[31merror:(B[m Unused (B[m[1m"type: ignore"(B[m comment  (B[m[33m[unused-ignore](B[m
+tests/test_alerting.py:182: [1m[31merror:(B[m Unused (B[m[1m"type: ignore"(B[m comment  (B[m[33m[unused-ignore](B[m
+tests/test_agent_governance.py:361: [1m[31merror:(B[m Returning Any from function declared to return (B[m[1m"bool"(B[m  (B[m[33m[no-any-return](B[m
+packages/scheduler/src/scheduler/core/node_dispatch.py:59: [1m[31merror:(B[m Returning Any from function declared to return (B[m[1m"str | None"(B[m  (B[m[33m[no-any-return](B[m
+packages/scheduler/src/scheduler/core/node_dispatch.py:68: [1m[31merror:(B[m Returning Any from function declared to return (B[m[1m"bool"(B[m  (B[m[33m[no-any-return](B[m
+packages/scheduler/src/scheduler/core/node_dispatch.py:100: [1m[31merror:(B[m Returning Any from function declared to return (B[m[1m"dict[str, str]"(B[m  (B[m[33m[no-any-return](B[m
+tests/test_admission_is_not_identity.py:87: [1m[31merror:(B[m Returning Any from function declared to return (B[m[1m"int"(B[m  (B[m[33m[no-any-return](B[m

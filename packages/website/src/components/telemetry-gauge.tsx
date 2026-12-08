@@ -2,6 +2,12 @@
 
 import { useEffect, useState } from "react";
 
+/** "N frames" for what this page counted; absent or invalid is 0. */
+export function frameCount(count: number | undefined): string {
+  const n = typeof count === "number" && Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+  return `${n} ${n === 1 ? "frame" : "frames"}`;
+}
+
 export interface TelemetryData {
   node_id: string;
   cpu_utilization: number;
@@ -31,6 +37,72 @@ function getProgressColor(percentage: number): string {
   return "bg-emerald-400";
 }
 
+export interface HeartbeatView {
+  hasFrame: boolean;
+  label: string;
+  badgeClass: string;
+  deltaLabel: string;
+  aeadLabel: string;
+  aeadVerified: boolean;
+}
+
+/**
+ * Heartbeat and feed freshness, derived only from a frame that actually arrived.
+ *
+ * A missing (or unparseable) `last_updated` used to fall through as "arrived
+ * just now", rendering an unreachable node as Healthy with its telemetry
+ * claimed as signature-verified. No frame means no health and no verification:
+ * both cards say so instead.
+ *
+ * `last_updated` is stamped by the dashboard when its poll of the local node's
+ * plain-HTTP `/api/v1/node/telemetry` succeeds. Nothing here checks an AEAD
+ * envelope or knows the Scheduler's eviction setting (default 90s), so the
+ * labels name poll age only. `aeadVerified` / `aeadLabel` keep their names to
+ * keep this edit line-local; they mean "last poll within 30s".
+ */
+export function heartbeatView(
+  lastUpdated: string | number | undefined,
+  now: number
+): HeartbeatView {
+  const parsed =
+    typeof lastUpdated === "number" || typeof lastUpdated === "string"
+      ? new Date(lastUpdated).getTime()
+      : Number.NaN;
+
+  if (!Number.isFinite(parsed)) {
+    return {
+      hasFrame: false,
+      label: "Awaiting First Frame",
+      badgeClass: "text-zinc-400 border-zinc-700 bg-zinc-900",
+      deltaLabel: "—",
+      aeadLabel: "No Frames Yet",
+      aeadVerified: false,
+    };
+  }
+
+  const deltaSec = Math.max(0, (now - parsed) / 1000);
+  const aeadVerified = deltaSec <= 30;
+
+  let label = "Healthy";
+  let badgeClass = "text-emerald-400 border-emerald-500/30 bg-emerald-950/40";
+  if (deltaSec > 15) {
+    label = "Stale (>15s)";
+    badgeClass = "text-red-400 border-red-500/30 bg-red-950/40";
+  } else if (deltaSec > 5) {
+    label = "Lagging (<15s)";
+    badgeClass = "text-amber-400 border-amber-500/30 bg-amber-950/40";
+  }
+
+  return {
+    hasFrame: true,
+    label,
+    badgeClass,
+    deltaLabel: `${deltaSec.toFixed(1)} seconds`,
+    aeadLabel: aeadVerified ? "Polled (<= 30.0s ago)" : "Stale (> 30.0s ago)",
+    aeadVerified,
+  };
+}
+
 export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
   const [now, setNow] = useState(() => Date.now());
 
@@ -49,23 +121,9 @@ export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
   const vramUsed = telemetry.vram_used_bytes || 0;
   const vramPct = Math.min(100, Math.max(0, (vramUsed / vramTotal) * 100));
 
-  // Heartbeat staleness check
-  const lastTs = telemetry.last_updated
-    ? new Date(telemetry.last_updated).getTime()
-    : now;
-  const deltaSec = Math.max(0, (now - lastTs) / 1000);
-
-  let heartbeatStatus = "Healthy";
-  let heartbeatColor = "text-emerald-400 border-emerald-500/30 bg-emerald-950/40";
-  if (deltaSec > 15) {
-    heartbeatStatus = "Stale Evicted (>15s)";
-    heartbeatColor = "text-red-400 border-red-500/30 bg-red-950/40";
-  } else if (deltaSec > 5) {
-    heartbeatStatus = "Lagging (<15s)";
-    heartbeatColor = "text-amber-400 border-amber-500/30 bg-amber-950/40";
-  }
-
-  const aeadVerified = deltaSec <= 30;
+  // Heartbeat status: derived from a real frame or honestly reported as absent.
+  const heartbeat = heartbeatView(telemetry.last_updated, now);
+  const aeadVerified = heartbeat.aeadVerified;
 
   return (
     <div className="space-y-6">
@@ -144,30 +202,30 @@ export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
 
       {/* Security, Health & Networking Cards */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {/* AEAD Encrypted Telemetry Card */}
+        {/* Local telemetry poll card */}
         <div className="rounded-xl border border-border/40 bg-card p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              AEAD Telemetry Guard
-            </span>
-            <span className="inline-flex items-center rounded-full bg-emerald-950/60 px-2 py-0.5 text-[11px] font-medium text-emerald-400 border border-emerald-500/30">
-              AES-256-GCM
+              Local Telemetry Feed
             </span>
           </div>
           <div className="mt-3 space-y-2 text-xs">
             <div className="flex justify-between font-mono">
-              <span className="text-muted-foreground">HMAC Signature:</span>
-              <span className="text-emerald-400 font-semibold">SHA-256 VERIFIED</span>
+              <span className="text-muted-foreground">Checked by this page:</span>
+              <span className="text-foreground">no</span>
             </div>
             <div className="flex justify-between font-mono">
-              <span className="text-muted-foreground">Staleness Boundary:</span>
+              <span className="text-muted-foreground">Last Poll:</span>
               <span className={aeadVerified ? "text-foreground" : "text-red-400"}>
-                {aeadVerified ? "Valid (<= 30.0s)" : "Stale Replay Drop"}
+                {heartbeat.aeadLabel}
               </span>
             </div>
             <div className="flex justify-between font-mono">
               <span className="text-muted-foreground">Payload Counter:</span>
-              <span className="text-foreground">{telemetry.telemetry_count || 1} frames</span>
+              <span className="text-foreground">
+                {/* Counted by this page; none counted is 0, never a made-up 1. */}
+                {frameCount(telemetry.telemetry_count)}
+              </span>
             </div>
           </div>
         </div>
@@ -178,22 +236,22 @@ export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
             <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Heartbeat Vitality
             </span>
-            <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium border ${heartbeatColor}`}>
-              {heartbeatStatus}
+            <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium border ${heartbeat.badgeClass}`}>
+              {heartbeat.label}
             </span>
           </div>
           <div className="mt-3 space-y-2 text-xs font-mono">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Pulse Delta Δt:</span>
-              <span className="text-foreground">{deltaSec.toFixed(1)} seconds</span>
+              <span className="text-foreground">{heartbeat.deltaLabel}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Eviction Threshold:</span>
-              <span className="text-muted-foreground">15.0s Max Idle</span>
+              <span className="text-muted-foreground">Marked Stale After:</span>
+              <span className="text-muted-foreground">15.0s without a poll</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Dynamic Herd:</span>
-              <span className="text-emerald-400">Dampener Active</span>
+              <span className="text-muted-foreground">Registered with Scheduler:</span>
+              <span className="text-muted-foreground">not reported here</span>
             </div>
           </div>
         </div>
@@ -217,15 +275,15 @@ export function TelemetryGauges({ telemetry }: TelemetryGaugesProps) {
           <div className="mt-3 space-y-2 text-xs font-mono">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Transport Protocol:</span>
-              <span className="text-foreground">Zenoh / SharedMem IPC</span>
+              <span className="text-foreground">{telemetry.wan_connected ? "Zenoh" : "None"}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Gossip Scouting:</span>
-              <span className="text-emerald-400">ENABLED</span>
+              <span className="text-muted-foreground">not reported here</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Flow Control:</span>
-              <span className="text-foreground">Sliding Window WAN</span>
+              <span className="text-muted-foreground">not reported here</span>
             </div>
           </div>
         </div>

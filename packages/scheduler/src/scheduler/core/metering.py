@@ -82,7 +82,11 @@ class UsageRecord(BaseModel):
 
 
 class UsageMeter:
-    """Records usage, and credits the serving node (ROADMAP 3.2 + 3.3).
+    """Records usage (ROADMAP 3.2). It does not credit anyone.
+
+    The host credit (ROADMAP 3.3) is `CreditLedger.record_host_contribution`,
+    called beside this by the gateway's `_meter`; this docstring used to claim the
+    meter did both (M-03a413620b).
 
     Holds a bounded in-memory tail for the dashboard and writes through to the store
     for durability, the same shape `NodeRegistry` and `CreditLedger` use.
@@ -96,6 +100,8 @@ class UsageMeter:
     def __init__(self, store: SchedulerStore | None = None) -> None:
         self._recent: list[UsageRecord] = []
         self._store = store
+        # None without a database: there are no older rows to label then.
+        self.token_counts_exact_from: float | None = None
 
     async def load(self) -> None:
         """Refill the recent tail from the store. Call once, at startup."""
@@ -103,6 +109,7 @@ class UsageMeter:
             return
         records = await self._store.load_usage(limit=self.MAX_RECENT)
         self._recent = list(records)[-self.MAX_RECENT :]
+        self.token_counts_exact_from = await self._store.token_counts_exact_from()
         logger.info("usage_meter_loaded: records=%d", len(self._recent))
 
     async def record(self, usage: UsageRecord) -> UsageRecord:
@@ -131,10 +138,34 @@ class UsageMeter:
 
     def recent(self, node_id: str | None = None, limit: int = 50) -> list[UsageRecord]:
         """Most recent records, newest first, optionally for one node."""
+        # `records[-0:]` is the whole buffer and a negative limit slices from the
+        # front (M-cf310fde91).
+        if limit <= 0:
+            return []
         records: Sequence[UsageRecord] = self._recent
         if node_id is not None:
             records = [r for r in records if r.node_id == node_id]
         return list(reversed(records[-limit:]))
+
+    def token_count_marker(self, node_id: str | None = None) -> dict[str, float | int | None]:
+        """The marker, and how many requests in the window were recorded before it.
+
+        Those may carry an overstated `completion_tokens` (streamed over the mesh by
+        an older Scheduler). They are counted, never changed, and never singled out:
+        which of them were affected is not recorded.
+        """
+        marker = self.token_counts_exact_from
+        older = 0
+        if marker is not None:
+            older = sum(
+                1
+                for r in self._recent
+                if r.recorded_at < marker and (node_id is None or r.node_id == node_id)
+            )
+        return {
+            "token_counts_exact_from": marker,
+            "requests_before_exact_token_counts": older,
+        }
 
     def totals_for_node(self, node_id: str) -> dict[str, float]:
         """What one host's machine has done, for their dashboard.

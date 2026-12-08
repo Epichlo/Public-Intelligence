@@ -108,6 +108,12 @@ the work never happened.
 
 - [ ] `install.ps1` accepts `-InviteCode` and `-NetworkAuthToken`, and writes
       `NODE_INVITE_CODE` / `NODE_NETWORK_AUTH_TOKEN` to `.env`.
+      *(Corrected 2026-11-24, M-077742d748 / M-0e0182bae2: D9 split the two secrets.
+      The fleet token now goes to `NODE_FLEET_TOKEN`, and this host keeps its own
+      generated `NODE_NETWORK_AUTH_TOKEN` -- install.ps1 `$NetworkAuthToken` (alias
+      `-FleetToken`) and the `.env` template. Both secrets may come from
+      `$env:NETWORK_AUTH_TOKEN` / `$env:INVITE_CODE`, and passing either as a
+      parameter prints a warning, as install.sh does.)*
 - [ ] `install.ps1` installs `packages/shared` before `packages/node`.
 - [ ] `install.ps1` checks `$LASTEXITCODE` after every native command and exits
       non-zero on failure, printing no success banner.
@@ -116,6 +122,10 @@ the work never happened.
       first, so it finds `.env`.
 - [ ] `install.sh` accepts `--network-auth-token` and writes it, so a POSIX host can
       register against a Scheduler with a fleet token without hand-editing `.env`.
+      *(Corrected 2026-11-24, M-9e9a5769e4: the environment is the primary path --
+      `NETWORK_AUTH_TOKEN` is read at install.sh's top -- and the flag, now also
+      spelled `--fleet-token`, still works but warns that the process list and shell
+      history can show it (M-79cdf85a40). It writes `NODE_FLEET_TOKEN`, per D9.)*
 - [ ] `tests/test_installer_parity.py` fails if either installer loses any of:
       invite code, network auth token, scheduler URL, bootstrap router, or the
       shared-before-node ordering.

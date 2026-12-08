@@ -36,6 +36,9 @@ def setup_logging(log_level: str) -> None:
     formatter = structlog.stdlib.ProcessorFormatter(
         processors=[
             structlog.stdlib.ProcessorFormatter.remove_processors_meta,
+            # Renders exc_info as an "exception" traceback string. Without it the
+            # JSON line said `"exc_info": true` and carried no traceback (M-dbf95231b5).
+            structlog.processors.format_exc_info,
             structlog.processors.JSONRenderer(),
         ],
         foreign_pre_chain=shared_processors,
@@ -48,3 +51,11 @@ def setup_logging(log_level: str) -> None:
     root_logger.handlers.clear()
     root_logger.addHandler(handler)
     root_logger.setLevel(level)
+
+    # `uvicorn scheduler.main:app` applies uvicorn's own logging config first, which
+    # gives `uvicorn` and `uvicorn.access` plain-text handlers and propagate=False, so
+    # their lines skipped the JSON formatter above (M-e2739c8002). Route them to it.
+    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        uvicorn_logger = logging.getLogger(name)
+        uvicorn_logger.handlers.clear()
+        uvicorn_logger.propagate = True

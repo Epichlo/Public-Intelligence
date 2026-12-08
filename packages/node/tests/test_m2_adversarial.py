@@ -5,6 +5,7 @@ and state transitions.
 """
 
 import asyncio
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -65,43 +66,85 @@ def test_sandbox_log_buffer_concurrent_threads() -> None:
     # Buffer contains valid entries
     assert all("timestamp" in e and "message" in e for e in logs)
 
+    # The cap alone hides lost writes: 5000 into 1000 is 1000 whatever was dropped
+    # (M-ff76a409e0). With room for every entry, every write must be there, once,
+    # and each thread's own writes in the order it made them.
+    roomy = SandboxLogBuffer(maxlen=num_threads * logs_per_thread)
+    buffer = roomy
+    with ThreadPoolExecutor(max_workers=num_threads) as executor:
+        for f in [executor.submit(worker, t) for t in range(num_threads)]:
+            f.result()
+    messages = [e["message"] for e in roomy.get_logs()]
+    assert sorted(messages) == sorted(
+        f"Log thread={t} seq={i}" for t in range(num_threads) for i in range(logs_per_thread)
+    )
+    for t in range(num_threads):
+        own = [m for m in messages if m.startswith(f"Log thread={t} ")]
+        assert own == [f"Log thread={t} seq={i}" for i in range(logs_per_thread)]
+
+
+def test_sandbox_log_buffer_waits_for_its_lock_rather_than_dropping() -> None:
+    """A writer that finds the lock held must wait for it, not skip the write.
+
+    The thread stress test above rarely sees the lock contended at all -- its
+    critical section is one deque append -- so a buffer that gave up on a busy lock
+    (`acquire(blocking=False)` or a short timeout, then return) passed it. Here the
+    lock is held on purpose while a writer runs: the writer must still be blocked
+    after 0.3 s, and its entry must be there once the lock is released.
+    """
+    buffer = SandboxLogBuffer(maxlen=10)
+    writer = threading.Thread(target=buffer.add_log, kwargs={"message": "contended"})
+    lock = buffer._lock
+    with lock:
+        writer.start()
+        writer.join(timeout=0.3)
+        assert writer.is_alive(), "add_log returned while its lock was held"
+    writer.join(timeout=5)
+    assert not writer.is_alive()
+    assert [e["message"] for e in buffer.get_logs()] == ["contended"]
+
 
 @pytest.mark.anyio
 async def test_sandbox_log_buffer_concurrent_subscribers_and_publishers() -> None:
-    """Stress test: High-frequency log additions while subscribers read concurrently."""
+    """Stress test: a publisher THREAD feeding asyncio subscribers.
+
+    Every subscriber must receive every entry, in order. The old version tallied
+    `received_counts` and never asserted it, and its only check was the ring
+    buffer's length -- 1000 whatever the subscribers got (audit findings
+    M-e169840959, M-f722086ade). Asserting delivery exposed the real defect:
+    add_log called asyncio.Queue.put_nowait from a non-loop thread, which asyncio
+    does not support, so waiting consumers were not reliably woken (M-1edf8fd593).
+    """
     buffer = SandboxLogBuffer(maxlen=1000)
     num_subscribers = 5
     num_logs = 1000
-    received_counts = [0] * num_subscribers
+    received: list[list[str]] = [[] for _ in range(num_subscribers)]
 
     queues = [buffer.subscribe() for _ in range(num_subscribers)]
 
     async def consumer(idx: int, q: asyncio.Queue[dict[str, Any]]) -> None:
-        while True:
-            try:
-                await asyncio.wait_for(q.get(), timeout=0.05)
-                received_counts[idx] += 1
-            except TimeoutError:
-                break
+        while len(received[idx]) < num_logs:
+            entry = await q.get()
+            received[idx].append(entry["message"])
 
-    # Spawn consumers
     consumer_tasks = [asyncio.create_task(consumer(i, q)) for i, q in enumerate(queues)]
 
-    # Publish logs concurrently from a separate thread
     def publisher() -> None:
         for i in range(num_logs):
             buffer.add_log(f"Stress log message {i}", stream="stdout")
 
     await asyncio.to_thread(publisher)
-    await asyncio.gather(*consumer_tasks)
+    # Bounded: a subscriber that is never woken fails here instead of hanging.
+    await asyncio.wait_for(asyncio.gather(*consumer_tasks), timeout=10.0)
 
-    # Clean up subscriptions
     for q in queues:
         buffer.unsubscribe(q)
-
     assert len(buffer._subscribers) == 0
-    # Ring buffer is capped at maxlen=1000
-    assert len(buffer.get_logs()) == 1000
+
+    expected = [f"Stress log message {i}" for i in range(num_logs)]
+    for idx in range(num_subscribers):
+        assert received[idx] == expected, f"subscriber {idx} got {len(received[idx])}"
+    assert [e["message"] for e in buffer.get_logs()] == expected
 
 
 def test_sandbox_log_buffer_memory_leak_and_cleanup() -> None:

@@ -46,7 +46,9 @@ def test_bootstrap_clones_the_project() -> None:
 def test_bootstrap_updates_an_existing_checkout_instead_of_failing() -> None:
     """Re-running the one-liner must update, not abort on 'directory exists'."""
     text = _read(BOOTSTRAP)
-    assert "git pull" in text or "git -C" in text, (
+    # The pull into the existing checkout. `git -C` alone also matched the
+    # `rev-parse` / `config` reads that precede it.
+    assert re.search(r'git -C "\$\{PI_DIR\}" pull\b', text), (
         "bootstrap.sh does not handle an existing checkout; re-running the one-liner "
         "would fail on a non-empty target directory instead of updating it"
     )
@@ -63,11 +65,15 @@ def test_bootstrap_runs_the_installer_with_start() -> None:
 
 
 def test_bootstrap_forwards_its_arguments_to_the_installer() -> None:
-    """`bash -s -- --fleet-token X` must reach install.sh, or admission is impossible."""
+    """Flags after `bash -s --` must reach install.sh, or admission is impossible.
+
+    Secret flags reach it through the environment (M-f1c4ebc262); that path is
+    executed in tests/test_installer_secrets_stay_off_argv.py.
+    """
     text = _read(BOOTSTRAP)
-    assert '"$@"' in text, (
-        'bootstrap.sh does not forward "$@" to install.sh, so flags like --fleet-token '
-        "and --invite-code passed through `curl | bash -s --` are dropped and the node "
+    assert 'exec bash "${INSTALL}" --start ${FORWARD[@]+"${FORWARD[@]}"}' in text, (
+        "bootstrap.sh does not forward its arguments to install.sh, so flags like "
+        "--scheduler-url passed through `curl | bash -s --` are dropped and the node "
         "cannot register against any real Scheduler"
     )
 
@@ -91,19 +97,37 @@ def test_start_flag_launches_the_daemon() -> None:
 def test_start_is_opt_in_so_a_plain_install_does_not_spawn_a_daemon() -> None:
     """Backwards compatibility and the D-3 lesson: no surprise daemon, no daemon on a
     failed install. The launch must be guarded by the flag being set."""
-    text = _read(INSTALL)
-    # There must be a conditional on the start variable around the launch, not an
-    # unconditional call.
-    assert re.search(r"START_NODE.*==.*true|\$START_NODE|START_NODE\b", text), (
-        "install.sh launches unconditionally rather than behind a --start guard; a "
-        "plain `./install.sh` would spawn a daemon it never used to"
-    )
+    # The old check was a regex ending in `START_NODE\b`, which any mention of the
+    # variable satisfies -- an unconditional launch next to `START_NODE=false` passed
+    # (audit finding M-96dd30ee6b). This finds every line that RUNS the launcher (not
+    # one that echoes it) and requires its enclosing if/elif to test START_NODE.
+    lines = _read(INSTALL).splitlines()
+    launches = [i for i, ln in enumerate(lines) if re.match(r'\s*"\$LAUNCHER"\s+start\b', ln)]
+    assert launches, "install.sh never runs the launcher; --start would do nothing"
+    for i in launches:
+        indent = len(lines[i]) - len(lines[i].lstrip())
+        opener = next(
+            (
+                lines[j]
+                for j in range(i - 1, -1, -1)
+                if lines[j].strip()
+                and len(lines[j]) - len(lines[j].lstrip()) < indent
+                and re.match(r"\s*(if|elif)\b", lines[j])
+            ),
+            "",
+        )
+        assert "START_NODE" in opener, (
+            f"install.sh line {i + 1} launches the daemon outside a --start guard; a "
+            "plain `./install.sh` would spawn a daemon it never used to"
+        )
 
 
 def test_the_launcher_start_command_still_exists() -> None:
     """The thing --start leans on. If the launcher loses `start`, --start is a no-op."""
     text = _read(LAUNCH)
-    assert "start)" in text and "start_node" in text, (
+    # A `start)` case arm that calls start_node -- not `restart)`, and not the name
+    # merely appearing somewhere (M-21506b8112).
+    assert re.search(r"^\s*start\)\s*\n\s*start_node\b", text, re.MULTILINE), (
         "launch_host_node.sh no longer implements `start`, so install.sh --start has "
         "nothing to call"
     )

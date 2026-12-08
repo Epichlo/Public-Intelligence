@@ -17,6 +17,9 @@ def test_setup_logging() -> None:
     setup_logging("INFO")
     assert root_logger.level == logging.INFO
 
-    # Test invalid level fallback
+    # Invalid level falls back to INFO. Start from WARNING: starting from INFO, a
+    # fallback that did nothing at all also left INFO and passed (M-ad0ed4cca1).
+    setup_logging("WARNING")
+    assert root_logger.level == logging.WARNING
     setup_logging("INVALID_LEVEL")
     assert root_logger.level == logging.INFO

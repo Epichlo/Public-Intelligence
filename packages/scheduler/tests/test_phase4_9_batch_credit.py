@@ -1,6 +1,7 @@
 """Unit and integration tests for Phase 4.9 Asynchronous Batch Processing and Credit Ledger."""
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import jwt
 import pytest
@@ -8,19 +9,22 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.core.credit_ledger import CreditLedger
 from scheduler.main import create_app
+from scheduler.persistence.sqlite_store import SQLiteStore
 
 
 @pytest.mark.anyio
-async def test_credit_ledger_accrual_and_deduction() -> None:
+async def test_credit_ledger_accrual_and_deduction(tmp_path: Path) -> None:
     """Verify CreditLedger host credit accrual (1 GB VRAM-Hour = 100 Credits) and deduction.
 
     Both mutators became async in ROADMAP 2.1 so they can write the new balance
     through to durable storage. The arithmetic is unchanged; this test is what pins
-    that the store did not quietly alter it.
+    that the store did not quietly alter it -- so it runs on a real store and reads
+    the balance back, which it did not do before (M-57d26df60c).
     """
-    ledger = CreditLedger()
+    ledger = CreditLedger(store=SQLiteStore(tmp_path / "ledger.db"))
 
     # 1. Host compute accrual: 24 GB VRAM hosted for 1 hour (3600 seconds) -> 2400 credits
     account = await ledger.record_host_contribution(
@@ -33,6 +37,13 @@ async def test_credit_ledger_accrual_and_deduction() -> None:
     updated = await ledger.deduct_usage(account_id="node-gpu-1", amount=500.0)
     assert updated.consumed_credits == 500.0
     assert updated.net_balance == 1900.0
+
+    # 3. What the store wrote is the same arithmetic, read back by a fresh ledger.
+    reloaded = CreditLedger(store=SQLiteStore(tmp_path / "ledger.db"))
+    await reloaded.load()
+    restored = reloaded.get_or_create_account("node-gpu-1")
+    assert (restored.earned_credits, restored.consumed_credits) == (2400.0, 500.0)
+    assert restored.net_balance == 1900.0
 
 
 def test_batch_processing_api_endpoints() -> None:
@@ -61,7 +72,12 @@ def test_batch_processing_api_endpoints() -> None:
         .decode()
     )
     token = jwt.encode(
-        {"tenant_id": "tenant-batch", "exp": datetime.now(UTC) + timedelta(hours=1)},
+        {
+            "tenant_id": "tenant-batch",
+            "iss": JWT_ISSUER,
+            "aud": JWT_AUDIENCE,
+            "exp": datetime.now(UTC) + timedelta(hours=1),
+        },
         private_key,
         algorithm="RS256",
     )
@@ -106,5 +122,9 @@ def test_batch_processing_api_endpoints() -> None:
         "version made its output look like a real completion"
     )
 
-    # And nothing was recorded, so there is no id to look up afterwards.
-    assert client.get("/v1/batch/batch_000000000000", headers=auth).status_code == 404
+    # And nothing was recorded. The store itself is checked: a GET for an id the
+    # POST never returned would be 404 whether or not anything was stored.
+    assert not getattr(app.state, "batch_jobs", None), app.state.batch_jobs
+    missing = client.get("/v1/batch/batch_000000000000", headers=auth)
+    assert missing.status_code == 404
+    assert "not found" in missing.json()["detail"]

@@ -9,21 +9,21 @@ from scheduler.models.node import GPUInfo, Node
 class TestGPUInfo:
     """Tests for the GPUInfo model."""
 
-    def test_valid_construction(self):
+    def test_valid_construction(self) -> None:
         gpu = GPUInfo(name="NVIDIA A100", vram_total_gb=80.0, vram_available_gb=40.0)
         assert gpu.name == "NVIDIA A100"
         assert gpu.vram_total_gb == 80.0
         assert gpu.vram_available_gb == 40.0
 
-    def test_zero_available_vram(self):
+    def test_zero_available_vram(self) -> None:
         gpu = GPUInfo(name="NVIDIA A100", vram_total_gb=80.0, vram_available_gb=0.0)
         assert gpu.vram_available_gb == 0.0
 
-    def test_negative_vram_total_rejected(self):
+    def test_negative_vram_total_rejected(self) -> None:
         with pytest.raises(ValidationError):
             GPUInfo(name="NVIDIA A100", vram_total_gb=-1.0, vram_available_gb=0.0)
 
-    def test_zero_vram_total_accepted_for_cpu_only_hosts(self):
+    def test_zero_vram_total_accepted_for_cpu_only_hosts(self) -> None:
         """Deliberately inverted from `test_zero_vram_total_rejected` (roadmap 1.2).
 
         This previously required VRAM > 0. That invariant held only because every
@@ -35,11 +35,11 @@ class TestGPUInfo:
         gpu = GPUInfo(name="cpu-only", vram_total_gb=0.0, vram_available_gb=0.0)
         assert gpu.vram_total_gb == 0.0
 
-    def test_negative_available_vram_rejected(self):
+    def test_negative_available_vram_rejected(self) -> None:
         with pytest.raises(ValidationError):
             GPUInfo(name="NVIDIA A100", vram_total_gb=80.0, vram_available_gb=-1.0)
 
-    def test_missing_name_rejected(self):
+    def test_missing_name_rejected(self) -> None:
         with pytest.raises(ValidationError):
             GPUInfo(vram_total_gb=80.0, vram_available_gb=40.0)  # type: ignore[call-arg]
 
@@ -51,7 +51,7 @@ class TestNode:
     def gpu(self) -> GPUInfo:
         return GPUInfo(name="NVIDIA A100", vram_total_gb=80.0, vram_available_gb=60.0)
 
-    def test_full_construction(self, gpu: GPUInfo):
+    def test_full_construction(self, gpu: GPUInfo) -> None:
         node = Node(
             node_id="node-001",
             hostname="worker-1",
@@ -71,7 +71,7 @@ class TestNode:
         assert node.ram_total_gb == 128.0
         assert node.available_models == ["llama-3-70b", "mistral-7b"]
 
-    def test_defaults(self, gpu: GPUInfo):
+    def test_defaults(self, gpu: GPUInfo) -> None:
         node = Node(
             node_id="node-002",
             hostname="worker-2",
@@ -83,7 +83,7 @@ class TestNode:
         )
         assert node.available_models == []
 
-    def test_zero_cpu_cores_rejected(self, gpu: GPUInfo):
+    def test_zero_cpu_cores_rejected(self, gpu: GPUInfo) -> None:
         with pytest.raises(ValidationError):
             Node(
                 node_id="node-003",
@@ -95,7 +95,7 @@ class TestNode:
                 ram_total_gb=64.0,
             )
 
-    def test_negative_ram_rejected(self, gpu: GPUInfo):
+    def test_negative_ram_rejected(self, gpu: GPUInfo) -> None:
         with pytest.raises(ValidationError):
             Node(
                 node_id="node-004",

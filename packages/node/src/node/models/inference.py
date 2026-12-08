@@ -1,6 +1,36 @@
 """Inference domain models."""
 
+import re
+
 from pydantic import BaseModel, Field, field_validator
+
+# A git branch name that cannot be read as an option or escape refs/heads: slash-
+# separated components of [A-Za-z0-9._-], none starting with '.' or '-', no '..',
+# no '.lock' component suffix, no trailing '.'. It goes into git argv, where a
+# leading '-' is a flag (audit finding M-4dc387263e).
+_BRANCH = re.compile(
+    r"^(?!.*\.\.)(?!.*\.lock(?:/|$))"
+    r"[A-Za-z0-9_][A-Za-z0-9._-]*(?:/[A-Za-z0-9_][A-Za-z0-9._-]*)*(?<!\.)$"
+)
+MAX_BRANCH_CHARS = 200
+
+# /infer spends the host's GPU on whatever it is handed, and had no bound at all
+# (M-ab2a0f01bb). The Scheduler bounds what it relays at 200,000 characters of
+# message content and 256 of model name (scheduler/models/inference.py,
+# scheduler/models/openai.py); its chat flattening adds role prefixes on top. These
+# sit well above that, so nothing the Scheduler sends is refused, and far below a
+# body meant to exhaust memory. Kept as the node's own numbers: it may not import
+# the Scheduler's.
+MAX_PROMPT_CHARS = 1_000_000
+MAX_MODEL_NAME_CHARS = 256
+
+
+def check_branch_name(name: str) -> str:
+    """Return `name` if it is a plain branch name, else raise ValueError."""
+    if len(name) > MAX_BRANCH_CHARS or not _BRANCH.match(name):
+        msg = f"{name!r} is not a plain git branch name"
+        raise ValueError(msg)
+    return name
 
 
 class InferenceRequest(BaseModel):
@@ -8,28 +38,73 @@ class InferenceRequest(BaseModel):
 
     model: str = Field(
         ...,
+        max_length=MAX_MODEL_NAME_CHARS,
         description="The target model name (e.g. 'llama3-8b').",
     )
     prompt: str = Field(
         ...,
+        max_length=MAX_PROMPT_CHARS,
         description="The prompt input text to send to the model.",
     )
     stream: bool = Field(
         default=False,
         description="Whether to stream the response chunks.",
     )
+    max_tokens: int | None = Field(
+        default=None,
+        ge=1,
+        le=131_072,
+        strict=True,
+        description=(
+            "The most tokens to generate, sent to Ollama as options.num_predict. "
+            "Absent means Ollama's default. The Scheduler's gateway bound."
+        ),
+    )
+    temperature: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=2.0,
+        strict=True,
+        description=(
+            "Sampling temperature, sent to Ollama as options.temperature. Absent means "
+            "Ollama's default. OpenAI's range, 0..2, as the gateway bounds it."
+        ),
+    )
+    cache_scope: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=128,
+        strict=True,
+        description=(
+            "Whose request this is, as an opaque per-node pseudonym the Scheduler derives "
+            "from the tenant (D22). The completion memo is keyed on it; a request without "
+            "one is never memoised."
+        ),
+    )
     worktree_target_branch: str | None = Field(
         default=None,
         description="Optional branch name to map the query to a clean git worktree.",
     )
 
-    @field_validator("model", "prompt")
+    @field_validator("model")
     @classmethod
-    def validate_non_empty(cls, v: str) -> str:
-        """Validate that the string is not empty or whitespace-only."""
+    def validate_model(cls, v: str) -> str:
+        """A model name is a name: refuse blank, trim the edges."""
         if not v.strip():
             raise ValueError("Value cannot be empty or whitespace-only.")
         return v.strip()
+
+    @field_validator("prompt")
+    @classmethod
+    def validate_non_empty(cls, v: str) -> str:
+        """Refuse a blank prompt, and pass any other one on unchanged.
+
+        It used to return `v.strip()`, editing the user's text: a completion prompt
+        ending in a newline reached the model without it (M-77b5b3dc37).
+        """
+        if not v.strip():
+            raise ValueError("Value cannot be empty or whitespace-only.")
+        return v
 
     @field_validator("worktree_target_branch")
     @classmethod
@@ -37,7 +112,7 @@ class InferenceRequest(BaseModel):
         """Validate that the branch name is not empty or whitespace-only if provided."""
         if v is not None and not v.strip():
             raise ValueError("Branch name cannot be empty or whitespace-only.")
-        return v.strip() if v is not None else None
+        return check_branch_name(v.strip()) if v is not None else None
 
 
 class InferenceResponse(BaseModel):

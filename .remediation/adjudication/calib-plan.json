@@ -1,0 +1,2086 @@
+{
+ "pass": "calib",
+ "batches": [
+  {
+   "id": "K-0001",
+   "path": "experimental/node/quantization.py",
+   "candidates": [
+    "C-7259b4cb01",
+    "C-a16d433155",
+    "C-bab8c76bbf",
+    "C-3859817d64",
+    "C-6d4292d2c4",
+    "C-8cf394a812",
+    "C-fcf11065a5",
+    "C-c2a13d241e",
+    "C-1a309b7e86",
+    "C-391ffd551f",
+    "C-8c3bda5857",
+    "C-792ba64254",
+    "C-9d7e8cc877",
+    "C-0b4aebe6b4",
+    "C-7e17b0aa44",
+    "C-ebb95b4e84",
+    "C-1f98ce94a1",
+    "C-779c95913f",
+    "C-af24be0f61",
+    "C-da6687efcf"
+   ]
+  },
+  {
+   "id": "K-0002",
+   "path": "experimental/node/quantization.py",
+   "candidates": [
+    "C-f3582290fc",
+    "C-2fec4f246e",
+    "C-a7529effb3",
+    "C-b0f4783d07",
+    "C-edc2ccab04",
+    "C-08dfc9d773",
+    "C-23e86b9050",
+    "C-691519982e",
+    "C-76f8e0a508",
+    "C-eba5c803c6"
+   ]
+  },
+  {
+   "id": "K-0003",
+   "path": "experimental/node/transport.py",
+   "candidates": [
+    "C-63fa73b946",
+    "C-3fcaef967b",
+    "C-6fd50028e6",
+    "C-71737997c4",
+    "C-a93ad1d3e7",
+    "C-988d590eca",
+    "C-f5765cd9f6",
+    "C-8c1d2eaad1",
+    "C-e7207a1919",
+    "C-8c8c1aaa13",
+    "C-a44d7453f3",
+    "C-cc5189f786",
+    "C-2eca5baf77",
+    "C-38d3096b21",
+    "C-76db2ce1fc",
+    "C-bcb9b56a6b",
+    "C-1c0410cfc5",
+    "C-c1fe521cf0",
+    "C-b57d87f538",
+    "C-c27a6f2783"
+   ]
+  },
+  {
+   "id": "K-0004",
+   "path": "experimental/node/transport.py",
+   "candidates": [
+    "C-e079013aed",
+    "C-1a87e48e2d",
+    "C-7ac0b995fb",
+    "C-e4152a1db6",
+    "C-ea434366ed",
+    "C-0d29f98b2a",
+    "C-845bcd3a12",
+    "C-9f81b445e6",
+    "C-0925daa46c",
+    "C-8170335196",
+    "C-fdbd19d1cd",
+    "C-0bde8f7997",
+    "C-1c3b2136ad",
+    "C-81801fd26b",
+    "C-91ebbd8500",
+    "C-ed1c3b4c32",
+    "C-fabae7941c",
+    "C-d2f2420424",
+    "C-e534c4b681",
+    "C-de02ecefbd"
+   ]
+  },
+  {
+   "id": "K-0005",
+   "path": "experimental/node/transport.py",
+   "candidates": [
+    "C-c6ce674270",
+    "C-1979ddd576",
+    "C-7bc52947f8",
+    "C-92f7584a59",
+    "C-95acee607b",
+    "C-dc102565c6",
+    "C-64e1f843ca",
+    "C-650581ee28",
+    "C-86239f2acf",
+    "C-edcd5a251b",
+    "C-1163dfe450",
+    "C-150f943e7f",
+    "C-f4f3f50d3d",
+    "C-0d97c6d0a4",
+    "C-1796a0584d",
+    "C-82fafd57cb",
+    "C-8e5e2a1625",
+    "C-a22c367547",
+    "C-a69131a4b2",
+    "C-c981641db4"
+   ]
+  },
+  {
+   "id": "K-0006",
+   "path": "experimental/node/transport.py",
+   "candidates": [
+    "C-f46e6516a5",
+    "C-7d55fcd18a",
+    "C-b7961905cb",
+    "C-6cc08dce32",
+    "C-271803a6ab",
+    "C-8de90bf621",
+    "C-9f1ab90d3d",
+    "C-135bbfbe04",
+    "C-3d8d09566a",
+    "C-50f12b0c6e",
+    "C-b9608bb948",
+    "C-e9703ff2a0",
+    "C-3aa7c13c04",
+    "C-b4cc89df21",
+    "C-81b7dfc043",
+    "C-82e4a47fb1",
+    "C-88e196ede5",
+    "C-3a83c81f7b",
+    "C-e33c246e80",
+    "C-2a3b67f13b"
+   ]
+  },
+  {
+   "id": "K-0007",
+   "path": "experimental/node/transport.py",
+   "candidates": [
+    "C-e492e80cf0",
+    "C-c004a8cb36",
+    "C-f2efb7cc77"
+   ]
+  },
+  {
+   "id": "K-0008",
+   "path": "experimental/scheduler/consensus.py",
+   "candidates": [
+    "C-906548e7ad",
+    "C-c4298c503d",
+    "C-2f0acb4b59",
+    "C-006509e398",
+    "C-51b109687d",
+    "C-6847435976",
+    "C-4ff9682fbf",
+    "C-57518b9dde",
+    "C-0b80aac48b",
+    "C-b8a5ba6dcc",
+    "C-271fd5f049",
+    "C-66581f1c8d",
+    "C-fe32239416",
+    "C-17d5a12324",
+    "C-f9c17cef52",
+    "C-da0a817ac8",
+    "C-b45f9086e5",
+    "C-f767f2e0f3",
+    "C-dd9cebc2a9",
+    "C-9610c11524"
+   ]
+  },
+  {
+   "id": "K-0009",
+   "path": "experimental/scheduler/consensus.py",
+   "candidates": [
+    "C-53c6044e06",
+    "C-d45c196e4f",
+    "C-e29ecaab39",
+    "C-e8b3acb552",
+    "C-1f9abf2c2a",
+    "C-4fef3ec755",
+    "C-e4cd965b4a",
+    "C-0f482411c8",
+    "C-8181eb2f5a",
+    "C-49a70d756d",
+    "C-7598249470",
+    "C-d9877035c2",
+    "C-13a3f25788",
+    "C-782992924d",
+    "C-77512e3e6f",
+    "C-875086745e",
+    "C-5852fc8575",
+    "C-714451514e",
+    "C-f27274532d",
+    "C-d322137977"
+   ]
+  },
+  {
+   "id": "K-0010",
+   "path": "experimental/scheduler/consensus.py",
+   "candidates": [
+    "C-b42beacb41",
+    "C-d74c5b12c4",
+    "C-f5996dbf4a",
+    "C-225cc2152a",
+    "C-369a6b00bd",
+    "C-9ad74f67cc",
+    "C-0354fc60e2",
+    "C-0cebae4cf1",
+    "C-2399ef08a8",
+    "C-b396a04f34",
+    "C-2dc0abe2a7",
+    "C-7370012e3f",
+    "C-73dab21036",
+    "C-84f56b2b94",
+    "C-e6d9242aa6",
+    "C-9c13ac3cdf",
+    "C-153e685337",
+    "C-ca48e575eb",
+    "C-aae4e5ccbe",
+    "C-5f54e03632"
+   ]
+  },
+  {
+   "id": "K-0011",
+   "path": "experimental/scheduler/consensus.py",
+   "candidates": [
+    "C-ab7a894af9",
+    "C-b1cc54276e",
+    "C-a695b5bce6",
+    "C-21f6bfeb1f",
+    "C-dd77ccb364",
+    "C-a21d668e87",
+    "C-29cd12d2b5",
+    "C-63b39abbd7",
+    "C-a1218d1f29",
+    "C-09d2e72455",
+    "C-bfe2a747d3",
+    "C-8a285b283e",
+    "C-8ba7920583",
+    "C-e497aa6492",
+    "C-1f9eb294bb",
+    "C-46d0ce95e4",
+    "C-4c452c752c",
+    "C-b2829956d8",
+    "C-dcacfb0118",
+    "C-e1164d991b"
+   ]
+  },
+  {
+   "id": "K-0012",
+   "path": "experimental/scheduler/consensus.py",
+   "candidates": [
+    "C-3c438e1d0c",
+    "C-d32c76f740",
+    "C-200fcd206d",
+    "C-b21bcb0e32",
+    "C-b8ed9e07db",
+    "C-daec587378",
+    "C-e6ec264ff6",
+    "C-602234df23",
+    "C-4cef9107ce",
+    "C-314f28504a",
+    "C-d6ef1b80db",
+    "C-e846ea952d",
+    "C-3f2d53fad5",
+    "C-c5988cd6c4",
+    "C-4be04e42e3",
+    "C-7967140294",
+    "C-57f8efc375",
+    "C-b06f6083bf",
+    "C-0a115abcf8",
+    "C-bc24d2f360"
+   ]
+  },
+  {
+   "id": "K-0013",
+   "path": "experimental/scheduler/consensus.py",
+   "candidates": [
+    "C-328fe58260",
+    "C-f5dbd79db1"
+   ]
+  },
+  {
+   "id": "K-0014",
+   "path": "packages/node/src/node/clients/mesh_inference_server.py",
+   "candidates": [
+    "C-31baf9428c",
+    "C-b7ca68cbfc",
+    "C-47b603f6ca",
+    "C-b07a40f2b0",
+    "C-5129604ca1",
+    "C-73ae726315",
+    "C-b6fdbf08d5",
+    "C-c077ad8111",
+    "C-6bdaa6420d",
+    "C-163b033a11",
+    "C-fbc2f0252c",
+    "C-23161ce8d7",
+    "C-858008df52",
+    "C-31e33c9159",
+    "C-3914192f66",
+    "C-54e69c6b8d",
+    "C-bb17dd4cc6",
+    "C-c42b29c3d9",
+    "C-f702f4741c",
+    "C-9082f3e8c8"
+   ]
+  },
+  {
+   "id": "K-0015",
+   "path": "packages/node/src/node/clients/mesh_inference_server.py",
+   "candidates": [
+    "C-385aa79a0d",
+    "C-8e27a9e39d",
+    "C-dd9d85ccb2",
+    "C-2c7ef35d9b",
+    "C-933ac91aa4",
+    "C-2902a798bf",
+    "C-4e9909714c",
+    "C-572fb507e6",
+    "C-b8ed4d9dc8",
+    "C-e08613a6c0",
+    "C-2890f44efb",
+    "C-306a81709f",
+    "C-99bfb8ff3f",
+    "C-e1e69d9f40",
+    "C-5b1a88d173",
+    "C-3372ca0a9e",
+    "C-eeab3bc2f7",
+    "C-6d8a22bcb0",
+    "C-38b89ada0f",
+    "C-0999653dce"
+   ]
+  },
+  {
+   "id": "K-0016",
+   "path": "packages/node/src/node/clients/mesh_inference_server.py",
+   "candidates": [
+    "C-51ab14d668",
+    "C-bcc9994148",
+    "C-568ea18b1d",
+    "C-5c19384893",
+    "C-b90cdaa6a1",
+    "C-7389dfaeea",
+    "C-2ca3ed67d8",
+    "C-84ff667342",
+    "C-ce83d222ca",
+    "C-328ab6a5e3",
+    "C-348ca33724",
+    "C-cd4b4e42e7",
+    "C-da5aac3c92",
+    "C-c4f7dcbb01",
+    "C-ac676df559",
+    "C-470634dd8e",
+    "C-eef976ccc4"
+   ]
+  },
+  {
+   "id": "K-0017",
+   "path": "packages/node/src/node/models/inference.py",
+   "candidates": [
+    "C-e209bf5363",
+    "C-efc90b1a25",
+    "C-0703849e27",
+    "C-486473c654",
+    "C-185566b129",
+    "C-7c8259a8e7",
+    "C-9ccc14f86e",
+    "C-1038925759",
+    "C-67c746d2ca",
+    "C-783113f7f3",
+    "C-886737a4e1",
+    "C-9f41fca8cc",
+    "C-89709284f4"
+   ]
+  },
+  {
+   "id": "K-0018",
+   "path": "packages/node/src/node/models/sharding.py",
+   "candidates": [
+    "C-fa514c78c1",
+    "C-538ac8618f",
+    "C-29973eef1d",
+    "C-43bfc47958",
+    "C-697e0875fd",
+    "C-f432b754d6",
+    "C-779e365059",
+    "C-b4e83fd563",
+    "C-6b527bb136",
+    "C-218073641d",
+    "C-9f269ea982",
+    "C-a312df5d78",
+    "C-dddafe6e16",
+    "C-7a21249ab5",
+    "C-c95b26a517",
+    "C-4220c8d36c",
+    "C-428abc3fc8",
+    "C-76baef55c7",
+    "C-8f2940b439",
+    "C-e6d1447d10"
+   ]
+  },
+  {
+   "id": "K-0019",
+   "path": "packages/node/src/node/models/sharding.py",
+   "candidates": [
+    "C-0f51a988c7",
+    "C-0472a55661",
+    "C-c1ac62c7f8",
+    "C-3d157cd85a",
+    "C-0d8693f6be",
+    "C-5beb386ce7",
+    "C-737e25d698",
+    "C-0053055ae0",
+    "C-4f9e890182",
+    "C-430fc49571",
+    "C-7cebe647b0",
+    "C-9040e0beb9",
+    "C-b7617bc0c1",
+    "C-c8ae7e39ef",
+    "C-f39e511cef",
+    "C-cdc94a0727",
+    "C-19c1174529",
+    "C-ed60a79c18",
+    "C-8807d019f8",
+    "C-027683ee57"
+   ]
+  },
+  {
+   "id": "K-0020",
+   "path": "packages/node/src/node/models/sharding.py",
+   "candidates": [
+    "C-1032c2ad6f",
+    "C-25f19d5e6b",
+    "C-3100656ad9",
+    "C-9aa1313d1c",
+    "C-cb538cd7f3",
+    "C-31d87bae5a",
+    "C-3f47040b6d",
+    "C-d3a7540d39",
+    "C-e353dbcb1a",
+    "C-421deac4c9",
+    "C-e818517c81",
+    "C-b407c998f5",
+    "C-3643092780",
+    "C-826778f2d3",
+    "C-285cb7c1d6",
+    "C-b7c97a1358",
+    "C-6ede5f81b2"
+   ]
+  },
+  {
+   "id": "K-0021",
+   "path": "packages/node/tests/test_hardware_profile.py",
+   "candidates": [
+    "C-56aba11e2c",
+    "C-c869df0fe9",
+    "C-e2ce3efeb2",
+    "C-487f1e058e",
+    "C-b64450ed8d",
+    "C-f0c10cab43",
+    "C-4bab6f0eab",
+    "C-3eb9265208",
+    "C-ef075e5e5d",
+    "C-7305d52191",
+    "C-315640014b",
+    "C-55e15bd433",
+    "C-7b484170dc",
+    "C-b7fd3aa736",
+    "C-e296fed9bc",
+    "C-fae88bfd71",
+    "C-fe4b720ebc",
+    "C-045c9c4818",
+    "C-267e754275",
+    "C-48f4a78511"
+   ]
+  },
+  {
+   "id": "K-0022",
+   "path": "packages/node/tests/test_hardware_profile.py",
+   "candidates": [
+    "C-acb140c63d",
+    "C-fd98988096",
+    "C-6f9fe717fd",
+    "C-02a04389bc",
+    "C-26fa60d865",
+    "C-eb697d87af",
+    "C-737ed22cdf",
+    "C-0b913571ab",
+    "C-4a0d5d85b4",
+    "C-67cbd1c24d",
+    "C-6a76ddbc0c",
+    "C-c9f86c1797",
+    "C-d937ce2d42",
+    "C-2f6b40d068",
+    "C-7937213d1a",
+    "C-af6eff8d86",
+    "C-29a0ead76d",
+    "C-66f195839b",
+    "C-6f921b0e86",
+    "C-9b54718351"
+   ]
+  },
+  {
+   "id": "K-0023",
+   "path": "packages/node/tests/test_hardware_profile.py",
+   "candidates": [
+    "C-e6a6b7aad7",
+    "C-d5fb8ac767",
+    "C-745a7d8f61",
+    "C-eff5c7d48c",
+    "C-5548cf42b7",
+    "C-a7ef6d045f",
+    "C-e10dc9a470"
+   ]
+  },
+  {
+   "id": "K-0024",
+   "path": "packages/node/tests/test_m2_adversarial.py",
+   "candidates": [
+    "C-7fd87b3d18",
+    "C-973b06f559",
+    "C-1f7a85146e",
+    "C-48bc9faf20",
+    "C-76305b306a",
+    "C-c671189c07",
+    "C-f5c93e4201",
+    "C-12f1b1bfa9",
+    "C-2c826c61b1",
+    "C-6c9cf0e496",
+    "C-48b8843034",
+    "C-3322b9c022",
+    "C-037afc6be0",
+    "C-507adb7e87",
+    "C-a5683477ed",
+    "C-bad3c92e6e",
+    "C-cad74e9402",
+    "C-1e4d0d40bb",
+    "C-41981e6b19",
+    "C-4d4362439e"
+   ]
+  },
+  {
+   "id": "K-0025",
+   "path": "packages/node/tests/test_m2_adversarial.py",
+   "candidates": [
+    "C-7d13378d11",
+    "C-8e921da3d1",
+    "C-9c6f92c31e",
+    "C-e150048341",
+    "C-f91d8be363",
+    "C-27a85c5e11",
+    "C-dddb4525ee",
+    "C-405fc853b0",
+    "C-6930120c9b",
+    "C-7c0f51750f",
+    "C-a70679e114",
+    "C-ef71d8d354",
+    "C-e907aef7ad",
+    "C-6a9362156d",
+    "C-81add38b71",
+    "C-70fd043f2b",
+    "C-ae30744ddf",
+    "C-117745c3ee",
+    "C-48b06cc37f",
+    "C-576fa0ed39"
+   ]
+  },
+  {
+   "id": "K-0026",
+   "path": "packages/node/tests/test_m2_adversarial.py",
+   "candidates": [
+    "C-6394081b55",
+    "C-f677695916",
+    "C-16d367a57b",
+    "C-3252c80aa5",
+    "C-561531f317",
+    "C-569328d4b8",
+    "C-70e077d88d",
+    "C-f4ef52e936",
+    "C-db0bc13d2c",
+    "C-efcaec0087",
+    "C-bcd58a6d25",
+    "C-3ff594595d",
+    "C-9c34912238",
+    "C-6ecb15a4e9",
+    "C-e149606642",
+    "C-b5bdab4a31",
+    "C-c5105a6809",
+    "C-9221d9faaf"
+   ]
+  },
+  {
+   "id": "K-0027",
+   "path": "packages/node/tests/test_mesh_inference_server.py",
+   "candidates": [
+    "C-3558f2a6f5",
+    "C-a89a18ebf6",
+    "C-8cf7d5815a",
+    "C-edb1b59196",
+    "C-4e1cd7bd97",
+    "C-4d7c15ed60",
+    "C-da61a5fb81",
+    "C-758bee695b",
+    "C-818f90c010",
+    "C-d59e03360d",
+    "C-33b68e3d06",
+    "C-72f6a615d6",
+    "C-7ff0e7d0e3",
+    "C-b2ba5999f5",
+    "C-382d47b34a",
+    "C-8a6276cf43",
+    "C-2cec5c86fc",
+    "C-99a6f58ee5",
+    "C-5d9fcca674",
+    "C-0c8fa881a5"
+   ]
+  },
+  {
+   "id": "K-0028",
+   "path": "packages/node/tests/test_mesh_inference_server.py",
+   "candidates": [
+    "C-bcf92d158f",
+    "C-9946de1384",
+    "C-934dd041ac",
+    "C-c03f812f5a",
+    "C-935960d93f",
+    "C-95c5df69a7",
+    "C-dbd0992cfe",
+    "C-84e9e87eaf",
+    "C-144d20001b",
+    "C-9c5d503d43",
+    "C-4bf463193b",
+    "C-81d245109e",
+    "C-e6bc5716f9",
+    "C-67f92ededb",
+    "C-2d2eb568c5",
+    "C-9b7cc2a3d8",
+    "C-7da6b80bc0",
+    "C-a3bdf17bc3",
+    "C-5ba4230ed2",
+    "C-dd70325056"
+   ]
+  },
+  {
+   "id": "K-0029",
+   "path": "packages/node/tests/test_mesh_inference_server.py",
+   "candidates": [
+    "C-0fe5cdc7d4",
+    "C-6f288a51c0",
+    "C-e7411af0e3",
+    "C-b44a81de0a",
+    "C-be0ba0d981",
+    "C-626c883774",
+    "C-00cba3f24e",
+    "C-0ff279e357",
+    "C-4a490c72c0",
+    "C-7bc53a6ff7",
+    "C-82fd3f2be5",
+    "C-a80d35efa3",
+    "C-b489f173db",
+    "C-b800fcb2b3",
+    "C-c8f99ad54d",
+    "C-e40ff37021"
+   ]
+  },
+  {
+   "id": "K-0030",
+   "path": "packages/scheduler/src/scheduler/api/batch.py",
+   "candidates": [
+    "C-f0db27a940",
+    "C-23fb66d527",
+    "C-2a67fd4044",
+    "C-4de090f04a",
+    "C-7dff12f6d0",
+    "C-3c3cbcec7e",
+    "C-1eca139f4f",
+    "C-7bbc033eee",
+    "C-9180e43488",
+    "C-28b5a9b4ae",
+    "C-76aebcf353",
+    "C-d8a47b85ec",
+    "C-ebac0e68a2",
+    "C-00ebddd604",
+    "C-37ac044d1b",
+    "C-a9b6c4ae69",
+    "C-b0a1e211d3",
+    "C-8fbbd19909",
+    "C-e65c2b47b6",
+    "C-e5d36c2134"
+   ]
+  },
+  {
+   "id": "K-0031",
+   "path": "packages/scheduler/src/scheduler/api/batch.py",
+   "candidates": [
+    "C-f8773a141f",
+    "C-d14310e97f",
+    "C-ad0712b521",
+    "C-fdd5c70007",
+    "C-fe41fe3ce0",
+    "C-08973ee9e1",
+    "C-1c88ed84a7",
+    "C-1cd07048bd",
+    "C-1f8dd68d04",
+    "C-4e6a6539e7",
+    "C-b8223d59c8",
+    "C-c33d259935",
+    "C-cabf396e10",
+    "C-f528734d61",
+    "C-9adad3e569",
+    "C-141c8bae32",
+    "C-499462f309",
+    "C-760ced02cc",
+    "C-812ad0294f",
+    "C-9ec047301a"
+   ]
+  },
+  {
+   "id": "K-0032",
+   "path": "packages/scheduler/src/scheduler/api/batch.py",
+   "candidates": [
+    "C-c860a49f2e",
+    "C-ec27a6d962"
+   ]
+  },
+  {
+   "id": "K-0033",
+   "path": "packages/scheduler/src/scheduler/core/canary.py",
+   "candidates": [
+    "C-cfc81a57cd",
+    "C-aa4a311465",
+    "C-26854196e1",
+    "C-2cc30341d5",
+    "C-5efce3ec28",
+    "C-e26c43976e",
+    "C-4f843502a9",
+    "C-2aae1d074d",
+    "C-61954d277d",
+    "C-b3bbfedb00",
+    "C-0c475e5a10",
+    "C-adeae304db",
+    "C-2d8ec0c086",
+    "C-fbe0cd950c",
+    "C-7a5ca7f4a7",
+    "C-a91c35dc78",
+    "C-ed26302d98",
+    "C-edf17609d7",
+    "C-f6c1cbe35c",
+    "C-203a1c1d85"
+   ]
+  },
+  {
+   "id": "K-0034",
+   "path": "packages/scheduler/src/scheduler/core/canary.py",
+   "candidates": [
+    "C-33cca1d32a",
+    "C-7811f6baf6",
+    "C-787c89031b",
+    "C-7bf127ce92",
+    "C-f3c4cdeb3d",
+    "C-93a34cc39e",
+    "C-bc89cf792c",
+    "C-2af8260361",
+    "C-4fb2e0dc04",
+    "C-65f0e4de4d",
+    "C-77c05943a7",
+    "C-d317097d49",
+    "C-8494ea49c7",
+    "C-9dd28c245c",
+    "C-48d2ff7e11",
+    "C-36c41408d4",
+    "C-70397c8b19",
+    "C-907d455a54",
+    "C-d96a7c0d43",
+    "C-d385e9703f"
+   ]
+  },
+  {
+   "id": "K-0035",
+   "path": "packages/scheduler/src/scheduler/core/canary.py",
+   "candidates": [
+    "C-e169d30f4d",
+    "C-7ffdcbe3a1",
+    "C-a8b7616415",
+    "C-fb2b582b70",
+    "C-2e0c92fcf7",
+    "C-6191ffce13",
+    "C-babce106e5",
+    "C-d70d1e9869",
+    "C-244846806d",
+    "C-737127a60b",
+    "C-22becf5bff",
+    "C-6866acb5ec",
+    "C-22e230b907",
+    "C-30ab583da7",
+    "C-9dd1af8938",
+    "C-9e5b6af85d",
+    "C-a0d527e851",
+    "C-c6d982c508"
+   ]
+  },
+  {
+   "id": "K-0036",
+   "path": "packages/scheduler/src/scheduler/core/config.py",
+   "candidates": [
+    "C-f214831603",
+    "C-09cc293679",
+    "C-1d9fb5bca8",
+    "C-a12a12bae0",
+    "C-bfa1514d3a",
+    "C-f6827c24e0",
+    "C-32fe6546d4",
+    "C-59ebd0ec56",
+    "C-f1ad6daad4",
+    "C-1b90401e66",
+    "C-1c03226c8c",
+    "C-2b9a910359",
+    "C-3e0bf38c86",
+    "C-3ac7eb11ec",
+    "C-af85a4b3c5",
+    "C-aed8d40845",
+    "C-308464bb79",
+    "C-6b49dc4922",
+    "C-5de64a65ae",
+    "C-21df35c8ed"
+   ]
+  },
+  {
+   "id": "K-0037",
+   "path": "packages/scheduler/src/scheduler/core/config.py",
+   "candidates": [
+    "C-9bc749a96c",
+    "C-bd416916ce",
+    "C-bf8433de5d",
+    "C-ec2df8135b",
+    "C-f227902ee7",
+    "C-5e2add1b56",
+    "C-40637aff57",
+    "C-feac401b92",
+    "C-5d02b32ac1",
+    "C-5e93c9e688",
+    "C-da9a78bca8",
+    "C-4fe9321d40",
+    "C-7fdda058c0",
+    "C-af018d8ec7",
+    "C-3165623ffa",
+    "C-e6f7d01b5c",
+    "C-61c83bae3b",
+    "C-c8502bf63a",
+    "C-0b99dd3fd0",
+    "C-31f7739952"
+   ]
+  },
+  {
+   "id": "K-0038",
+   "path": "packages/scheduler/src/scheduler/core/config.py",
+   "candidates": [
+    "C-0e873d0b46",
+    "C-92bed1340f",
+    "C-a76e48e8b2",
+    "C-c60fdd462e",
+    "C-cd9a95c62b",
+    "C-d4a4b151dc",
+    "C-2c1cce222d",
+    "C-3479fc8a3d",
+    "C-76bf3ba8a6",
+    "C-ec3d9701b0",
+    "C-180a7fe367",
+    "C-0cb3a0d155",
+    "C-12427ae83f",
+    "C-532dd4d090",
+    "C-61fd9c7d28",
+    "C-8ced5ce55d",
+    "C-c896dafae1",
+    "C-f36dd5d928",
+    "C-3c0c7a01bb"
+   ]
+  },
+  {
+   "id": "K-0039",
+   "path": "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "candidates": [
+    "C-a979dcfdf2",
+    "C-067a085c7c",
+    "C-604d02cadd",
+    "C-dc88113353",
+    "C-44a52a84d4",
+    "C-93701c0c30",
+    "C-9ead86113d",
+    "C-ff4d170e6e",
+    "C-483a41d62c",
+    "C-26404c0b53",
+    "C-83e5644786",
+    "C-1697893634",
+    "C-b89a2b131e",
+    "C-26fd39a56f",
+    "C-ef46e79e46",
+    "C-4b39db1182",
+    "C-63d1a4489f",
+    "C-0c5ddaebc3",
+    "C-5e8a7c3e8d",
+    "C-85ba33725a"
+   ]
+  },
+  {
+   "id": "K-0040",
+   "path": "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "candidates": [
+    "C-9b049851f8",
+    "C-f4c762af1e",
+    "C-ee1b4e9ced",
+    "C-5bfae40528",
+    "C-1372ae972f",
+    "C-932d37b0a5",
+    "C-feb91d6f90",
+    "C-aab5b4b14e",
+    "C-937f19215c",
+    "C-9ddf935eb3",
+    "C-d51a33dd58",
+    "C-15272f5f1e",
+    "C-01ddbe9048",
+    "C-8f9c5f7f66",
+    "C-46915185a2",
+    "C-fb7b7f89c4",
+    "C-21130f5306",
+    "C-05d38a2419",
+    "C-40d0623b17",
+    "C-370457d37b"
+   ]
+  },
+  {
+   "id": "K-0041",
+   "path": "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "candidates": [
+    "C-66f4770b68",
+    "C-8951d1c2d4",
+    "C-a181845b4b",
+    "C-db19d23fcb",
+    "C-224a7870a4",
+    "C-9addcbe416"
+   ]
+  },
+  {
+   "id": "K-0042",
+   "path": "packages/scheduler/src/scheduler/core/invites.py",
+   "candidates": [
+    "C-9b11782895",
+    "C-2cdba47d15",
+    "C-514c8efbf8",
+    "C-cd18204beb",
+    "C-b0d761e5d0",
+    "C-4e41710eaf",
+    "C-ccc3e8da23",
+    "C-e255e7f784",
+    "C-3183173674",
+    "C-b20e72c2f9",
+    "C-35578f32af",
+    "C-cca4dea8f3",
+    "C-94c83a02f8",
+    "C-961cbf6f2a",
+    "C-c17e3619de",
+    "C-f56be70b19",
+    "C-a8faf00eb6",
+    "C-7e22a3d899",
+    "C-3b10685a11",
+    "C-5523eb4b42"
+   ]
+  },
+  {
+   "id": "K-0043",
+   "path": "packages/scheduler/src/scheduler/core/invites.py",
+   "candidates": [
+    "C-12555d6d9a",
+    "C-67cf2f19ab",
+    "C-6e78231956",
+    "C-7512e5b59a",
+    "C-cc0984e2bd",
+    "C-d3abdfda0d",
+    "C-d463fa0091",
+    "C-f776224800",
+    "C-68b7a9e877",
+    "C-f744d97948",
+    "C-4ba70e0eb4",
+    "C-bb3dcb06c1",
+    "C-5f594b3246",
+    "C-5871b46fe6",
+    "C-cbdaacd8cc",
+    "C-9d3be6ab8c",
+    "C-d26c34ee48",
+    "C-be9ab66db3",
+    "C-15d8c5f3a4",
+    "C-4d6675a2f6"
+   ]
+  },
+  {
+   "id": "K-0044",
+   "path": "packages/scheduler/src/scheduler/core/invites.py",
+   "candidates": [
+    "C-a86054536c",
+    "C-3bb825ad1f",
+    "C-3f1ef5e936",
+    "C-c066a71e21",
+    "C-e3908d637f"
+   ]
+  },
+  {
+   "id": "K-0045",
+   "path": "packages/scheduler/src/scheduler/core/node_dispatch.py",
+   "candidates": [
+    "C-c0ed85bd6e",
+    "C-4a42f9639a",
+    "C-9523b6179a",
+    "C-e4d93aa44d",
+    "C-27744f4e96",
+    "C-7ba1895001",
+    "C-afa399711f",
+    "C-5585a126d6",
+    "C-0bc09b9b02",
+    "C-953619bf7c",
+    "C-67b96ebd40",
+    "C-9c6f4551dd",
+    "C-a9ad0d8767",
+    "C-e3022694cf",
+    "C-035380c6c4",
+    "C-197fa10ed6",
+    "C-19e9d5d1c3",
+    "C-364c8cbc0c",
+    "C-b2c6eb1cf0",
+    "C-2b3ed032c1"
+   ]
+  },
+  {
+   "id": "K-0046",
+   "path": "packages/scheduler/src/scheduler/core/node_dispatch.py",
+   "candidates": [
+    "C-5e29b1fc08",
+    "C-97f4b56fd7",
+    "C-ec72a75329",
+    "C-2d7ba953df",
+    "C-0d6826e7ff",
+    "C-466bd20ef9",
+    "C-92a0cede3c",
+    "C-2725d09482",
+    "C-a7357e3c6c",
+    "C-b37996cc7e",
+    "C-d6c91b688e",
+    "C-f493c2f657",
+    "C-9f456fd9bc",
+    "C-42dcdca5c5",
+    "C-a20a1a177a",
+    "C-363ea22503",
+    "C-890a3f2bcb",
+    "C-cd03aa7540",
+    "C-e2314f7057",
+    "C-f655c9e804"
+   ]
+  },
+  {
+   "id": "K-0047",
+   "path": "packages/scheduler/src/scheduler/core/node_dispatch.py",
+   "candidates": [
+    "C-27984696d5",
+    "C-485a9ad2bc",
+    "C-570f30bd42",
+    "C-a29b03c848",
+    "C-f60f5632ed",
+    "C-8a9fa95f7c",
+    "C-48dcbded88",
+    "C-f7148fb156",
+    "C-6fdb40c8f9",
+    "C-295bc387d9",
+    "C-375f5f7043",
+    "C-a1674a0003",
+    "C-f57bd69b5f",
+    "C-6d12dc9c69",
+    "C-b3f079e76d",
+    "C-92d39d037f",
+    "C-6626926901"
+   ]
+  },
+  {
+   "id": "K-0048",
+   "path": "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "candidates": [
+    "C-6863745a0b",
+    "C-1a25931dc4",
+    "C-fe5df54f37",
+    "C-334aff937d",
+    "C-879c134d2e",
+    "C-793cef3787",
+    "C-8919b1ed9e",
+    "C-7476bc26d9",
+    "C-1a740ad413",
+    "C-a5b373ed74",
+    "C-e72e1e094d",
+    "C-b260284fc0",
+    "C-da88b83eb9",
+    "C-6af55fd3b9",
+    "C-8f15786773",
+    "C-fad8804169",
+    "C-cb99b236c5",
+    "C-d8620e10ac",
+    "C-451f5636ce",
+    "C-58d24ba7dd"
+   ]
+  },
+  {
+   "id": "K-0049",
+   "path": "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "candidates": [
+    "C-63456c253a",
+    "C-a08ef66015",
+    "C-e82e8a8eb4",
+    "C-03f0b264dc",
+    "C-0ff14ff49c",
+    "C-f6beccc262",
+    "C-4520e5cdbc",
+    "C-4f96738670",
+    "C-511be38c3f",
+    "C-b6fc2abcfc",
+    "C-c607f3142a",
+    "C-d519bc3a24",
+    "C-ce7d38c629",
+    "C-de25ba9605",
+    "C-ba1010cced",
+    "C-17375209c7",
+    "C-2cf45f0f6f",
+    "C-426d81f973",
+    "C-75c6eda72c",
+    "C-e35fa31641"
+   ]
+  },
+  {
+   "id": "K-0050",
+   "path": "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "candidates": [
+    "C-2f4142fa27",
+    "C-07520bb08b",
+    "C-485688ccec",
+    "C-edf379500a",
+    "C-b652875dd2",
+    "C-f06e1e7fb8",
+    "C-c32b0faafa",
+    "C-330f5e432a",
+    "C-ec81db0e35",
+    "C-2c18857822",
+    "C-7418d65b0a",
+    "C-0b2a147cba",
+    "C-0a6a8418f3",
+    "C-6bcc3069fd",
+    "C-017e4fedbc",
+    "C-3e640144b1",
+    "C-07d3a81bdf",
+    "C-3ec634a98f",
+    "C-b8d748769c",
+    "C-0f857b753a"
+   ]
+  },
+  {
+   "id": "K-0051",
+   "path": "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "candidates": [
+    "C-26298c4764",
+    "C-2a346f568d",
+    "C-a8b2d2acb1",
+    "C-aa11845560",
+    "C-e8db9e4147",
+    "C-a8f997d936"
+   ]
+  },
+  {
+   "id": "K-0052",
+   "path": "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "candidates": [
+    "C-52e9eab782",
+    "C-016aef9f56",
+    "C-0bc5aae3bb",
+    "C-7dae62cf38",
+    "C-84c3167d09",
+    "C-a0f07373ab",
+    "C-b615ad5151",
+    "C-5c8569729e",
+    "C-1fde43da4d",
+    "C-64c8353b0b",
+    "C-7cae79f694",
+    "C-bdb4a9f985",
+    "C-2a3a19a0c9",
+    "C-d841cdae09",
+    "C-a509095f69",
+    "C-23261978a8",
+    "C-79c5df639a",
+    "C-93116bfa37",
+    "C-d1b34a6d37",
+    "C-fe7d9dbee9"
+   ]
+  },
+  {
+   "id": "K-0053",
+   "path": "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "candidates": [
+    "C-f21663c48a",
+    "C-196197fab0",
+    "C-85e29ffc0d",
+    "C-2792300767",
+    "C-22de64f2d8",
+    "C-2511120890",
+    "C-5de31d7a8a",
+    "C-f761bc75c6",
+    "C-030130dd14",
+    "C-50346ae0e9",
+    "C-7a1eaaaeab",
+    "C-e340fcd398",
+    "C-3b8e2a081a",
+    "C-cf1467e36b",
+    "C-314e0ed062",
+    "C-5c7489fb1b",
+    "C-e0950be23a",
+    "C-c0ba5fdf19",
+    "C-8d99837931",
+    "C-7a5d7653bf"
+   ]
+  },
+  {
+   "id": "K-0054",
+   "path": "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "candidates": [
+    "C-c7241f2361",
+    "C-cb03f2a38a",
+    "C-3bf080587c",
+    "C-b270fbea6b",
+    "C-c8acaa015b",
+    "C-6ec3a730c9",
+    "C-f607752d3d",
+    "C-0a1745fdac",
+    "C-7cf9ee2485",
+    "C-a4148d9582",
+    "C-fb11b288c4",
+    "C-fc9eef9eb7",
+    "C-1ada080611",
+    "C-23aacd29f5",
+    "C-bee3317f90",
+    "C-dcfbc8d063"
+   ]
+  },
+  {
+   "id": "K-0055",
+   "path": "packages/scheduler/tests/test_openai_gateway.py",
+   "candidates": [
+    "C-787e474ca7",
+    "C-da9b421da6",
+    "C-0d456b88c9",
+    "C-0d01f1c020",
+    "C-829c5f4420",
+    "C-fabd403873",
+    "C-63665a3f24",
+    "C-71468f9778",
+    "C-a7996c6ffc",
+    "C-c8c07c1e5a",
+    "C-f5917dd255",
+    "C-fc4ff604d6",
+    "C-6b5d699a17",
+    "C-759289851a",
+    "C-82f67ca829",
+    "C-db2cc3d4a9",
+    "C-05fdd2c555",
+    "C-17a0c4bcc3",
+    "C-1c0dca576e",
+    "C-4d537cf7d8"
+   ]
+  },
+  {
+   "id": "K-0056",
+   "path": "packages/scheduler/tests/test_openai_gateway.py",
+   "candidates": [
+    "C-a0f3a6c54e",
+    "C-d7f695e3fb",
+    "C-05dc8e8c97",
+    "C-3a72cc84fe",
+    "C-4a4aaae194",
+    "C-6a313e4482",
+    "C-70f075d41f",
+    "C-77dba860f9",
+    "C-b35d848a18",
+    "C-18f7c3a342",
+    "C-8985e98054",
+    "C-a5e0f60cb3",
+    "C-a94a617d3b",
+    "C-d3bc4436ea",
+    "C-da342efde8",
+    "C-da59f3df10",
+    "C-df3d0d88b7",
+    "C-f6ff872887",
+    "C-44e3252658",
+    "C-b4f69de457"
+   ]
+  },
+  {
+   "id": "K-0057",
+   "path": "packages/scheduler/tests/test_openai_gateway.py",
+   "candidates": [
+    "C-3213bd8207",
+    "C-4a16fa2586",
+    "C-5efebe2526",
+    "C-5f38bf16e0",
+    "C-bc63b1bd9b",
+    "C-4f89960694",
+    "C-ee532a228b",
+    "C-a0ddab0ec7",
+    "C-586b713d82",
+    "C-3708a0222d",
+    "C-6eda8dd2dd",
+    "C-b609c0a3cb",
+    "C-a6ad0376e3",
+    "C-1e8066b569",
+    "C-b41b8d9c40",
+    "C-3ef06d039a",
+    "C-0ce2c14ef4",
+    "C-027d3cbc7d",
+    "C-7e09258ac5",
+    "C-acde1a6c01"
+   ]
+  },
+  {
+   "id": "K-0058",
+   "path": "packages/scheduler/tests/test_openai_gateway.py",
+   "candidates": [
+    "C-baac5ec413",
+    "C-03b707d825",
+    "C-132bb4aee1",
+    "C-5b27668d39",
+    "C-967402334c",
+    "C-9868587a97",
+    "C-932f470122",
+    "C-4484dca677",
+    "C-015fbc3c9d",
+    "C-03cfdc6ca6",
+    "C-071fd2ec03",
+    "C-3a2e024b58",
+    "C-ba20459fe5",
+    "C-dd3a6b4b53",
+    "C-14a5d7b28a",
+    "C-a22573c79d",
+    "C-0b78383e88",
+    "C-e0900de6a1",
+    "C-2335de1431",
+    "C-4264469721"
+   ]
+  },
+  {
+   "id": "K-0059",
+   "path": "packages/scheduler/tests/test_openai_gateway.py",
+   "candidates": [
+    "C-d9632f5773",
+    "C-715ad4cb36",
+    "C-8ff13c7b13",
+    "C-97e6d293fb",
+    "C-afce57268b",
+    "C-ce2709170d",
+    "C-e84346c162"
+   ]
+  },
+  {
+   "id": "K-0060",
+   "path": "packages/shared/src/pi_shared/mesh_protocol.py",
+   "candidates": [
+    "C-6ef0232d44",
+    "C-50768cfdfd",
+    "C-560fe70168",
+    "C-362002df20",
+    "C-76012d8365",
+    "C-fdba95fe36",
+    "C-40deaeae4a",
+    "C-70d69fb997",
+    "C-c60b6160e0",
+    "C-dbf4fc9602",
+    "C-d72eab61d4",
+    "C-16bc1761b7",
+    "C-1a60bcf8a6",
+    "C-2f73808d5f",
+    "C-724fbd401d",
+    "C-d2b1b77497",
+    "C-f42753a5ec",
+    "C-3a7217422c",
+    "C-4b33f1356e",
+    "C-12df653402"
+   ]
+  },
+  {
+   "id": "K-0061",
+   "path": "packages/shared/src/pi_shared/mesh_protocol.py",
+   "candidates": [
+    "C-b47928e46a",
+    "C-cfd376aa88",
+    "C-693540d401",
+    "C-d2aa7da191",
+    "C-9a14ab63ef",
+    "C-15e0040bef",
+    "C-2a1f310870",
+    "C-41068d831a",
+    "C-48bc8dd626",
+    "C-56fb533bb7",
+    "C-9cd9e85a03",
+    "C-9de36074d9",
+    "C-9e8d60920f",
+    "C-34adfd1437",
+    "C-dd7658add8",
+    "C-2e27d380e6",
+    "C-5a4d3104fb",
+    "C-799313340e",
+    "C-6cac88bcde",
+    "C-47de02f72b"
+   ]
+  },
+  {
+   "id": "K-0062",
+   "path": "packages/shared/src/pi_shared/mesh_protocol.py",
+   "candidates": [
+    "C-9355cf64f3",
+    "C-e03e4897ab",
+    "C-04be53e7c0",
+    "C-312d76493f",
+    "C-62e9796c87",
+    "C-ccfcbe1bf7",
+    "C-d51ac9fa37",
+    "C-7aa1a9ec56",
+    "C-013ea8efc0",
+    "C-90af5e84e2",
+    "C-e5229cca8d",
+    "C-55d8b7cdce"
+   ]
+  },
+  {
+   "id": "K-0063",
+   "path": "tests/test_ci_rest_fallback.py",
+   "candidates": [
+    "C-0c92038ecc",
+    "C-11b327ffc2",
+    "C-69aa25d239",
+    "C-f73a5ccc77",
+    "C-0a0fe950a6",
+    "C-6df81517da",
+    "C-932f972963",
+    "C-dbfc76e0e3",
+    "C-6f1c0d981e",
+    "C-87924ba82a",
+    "C-61c5f55146",
+    "C-d80ae78458",
+    "C-983e802b44",
+    "C-c3fb99aa2a",
+    "C-f36e05aa51",
+    "C-07a33d0185",
+    "C-3134264fb3",
+    "C-dbb131514d",
+    "C-e02a02518e",
+    "C-3e384fe5c4"
+   ]
+  },
+  {
+   "id": "K-0064",
+   "path": "tests/test_ci_rest_fallback.py",
+   "candidates": [
+    "C-2900aadfb2",
+    "C-ae99e00dbe",
+    "C-d9825271b2",
+    "C-f3b0e435b6",
+    "C-38be1e69d8",
+    "C-91633900cc",
+    "C-d3312d0df4",
+    "C-ddb9478bc4",
+    "C-00f7fcc730",
+    "C-155592b01c",
+    "C-26e03fbbc0",
+    "C-c22c5bbb45",
+    "C-d021c1029a",
+    "C-e3d2d0b0b7",
+    "C-ecdc8b7169",
+    "C-fb35f604f4",
+    "C-7bb00da8aa",
+    "C-5d98307e22",
+    "C-bb2a1ca295",
+    "C-3aecc15ee2"
+   ]
+  },
+  {
+   "id": "K-0065",
+   "path": "tests/test_ci_rest_fallback.py",
+   "candidates": [
+    "C-162a2c77f6",
+    "C-1c6e0b819d",
+    "C-54ae535018",
+    "C-703c827348",
+    "C-70cfd69cfa",
+    "C-954888bb11",
+    "C-0976e1bae3",
+    "C-8a827adf0e",
+    "C-b6e00995bf",
+    "C-bc770edbd3",
+    "C-e0c31af0e8",
+    "C-f6a077af31",
+    "C-732e2dfc8c",
+    "C-417bdbdd50",
+    "C-2167c1c477",
+    "C-ded1efa198",
+    "C-ecf90721d6",
+    "C-53283f5e7d",
+    "C-8e84291207",
+    "C-1620d7cdb5"
+   ]
+  },
+  {
+   "id": "K-0066",
+   "path": "tests/test_ci_rest_fallback.py",
+   "candidates": [
+    "C-177df8bff8",
+    "C-df5a459d82",
+    "C-d6f08cb50b",
+    "C-972f518d0b",
+    "C-99a93a9d0b",
+    "C-62fbcc487f",
+    "C-6564433a5b",
+    "C-4010abb1e6"
+   ]
+  },
+  {
+   "id": "K-0067",
+   "path": "experimental/scheduler/consensus.py",
+   "candidates": [
+    "C-3c438e1d0c",
+    "C-d32c76f740",
+    "C-200fcd206d",
+    "C-b21bcb0e32",
+    "C-b8ed9e07db",
+    "C-daec587378",
+    "C-e6ec264ff6",
+    "C-602234df23",
+    "C-4cef9107ce",
+    "C-314f28504a",
+    "C-d6ef1b80db",
+    "C-e846ea952d",
+    "C-3f2d53fad5",
+    "C-c5988cd6c4",
+    "C-4be04e42e3",
+    "C-7967140294",
+    "C-57f8efc375",
+    "C-b06f6083bf",
+    "C-0a115abcf8",
+    "C-bc24d2f360"
+   ]
+  },
+  {
+   "id": "K-0068",
+   "path": "packages/node/tests/test_mesh_inference_server.py",
+   "candidates": [
+    "C-3558f2a6f5",
+    "C-a89a18ebf6",
+    "C-8cf7d5815a",
+    "C-edb1b59196",
+    "C-4e1cd7bd97",
+    "C-4d7c15ed60",
+    "C-da61a5fb81",
+    "C-758bee695b",
+    "C-818f90c010",
+    "C-d59e03360d",
+    "C-33b68e3d06",
+    "C-72f6a615d6",
+    "C-7ff0e7d0e3",
+    "C-b2ba5999f5",
+    "C-382d47b34a",
+    "C-8a6276cf43",
+    "C-2cec5c86fc",
+    "C-99a6f58ee5",
+    "C-5d9fcca674",
+    "C-0c8fa881a5"
+   ]
+  },
+  {
+   "id": "K-0069",
+   "path": "packages/node/src/node/models/sharding.py",
+   "candidates": [
+    "C-e818517c81",
+    "C-285cb7c1d6",
+    "C-b7c97a1358"
+   ],
+   "with": "experimental/node/kv_cache.py"
+  },
+  {
+   "id": "K-0070",
+   "path": "packages/node/src/node/models/sharding.py",
+   "candidates": [
+    "C-428abc3fc8"
+   ],
+   "with": "experimental/node/local_boundary.py"
+  },
+  {
+   "id": "K-0071",
+   "path": "packages/node/src/node/models/sharding.py",
+   "candidates": [
+    "C-fa514c78c1",
+    "C-779e365059",
+    "C-0053055ae0"
+   ],
+   "with": "experimental/node/transport.py"
+  },
+  {
+   "id": "K-0072",
+   "path": "packages/node/src/node/clients/mesh_inference_server.py",
+   "candidates": [
+    "C-ac676df559"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "K-0073",
+   "path": "packages/node/tests/test_hardware_profile.py",
+   "candidates": [
+    "C-f0c10cab43"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "K-0074",
+   "path": "packages/node/tests/test_m2_adversarial.py",
+   "candidates": [
+    "C-405fc853b0"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "K-0075",
+   "path": "packages/node/src/node/clients/mesh_inference_server.py",
+   "candidates": [
+    "C-2ca3ed67d8",
+    "C-328ab6a5e3"
+   ],
+   "with": "packages/node/src/node/clients/ollama.py"
+  },
+  {
+   "id": "K-0076",
+   "path": "packages/node/src/node/clients/mesh_inference_server.py",
+   "candidates": [
+    "C-31baf9428c"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "K-0077",
+   "path": "packages/node/tests/test_mesh_inference_server.py",
+   "candidates": [
+    "C-84e9e87eaf"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "K-0078",
+   "path": "packages/scheduler/src/scheduler/core/config.py",
+   "candidates": [
+    "C-aed8d40845"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "K-0079",
+   "path": "packages/node/tests/test_hardware_profile.py",
+   "candidates": [
+    "C-6f9fe717fd",
+    "C-6a76ddbc0c",
+    "C-29a0ead76d",
+    "C-745a7d8f61"
+   ],
+   "with": "packages/node/src/node/core/hardware.py"
+  },
+  {
+   "id": "K-0080",
+   "path": "packages/node/src/node/clients/mesh_inference_server.py",
+   "candidates": [
+    "C-47b603f6ca",
+    "C-99bfb8ff3f",
+    "C-568ea18b1d",
+    "C-b90cdaa6a1"
+   ],
+   "with": "packages/node/src/node/core/mesh_protocol.py"
+  },
+  {
+   "id": "K-0081",
+   "path": "packages/shared/src/pi_shared/mesh_protocol.py",
+   "candidates": [
+    "C-ccfcbe1bf7"
+   ],
+   "with": "packages/node/src/node/core/mesh_protocol.py"
+  },
+  {
+   "id": "K-0082",
+   "path": "packages/node/tests/test_m2_adversarial.py",
+   "candidates": [
+    "C-7fd87b3d18",
+    "C-3322b9c022",
+    "C-81add38b71",
+    "C-70fd043f2b",
+    "C-f4ef52e936",
+    "C-db0bc13d2c"
+   ],
+   "with": "packages/node/src/node/core/runtime.py"
+  },
+  {
+   "id": "K-0083",
+   "path": "packages/node/tests/test_m2_adversarial.py",
+   "candidates": [
+    "C-973b06f559",
+    "C-12f1b1bfa9",
+    "C-9221d9faaf"
+   ],
+   "with": "packages/node/src/node/main.py"
+  },
+  {
+   "id": "K-0084",
+   "path": "packages/node/src/node/clients/mesh_inference_server.py",
+   "candidates": [
+    "C-ce83d222ca"
+   ],
+   "with": "packages/node/src/node/models/__init__.py"
+  },
+  {
+   "id": "K-0085",
+   "path": "packages/node/src/node/clients/mesh_inference_server.py",
+   "candidates": [
+    "C-163b033a11",
+    "C-858008df52"
+   ],
+   "with": "packages/node/src/node/runtime.py"
+  },
+  {
+   "id": "K-0086",
+   "path": "packages/scheduler/src/scheduler/api/batch.py",
+   "candidates": [
+    "C-d8a47b85ec"
+   ],
+   "with": "packages/scheduler/pyproject.toml"
+  },
+  {
+   "id": "K-0087",
+   "path": "packages/scheduler/src/scheduler/core/config.py",
+   "candidates": [
+    "C-59ebd0ec56"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/auth.py"
+  },
+  {
+   "id": "K-0088",
+   "path": "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "candidates": [
+    "C-6ec3a730c9"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/heartbeat.py"
+  },
+  {
+   "id": "K-0089",
+   "path": "packages/scheduler/src/scheduler/api/batch.py",
+   "candidates": [
+    "C-76aebcf353",
+    "C-f8773a141f"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/ingress.py"
+  },
+  {
+   "id": "K-0090",
+   "path": "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "candidates": [
+    "C-5bfae40528",
+    "C-8951d1c2d4"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/openai.py"
+  },
+  {
+   "id": "K-0091",
+   "path": "packages/scheduler/src/scheduler/core/node_dispatch.py",
+   "candidates": [
+    "C-035380c6c4",
+    "C-890a3f2bcb"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/openai.py"
+  },
+  {
+   "id": "K-0092",
+   "path": "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "candidates": [
+    "C-016aef9f56"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/telemetry.py"
+  },
+  {
+   "id": "K-0093",
+   "path": "packages/scheduler/src/scheduler/core/canary.py",
+   "candidates": [
+    "C-93a34cc39e"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/usage.py"
+  },
+  {
+   "id": "K-0094",
+   "path": "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "candidates": [
+    "C-0c5ddaebc3"
+   ],
+   "with": "packages/scheduler/src/scheduler/api/usage.py"
+  },
+  {
+   "id": "K-0095",
+   "path": "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "candidates": [
+    "C-1a25931dc4",
+    "C-330f5e432a"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/config.py"
+  },
+  {
+   "id": "K-0096",
+   "path": "packages/scheduler/tests/test_openai_gateway.py",
+   "candidates": [
+    "C-6b5d699a17",
+    "C-759289851a"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/config.py"
+  },
+  {
+   "id": "K-0097",
+   "path": "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "candidates": [
+    "C-6bcc3069fd"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/mesh_auth.py"
+  },
+  {
+   "id": "K-0098",
+   "path": "packages/scheduler/src/scheduler/core/node_dispatch.py",
+   "candidates": [
+    "C-67b96ebd40",
+    "C-a9ad0d8767",
+    "C-27984696d5",
+    "C-f60f5632ed"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/mesh_inference_client.py"
+  },
+  {
+   "id": "K-0099",
+   "path": "packages/scheduler/src/scheduler/core/canary.py",
+   "candidates": [
+    "C-a8b7616415",
+    "C-244846806d",
+    "C-6866acb5ec",
+    "C-9dd1af8938"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/node_dispatch.py"
+  },
+  {
+   "id": "K-0100",
+   "path": "packages/scheduler/tests/test_openai_gateway.py",
+   "candidates": [
+    "C-05fdd2c555"
+   ],
+   "with": "packages/scheduler/src/scheduler/core/rate_limiter.py"
+  },
+  {
+   "id": "K-0101",
+   "path": "packages/scheduler/src/scheduler/api/batch.py",
+   "candidates": [
+    "C-f0db27a940"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "K-0102",
+   "path": "packages/scheduler/src/scheduler/core/canary.py",
+   "candidates": [
+    "C-0c475e5a10"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "K-0103",
+   "path": "packages/scheduler/src/scheduler/core/config.py",
+   "candidates": [
+    "C-3e0bf38c86"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "K-0104",
+   "path": "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "candidates": [
+    "C-26fd39a56f"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "K-0105",
+   "path": "packages/scheduler/src/scheduler/core/invites.py",
+   "candidates": [
+    "C-b20e72c2f9",
+    "C-35578f32af",
+    "C-a86054536c"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "K-0106",
+   "path": "packages/scheduler/tests/test_openai_gateway.py",
+   "candidates": [
+    "C-82f67ca829",
+    "C-b4f69de457",
+    "C-3708a0222d",
+    "C-6eda8dd2dd",
+    "C-a6ad0376e3",
+    "C-027d3cbc7d",
+    "C-14a5d7b28a",
+    "C-afce57268b"
+   ],
+   "with": "packages/scheduler/src/scheduler/main.py"
+  },
+  {
+   "id": "K-0107",
+   "path": "packages/scheduler/src/scheduler/registry/node_registry.py",
+   "candidates": [
+    "C-1fde43da4d",
+    "C-7cae79f694",
+    "C-bdb4a9f985",
+    "C-fe7d9dbee9",
+    "C-2511120890",
+    "C-c7241f2361",
+    "C-b270fbea6b",
+    "C-bee3317f90"
+   ],
+   "with": "packages/scheduler/src/scheduler/persistence/__init__.py"
+  },
+  {
+   "id": "K-0108",
+   "path": "packages/scheduler/src/scheduler/core/credit_ledger.py",
+   "candidates": [
+    "C-604d02cadd",
+    "C-44a52a84d4",
+    "C-46915185a2",
+    "C-fb7b7f89c4",
+    "C-9addcbe416"
+   ],
+   "with": "packages/scheduler/src/scheduler/persistence/sqlite_store.py"
+  },
+  {
+   "id": "K-0109",
+   "path": "packages/scheduler/src/scheduler/core/invites.py",
+   "candidates": [
+    "C-c066a71e21"
+   ],
+   "with": "packages/scheduler/src/scheduler/persistence/sqlite_store.py"
+  },
+  {
+   "id": "K-0110",
+   "path": "packages/scheduler/src/scheduler/core/invites.py",
+   "candidates": [
+    "C-cd18204beb"
+   ],
+   "with": "packages/scheduler/src/scheduler/persistence/store.py"
+  },
+  {
+   "id": "K-0111",
+   "path": "experimental/scheduler/consensus.py",
+   "candidates": [
+    "C-51b109687d"
+   ],
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+  },
+  {
+   "id": "K-0112",
+   "path": "packages/scheduler/src/scheduler/core/canary.py",
+   "candidates": [
+    "C-7ffdcbe3a1"
+   ],
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+  },
+  {
+   "id": "K-0113",
+   "path": "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "candidates": [
+    "C-334aff937d",
+    "C-f6beccc262",
+    "C-de25ba9605",
+    "C-b652875dd2",
+    "C-f06e1e7fb8",
+    "C-c32b0faafa",
+    "C-0f857b753a",
+    "C-aa11845560",
+    "C-e8db9e4147",
+    "C-a8f997d936"
+   ],
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+  },
+  {
+   "id": "K-0114",
+   "path": "packages/scheduler/src/scheduler/core/zenoh_router.py",
+   "candidates": [
+    "C-6863745a0b"
+   ],
+   "with": "packages/scheduler/tests/test_zenoh_integration.py"
+  },
+  {
+   "id": "K-0115",
+   "path": "tests/test_ci_rest_fallback.py",
+   "candidates": [
+    "C-6df81517da",
+    "C-87924ba82a",
+    "C-6564433a5b"
+   ],
+   "with": "scripts/generate_status.py"
+  },
+  {
+   "id": "K-0116",
+   "path": "packages/shared/src/pi_shared/mesh_protocol.py",
+   "candidates": [
+    "C-50768cfdfd"
+   ],
+   "with": "tests/test_mesh_protocol_parity.py"
+  },
+  {
+   "id": "K-0117",
+   "path": "experimental/scheduler/consensus.py",
+   "candidates": [
+    "C-57f8efc375"
+   ],
+   "with": "packages/scheduler/src/scheduler/registry/node_registry.py"
+  },
+  {
+   "id": "K-0118",
+   "path": "packages/node/tests/test_mesh_inference_server.py",
+   "candidates": [
+    "C-99a6f58ee5"
+   ],
+   "with": "packages/node/pyproject.toml"
+  },
+  {
+   "id": "K-0119",
+   "path": "packages/node/tests/test_mesh_inference_server.py",
+   "candidates": [
+    "C-8cf7d5815a",
+    "C-33b68e3d06"
+   ],
+   "with": "packages/node/src/node/clients/mesh_inference_server.py"
+  },
+  {
+   "id": "K-0120",
+   "path": "packages/node/tests/test_mesh_inference_server.py",
+   "candidates": [
+    "C-d59e03360d"
+   ],
+   "with": "packages/node/src/node/core/configuration.py"
+  },
+  {
+   "id": "K-0121",
+   "path": "packages/node/tests/test_mesh_inference_server.py",
+   "candidates": [
+    "C-2cec5c86fc"
+   ],
+   "with": "packages/node/src/node/core/mesh_protocol.py"
+  },
+  {
+   "id": "K-0122",
+   "path": "packages/node/tests/test_mesh_inference_server.py",
+   "candidates": [
+    "C-758bee695b"
+   ],
+   "with": "packages/node/src/node/models/__init__.py"
+  }
+ ]
+}

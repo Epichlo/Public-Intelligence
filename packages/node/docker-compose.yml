@@ -11,4 +11,9 @@ services:
     environment:
       - NODE_HOST=0.0.0.0
       - NODE_PORT=8000
+      # Inside the container localhost is the container. Ollama runs on the host
+      # (M-00b868778b); override NODE_OLLAMA_HOST to point anywhere else.
+      - NODE_OLLAMA_HOST=${NODE_OLLAMA_HOST:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     restart: unless-stopped

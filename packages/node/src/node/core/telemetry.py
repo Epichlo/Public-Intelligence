@@ -2,8 +2,6 @@
 
 import asyncio
 import logging
-import subprocess
-import sys
 from contextlib import suppress
 from datetime import UTC, datetime
 from typing import Any
@@ -45,60 +43,24 @@ def get_cpu_utilization() -> float:
 
 
 def get_ram_usage_bytes() -> int:
-    """Retrieve system RAM usage in bytes.
+    """Retrieve system RAM in use, in bytes: total minus available.
+
+    psutil, as `node.core.hardware` reports free RAM in the heartbeat, so the two can
+    no longer disagree about one machine. The per-platform probes this replaced
+    counted macOS inactive and file-backed pages as used while Linux subtracted its
+    caches (M-563df9205e), ran two subprocesses on the event loop (M-75ccb52da3), and
+    on any failure returned a made-up 8 GiB (M-0a0d680676, M-297eeb941e).
 
     Returns:
-        RAM usage in bytes.
+        RAM usage in bytes, or 0 when it cannot be read -- zero rather than an
+        invented figure, as `get_cpu_utilization` does.
     """
-    if sys.platform == "darwin":
-        try:
-            total_bytes = int(subprocess.check_output(["sysctl", "-n", "hw.memsize"]).strip())
-            vm_output = subprocess.getoutput("vm_stat")
-            pages_free = 0
-            pages_speculative = 0
-            page_size = 4096
-            for line in vm_output.splitlines():
-                if "page size of" in line:
-                    page_size = int(line.split()[4])
-                elif "Pages free:" in line:
-                    pages_free = int(line.split()[2].rstrip("."))
-                elif "Pages speculative:" in line:
-                    pages_speculative = int(line.split()[2].rstrip("."))
-            free_bytes = (pages_free + pages_speculative) * page_size
-            return max(0, total_bytes - free_bytes)
-        except Exception as e:
-            logger.debug("Failed to retrieve macOS memory info: %s", e)
-            return 8 * 1024 * 1024 * 1024
-    elif sys.platform == "linux":
-        try:
-            # Explicit encoding: without it this reads in the platform default, which
-            # is not UTF-8 under every locale. /proc/meminfo is ASCII, but relying on
-            # the default is the exact fault that broke ROADMAP 2.7 on Windows CI.
-            with open("/proc/meminfo", encoding="utf-8") as f:
-                lines = f.readlines()
-            mem_total = 0
-            mem_free = 0
-            mem_cached = 0
-            mem_buffers = 0
-            for line in lines:
-                parts = line.split()
-                if len(parts) >= 2:
-                    key = parts[0].rstrip(":")
-                    val = int(parts[1]) * 1024
-                    if key == "MemTotal":
-                        mem_total = val
-                    elif key == "MemFree":
-                        mem_free = val
-                    elif key == "Cached":
-                        mem_cached = val
-                    elif key == "Buffers":
-                        mem_buffers = val
-            used = mem_total - mem_free - mem_buffers - mem_cached
-            return max(0, used)
-        except Exception as e:
-            logger.debug("Failed to retrieve Linux memory info: %s", e)
-            return 8 * 1024 * 1024 * 1024
-    return 8 * 1024 * 1024 * 1024
+    try:
+        mem = psutil.virtual_memory()
+        return max(0, int(mem.total - mem.available))
+    except Exception as e:
+        logger.warning("RAM usage read failed, reporting 0: %s", e)
+        return 0
 
 
 class TelemetryEmitter:
@@ -141,11 +103,13 @@ class TelemetryEmitter:
         if not self.is_running:
             return
         self.is_running = False
-        if self.task is not None:
-            self.task.cancel()
+        # Take the task before awaiting it: a start() during the await creates a new
+        # one, which clearing `self.task` afterwards used to orphan (M-157bffb5ec).
+        task, self.task = self.task, None
+        if task is not None:
+            task.cancel()
             with suppress(asyncio.CancelledError):
-                await self.task
-            self.task = None
+                await task
 
     async def _loop(self) -> None:
         """Background loop executing every interval.
@@ -169,8 +133,9 @@ class TelemetryEmitter:
                     "timestamp": datetime.now(UTC).isoformat(),
                     "cpu_utilization": get_cpu_utilization(),
                     "ram_usage_bytes": get_ram_usage_bytes(),
-                    "gpu_utilization": 0.0,
-                    "vram_usage_bytes": 0,
+                    # No GPU figures: they were constants (0.0 and 0) beside real
+                    # readings (M-10452623bf, M-f77cd30750). Nothing on the Scheduler
+                    # reads them; measured GPU load travels on the heartbeat.
                 }
                 payload = seal(
                     metrics,

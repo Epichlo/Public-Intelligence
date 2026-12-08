@@ -34,21 +34,48 @@ exists.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Annotated, Any
 
 import jwt
 import structlog
+from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from scheduler.api.auth import verify_auth_token
-from scheduler.api.ingress import KID_PRIMARY, KID_SECONDARY
-from scheduler.core.config import get_settings
+from scheduler.api.auth import _matches, verify_auth_token
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER, KID_PRIMARY, KID_SECONDARY
+from scheduler.core.config import Settings, get_settings
 
 logger = structlog.stdlib.get_logger()
 
-router = APIRouter(prefix="/v1", tags=["credentials"], dependencies=[Depends(verify_auth_token)])
+
+def verify_operator(
+    settings: Annotated[Settings, Depends(get_settings)],
+    x_operator_token: Annotated[str | None, Header(alias="X-Operator-Token")] = None,
+) -> None:
+    """Only the operator may issue requester credentials (ROADMAP 3.1's intent).
+
+    3.1 guarded issuance with the fleet token when that token meant "the operator".
+    Since decision D9 every admitted node holds it, so it alone let any node mint
+    requester JWTs for any tenant (audit finding M-a24d6f3b97). An unset operator
+    token disables issuance rather than falling back to the fleet token (D10).
+    """
+    if not _matches(x_operator_token, settings.operator_token):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Issuing requester credentials needs the operator's X-Operator-Token "
+                "(SCHEDULER_OPERATOR_TOKEN). The fleet token is held by every node."
+            ),
+        )
+
+
+router = APIRouter(
+    prefix="/v1",
+    tags=["credentials"],
+    dependencies=[Depends(verify_auth_token), Depends(verify_operator)],
+)
 
 
 class CredentialRequest(BaseModel):
@@ -96,14 +123,17 @@ class CredentialResponse(BaseModel):
     kid: str
 
 
-def _signing_key(kid: str) -> Any:
+def _signing_key(kid: str, settings: Settings) -> Any:
     """Load the configured private key for `kid`, or explain why it cannot.
 
     The private key lives on the operator's disk and is referenced by path rather
     than by value: putting a PEM in an environment variable is how private keys end
     up in process listings, crash dumps and log aggregators.
+
+    `settings` is the request's injected Settings, not the global: the route's
+    operator check read the injected one while the key path and the TTL cap came
+    from `get_settings()`.
     """
-    settings = get_settings()
     path = (
         settings.jwt_private_key_path
         if kid == KID_PRIMARY
@@ -122,7 +152,9 @@ def _signing_key(kid: str) -> Any:
     try:
         with open(path, "rb") as handle:
             return serialization.load_pem_private_key(handle.read(), password=None)
-    except (OSError, ValueError) as e:
+    # TypeError: an encrypted PEM (password=None). UnsupportedAlgorithm: a key type
+    # this backend cannot load. Both used to escape as a bare 500 (M-e178e1afbd).
+    except (OSError, ValueError, TypeError, UnsupportedAlgorithm) as e:
         # The path and the reason, never the key material.
         logger.error("credential_signing_key_unreadable", kid=kid, path=path, error=str(e))
         raise HTTPException(
@@ -137,7 +169,9 @@ def _signing_key(kid: str) -> Any:
     status_code=status.HTTP_201_CREATED,
     summary="Issue a requester credential (operator only)",
 )
-async def issue_credential(payload: CredentialRequest) -> CredentialResponse:
+async def issue_credential(
+    payload: CredentialRequest, settings: Annotated[Settings, Depends(get_settings)]
+) -> CredentialResponse:
     """Mint an RS256 JWT a developer can use against `/v1/chat/completions`."""
     if payload.kid not in (KID_PRIMARY, KID_SECONDARY):
         raise HTTPException(
@@ -145,7 +179,6 @@ async def issue_credential(payload: CredentialRequest) -> CredentialResponse:
             detail=f"Unknown kid '{payload.kid}'.",
         )
 
-    settings = get_settings()
     # Capped rather than rejected: an operator asking for a year gets the maximum
     # and is told, which is friendlier than a 422 and cannot be argued into a
     # longer-lived token by a client that sends a bigger number.
@@ -161,10 +194,12 @@ async def issue_credential(payload: CredentialRequest) -> CredentialResponse:
             # refuses a token without it. Issuing one that the gateway would reject
             # is the failure this endpoint most obviously could have.
             "tenant_id": payload.tenant_id,
+            "iss": JWT_ISSUER,
+            "aud": JWT_AUDIENCE,
             "iat": now,
             "exp": expires_at,
         },
-        _signing_key(payload.kid),
+        _signing_key(payload.kid, settings),
         algorithm="RS256",
         headers={"kid": payload.kid},
     )

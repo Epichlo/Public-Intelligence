@@ -16,6 +16,7 @@ Byte equality alone would be satisfied by two files that are identical and both 
 this also round-trips a real request signed by one copy against the other.
 """
 
+import ast
 from pathlib import Path
 
 import pytest
@@ -48,20 +49,24 @@ def test_there_is_exactly_one_copy_of_each_shared_module() -> None:
             shim = REPO_ROOT / f"packages/{package}/src/{package}/core/{module}.py"
             assert shim.exists(), f"{package}'s {module} re-export shim is missing"
 
-            body = [
-                line
-                for line in shim.read_text(encoding="utf-8").splitlines()
-                if line.strip() and not line.strip().startswith("#")
+            # Exactly a docstring and the two re-export imports, read from the AST.
+            # A 12-line budget let ~9 lines of logic back in (M-bad3cec82a), and a
+            # substring test for `pi_shared` passed on the docstring alone
+            # (M-ff19b52cba).
+            statements = ast.parse(shim.read_text(encoding="utf-8")).body
+            shape = [
+                (
+                    type(s).__name__,
+                    getattr(s, "module", None),
+                    [a.name for a in getattr(s, "names", [])],
+                )
+                for s in statements
+                if not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))
             ]
-            # Docstring plus two import lines. Anything more is logic living in a
-            # file whose whole purpose is to not have any.
-            assert len(body) <= 12, (
-                f"{package}/core/{module}.py is no longer a thin re-export "
-                f"({len(body)} significant lines) -- the duplication is growing back"
-            )
-            assert "pi_shared" in "\n".join(body), (
-                f"{package}/core/{module}.py no longer re-exports pi_shared"
-            )
+            assert shape == [
+                ("ImportFrom", f"pi_shared.{module}", ["*"]),
+                ("ImportFrom", f"pi_shared.{module}", ["__all__"]),
+            ], f"{package}/core/{module}.py is no longer a thin re-export of pi_shared: {shape}"
 
 
 TOKEN = "parity-token"
@@ -118,37 +123,58 @@ def test_a_wrong_token_is_rejected_across_packages() -> None:
 
 
 def test_reply_encoders_agree_across_packages() -> None:
-    """The node encodes replies; the Scheduler decodes them."""
+    """The node signs replies; the Scheduler verifies them (decision D13)."""
     from node.core.mesh_protocol import (
         encode_chunk,
         encode_done,
         encode_error,
         encode_result,
     )
-    from scheduler.core.mesh_protocol import decode_reply
+    from scheduler.core.mesh_protocol import verify_reply
 
-    assert decode_reply(encode_result("llama3", "hi"))["response"] == "hi"
-    assert decode_reply(encode_chunk(2, "tok")) == {"ok": True, "i": 2, "chunk": "tok"}
-    assert decode_reply(encode_done())["done"] is True
-    assert decode_reply(encode_error("nope", status=404))["status"] == 404
+    keys = {"node_id": "node-parity", "nonce": "n-1", "token": "parity-token"}
+
+    def opened(raw: bytes) -> dict[str, object]:
+        return verify_reply(raw, **keys)
+
+    assert opened(encode_result("llama3", "hi", **keys))["response"] == "hi"
+    assert opened(encode_chunk(2, "tok", **keys)) == {"ok": True, "i": 2, "chunk": "tok"}
+    assert opened(encode_done(**keys))["done"] is True
+    assert opened(encode_error("nope", status=404, **keys))["status"] == 404
+
+
+def _shadowed(shim: object, shared: object) -> list[str]:
+    """Names in `shared.__all__` the shim does not re-export as the same object.
+
+    Both shims re-export `pi_shared`, so comparing one shim's value with the other's
+    compares a module with itself and cannot fail (M-88e182845b, M-c29d0e2423,
+    M-c1db3d4f04). What can still go wrong is a shim growing its own definition of a
+    name, which shadows the shared one on one side only. Identity catches that.
+    """
+    names: list[str] = list(getattr(shared, "__all__", []))
+    assert names, f"{shared!r} exports nothing; the check would be vacuous"
+    return [n for n in names if getattr(shim, n, None) is not getattr(shared, n)]
 
 
 def test_key_expressions_agree_across_packages() -> None:
     """A mismatch here means the Scheduler queries a key nothing is serving."""
+    import pi_shared.mesh_protocol as shared
     from node.core.mesh_protocol import infer_key_expr as node_key
     from scheduler.core.mesh_protocol import infer_key_expr as scheduler_key
 
+    assert node_key is shared.infer_key_expr
+    assert scheduler_key is shared.infer_key_expr
     assert node_key(NODE_ID) == scheduler_key(NODE_ID)
 
 
 def test_protocol_constants_agree_across_packages() -> None:
     """Version and freshness window must match, or one side rejects everything."""
+    import pi_shared.mesh_protocol as shared
     from node.core import mesh_protocol as node_proto
     from scheduler.core import mesh_protocol as scheduler_proto
 
-    assert node_proto.PROTOCOL_VERSION == scheduler_proto.PROTOCOL_VERSION
-    assert node_proto.MAX_CLOCK_SKEW_SECONDS == scheduler_proto.MAX_CLOCK_SKEW_SECONDS
-    assert node_proto.INFER_KEY_TEMPLATE == scheduler_proto.INFER_KEY_TEMPLATE
+    assert _shadowed(node_proto, shared) == []
+    assert _shadowed(scheduler_proto, shared) == []
 
 
 # --- mesh_auth.py: the second byte-identical pair (ROADMAP 2.7) ---------------
@@ -197,9 +223,9 @@ def test_the_scheduler_rejects_an_envelope_sealed_with_another_nodes_token() -> 
 
 def test_mesh_auth_constants_agree_across_packages() -> None:
     """A version or purpose-string skew makes one side reject everything."""
+    import pi_shared.mesh_auth as shared
     from node.core import mesh_auth as node_auth
     from scheduler.core import mesh_auth as scheduler_auth
 
-    assert node_auth.ENVELOPE_VERSION == scheduler_auth.ENVELOPE_VERSION
-    assert node_auth.PURPOSE_TELEMETRY == scheduler_auth.PURPOSE_TELEMETRY
-    assert node_auth.PURPOSE_HEARTBEAT == scheduler_auth.PURPOSE_HEARTBEAT
+    assert _shadowed(node_auth, shared) == []
+    assert _shadowed(scheduler_auth, shared) == []

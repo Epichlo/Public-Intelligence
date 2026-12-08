@@ -9,6 +9,22 @@
 > fast — re-check flag and frontmatter names before building against them.
 > Recorded here so the design can be argued with; `ROADMAP.md` and `STATUS.md`
 > remain the statement of what exists.
+>
+> **Since built (2026-11):** `zones/`, `.claude/agents/`, `.claude/rules/` and the
+> hooks now exist, and they differ from the sketches below. Do not copy a sketch;
+> read the real file. Known defects in the sketches, all absent from the real files:
+> - The PreToolUse matcher `Edit|Write` lets Bash write `zones/verified/`. The real
+>   `.claude/settings.json` matches `Edit|Write|Bash`, and
+>   `.claude/hooks/block-protected-paths.py` parses redirections.
+> - The sketched Stop hook accepts the newest PASS file from any task and never
+>   checks that it is fresh. The real `require-proof-stop.py` recomputes the tree's
+>   `state_fingerprint` and compares it and `commit` with the bundle.
+> - The sketched CI jobs are not in `.github/workflows/` (only `ci.yml` is). As
+>   written they break the Rule of Two: the triage job holds `ANTHROPIC_API_KEY`,
+>   reads untrusted issue text and may run `gh label`/`gh issue edit`, so an
+>   injected issue can apply `agent-fix-approved` itself; the autofix job's
+>   `Bash(git:*)` and `Bash(npm:*)` permit arbitrary commands (`npm exec`,
+>   `git -c core.sshCommand=...`, `git push --force`).
 
 ## TL;DR
 - Build a **spec → build → independently verify → gate → promote** pipeline where the verifying agent is a structurally separate context (own worktree, read-only on source, sees only the diff + spec), enforced by deterministic Stop/PreToolUse hooks and re-checked by CI — this directly kills the self-certification failure mode that your audit exposed.
@@ -402,7 +418,7 @@ jobs:
             --max-turns 6
 ```
 
-Model/effort reason: classification is well-specified → Opus 5, medium effort suffices; tools limited to label editing (A + minimal C, no secrets → within Rule of Two).
+Model/effort reason: classification is well-specified → Opus 5, medium effort suffices; tools limited to label editing. **Not** within the Rule of Two as sketched: it holds `ANTHROPIC_API_KEY` (B), so it is A + B + C (see the status note at the top).
 
 #### (b) Autonomous bug-fix PR generation — `.github/workflows/autofix.yml`
 
@@ -435,7 +451,7 @@ jobs:
             --max-turns 40
 ```
 
-The `agent-fix-approved` label (added by a maintainer) is the trust boundary: untrusted issue text cannot itself trigger the write-privileged job. The action pushes a branch and leaves PR creation to a human; branch protection requires the independent-verify check + human review, so agent PRs can never self-merge.
+The `agent-fix-approved` label (added by a maintainer) is meant to be the trust boundary. As sketched it is not one: job (a) may run `gh label` and `gh issue edit` on untrusted text, so an injected issue can apply the label itself. Label permission must be removed from (a) for this to hold. The action pushes a branch and leaves PR creation to a human; branch protection requires the independent-verify check + human review, so agent PRs can never self-merge.
 
 #### (c) Scheduled dependency/security sweep — `.github/workflows/dep-sweep.yml`
 

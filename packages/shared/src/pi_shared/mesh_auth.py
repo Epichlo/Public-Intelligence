@@ -11,15 +11,11 @@ constant published in this repository -- and even with a secret value, a shared
 symmetric key can only stop outsiders, because every host holds it and could forge
 for every other host. See specs/authenticated-mesh-ingress.md.
 
-THIS FILE EXISTS TWICE, byte-identically, at:
-
-    packages/node/src/node/core/mesh_auth.py
-    packages/scheduler/src/scheduler/core/mesh_auth.py
-
-`tests/test_mesh_protocol_parity.py` holds them identical at a drift budget of 0
-and round-trips a real envelope built by one copy through the other. Change one,
-change both. The duplication exists because there is still no shared installable
-package; `packages/shared/` is the recorded end state.
+This is the ONE copy (ROADMAP C8). `node.core.mesh_auth` and
+`scheduler.core.mesh_auth` are thin re-export shims over it, so there is nothing
+to keep in step; `tests/test_mesh_protocol_parity.py` round-trips a real envelope
+from one service's import path through the other's. This docstring used to say the
+file existed twice, byte-identically, with no shared package (M-a5bdc4d7e1).
 """
 
 from __future__ import annotations
@@ -75,6 +71,10 @@ def derive_key(token: str, purpose: str) -> bytes:
     Returns:
         A 32-byte key.
     """
+    if not token or not isinstance(token, str):
+        # Fail closed, as mesh_protocol does: a key derived from nothing is one
+        # anybody can derive (M-1266acd4e7).
+        raise MeshAuthError("No node token to derive a mesh key from.")
     context = f"public-intelligence|mesh|v{ENVELOPE_VERSION}|{purpose}".encode()
     return hashlib.sha256(token.encode("utf-8") + b"|" + context).digest()
 
@@ -148,10 +148,19 @@ def open_envelope(raw: str, *, node_id: str, token: str, purpose: str) -> dict[s
             because a caller that treats "forged" differently from "corrupt" is a
             caller that can be probed for the difference.
     """
+    # Total over Exception (decision D13): whatever `raw` holds, the caller sees only
+    # MeshAuthError. Listing exception types lost to the one not listed, more than
+    # once (M-eabf29d96f and after). BaseException still propagates.
     try:
-        envelope = json.loads(raw)
-    except (TypeError, json.JSONDecodeError) as exc:
-        raise MeshAuthError(f"envelope is not JSON: {exc}") from exc
+        return _open_envelope(raw, node_id=node_id, token=token, purpose=purpose)
+    except MeshAuthError:
+        raise
+    except Exception as exc:
+        raise MeshAuthError(f"envelope cannot be opened: {type(exc).__name__}") from exc
+
+
+def _open_envelope(raw: str, *, node_id: str, token: str, purpose: str) -> dict[str, Any]:
+    envelope = json.loads(raw)
 
     if not isinstance(envelope, dict):
         raise MeshAuthError("envelope is not an object")
@@ -181,10 +190,8 @@ def open_envelope(raw: str, *, node_id: str, token: str, purpose: str) -> dict[s
     except (InvalidTag, ValueError, TypeError) as exc:
         raise MeshAuthError(f"verification failed: {exc}") from exc
 
-    try:
-        payload = json.loads(plaintext)
-    except json.JSONDecodeError as exc:
-        raise MeshAuthError(f"decrypted payload is not JSON: {exc}") from exc
+    # Authenticated, but still decoded under the outer catch-all above.
+    payload = json.loads(plaintext)
 
     if not isinstance(payload, dict):
         raise MeshAuthError("decrypted payload is not an object")

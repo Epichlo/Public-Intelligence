@@ -6,6 +6,8 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { provedRequest, withdrawProof } from "@/testing/proved-request";
+
 function mockFetch(status = 200, body: unknown = { records: [] }) {
   // Typed with the arguments fetch actually receives. Inferring them from an
   // `async () => ...` gives a zero-length tuple, so `calls[0][0]` is a type error
@@ -22,16 +24,40 @@ function mockFetch(status = 200, body: unknown = { records: [] }) {
   return spy;
 }
 
-const get = (query = "") => new Request(`http://localhost/api/usage${query}`);
+const get = (query = "") => provedRequest(`http://localhost:3000/api/usage${query}`);
 
 afterEach(() => {
+  withdrawProof();
   vi.unstubAllGlobals();
   vi.resetModules();
   delete process.env.SCHEDULER_URL;
   delete process.env.SCHEDULER_NETWORK_AUTH_TOKEN;
+  delete process.env.SCHEDULER_OPERATOR_TOKEN;
 });
 
 describe("GET /api/usage", () => {
+  it("forwards the operator token, which decision D11 requires, and never leaks it", async () => {
+    process.env.SCHEDULER_URL = "http://scheduler.test";
+    process.env.SCHEDULER_OPERATOR_TOKEN = "op-s3cret";
+    const spy = mockFetch();
+
+    const { GET } = await import("./route");
+    const response = await GET(get("?node=node-1"));
+
+    const init = spy.mock.calls[0][1] as RequestInit;
+    expect((init.headers as Record<string, string>)["X-Operator-Token"]).toBe("op-s3cret");
+    expect(await response.text()).not.toContain("op-s3cret");
+  });
+
+  it("sends no operator header when none is configured", async () => {
+    const spy = mockFetch();
+
+    const { GET } = await import("./route");
+    await GET(get());
+
+    expect(spy.mock.calls[0][1]?.headers).not.toHaveProperty("X-Operator-Token");
+  });
+
   it("asks for the fleet tail when no node is named", async () => {
     process.env.SCHEDULER_URL = "http://scheduler.test";
     const spy = mockFetch();

@@ -119,9 +119,9 @@ async def test_degraded_start_still_runs_everything_local(
 ) -> None:
     """Nothing after registration depends on the Scheduler existing.
 
-    The Zenoh session, the mesh inference server, and the worker loop are what let
-    the node be useful at all -- and joining the mesh is how the Scheduler observes
-    this node as reachable once registration does land.
+    The Zenoh session, the mesh inference server, and the background loops are
+    what let the node be useful at all -- and joining the mesh is how the
+    Scheduler observes this node as reachable once registration does land.
     """
     zenoh = MagicMock()
     runtime = Runtime(
@@ -137,7 +137,6 @@ async def test_degraded_start_still_runs_everything_local(
 
             zenoh.start.assert_called_once()
             assert runtime.mesh_inference_server is not None
-            assert runtime.worker_task is not None
             assert runtime.heartbeat_task is not None
             assert runtime.model_refresh_task is not None
         finally:
@@ -151,12 +150,25 @@ async def test_stop_cancels_the_retry_task(
     """A node stopped mid-outage is exactly when the retry task is still sleeping."""
     runtime = build_runtime(settings, scheduler_client, ollama_client)
 
-    with patch("node.runtime.detect_gpu", AsyncMock(return_value=cpu_only_gpu())):
+    # A backoff far longer than the test, so only a cancel can end the task.
+    with (
+        patch("node.runtime.detect_gpu", AsyncMock(return_value=cpu_only_gpu())),
+        patch("node.runtime.random.uniform", return_value=3600.0),
+    ):
         await runtime.start()
-        assert runtime.registration_retry_task is not None
+        task = runtime.registration_retry_task
+        assert task is not None
+        # Let it reach its backoff sleep. Stopped before its first step, it exits on
+        # `is_running` alone, and the test could not tell a cancel from none.
+        for _ in range(5):
+            await asyncio.sleep(0)
+        assert not task.done()
         await runtime.stop()
 
     assert runtime.registration_retry_task is None
+    # The attribute going to None is not the task stopping (M-735bdc5701). The
+    # loop may end by cancellation or by seeing is_running drop; either way it ends.
+    assert task.done()
 
 
 # --- the retry loop ----------------------------------------------------------
@@ -237,19 +249,27 @@ async def test_retry_sleep_is_jittered(
     scheduler_client.register.side_effect = [SchedulerError("down")] * 6 + [True]
 
     bounds: list[tuple[float, float]] = []
+    drawn: list[float] = []
 
     def spy(low: float, high: float) -> float:
         bounds.append((low, high))
-        return low
+        # A point strictly inside the interval, distinct per call, so the sleep can
+        # be matched to the draw (M-5e36aabed3: the sleep was a bare mock before).
+        drawn.append(round(high * 0.37 + len(drawn) * 0.001, 6))
+        return drawn[-1]
 
+    sleep = AsyncMock()
     with (
-        patch("node.runtime.async_sleep", AsyncMock()),
+        patch("node.runtime.async_sleep", sleep),
         patch("node.runtime.random.uniform", spy),
     ):
         await asyncio.wait_for(runtime._registration_retry_loop(), timeout=5.0)
 
     assert all(low == 0.0 for low, _ in bounds), "jitter must be able to fire immediately"
     assert [high for _, high in bounds] == [1.0, 2.0, 4.0, 5.0, 5.0, 5.0, 5.0]
+    assert [c.args[0] for c in sleep.await_args_list] == drawn, (
+        "the loop must sleep for the jittered draw, not the interval"
+    )
 
 
 @pytest.mark.anyio
@@ -356,18 +376,42 @@ async def test_nothing_is_sent_while_registration_is_outstanding(
     running them while pending would log an error every interval and say nothing
     the retry loop is not already handling.
     """
-    runtime = build_runtime(settings, scheduler_client, ollama_client)
-    runtime.is_running = True
-    runtime.registration_status = "pending"
+    # Everything a send needs is in place -- node_info, metrics, a catalogue that
+    # differs from what was advertised -- so only the registration status can be what
+    # keeps the loops quiet (M-0cc87bbc9b). The positive control below proves the same
+    # set-up does send once registered.
+    for status, sends in (("pending", False), ("registered", True)):
+        scheduler_client.reset_mock()
+        runtime = build_runtime(settings, scheduler_client, ollama_client)
+        runtime.is_running = True
+        runtime.registration_status = status
+        runtime.node_info = MagicMock(available_models=[])
+        ollama_client.list_models = AsyncMock(
+            return_value=[
+                ModelInfo(name="llama3-8b", size_gb=4.7, family="llama", context_length=8192)
+            ]
+        )
 
-    with patch("node.runtime.async_sleep", AsyncMock(side_effect=[None, asyncio.CancelledError])):
-        await runtime._heartbeat_loop()
+        with (
+            patch("node.runtime.detect_host_metrics", AsyncMock()) as metrics,
+            patch(
+                "node.runtime.async_sleep",
+                AsyncMock(side_effect=[None, asyncio.CancelledError]),
+            ),
+        ):
+            metrics.return_value.cpu_utilization = 1.0
+            metrics.return_value.ram_available_gb = 1.0
+            metrics.return_value.gpu_utilization = 1.0
+            metrics.return_value.vram_available_gb = 1.0
+            await runtime._heartbeat_loop()
 
-    with patch("node.runtime.async_sleep", AsyncMock(side_effect=[None, asyncio.CancelledError])):
-        await runtime._model_refresh_loop()
+        with patch(
+            "node.runtime.async_sleep", AsyncMock(side_effect=[None, asyncio.CancelledError])
+        ):
+            await runtime._model_refresh_loop()
 
-    scheduler_client.heartbeat.assert_not_awaited()
-    scheduler_client.update_models.assert_not_awaited()
+        assert (scheduler_client.heartbeat.await_count > 0) is sends, status
+        assert (scheduler_client.update_models.await_count > 0) is sends, status
 
 
 # --- what the API reports during a degraded start ----------------------------
@@ -455,3 +499,37 @@ def test_local_api_still_serves_while_unregistered() -> None:
     assert health.json()["status"] == "healthy"
     assert models.status_code == 200
     assert [m["name"] for m in models.json()] == ["llama3-8b"]
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (
+            "Scheduler request POST /heartbeat failed with status 401: "
+            '{"detail":"secret-internal-body"} host=10.0.0.9',
+            "Scheduler HTTP 401",
+        ),
+        (
+            "Failed to reach Scheduler at http://10.0.0.9:8000/heartbeat: refused",
+            "Scheduler unreachable",
+        ),
+    ],
+)
+def test_the_public_readiness_probe_does_not_echo_scheduler_errors(
+    error: str, expected: str
+) -> None:
+    """/health/ready needs no credentials, and it returned the raw heartbeat error --
+    the Scheduler's response body and URL -- to anyone who could reach the port
+    (audit finding M-84cbfb38db). It now reports only the kind of failure."""
+    from fastapi.testclient import TestClient
+
+    from node.main import app
+
+    runtime = _degraded_runtime()
+    runtime.last_heartbeat_error = error
+
+    with patch("node.main.Runtime", return_value=runtime), TestClient(app) as client:
+        body = client.get("/health/ready").json()
+
+    assert body["last_heartbeat_error"] == expected
+    assert "secret" not in str(body) and "10.0.0.9" not in str(body)

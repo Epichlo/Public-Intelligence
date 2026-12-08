@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 
-export async function GET() {
+import { schedulerHeaders } from "@/lib/credentials.server";
+import { refusalForNoSocketProof, refuseWithoutSocketProof } from "@/lib/socket-proof-gate";
+
+export async function GET(request: Request) {
+  // D18, second layer: the middleware already checked, and this route refuses
+  // again here. The credential getters check the proof a third time themselves.
+  const refused = refuseWithoutSocketProof(request);
+  if (refused) return refused;
   try {
     const schedulerUrl = (process.env.SCHEDULER_URL ?? "http://localhost:8000").replace(/\/$/, "");
     const upstreamUrl = `${schedulerUrl}/nodes/telemetry`;
@@ -10,9 +17,9 @@ export async function GET() {
     // proxy is server-side, so the token never reaches the browser. `api/status`
     // already did this; this route is the one that never got it.
     // See specs/authenticate-the-read-surface.md.
-    const token = process.env.SCHEDULER_NETWORK_AUTH_TOKEN;
-    const headers: Record<string, string> = {};
-    if (token) headers["X-Network-Auth-Token"] = token;
+    // Decision D11: dashboard reads need the operator's token as well. Both come
+    // from @/lib/credentials.server, for this proved request only.
+    const headers = schedulerHeaders(request, { operator: true });
 
     const response = await fetch(upstreamUrl, {
       cache: "no-store",
@@ -28,6 +35,8 @@ export async function GET() {
     const data = await response.json();
     return NextResponse.json(data);
   } catch (error: unknown) {
+    const refusal = refusalForNoSocketProof(error, request);
+    if (refusal) return refusal;
     return NextResponse.json(
       { detail: error instanceof Error ? error.message : "All telemetry fetch error" },
       { status: 502 }

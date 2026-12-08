@@ -69,22 +69,37 @@ def make_node(
 def make_heartbeat(
     node_id: str = "test-node",
     *,
-    vram: float = 20.0,
-    cpu: float = 10.0,
-    gpu: float = 5.0,
-    queue: int = 0,
+    vram: float | None = None,
+    cpu: float | None = None,
+    gpu: float | None = None,
+    queue: int | None = None,
     ram: float = 16.0,
     busy: bool = False,
     status: NodeStatus = NodeStatus.ONLINE,
 ) -> Heartbeat:
     """A heartbeat. `busy=True` is a saturated node, for scoring tests.
 
+    `busy` sets vram, cpu, gpu and queue itself, so passing any of them with it is
+    refused rather than silently overwritten (M-6473dd0c94).
+
     Note `status` has no counterpart on the Node's own Heartbeat model -- the
     Scheduler requires it and `build_heartbeat_payload` injects it. See
     specs/real-heartbeat-metrics.md; a node reporting a real status is a known gap.
     """
     if busy:
+        given = [
+            n
+            for n, v in (("vram", vram), ("cpu", cpu), ("gpu", gpu), ("queue", queue))
+            if v is not None
+        ]
+        if given:
+            msg = f"busy=True sets {', '.join(given)} itself; pass one or the other"
+            raise ValueError(msg)
         vram, cpu, gpu, queue = 1.0, 95.0, 98.0, 8
+    vram = 20.0 if vram is None else vram
+    cpu = 10.0 if cpu is None else cpu
+    gpu = 5.0 if gpu is None else gpu
+    queue = 0 if queue is None else queue
     return Heartbeat(
         node_id=node_id,
         timestamp=datetime.now(UTC),
@@ -95,3 +110,12 @@ def make_heartbeat(
         vram_available_gb=vram,
         status=status,
     )
+
+
+# `GET /nodes`, `GET /nodes/{id}` and `/metrics` are operator reads (decision D11).
+# The shared `client` fixture's Settings carry this token, but the client does not
+# send it by default: tests that read the inventory to check state pass
+# `headers=OPERATOR` on those calls only, so every other call still proves only what
+# a fleet-token holder -- any node -- could do.
+OPERATOR_TOKEN = "test-operator-token"
+OPERATOR = {"X-Operator-Token": OPERATOR_TOKEN}

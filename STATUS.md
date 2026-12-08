@@ -4,17 +4,17 @@
 <!-- Regenerate with: python3 scripts/generate_status.py -->
 <!-- Every value below came from a command run at the timestamp shown. -->
 
-**Generated:** 2026-08-21 13:36 UTC
+**Generated:** 2026-12-08 13:02 UTC
 **Test status:** PASSING
 
 ## Tests
 
 | Suite | Status | Passed | Failed | Skipped | Time |
 | --- | --- | --- | --- | --- | --- |
-| Scheduler | PASS | 397 | 0 | 0 | 11.51s |
-| Node | PASS | 260 | 0 | 1 | 3.10s |
-| Root E2E | PASS | 249 | 0 | 0 | 26.90s |
-| **Total** | **PASSING** | **906** | **0** | **1** | |
+| Scheduler | PASS | 1039 | 0 | 0 | 24.01s |
+| Node | PASS | 602 | 0 | 1 | 10.86s |
+| Root E2E | PASS | 1163 | 0 | 3 | 319.56s |
+| **Total** | **PASSING** | **2804** | **0** | **4** | |
 
 Reproduce:
 
@@ -26,31 +26,29 @@ Reproduce:
 
 ## Git
 
-- **Last commit:** `e5d1e7c` docs: record the real state, including what we cannot see (#2)
-- **Author / date:** attu308 — 2026-08-17 11:35:15 +0530
-- **Branch:** claude/project-closure-readme-4iwry3
-- **Total commits:** 53
+- **Last commit:** `6242352` fix(ci): type-check every tree as win32; one NO_PROXY on Windows (D23)
+- **Author / date:** Claude — 2026-12-08 11:48:48 +0000
+- **Branch:** claude/autonomous-architecture-decision-sqtiuy
+- **Total commits:** 681
 - **Remote:** origin	https://github.com/Epichlo/Public-Intelligence (fetch)
 - **Working tree:** 9 uncommitted change(s)
 
 ```
-  M .claude/rules/node.md
-   M CLAUDE.md
-   M README.md
-   M ROADMAP.md
-   M experimental/README.md
-   M packages/node/README.md
-   M packages/scheduler/README.md
-   M packages/shared/README.md
-   M packages/website/README.md
+  M .remediation/NEXT.md
+   M .remediation/fixes.jsonl
+   M .remediation/ledger.jsonl
+   M docs/decisions/D23-what-a-test-may-assume-about-its-platform.md
+   M docs/decisions/README.md
+   M specs/ci-green-on-every-platform.md
+   M tests/test_installer_env_is_born_private.py
+   M tests/test_launcher_reports_registration.py
+   M tests/test_posix_shell.py
 ```
 
 ## CI
 
-- **Status:** UNVERIFIABLE
-- **Reason:** gh CLI not installed -- cannot query run history
-
-> CI status is reported as UNVERIFIABLE rather than assumed. Do not record a CI pass anywhere until this reads PASS.
+- **Status:** PASS
+- **Reason:** every finished run for HEAD (62423526) concluded success
 
 
 ## Repo facts
@@ -59,10 +57,10 @@ _Measured, not asserted. Re-run to refresh._
 
 | Repo | Remote | Branch | Tracking |
 | --- | --- | --- | --- |
-| root | `https://github.com/Epichlo/Public-Intelligence` | claude/project-closure-readme-4iwry3 | **none** |
+| root | `https://github.com/Epichlo/Public-Intelligence` | claude/autonomous-architecture-decision-sqtiuy | origin/claude/autonomous-architecture-decision-sqtiuy |
 
 - **`.gitmodules`:** absent, which is correct — `packages/` are ordinary directories since the 2026-08-04 monorepo migration, and CI's fresh-clone job asserts this file does not come back.
-- **root venv interpreter:** Python 3.11.15
+- **root venv interpreter:** Python 3.13.18
 - **ruff:** ruff 0.16.1 (pinned in both pyproject `[dev]` extras)
 
 **Duplicated modules** (differing significant lines; imports and comments excluded).

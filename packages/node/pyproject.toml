@@ -15,13 +15,16 @@ dependencies = [
     "pydantic>=2.0.0",
     "pydantic-settings>=2.0.0",
     "python-dotenv>=1.0.0",
-    "ollama>=0.2.0",
+    # 0.4 added the typed responses clients/ollama.py reads (M-e8bae2cd13).
+    "ollama>=0.4.0",
     "eclipse-zenoh",
     "cryptography",
     # The shared mesh protocol (ROADMAP C8). Both services must agree on these
     # BYTE FOR BYTE -- if the two former copies drifted, the Scheduler silently
     # stopped accepting envelopes from real nodes, with nothing raised.
-    "public-intelligence-shared",
+    # Exact: both services must run one pi_shared (mesh signing and sealing).
+    # tests/test_shared_version_is_pinned.py keeps this equal to packages/shared.
+    "public-intelligence-shared==1.0.0",
     "psutil",
     # Both were imported at module scope while undeclared, and both resolved anyway
     # in the shared dev venv -- httpx because `ollama` happens to pull it, structlog
@@ -30,6 +33,11 @@ dependencies = [
     # scripts/verify_install.sh; ratcheted by tests/test_declared_dependencies.py.
     "httpx>=0.27.0",
     "structlog>=24.1.0",
+    # Not imported here: a cap on fastapi's own dependency. opentelemetry-api 1.46.0
+    # made `get_logger`'s arguments keyword-only; fastapi 0.165.1 still passes them
+    # positionally, so every request 500s with a TypeError. Found by the gate's real
+    # installer step on a fresh resolve. Lift when fastapi passes them by keyword.
+    "opentelemetry-api<1.46",
 ]
 
 [project.optional-dependencies]
@@ -53,10 +61,17 @@ dev = [
     # does not exist. The first run after installing it found the scripts clean;
     # that is now a measurement rather than an assumption.
     "shellcheck-py==0.11.0.1",
+    # tests/test_ci_workflow_hazards.py parses ci.yml. Declared rather than left to
+    # arrive through bandit's dependencies.
+    "pyyaml==6.0.3",
     "pytest==9.1.1",
     "pytest-asyncio==1.4.0",
     "pytest-cov==7.0.0",
     "httpx>=0.24.0",
+    # Used by the root suite (tests/test_openai_sdk.py), which runs against both
+    # packages. Listed here as well as in the Scheduler because
+    # tests/test_source_parity.py holds the two sets of exact pins equal.
+    "openai==3.50.0",
 ]
 
 [project.scripts]
@@ -121,7 +136,10 @@ ignore = ["E501"]
 "tests/**" = ["ARG001", "ARG002", "ARG005"]
 
 [tool.mypy]
-python_version = "3.10"
+# 3.11 is the floor requires-python declares. "3.10" was never in force -- the
+# gate ran without this file -- and under it datetime.UTC and typing.Self do not
+# exist, so applying the file reported code that every supported interpreter runs.
+python_version = "3.11"
 strict = true
 ignore_missing_imports = true
 mypy_path = "src"

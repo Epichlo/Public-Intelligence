@@ -81,6 +81,8 @@ proper fix is recorded as a follow-up rather than half-built here.
 no headers. `api/status/route.ts` already sends `X-Network-Auth-Token` from
 `SCHEDULER_NETWORK_AUTH_TOKEN`, so the pattern exists and the telemetry proxy is
 simply the one that never got it.
+The proxy route does not authenticate its own caller. That is done in front of every
+`/api` route by `packages/website/src/middleware.ts`, which admits loopback only.
 
 ## Done looks like
 
@@ -113,9 +115,18 @@ simply the one that never got it.
 - **Per-tenant scoping of node data.** Every holder of the network token sees the
   whole fleet. That is the correct granularity while the token is fleet-wide;
   finer-grained access belongs with requester credentials (3.1).
+  *(2026-11-25 note for M-031f8ab3ec: superseded. Since D9 every node holds the
+  fleet token, so it no longer reads as "the operator": D11 put the inventory
+  reads (`GET /nodes`, `GET /nodes/{id}`, `/metrics`) behind `X-Operator-Token`,
+  and D10 requires the node's own credential or the operator to remove a node.
+  The fleet token alone still admits registration, which is its job.)*
 - **Website tests.** `packages/website` has no test harness — no runner, no test
   files. The proxy change is therefore **unverified by any automated test**, and
   that is stated here rather than glossed. It is ROADMAP 4.1.
+  *(2026-11-25 note for M-99b81a9b2f: no longer true. The proxy routes have tests
+  (`packages/website/src/app/api/*/route.test.ts`; e.g. status/route.test.ts
+  "sends the operator token to /status and never returns it"), and the gate runs
+  them as `website tests` when `node_modules` is present.)*
 - **Rate limiting the now-authenticated reads.** Unchanged.
 
 ## Verification

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import time
 from typing import TYPE_CHECKING
 
@@ -41,9 +42,9 @@ class CreditLedger:
     That asymmetry is why ROADMAP 2.1 exists, and why the store here matters more
     than the one on `NodeRegistry`.
 
-    Attaching a store makes balances durable. It does **not** make them accrue --
-    nothing in the running Scheduler calls `record_host_contribution` yet. Wiring
-    accrual to real usage is ROADMAP 3.2/3.3.
+    Attaching a store makes balances durable. Accrual is wired separately: the
+    gateway's `_meter` (`api/openai.py`) calls `record_host_contribution` once per
+    successful completion, with the serving node's VRAM, RAM and the duration.
     """
 
     CREDITS_PER_GB_VRAM_HOUR: float = 100.0
@@ -91,6 +92,16 @@ class CreditLedger:
         """Return each account's net balance, for status and test assertions."""
         return {account_id: account.net_balance for account_id, account in self._accounts.items()}
 
+    def peek_account(self, account_id: str) -> CreditAccount:
+        """The account if there is one, else a zeroed account that is NOT kept.
+
+        For readers. `get_or_create_account` keeps what it creates, so a GET for any
+        id -- a typo, a node that never registered -- grew `_accounts` for good
+        (M-da59262ef5).
+        """
+        account = self._accounts.get(account_id)
+        return account if account is not None else CreditAccount(account_id=account_id)
+
     def get_or_create_account(self, account_id: str) -> CreditAccount:
         """Get or initialize account for given ID.
 
@@ -134,7 +145,25 @@ class CreditLedger:
         """
         vram_gb = max(0.0, float(vram_gb))
         ram_gb = max(0.0, float(ram_gb))
-        duration_seconds = max(0.0, float(duration_seconds))
+        duration_seconds = float(duration_seconds)
+
+        # A NEGATIVE measurement is a broken measurement, not a fast request: it
+        # accrues nothing rather than a negative amount.
+        #
+        # There is deliberately NO minimum-billable floor. One was added when the
+        # interval was measured with `time.monotonic()`, whose ~15.6ms Windows
+        # granularity made a genuinely fast request measure EXACTLY 0.0 and earn
+        # nothing ("faster than I can measure" is not "took no time" -- found by
+        # two Windows-only CI failures). The caller now measures with
+        # `time.perf_counter()`, whose resolution makes an exactly-0.0 real
+        # request unobservable -- so exactly 0.0 can only mean that NOTHING was
+        # served, and paying the floor for it would credit time never worked,
+        # which is the exact failure `test_a_host_that_did_nothing_still_accrues_nothing`
+        # exists to catch. The floor died with the clock that needed it.
+        # `not isfinite` too: `nan < 0.0` is False, so NaN slipped past the clamp and
+        # made the balance NaN for good (M-48db4ad207).
+        if not math.isfinite(duration_seconds) or duration_seconds < 0.0:
+            duration_seconds = 0.0
         hours = duration_seconds / 3600.0
         if vram_gb > 0.0:
             earned = vram_gb * hours * self.CREDITS_PER_GB_VRAM_HOUR
@@ -144,7 +173,14 @@ class CreditLedger:
         account.earned_credits += earned
         account.updated_at = time.time()
         if self._store is not None:
-            await self._store.save_account(account)
+            try:
+                await self._store.save_account(account)
+            except BaseException:
+                # Unsaved, so unearned: memory must not hold a credit the store never
+                # took (M-8205501e01). Subtracted, not restored, so a concurrent
+                # accrual to the same account is kept.
+                account.earned_credits -= earned
+                raise
         logger.info(
             "credit_accrued: node_id=%s earned=%.2f new_balance=%.2f",
             node_id,
@@ -165,8 +201,13 @@ class CreditLedger:
             Updated CreditAccount.
         """
         account = self.get_or_create_account(account_id)
-        account.consumed_credits += max(0.0, amount)
+        spent = max(0.0, amount)
+        account.consumed_credits += spent
         account.updated_at = time.time()
         if self._store is not None:
-            await self._store.save_account(account)
+            try:
+                await self._store.save_account(account)
+            except BaseException:
+                account.consumed_credits -= spent  # as above (M-e58ba557da)
+                raise
         return account

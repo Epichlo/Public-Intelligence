@@ -35,6 +35,11 @@ export interface SseEvent {
   delta: string;
   /** True when the stream said it is finished. */
   done: boolean;
+  /**
+   * Set when the line is an error event: the stream failed after it opened. It is
+   * not text and must not be appended to the transcript.
+   */
+  error?: string;
 }
 
 /**
@@ -56,10 +61,28 @@ export function parseSseLine(line: SseLine): SseEvent {
 
   try {
     const parsed: unknown = JSON.parse(dataStr);
+    const error = extractError(parsed);
+    if (error !== null) return { delta: "", done: false, error };
     return { delta: extractDelta(parsed), done: false };
   } catch {
     return { delta: "", done: false };
   }
+}
+
+/**
+ * The message of an error event, or null when the frame is not one.
+ *
+ * The gateway ends a stream that failed part-way with `{"error": {"message": ...}}`
+ * on its own, as OpenAI does (specs/in-stream-errors.md). A content chunk has no
+ * top-level `error`, so nothing the model says can be read as one.
+ */
+export function extractError(frame: unknown): string | null {
+  if (typeof frame !== "object" || frame === null) return null;
+  const error = (frame as { error?: unknown }).error;
+  if (error === undefined || error === null) return null;
+  if (typeof error === "string" && error) return error;
+  const message = (error as { message?: unknown }).message;
+  return typeof message === "string" && message ? message : "The stream failed.";
 }
 
 /**

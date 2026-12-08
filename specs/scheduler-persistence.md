@@ -64,7 +64,7 @@ rather than persisting the whole object:
 |---|---|---|
 | `_nodes` | yes | The fleet. What this feature is for. |
 | `_node_tokens` | yes | Without the credential the Scheduler cannot call a node back — its `/infer` fails closed. Restoring nodes without tokens would restore a fleet the Scheduler 401s against. |
-| `_heartbeats` | **no** | A heartbeat is a *live* reading. Restoring a stale one presents an old VRAM/queue figure as current. `matchmaker.py:42` already falls back to the node's registered `gpu.vram_available_gb` when there is no heartbeat, which is a static hardware fact rather than an expired measurement — correct-on-restart beats stale-and-confident. |
+| `_heartbeats` | **no** | A heartbeat is a *live* reading. Restoring a stale one presents an old VRAM/queue figure as current. `core/matchmaker.py` (now :99-100) falls back to the node's registered `gpu.vram_available_gb` when there is no heartbeat, which is a static hardware fact rather than an expired measurement — correct-on-restart beats stale-and-confident. A restored node that never heartbeats again is evicted once its registration grace (`node_stale_after_seconds`, counted from `load()`) runs out (`core/zenoh_router.py` `_is_stale`). |
 | `_mesh_nodes` | **no** | This is *evidence of a live Zenoh session*, and the session does not survive the process. Restoring it makes dispatch prefer the mesh for a node with no queryable declared, so every request pays `mesh_inference_first_reply_timeout_seconds` (5s) before falling back to HTTP. The node re-asserts it for free on its next heartbeat. |
 | `_dampeners` | **no** | Transient scheduling backpressure; `update_heartbeat` resets it to 0.0 on the next heartbeat regardless. |
 | `_telemetry` | **no** | Live metric, same argument as heartbeats. |
@@ -81,8 +81,17 @@ registration precisely so a re-registering node with a new token refreshes it ev
 on the 409 path, and that refresh has to reach the store or the whole reason for
 the ordering is lost across a restart.
 
-**Tokens get their own table.** They are written before the node row exists (see
-above) and must outlive a 409, so they cannot be a column on `nodes`. The schema
+> **Superseded (corrected 2026-11-24, M-89777ae785, M-b342a92507).** Recording the
+> token before registration let any fleet-token holder replace another node's
+> credential by re-registering its id and eating the 409, and left an orphan token row
+> when registration failed for another reason. `register_node` now records a
+> credential only for a node that proved identity: on first registration, as part of
+> the successful admission; on the 409 path, only when the presented credential matches the
+> one on file (`api/nodes.py` `register_node` docstring, M-7777c2f041, M-ea9b0143ad).
+> `load()` also drops a token whose node row is gone (M-75719f32c0).
+
+**Tokens get their own table.** They were written before the node row existed (see
+above, superseded) and must outlive a 409, so they cannot be a column on `nodes`. The schema
 ends up mirroring the reason they are held outside the `Node` model in memory: a
 token is not part of the node's public description.
 
@@ -161,7 +170,9 @@ answer is in the logs rather than in prose that can go stale.
   roadmap entry is updated to say so, and 2.4 gains a note that batch persistence
   follows it. (Independently, `submit_batch_job` fabricates its results and
   dispatches nothing, so what would be made durable today is not a record of any
-  work.)
+  work.) (Corrected 2026-11-24, M-1dc39ee07e, M-60e854f59d: both have since changed.
+  `POST /v1/batch` requires a requester JWT (`Depends(verify_jwt)`), and it answers
+  501 with only a `detail`, fabricating nothing and storing nothing, `api/batch.py`.)
 - **Making the ledger earn anything.** `CreditLedger` gets a store and is
   instantiated on `app.state`, so its balances are durable and are loaded at
   startup. **Nothing credits it.** Accrual on real usage is 3.2/3.3. A durable
@@ -178,7 +189,9 @@ answer is in the logs rather than in prose that can go stale.
   yet; a version mismatch is logged loudly rather than silently coerced.
 - **Encrypting tokens at rest.** The database holds per-node credentials in
   plaintext, exactly as the process memory does today. File permissions are the
-  control. Saying so here rather than leaving a reader to assume otherwise.
+  control. Saying so here rather than leaving a reader to assume otherwise. (Since
+  2026-11, M-29e38a341f: `SQLiteStore` creates the file mode 0600 before SQLite opens
+  it and chmods an existing one to 0600, `persistence/sqlite_store.py`.)
 - **Restoring `Heartbeat`/telemetry state.** Deliberate, with reasons, in the
   table above — a known and intended gap, not an oversight.
 

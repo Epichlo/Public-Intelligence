@@ -8,6 +8,7 @@ default, so every unauthenticated caller was authenticated.
 These tests fail if that branch -- or any equivalent -- is reintroduced.
 """
 
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
 import jwt
@@ -16,6 +17,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
+from scheduler.api.ingress import JWT_AUDIENCE, JWT_ISSUER
 from scheduler.main import app
 
 # Tokens the removed branch accepted. Every one must now be rejected.
@@ -38,6 +40,12 @@ PROTECTED_ENDPOINTS = [
     ),
 ]
 
+# What each protected route answers once a valid token is through.
+AFTER_AUTH = {
+    "/api/v1/tasks/submit": (501, "not implemented"),
+    "/v1/chat/completions": (503, "No suitable compute node"),
+}
+
 
 @pytest.fixture(scope="module")
 def key_pair() -> tuple[rsa.RSAPrivateKey, str]:
@@ -54,11 +62,27 @@ def key_pair() -> tuple[rsa.RSAPrivateKey, str]:
     return private_key, public_key_pem
 
 
+_ABSENT = object()
+
+
 @pytest.fixture(autouse=True)
-def configure_app(key_pair: tuple[rsa.RSAPrivateKey, str]) -> None:
-    """Point the app at the test public key so real verification can succeed."""
+def configure_app(key_pair: tuple[rsa.RSAPrivateKey, str]) -> Iterator[None]:
+    """Point the app at the test public key so real verification can succeed.
+
+    `app` is the shared module-level Scheduler, so the key it held before is put
+    back afterwards (M-c0ee3e7261): left behind, this test's key would decide what
+    a later file's tokens verify against.
+    """
     _, public_key_pem = key_pair
+    previous = getattr(app.state, "jwt_public_key", _ABSENT)
     app.state.jwt_public_key = public_key_pem
+    try:
+        yield
+    finally:
+        if previous is _ABSENT:
+            del app.state.jwt_public_key
+        else:
+            app.state.jwt_public_key = previous
 
 
 def sign(private_key: rsa.RSAPrivateKey, tenant_id: str = "tenant-a") -> str:
@@ -68,6 +92,8 @@ def sign(private_key: rsa.RSAPrivateKey, tenant_id: str = "tenant-a") -> str:
             "sub": "client-user",
             "tenant_id": tenant_id,
             "iat": datetime.now(UTC),
+            "iss": JWT_ISSUER,
+            "aud": JWT_AUDIENCE,
             "exp": datetime.now(UTC) + timedelta(minutes=10),
         },
         private_key,
@@ -129,6 +155,12 @@ def test_validly_signed_token_is_not_rejected(
     assert response.status_code != 401, (
         f"validly signed token was rejected at {path}: {response.text[:200]}"
     )
+    # Not merely "not 401" (M-5777023550): a 403, 404, 422 or 500 is not proof the
+    # token authenticated. Each route's answer past auth is known: the task route is
+    # an honest 501, and the gateway has no node to dispatch to.
+    expected_status, fragment = AFTER_AUTH[path]
+    assert response.status_code == expected_status, response.text[:200]
+    assert fragment in response.json()["detail"]
 
 
 def test_missing_authorization_header_is_not_authenticated() -> None:
@@ -137,5 +169,8 @@ def test_missing_authorization_header_is_not_authenticated() -> None:
     response = client.post(
         "/api/v1/tasks/submit", json={"task_id": "t-1", "action": "noop", "data": {}}
     )
-    assert response.status_code in (401, 422)
+    # Exactly 401 from verify_jwt's own missing-header branch. Accepting 422 let a
+    # handler that skipped auth and failed on the body pass (M-599b458925).
+    assert response.status_code == 401
+    assert "Missing Authorization header" in response.json()["detail"]
     assert "tenant-dev" not in response.text

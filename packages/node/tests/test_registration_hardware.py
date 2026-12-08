@@ -56,6 +56,8 @@ async def test_register_sends_the_nodes_own_gpu(settings: Settings) -> None:
 
     await SchedulerClient(settings, client=mock_client).register(node_info)
 
+    # One request, so `call_args` (the last one) is the only payload there is.
+    assert mock_client.request.await_count == 1
     payload = mock_client.request.call_args.kwargs["json"]
     assert payload["gpu"] == {
         "name": "NVIDIA GeForce RTX 4090",
@@ -87,6 +89,8 @@ async def test_register_sends_zero_vram_for_cpu_only_node(settings: Settings) ->
 
     await SchedulerClient(settings, client=mock_client).register(node_info)
 
+    # One request, so `call_args` (the last one) is the only payload there is.
+    assert mock_client.request.await_count == 1
     payload = mock_client.request.call_args.kwargs["json"]
     assert payload["gpu"]["vram_total_gb"] == 0.0
     assert payload["gpu"]["name"] == "cpu-only"

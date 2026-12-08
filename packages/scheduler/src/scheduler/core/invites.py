@@ -36,6 +36,7 @@ impossible to be in unknowingly.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import secrets
@@ -92,11 +93,16 @@ class InviteCode(BaseModel):
 
 
 class InviteRegistry:
-    """Issue, verify, redeem and revoke invite codes."""
+    """Issue, verify, reserve and revoke invite codes."""
 
     def __init__(self, store: SchedulerStore | None = None) -> None:
         self._invites: dict[str, InviteCode] = {}
         self._store = store
+        # Serialises check-and-consume (`reserve`) and give-back (`refund`). Each
+        # has awaits inside (the store write), so without the lock two concurrent
+        # registrations could interleave between reading a code's state and
+        # updating it -- which is precisely the hole reserve exists to close.
+        self._lock = asyncio.Lock()
 
     async def load(self) -> None:
         """Refill from the store. Call once, at startup."""
@@ -105,6 +111,23 @@ class InviteRegistry:
         for invite in await self._store.load_invites():
             self._invites[invite.code_hash] = invite
         logger.info("invite_registry_loaded: invites=%d", len(self._invites))
+
+    async def refresh(self) -> None:
+        """Re-read every invite from the store.
+
+        scripts/mint_invite.py issues and revokes through its OWN registry over the
+        same database. Without re-reading, a running Scheduler kept admitting a revoked
+        code, wrote that stale unrevoked record back on the next admission -- undoing
+        the revocation -- and never saw a first code turn enforcement on (audit
+        finding M-3e509db54e).
+        """
+        async with self._lock:
+            await self._reload_locked()
+
+    async def _reload_locked(self) -> None:
+        if self._store is None:
+            return
+        self._invites = {i.code_hash: i for i in await self._store.load_invites()}
 
     @property
     def enforcing(self) -> bool:
@@ -142,9 +165,11 @@ class InviteRegistry:
         """Create a code. Returns `(code, record)` -- the code is shown once."""
         code = generate_code()
         invite = InviteCode(code_hash=hash_code(code), label=label, max_uses=max_uses)
-        self._invites[invite.code_hash] = invite
+        # Persisted first: a failed save raised past a caller who never got the code,
+        # and left the record in memory anyway (M-97df9465f2).
         if self._store is not None:
             await self._store.save_invite(invite)
+        self._invites[invite.code_hash] = invite
         logger.info("invite_issued: label=%s max_uses=%d", label or "(none)", max_uses)
         return code, invite
 
@@ -163,26 +188,75 @@ class InviteRegistry:
             return None
         return invite
 
-    async def redeem(self, code: str, node_id: str) -> InviteCode | None:
-        """Consume one use of `code` for `node_id`. None when it is not usable.
+    async def reserve(self, code: str | None, node_id: str) -> InviteCode | None:
+        """Atomically check AND consume one use of `code` for `node_id`.
 
-        Persisted immediately: a crash between admitting a node and recording the
-        use would let a single-use code admit a second one.
+        This replaces the old verify-then-redeem split, and the split was the
+        bug: admission verified the code before registration, redemption happened
+        after it -- two awaits apart, with the redeem result discarded -- so two
+        concurrent registrations could both pass admission on one single-use code.
+        Reserve is one critical section under `self._lock`: a use is spent the
+        moment it is checked, so of two racing registrations exactly one sees a
+        usable invite. `refund` gives the use back if admission then fails, which
+        keeps the property ROADMAP 1.6 needs -- a node re-registering after a 409
+        does not burn its operator's invite.
+
+        Persisted inside the critical section, as redemption was: a crash after
+        admitting a node must not leave the use unrecorded for a second one.
+
+        Returns the invite whose use was reserved, or None when the code is not
+        usable (unknown, revoked, or spent). The return value is what `refund`
+        refunds against -- pass it through, do not re-verify.
         """
-        invite = self.verify(code)
-        if invite is None:
-            return None
-        invite.uses += 1
-        if self._store is not None:
-            await self._store.save_invite(invite)
+        async with self._lock:
+            # Fresh state inside the critical section: checking or saving back a stale
+            # copy is how a revocation made by the script was both ignored and undone.
+            await self._reload_locked()
+            invite = self.verify(code)
+            if invite is None:
+                return None
+            invite.uses += 1
+            if self._store is not None:
+                try:
+                    await self._store.save_invite(invite)
+                except BaseException:
+                    # Unrecorded, so unspent: memory must not show a use the store
+                    # never took (M-117d383f42).
+                    invite.uses -= 1
+                    raise
         logger.info(
-            "invite_redeemed: node_id=%s label=%s uses=%d/%d",
+            "invite_reserved: node_id=%s label=%s uses=%d/%d",
             node_id,
             invite.label or "(none)",
             invite.uses,
             invite.max_uses,
         )
         return invite
+
+    async def refund(self, invite: InviteCode, node_id: str) -> None:
+        """Give back the use `reserve` consumed, because admission then failed.
+
+        Acts on the FRESH record, found by hash, never on the object passed in. Since
+        refresh() replaces the in-memory objects, that object can be a detached stale
+        copy: saving it lost a use another registration had taken (one extra
+        admission), and wrote back "not revoked" over a revocation made meanwhile.
+        """
+        async with self._lock:
+            await self._reload_locked()
+            current = self._invites.get(invite.code_hash)
+            if current is None:
+                return
+            if current.uses > 0:
+                current.uses -= 1
+            if self._store is not None:
+                await self._store.save_invite(current)
+        logger.info(
+            "invite_refunded: node_id=%s label=%s uses=%d/%d",
+            node_id,
+            current.label or "(none)",
+            current.uses,
+            current.max_uses,
+        )
 
     async def revoke(self, code: str) -> bool:
         """Stop future registrations under `code`. Already-admitted nodes stay.
@@ -191,12 +265,22 @@ class InviteRegistry:
         was nothing to revoke" -- the same distinction ROADMAP 2.5 made eviction
         report.
         """
-        invite = self._invites.get(hash_code(code))
-        if invite is None or invite.revoked:
-            return False
-        invite.revoked = True
-        if self._store is not None:
-            await self._store.save_invite(invite)
+        async with self._lock:
+            # Fresh, and under the lock like every other write: revoking a stale copy
+            # could otherwise write back a use count another process has moved on.
+            await self._reload_locked()
+            invite = self._invites.get(hash_code(code))
+            if invite is None or invite.revoked:
+                return False
+            invite.revoked = True
+            if self._store is not None:
+                try:
+                    await self._store.save_invite(invite)
+                except BaseException:
+                    # The store still honours the code, so memory must say so too
+                    # (M-f9af7abd5d), as reserve() does for a use.
+                    invite.revoked = False
+                    raise
         logger.info("invite_revoked: label=%s", invite.label or "(none)")
         return True
 

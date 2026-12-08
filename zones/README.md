@@ -15,6 +15,10 @@ nothing about the world changes. It cannot write that into `verified/` —
 `.claude/hooks/block-protected-paths.py` denies the write, including via shell
 redirection, and `.claude/settings.json` carries a `deny` rule that no later scope or
 permission mode can override.
+These stop honest mistakes, not a determined agent: an agent that edits the hooks,
+`scripts/verify.sh`, `scripts/state_fingerprint.py` or `.claude/settings.json` is out
+of scope ([D14](../docs/decisions/D14-what-the-stop-hook-defends.md)), and the hard
+backstops are CI on a fresh clone, the independent verifier, and review of the diff.
 
 ## The bundle
 
@@ -26,7 +30,8 @@ with the verdict.
 `state_fingerprint` is what makes the evidence expire. It hashes `git diff HEAD` plus
 every untracked, non-ignored file (`scripts/state_fingerprint.py`). The Stop hook
 recomputes it instead of trusting the file: run the gate, edit one line, and the
-bundle no longer describes the tree it claims to.
+bundle no longer describes the tree it claims to. It also compares the bundle's
+`commit` with `HEAD`. A non-empty skip list is printed as a note, not refused.
 
 ## Not tracked in git
 
