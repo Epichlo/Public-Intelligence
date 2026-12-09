@@ -131,6 +131,56 @@ function Get-EnvValue {
     return $null
 }
 
+# Whether the node registered with the Scheduler, and if it was refused, why. The twin
+# of report_registration in scripts/launch_host_node.sh, which is what install.sh
+# --start ends with: same endpoint, same lines. A daemon answering /health says
+# nothing about registration -- a wrong fleet token is a 401 loop only the log
+# showed. It reports and never changes the exit status: it neither exits nor
+# raises, and swallows its own errors. See specs/install-ps1-reports-registration.md and D27.
+function Write-Registration {
+    param([string]$ReadyUrl)
+    $Ready = $null
+    $Client = $null
+    try {
+        # HttpClient, not Invoke-WebRequest: a node that has not registered answers
+        # 503, and that body is the one that says why. Invoke-WebRequest raises on a
+        # 503 and Windows PowerShell 5.1 has no -SkipHttpErrorCheck (the launcher's
+        # `curl -f` lost this body the same way). No proxy for loopback, as
+        # `curl --noproxy "*"` (D21); 3 seconds, as `curl -m 3`.
+        Add-Type -AssemblyName System.Net.Http
+        $Handler = New-Object System.Net.Http.HttpClientHandler
+        $Handler.UseProxy = $false
+        $Client = New-Object System.Net.Http.HttpClient($Handler)
+        $Client.Timeout = [TimeSpan]::FromSeconds(3)
+        $Response = $Client.GetAsync($ReadyUrl).GetAwaiter().GetResult()
+        $Ready = $Response.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json
+    } catch {
+        $Ready = $null
+    } finally {
+        if ($Client) { $Client.Dispose() }
+    }
+    if ($null -eq $Ready -or -not ($Ready.PSObject.Properties.Name -contains 'scheduler_registered')) {
+        Write-Host "Registration: unknown (could not read $ReadyUrl)." -ForegroundColor Yellow
+        return
+    }
+    # Only a JSON boolean true: "true" or 1 is not believed (fail closed).
+    if (($Ready.scheduler_registered -is [bool]) -and $Ready.scheduler_registered) {
+        Write-Host "Registration: registered with the Scheduler." -ForegroundColor Green
+        return
+    }
+    # Only the kind and the hint, which the node builds from the kind of failure; the
+    # Scheduler's reply text never reaches /health/ready, and nothing else is echoed.
+    $Kind = [string]$Ready.registration_error
+    $Hint = [string]$Ready.registration_hint
+    if ($Kind) {
+        Write-Host "Registration: NOT registered with the Scheduler ($Kind)." -ForegroundColor Red
+        if ($Hint) { Write-Host "  $Hint" -ForegroundColor Red }
+    } else {
+        Write-Host "Registration: not registered yet. The node registers in the background;" -ForegroundColor Yellow
+        Write-Host "  check again with: curl.exe -s $ReadyUrl" -ForegroundColor Yellow
+    }
+}
+
 Write-Host "==============================================================================" -ForegroundColor Cyan
 Write-Host "          Public Intelligence Decentralized Compute Node Installer (Windows)   " -ForegroundColor Cyan
 Write-Host "==============================================================================" -ForegroundColor Cyan
@@ -541,6 +591,8 @@ if (-not $Serving) {
 
 Write-Host "[OK] Host Node daemon launched successfully in persistent background!" -ForegroundColor Green
 Write-Host "[INFO] The node will continue running even if you close PowerShell." -ForegroundColor Blue
+# What install.sh --start prints through the launcher. Reports; does not gate.
+Write-Registration -ReadyUrl "http://127.0.0.1:$NodePort/health/ready"
 Write-Host ""
 # The Set-Location is load-bearing, not tidiness. Settings resolve env_file=".env"
 # against the WORKING DIRECTORY, so a node started from the repo root finds no
