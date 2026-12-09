@@ -600,7 +600,7 @@ if [ -d "$WEBSITE_DIR/node_modules" ]; then
             reason="$(sed -n 's/^CANNOT RUN: //p' "$BROWSER_OUT" | head -n 1)"
             SKIPPED+=("$BROWSER_STEP (${reason:-verify_browser.py could not run here})")
         elif [ "$browser_rc" -eq 0 ]; then
-            used="$(sed -n 's/^ *browser: //p' "$BROWSER_OUT" | head -n 1 | tr -d '"\\')"
+            used="$(sed -n 's/^ *browser: //p' "$BROWSER_OUT" | head -n 1 | tr -d '"\134')"
             PASSED+=("$BROWSER_STEP")
             RECEIPT_STEPS+=("{\"step\":\"$BROWSER_STEP\",\"result\":\"pass\",\"browser\":\"$used\"}")
         else
