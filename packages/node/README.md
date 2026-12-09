@@ -1,7 +1,8 @@
 # Public Intelligence Node
 
-**Archived on 2026-08-21 along with the rest of the project. See the root
-[`README.md`](../../README.md) for what worked, what failed, and why it stopped.**
+**In active development.** The plan of record is the "Toward the vision" section of
+[`ROADMAP.md`](../../ROADMAP.md); the root [`README.md`](../../README.md) says what works,
+what does not yet, and the open risks.
 
 A Public Intelligence Node is a compute worker that registers with the Scheduler,
 advertises the models Ollama actually has, executes inference locally, and holds an
@@ -116,14 +117,15 @@ each other, never to the tag that names them.
 
 ---
 
-## What was never finished
+## Not finished yet
 
-There is no future work — the project is archived. What did not get done:
+What is not done (ROADMAP's "Toward the vision" has the order):
 
-- **A proven real-NAT path.** The mesh works on a LAN, and on 2026-08-11 a node on a
-  second physical machine served a real request over it. Both machines were on adjacent
-  subnets of one network, so **no NAT boundary was ever crossed** — and NAT traversal was
-  the differentiator the whole project rested on.
+- **A real ISP's NAT.** On 2026-12-09 a node behind a kernel NAT (Linux network
+  namespaces, MASQUERADE, inbound dropped) served a request over the mesh, and the gate
+  re-runs that check (`scripts/verify_nat.py`,
+  [D24](../../docs/decisions/D24-what-counts-as-crossing-a-nat.md)). A consumer router or
+  an ISP's carrier-grade NAT has not been crossed yet (`ROADMAP.md`, 1.5).
 - **Split / distributed inference.** Cut from v1; the node runs whole models, never
   shards. The Scheduler's `/v1/chat/completions` answers `501` to a request with
   `split_inference` or `x-split-inference: true` rather than fabricating a completion.

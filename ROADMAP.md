@@ -1,19 +1,15 @@
 # ROADMAP — v1
 
-> ## CLOSED — 2026-08-21
+> ## Status — in active development
 >
-> **The project is archived and this roadmap is no longer a plan.** It is kept as the
-> record of what was built and in what order. Nothing below will be worked on.
+> The plan of record is **"Toward the vision"** below (N1–N4), worked in order, each
+> with a spec, test-first code, the gate, CI and the independent verifier. Two open
+> risks sit underneath it and are not answered by any engineering row: the economics
+> ([D2](docs/decisions/D2-economics.md): ~15× commodity pricing for a consumer host)
+> and demand for cross-party pooling (`docs/PREMISES.md` P1/P2). D7 — a second human
+> reviewer — is still open.
 >
-> It ended because two load-bearing premises failed while the engineering was
-> succeeding: the economics do not close (~15× against commodity pricing,
-> [D2](docs/decisions/D2-economics.md)), and NAT traversal turned out not to be a
-> differentiator for the single-machine case that is actually solved — relocating the
-> whole claim onto cross-party pooling, for which there was never any evidence
-> (`docs/PREMISES.md` P1/P2). 1.5 and D7 below stayed open to the end, and 1.5 was the
-> product. See the root [`README.md`](README.md) for the full account.
->
-> **Two findings recorded at closure, both from reading the code rather than a failing
+> **Two findings recorded on 2026-08-21, both from reading the code rather than a failing
 > test:**
 >
 > - **The `v1.0.1` tag names a tree that declares itself `1.0.0`.** All four packages
@@ -54,8 +50,7 @@ independent verifier passed it.
 ## v1 completion work — 2026-11-12 onward (branch `dev/v1-completion`)
 
 Work resumed at the owner's direction, aimed only at the Definition of Done
-walkthrough at the bottom of this file. The reasons for closure above are unchanged;
-nothing here answers D2 or D7. The plan and gap list are
+walkthrough at the bottom of this file. Nothing here answers D2 or D7. The plan and gap list are
 [`specs/v1-completion-plan.md`](specs/v1-completion-plan.md), and
 [`docs/QUICKSTART.md`](docs/QUICKSTART.md) is the walkthrough as commands.
 

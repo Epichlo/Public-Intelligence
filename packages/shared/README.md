@@ -1,7 +1,8 @@
 # packages/shared
 
-**Archived on 2026-08-21 along with the rest of the project. See the root
-[`README.md`](../../README.md) for what worked, what failed, and why it stopped.**
+**In active development.** The plan of record is the "Toward the vision" section of
+[`ROADMAP.md`](../../ROADMAP.md); the root [`README.md`](../../README.md) says what works,
+what does not yet, and the open risks.
 
 The stated follow-up to the 2026-08-04 monorepo migration (ROADMAP C8), and the
 answer to the question `CLAUDE.md` has been asking contributors to hold in their

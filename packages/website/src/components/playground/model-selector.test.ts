@@ -6,7 +6,7 @@
  * failed, answered non-ok, or came back empty. A host with a misconfigured or
  * empty fleet saw three models "discovered", picked one, and got a 503 for a
  * model nobody serves. Presenting invented data as discovered is the cardinal
- * sin this project archived itself over once already.
+ * sin this project has already had to clean up once (docs/historical/).
  *
  * Rendering needs jsdom, which this toolchain deliberately lacks (see
  * contribution-summary.test.ts), so what is tested here is the decision logic

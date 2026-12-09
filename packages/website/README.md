@@ -1,7 +1,8 @@
 # Public Intelligence Website
 
-**Archived on 2026-08-21 along with the rest of the project. See the root
-[`README.md`](../../README.md) for what worked, what failed, and why it stopped.**
+**In active development.** The plan of record is the "Toward the vision" section of
+[`ROADMAP.md`](../../ROADMAP.md); the root [`README.md`](../../README.md) says what works,
+what does not yet, and the open risks.
 
 The Next.js front end for **Public Intelligence**: a dashboard over a running Scheduler,
 an interactive playground against its OpenAI-compatible gateway, and the public pages

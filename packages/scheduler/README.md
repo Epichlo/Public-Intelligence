@@ -1,7 +1,8 @@
 # Public Intelligence Scheduler
 
-**Archived on 2026-08-21 along with the rest of the project. See the root
-[`README.md`](../../README.md) for what worked, what failed, and why it stopped.**
+**In active development.** The plan of record is the "Toward the vision" section of
+[`ROADMAP.md`](../../ROADMAP.md); the root [`README.md`](../../README.md) says what works,
+what does not yet, and the open risks.
 
 The Scheduler is the control plane. It maintains a registry of compute nodes, receives
 heartbeats over an authenticated Zenoh mesh, matchmakes requests to a node that has the
@@ -109,15 +110,17 @@ each other, never to the tag that names them.
 
 ---
 
-## What was never finished
+## Not finished yet
 
-There is no roadmap — the project is archived. Request routing, mesh dispatch and
+Request routing, mesh dispatch and
 OpenAI-compatible serving all shipped. What did not, and was never pretended to (see the
 root [`README.md`](../../README.md) and [`docs/PREMISES.md`](../../docs/PREMISES.md)):
 
-- **A proven real-NAT path.** The mesh works on a LAN; crossing a real NAT boundary was
-  never demonstrated (`ROADMAP.md`, 1.5) — and it was the differentiator the project
-  rested on.
+- **A real ISP's NAT.** On 2026-12-09 a node behind a kernel NAT (Linux network
+  namespaces, MASQUERADE, inbound dropped) served a request over the mesh, and the gate
+  re-runs that check (`scripts/verify_nat.py`,
+  [D24](../../docs/decisions/D24-what-counts-as-crossing-a-nat.md)). A consumer router or
+  an ISP's carrier-grade NAT has not been crossed yet (`ROADMAP.md`, 1.5).
 - **Split / distributed inference** (sharding one model across nodes). Cut from v1; the
   gateway answers `501`, it does not fabricate a completion. It used to answer `200` with
   text from a toy engine.

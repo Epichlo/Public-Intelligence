@@ -1,38 +1,35 @@
 # Public Intelligence
 
-**Archived on 2026-08-21. Development has ended. This repository is a record, not a
-product.**
+**In active development.** The plan of record is the "Toward the vision" section of
+[`ROADMAP.md`](ROADMAP.md); measured state is in [`STATUS.md`](STATUS.md).
 
-It was an OpenAI-compatible control plane for hardware you already own: point it at
+It is an OpenAI-compatible control plane for hardware you already own: point it at
 machines you or people you trust control, and get one authenticated
 `/v1/chat/completions` endpoint that routes across all of them. Nodes dial *out* to a
 coordinator and answer over that connection, so by design a node behind NAT needs no
-inbound port forwarding. That has not been tested across a real NAT; see below.
+inbound port forwarding. That is measured across a kernel NAT built from Linux network
+namespaces, on every gate run; a consumer router or an ISP's NAT has not been crossed yet.
 
-The code works, within the limits set out below. Nobody ever used it. Both of those are
-findings, and this file exists to state them plainly rather than leave a green test
-badge to imply the first and hide the second.
+The code works, within the limits set out below. Nobody uses it yet. Both of those are
+findings, and this file states them plainly rather than leave a green test badge to
+imply the first and hide the second.
 
-Nothing here is maintained. There is no support, no roadmap, and no security response —
-`SECURITY.md` describes a process that is no longer staffed. If you run this, you own
-it.
+It is pre-alpha and maintained by one person. Security reports go through
+[`SECURITY.md`](SECURITY.md).
 
 ---
 
-## Why it ended
+## Open risks
 
-Not because it broke. Because the question underneath it was answered, and the answer
-was no.
-
-The project rested on a register of stated, falsifiable premises
-([`docs/PREMISES.md`](docs/PREMISES.md)). Two of the load-bearing ones failed while the
-engineering was succeeding:
+The engineering is not the risk. The project rests on a register of stated, falsifiable
+premises ([`docs/PREMISES.md`](docs/PREMISES.md)), and two load-bearing ones have
+evidence against them:
 
 - **P3 — the economics do not close.** `scripts/economics.py`, tested by
   `tests/test_economics.py`, puts a realistic host at **~$2.26 per 1M tokens against a
   ~$0.15 commodity price** — roughly 15×. The conclusion survives doubling every power
-  and throughput input and tripling utilisation. That killed the marketplace, and with
-  it the reason a stranger would contribute hardware
+  and throughput input and tripling utilisation. That rules out a marketplace, and with
+  it payment as the reason a stranger would contribute hardware
   ([D2](docs/decisions/D2-economics.md)).
 - **P2 — NAT traversal is not a differentiator.** An external desk review
   ([`docs/review/desk-review-2026-08-14.md`](docs/review/desk-review-2026-08-14.md))
@@ -42,15 +39,13 @@ engineering was succeeding:
   that relocates the whole load onto P1 (*someone wants to serve inference from hardware
   they own, across parties*), for which there is **no evidence at all**, only assumption.
 
-So the remaining pitch was: a thing that costs 15× the alternative, solving a problem
-that is already solved for the single-machine case, for a multi-party demand nobody had
-demonstrated. The correct response to that is to stop, and write down why, which is what
-this is.
+So the case that remains is cross-party pooling of hardware people already own, at a
+cost that only makes sense when the hardware is already paid for and idle. Demand for
+that is unproven; the "Toward the vision" work finishes the product so that it can be
+tested against real users rather than argued about.
 
-The one question that could have changed the answer —
-[D7](docs/decisions/D7-second-pair-of-eyes.md), *a second pair of eyes* — never got a
-human reviewer. Every judgement in this repository, including this one, was made by a
-single party. That is itself part of what went wrong.
+[D7](docs/decisions/D7-second-pair-of-eyes.md), *a second pair of eyes*, is still open:
+every judgement in this repository has been made by a single party.
 
 ---
 
@@ -124,19 +119,23 @@ boundary. Agent-written claims go to `zones/claimed/`; only the gate writes
 `zones/verified/`, because writing it requires having run the checks.
 
 **Decisions were written down with their costs.** [`docs/decisions/`](docs/decisions/README.md)
-(D1–D9) records what was chosen, what it cost, and what changed in the code. When a
+(D1–D25) records what was chosen, what it cost, and what changed in the code. When a
 premise was falsified, the roadmap changed rather than the story.
 
 ---
 
-## What failed
+## What failed, and what has changed since
 
-**The differentiator was never proven.** No request has ever been served across a real
-NAT boundary. The 2026-08-11 two-machine test put both machines on adjacent private
-subnets of one network — no NAT was crossed. [D8](docs/decisions/D8-the-wedge.md) makes
-traversal *the* product, so the single most load-bearing claim in the project stayed
-unearned for its entire life. A phone hotspot would have tested it. That test was never
-run.
+Several items below have been fixed since they were written; the ROADMAP rows say which.
+
+**The differentiator went unproven for four months.** The 2026-08-11 two-machine test
+put both machines on adjacent private subnets of one network — no NAT was crossed, and
+[D8](docs/decisions/D8-the-wedge.md) makes traversal *the* product. On 2026-12-09 the
+mechanism was measured: a node behind a kernel NAT (network namespaces, MASQUERADE,
+unsolicited inbound dropped) served a request over the mesh, and the same request
+failed when the Scheduler had to dial the node
+([D24](docs/decisions/D24-what-counts-as-crossing-a-nat.md)). A consumer router or an
+ISP's NAT is still uncrossed; a phone hotspot would test it.
 
 **Split inference never existed.** `LocalBoundaryEngine` is a **120-token vocabulary —
 116 words plus 4 special tokens — against a declared `vocab_size` of 32,000, with two
@@ -162,20 +161,20 @@ end-to-end test of a path production never takes. *Deleted since, with that test
 `tests/` were not linted, then the website, then `scripts/`, then `.claude/`, then
 `install.ps1`.
 
-- **`install.ps1` has never been executed, by anything, ever.** `install.sh` gets a real
+- **`install.ps1` was never executed, by anything** (it now runs in a Windows CI job). `install.sh` gets a real
   run against a throwaway tree; the PowerShell installer is only ever *read*. Every
   Windows install defect to date (W1–W5, W8) was therefore found by a person on a real
   machine. One of them reported *"Installation Complete! Host Node is Ready"* over a
   failed install and exited 0 — the third time this repository shipped that defect, in a
   third language.
-- **`docker-compose.test.yml` has never run.** Two defects were found in it by reading.
+- **`docker-compose.test.yml` never ran** (it now runs in CI). Two defects were found in it by reading.
 - **The repository could not read its own CI.** `STATUS.md` shells out to `gh` and reports
   `UNVERIFIABLE` where it is absent — which is honest, and reads like "probably fine". It
   is the mechanism by which **CI was red on `main` for eight days, across the `v1.0.0`
   release commit**, and nothing noticed. Confirmed from the API: runs #26–#29 all failed;
   the last green before them was #25 on 2026-08-07.
-- **A branch gets no CI at all** — the workflow triggers only on `push` to `main` and on
-  PRs.
+- **A branch got no CI at all** — the workflow triggered only on `push` to `main` and on
+  PRs. Branch pushes are checked now.
 - **A local gate is one OS and one interpreter** against CI's nine. Three defects were
   structurally invisible locally: a cp1252 encoding, CRLF line endings, and wall-clock
   resolution. Python **3.13 is not in the matrix**, despite "3.11–3.14" reading as a
@@ -199,7 +198,7 @@ here:
 repository described `LocalBoundaryEngine` as having a "155-word vocabulary" —
 `ROADMAP.md`, `CLAUDE.md`, `experimental/README.md`, `.claude/rules/node.md`, and the
 first draft of this file. The actual list holds **116 words plus 4 special tokens**,
-against a declared `vocab_size` of 32,000. Counted at closure, in one command. The
+against a declared `vocab_size` of 32,000. Counted on 2026-08-21, in one command. The
 figure was wrong from its first use and was copied outward four times, including into
 the rules file that governs how agents work here. `CLAUDE.md` warns in its own words
 that "prose cannot notice when it goes stale" and moves measurements into a generated
@@ -216,20 +215,20 @@ credential weakness until upgraded, deliberately, so that no running host is str
 Four module pairs in `experimental/` remain duplicated, with drift ratcheted rather than
 eliminated.
 
-**And there was never a fleet.** No hosts, no traffic, no users. `docs/PREMISES.md` puts
+**And there is no fleet yet.** No hosts, no traffic, no users. `docs/PREMISES.md` puts
 it exactly right: *"Nobody has metered a real node in this fleet, because there is no
 fleet."* Every green test exercised this system talking to itself.
 
 ---
 
-## What we would tell someone starting this
+## Lessons so far
 
 1. **Test the load-bearing claim first, with the cheapest possible experiment.** The NAT
-   crossing was the entire product and it needed a phone hotspot and an afternoon. It was
-   never done, across four months, while 906 tests were written around it.
+   crossing was the entire product and it needed a phone hotspot and an afternoon. It
+   went undone for four months while 906 tests were written around it.
 2. **Do the arithmetic before the architecture.** `scripts/economics.py` is about a
    hundred lines. Run at the start, it would have redirected the project. Run at month
-   three, it ended it.
+   three, it forced the question.
 3. **A test suite measures regression, never premise.** A ratchet asks "did this get
    worse"; a test asks "does it still do what I said". Neither can ask "should this exist
    at all". 906 passing tests said nothing about whether anyone wanted this.
@@ -239,7 +238,7 @@ fleet."* Every green test exercised this system talking to itself.
 5. **Never let unfinished plumbing touch a live path.** Every serious security defect in
    this repository came from cut-feature code left wired in. A disabled flag is not a
    boundary; a different directory with an enforced import ban is.
-6. **Get the second pair of eyes early.** D7 was open from the start and stayed open. A
+6. **Get the second pair of eyes early.** D7 has been open from the start. A
    process that is rigorous and self-contained is still self-contained.
 
 ---
@@ -254,14 +253,14 @@ fleet."* Every green test exercised this system talking to itself.
 | `packages/shared/` | The modules both services must agree on byte for byte (`pi_shared`) |
 | `experimental/` | Quarantined cut features. **Nothing here is part of the shipped system.** |
 | `specs/` | One document per change: what it does, why, and what is out of scope |
-| `docs/decisions/` | The product decisions (D1–D9), and what each one costs |
+| `docs/decisions/` | The product decisions (D1–D25), and what each one costs |
 | `docs/PREMISES.md` | Every load-bearing assumption, with its falsifier |
 | `docs/historical/` | Superseded design documents. **They describe intentions as if built.** |
 | `zones/` | `claimed/` is what an agent believed; `verified/` is what the gate measured |
 
-## Running it anyway
+## Running it
 
-The code still runs. [`docs/QUICKSTART.md`](docs/QUICKSTART.md) walks one coordinator,
+ [`docs/QUICKSTART.md`](docs/QUICKSTART.md) walks one coordinator,
 one host and one developer through it, and says which parts of that have been run
 and which have not. One venv for everything:
 
@@ -294,6 +293,5 @@ edited by hand.
 
 ## Licence
 
-[Apache-2.0](LICENSE). Patent grant included; warranty disclaimed. The project is
-archived and unmaintained: there is no security response process, and issues and pull
-requests are not being monitored.
+[Apache-2.0](LICENSE). Patent grant included; warranty disclaimed. Security reports:
+[`SECURITY.md`](SECURITY.md).
