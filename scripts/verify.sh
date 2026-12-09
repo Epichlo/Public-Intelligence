@@ -581,6 +581,35 @@ if [ -d "$WEBSITE_DIR/node_modules" ]; then
         RECEIPT_STEPS+=("{\"step\":\"website test skip report\",\"result\":\"FAIL\"}")
     fi
     rm -f "$VITEST_JSON"
+
+    # >>> browser step
+    # The dashboard in a real browser (ROADMAP N2, D25): the walkthrough's real
+    # processes behind the built site, driven by Chromium (or the system's Chrome).
+    # Exit 3 is "no browser here" and lands in SKIPPED with the script's reason,
+    # never in PASSED. A pass records which browser ran it.
+    BROWSER_STEP="dashboard in a real browser"
+    if [ "$QUICK" -eq 1 ]; then
+        SKIPPED+=("$BROWSER_STEP (--quick)")
+    else
+        printf '\n\033[1m── %s\033[0m\n' "$BROWSER_STEP"
+        BROWSER_OUT="$(mktemp -t pi-browser.XXXXXX)"
+        browser_rc=0
+        "$PY" "$REPO_ROOT/scripts/verify_browser.py" >"$BROWSER_OUT" 2>&1 || browser_rc=$?
+        cat "$BROWSER_OUT"
+        if [ "$browser_rc" -eq 3 ]; then
+            reason="$(sed -n 's/^CANNOT RUN: //p' "$BROWSER_OUT" | head -n 1)"
+            SKIPPED+=("$BROWSER_STEP (${reason:-verify_browser.py could not run here})")
+        elif [ "$browser_rc" -eq 0 ]; then
+            used="$(sed -n 's/^ *browser: //p' "$BROWSER_OUT" | head -n 1 | tr -d '"\\')"
+            PASSED+=("$BROWSER_STEP")
+            RECEIPT_STEPS+=("{\"step\":\"$BROWSER_STEP\",\"result\":\"pass\",\"browser\":\"$used\"}")
+        else
+            FAILED+=("$BROWSER_STEP")
+            RECEIPT_STEPS+=("{\"step\":\"$BROWSER_STEP\",\"result\":\"FAIL\"}")
+        fi
+        rm -f "$BROWSER_OUT"
+    fi
+    # <<< browser step
 else
     printf '\n\033[33m── website lint + tests (skipped: packages/website/node_modules absent)\033[0m\n'
     printf '   run: npm ci --prefix packages/website\n'

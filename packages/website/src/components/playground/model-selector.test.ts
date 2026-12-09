@@ -109,6 +109,48 @@ describe("resolveModelCatalogue", () => {
   });
 });
 
+describe("a refusal is not an outage (found by the browser check, N2)", () => {
+  // In remote mode the dashboard answers /api/models with 403 and says why (D18).
+  // The picker read every non-ok answer as "the Scheduler could not be reached",
+  // which sent a visitor to debug a connection that was fine.
+  const REASON = "This dashboard is in remote mode (bound off loopback). See D18.";
+
+  it("a 403 resolves to refused, carrying the reason the server gave", () => {
+    expect(resolveModelCatalogue(false, { detail: REASON }, 403)).toEqual({
+      status: "refused",
+      models: [],
+      reason: REASON,
+    });
+  });
+
+  it("a 403 without a readable reason is still refused, with no invented one", () => {
+    expect(resolveModelCatalogue(false, "<html>", 403)).toEqual({
+      status: "refused",
+      models: [],
+      reason: null,
+    });
+  });
+
+  it("other failures stay unavailable", () => {
+    for (const status of [401, 500, 502, undefined]) {
+      expect(resolveModelCatalogue(false, { detail: "x" }, status).status).toBe("unavailable");
+    }
+  });
+
+  it("the notice for a refusal names the refusal and does not blame the Scheduler", () => {
+    const notice = catalogueNotice({ status: "refused", models: [], reason: REASON });
+    expect(notice?.title).toMatch(/refused/i);
+    expect(notice?.detail).toBe(REASON);
+    expect(`${notice?.title} ${notice?.detail}`).not.toMatch(/could not be reached/i);
+  });
+
+  it("a refusal without a reason says it was refused, and that no reason came", () => {
+    const notice = catalogueNotice({ status: "refused", models: [], reason: null });
+    expect(notice?.detail).toMatch(/403/);
+    expect(notice?.detail).not.toMatch(/could not be reached/i);
+  });
+});
+
 describe("catalogueNotice", () => {
   it("gives the empty catalogue an honest title and a next step", () => {
     const notice = catalogueNotice({ status: "empty", models: [] });

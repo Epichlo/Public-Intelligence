@@ -17,7 +17,9 @@ export type ModelCatalogueState =
   | { status: "loading"; models: string[] }
   | { status: "ready"; models: string[] }
   | { status: "empty"; models: [] }
-  | { status: "unavailable"; models: [] };
+  | { status: "unavailable"; models: [] }
+  /** The dashboard answered 403: a decision, not an outage (D18). */
+  | { status: "refused"; models: []; reason: string | null };
 
 /**
  * Shape gate between the proxy's JSON and the dropdown.
@@ -53,8 +55,17 @@ export function parseModelIds(data: unknown): string[] | null {
  */
 export function resolveModelCatalogue(
   fetchOk: boolean,
-  payload: unknown
+  payload: unknown,
+  httpStatus?: number
 ): ModelCatalogueState {
+  // A 403 is the dashboard (or the Scheduler) declining, and it says why. Calling
+  // it "could not be reached" sent a remote-mode visitor to debug a connection
+  // that was fine; the browser check (N2) found that. The reason is shown only if
+  // the server gave one as a string -- none is invented.
+  if (!fetchOk && httpStatus === 403) {
+    const detail = (payload as { detail?: unknown } | null)?.detail;
+    return { status: "refused", models: [], reason: typeof detail === "string" ? detail : null };
+  }
   if (!fetchOk) return { status: "unavailable", models: [] };
   const ids = parseModelIds(payload);
   if (ids === null) return { status: "unavailable", models: [] };
@@ -71,6 +82,12 @@ export function catalogueNotice(
       title: "No models available.",
       detail:
         "The Scheduler answered with an empty model catalogue. Start a compute node serving a model, then retry.",
+    };
+  }
+  if (state.status === "refused") {
+    return {
+      title: "The model catalogue was refused.",
+      detail: state.reason ?? "The dashboard answered 403 and gave no reason.",
     };
   }
   if (state.status === "unavailable") {
@@ -109,8 +126,11 @@ export function ModelSelector({ value, onChange, disabled }: ModelSelectorProps)
         const ok = res.ok;
         if (ok) {
           payload = await res.json();
+        } else if (res.status === 403) {
+          // Only for its reason; an unreadable body leaves the reason null.
+          payload = await res.json().catch(() => null);
         }
-        if (isMounted) setCatalogue(resolveModelCatalogue(ok, payload));
+        if (isMounted) setCatalogue(resolveModelCatalogue(ok, payload, res.status));
       } catch {
         if (isMounted) setCatalogue({ status: "unavailable", models: [] });
       } finally {
@@ -166,7 +186,7 @@ export function ModelSelector({ value, onChange, disabled }: ModelSelectorProps)
             className={`w-full rounded-lg border px-3 py-2.5 text-sm font-mono ${
               catalogue.status === "empty"
                 ? "border-amber-500/40 bg-amber-950/30 text-amber-200"
-                : catalogue.status === "unavailable"
+                : catalogue.status === "unavailable" || catalogue.status === "refused"
                 ? "border-red-500/30 bg-zinc-950 text-red-300"
                 : "border-border/60 bg-zinc-950 text-muted-foreground"
             }`}
