@@ -11,11 +11,11 @@ closed and `scheduler_stopped` was never logged.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 import pytest
 import zenoh
-from structlog.testing import capture_logs
 
 from scheduler.core.zenoh_router import ZenohRouter
 from scheduler.main import create_app, lifespan
@@ -34,6 +34,26 @@ class _StuckSession:
         raise zenoh.ZError("close operation timed out!")
 
 
+class _Recorder:
+    """Stands in for the module's logger and keeps every call.
+
+    Not `structlog.testing.capture_logs`: that reconfigures structlog, and once any
+    earlier test has run the lifespan (`cache_logger_on_first_use=True`) the
+    module-level logger is cached against the old configuration and the capture
+    sees nothing. The gate's second interpreter ran the files in an order where
+    that happened, and this test failed there while passing alone.
+    """
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str, dict[str, Any]]] = []
+
+    def __getattr__(self, level: str) -> Any:
+        def record(event: str, *args: Any, **fields: Any) -> None:
+            self.calls.append((level, event, fields))
+
+        return record
+
+
 def _router() -> ZenohRouter:
     config = zenoh.Config()
     config.insert_json5("scouting/multicast/enabled", "false")
@@ -44,13 +64,14 @@ def test_stop_reports_a_close_that_times_out_and_does_not_raise() -> None:
     router = _router()
     stuck = _StuckSession()
     router.session = stuck  # type: ignore[assignment]
-    with capture_logs() as logs:
+    recorder = _Recorder()
+    with patch("scheduler.core.zenoh_router.logger", recorder):
         router.stop()
     assert stuck.close_calls == 1
     assert router.session is None
-    failed = [e for e in logs if e["event"] == "zenoh_router_close_failed"]
-    assert failed and "timed out" in failed[0]["error"]
-    assert failed[0]["log_level"] == "warning"
+    failed = [c for c in recorder.calls if c[1] == "zenoh_router_close_failed"]
+    assert failed and "timed out" in failed[0][2]["error"]
+    assert failed[0][0] == "warning"
 
 
 def test_stop_does_not_swallow_a_bug() -> None:
