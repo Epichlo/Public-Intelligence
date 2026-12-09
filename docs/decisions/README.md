@@ -33,6 +33,7 @@ decision with no consequence in the tree is a decision that was not really made.
 | D21 | Does local traffic honour HTTP_PROXY? | Never: a `host_is_local` destination is dialled directly (httpx `trust_env=False`, urllib `LocalDirectProxyHandler`, curl `--noproxy`); remote URLs still honour it | [D21](D21-local-traffic-is-never-proxied.md) |
 | D22 | Whose answers may the node's completion memo share? | Only one requester's: the Scheduler sends a per-node HMAC pseudonym of the tenant as `cache_scope`, the memo keys on it, and an unscoped request is never memoised | [D22](D22-the-memo-is-per-tenant.md) |
 | D23 | What may a test assume about the platform it runs on? | Nothing it does not check: bash by resolved path, no reverse-DNS in stand-in servers, no IPv6; fake programs portable to Windows; real defects fixed in code (fingerprint autocrlf and tree-kill on Windows, ledger paths, IPv4-only mesh); five POSIX-only tests skip on Windows, each listed; the gate type-checks every tree as win32 too | [D23](D23-what-a-test-may-assume-about-its-platform.md) |
+| D24 | What counts as crossing a NAT? | A kernel NAT built from network namespaces, for the mechanism: real processes, the boundary measured first, and a negative control that must fail. The gate runs it as root, or in CI through `sudo -n`; elsewhere it is UNVERIFIED. An ISP's NAT is still unearned | [D24](D24-what-counts-as-crossing-a-nat.md) |
 
 ## How to read these
 

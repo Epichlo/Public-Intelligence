@@ -487,6 +487,52 @@ else
     SKIPPED+=("pytest (root e2e) (--quick)")
 fi
 
+# --- NAT traversal (ROADMAP 1.5, D24) --------------------------------------
+# A real Scheduler and a real Node behind a kernel NAT built from network
+# namespaces, with a negative control that must fail. Needs Linux, root, `ip` and
+# `iptables`. As root it runs directly. In CI, where `sudo -n` works, it runs
+# through sudo. Anywhere else it is UNVERIFIED: the gate never escalates on a
+# developer's machine, where a cached sudo would turn into a root run nobody asked
+# for. verify_nat.py exits 3 when it cannot run, which is UNVERIFIED too, never a
+# pass. tests/test_verify_nat.py cuts out the block below by its markers.
+# >>> nat traversal mode
+nat_mode() {
+    if [ "$(uname -s)" != "Linux" ]; then
+        echo "skip:network namespaces are Linux-only"; return 0
+    fi
+    if ! command -v ip >/dev/null 2>&1 || ! command -v iptables >/dev/null 2>&1; then
+        echo "skip:no ip or iptables on PATH"; return 0
+    fi
+    if [ "$(id -u)" = "0" ]; then echo "root"; return 0; fi
+    if [ "${CI:-}" = "true" ] && sudo -n true >/dev/null 2>&1; then echo "sudo"; return 0; fi
+    echo "skip:needs root (the gate escalates with sudo only in CI)"
+}
+# <<< nat traversal mode
+NAT_STEP="NAT traversal (kernel namespaces)"
+if [ "$QUICK" -eq 1 ]; then
+    SKIPPED+=("$NAT_STEP (--quick)")
+else
+    NAT_MODE="$(nat_mode)"
+    if [ "${NAT_MODE%%:*}" = "skip" ]; then
+        SKIPPED+=("$NAT_STEP (${NAT_MODE#skip:})")
+    else
+        printf '\n\033[1m── %s\033[0m\n' "$NAT_STEP"
+        NAT_PREFIX=()
+        [ "$NAT_MODE" = "sudo" ] && NAT_PREFIX=(sudo -n)
+        nat_rc=0
+        ${NAT_PREFIX[@]+"${NAT_PREFIX[@]}"} "$PY" "$REPO_ROOT/scripts/verify_nat.py" || nat_rc=$?
+        if [ "$nat_rc" -eq 3 ]; then
+            SKIPPED+=("$NAT_STEP (verify_nat.py could not run here)")
+        elif [ "$nat_rc" -eq 0 ]; then
+            PASSED+=("$NAT_STEP")
+            RECEIPT_STEPS+=("{\"step\":\"$NAT_STEP\",\"result\":\"pass\"}")
+        else
+            FAILED+=("$NAT_STEP")
+            RECEIPT_STEPS+=("{\"step\":\"$NAT_STEP\",\"result\":\"FAIL\"}")
+        fi
+    fi
+fi
+
 # --- website ---------------------------------------------------------------
 # 4,270 lines that were checked by NOTHING: package.json had a `lint` script this
 # file never invoked, and no `test` script at all. Every proxy route -- including

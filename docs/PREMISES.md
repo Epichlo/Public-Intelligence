@@ -50,6 +50,13 @@ single-tenant-shaped and does not cleanly do. So any surviving differentiator is
 P1. That relocation is the finding, and it still needs the D7 review — a desk review by
 the author is not it.
 
+**Mechanism, measured 2026-12-09:** the traversal itself works across a kernel NAT.
+`scripts/verify_nat.py` (D24) runs a real Scheduler and a real Node behind an
+`iptables` MASQUERADE NAT that drops unsolicited inbound. The node serves requests over
+its own outbound session, and a negative control shows the Scheduler cannot dial it.
+This changes nothing above: the confidence is about whether anyone needs it, not
+whether it works. An ISP's NAT remains untested.
+
 ## P3 — The economics do not close for a marketplace
 
 **Supports:** [D2](decisions/D2-economics.md), and through it the removal of all

@@ -185,7 +185,14 @@ class ZenohRouter:
             self.telemetry_subscriber.undeclare()  # type: ignore[no-untyped-call]
             self.telemetry_subscriber = None
 
-        self.session.close()  # type: ignore[no-untyped-call]
+        # A close that times out is reported, not raised. zenoh times out when a dial
+        # is still pending, e.g. to a peer behind a NAT that will never answer, and
+        # raising here aborted the lifespan, so the store was never closed (found by
+        # scripts/verify_nat.py, D24). Only zenoh's own error: a bug still surfaces.
+        try:
+            self.session.close()  # type: ignore[no-untyped-call]
+        except zenoh.ZError as e:
+            logger.warning("zenoh_router_close_failed", error=str(e))
         self.session = None
         self._loop = None
         logger.info("zenoh_router_stopped")
