@@ -539,9 +539,22 @@ def _crlf_checkout(tmp: Path) -> Path:
     git("init", "-q")
     git("config", "user.email", "t@example.com")
     git("config", "user.name", "t")
-    (tmp / "code.py").write_bytes(b"x = 1\r\ny = 2\r\n")
+    code = tmp / "code.py"
+    code.write_bytes(b"x = 1\r\ny = 2\r\n")
     git("add", "-A")
     git("commit", "-qm", "base")
+    # Make git re-read the file, on every platform, every time. Left as written,
+    # whether it did was a race: an index entry written in the same second as the file
+    # is "racily clean" and gets rehashed; a settled one is trusted on stat alone, and
+    # then both D23 tests below pass or fail without git ever comparing the bytes.
+    # macOS CI hit the settled case (2026-12-09). So settle the entry deliberately --
+    # age the file well behind the index, then refresh -- and then move the file's
+    # mtime again: the cached stat no longer matches, and git must rehash, which is
+    # the comparison the autocrlf override exists to change.
+    settled = time.time() - 120
+    os.utime(code, (settled, settled))
+    git("update-index", "--refresh")
+    os.utime(code, (settled + 60, settled + 60))
     return tmp
 
 
