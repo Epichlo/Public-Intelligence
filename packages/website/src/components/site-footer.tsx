@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { siteNavigation } from "@/components/site-navigation";
+import { SITE_VERSION } from "@/lib/version";
 
 export function SiteFooter() {
   return (
@@ -25,8 +26,8 @@ export function SiteFooter() {
         </nav>
       </div>
       <div className="flex items-center justify-between text-[10px] border-t border-border/10 pt-6 font-mono opacity-80">
-        <p>© {new Date().getFullYear()} Public Intelligence. Released under the MIT License.</p>
-        <p>VER_0.1.0 // FOUNDATIONAL_RELEASE</p>
+        <p>© {new Date().getFullYear()} Public Intelligence. Released under the Apache-2.0 License.</p>
+        <p>v{SITE_VERSION}</p>
       </div>
     </footer>
   );

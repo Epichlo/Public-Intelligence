@@ -35,11 +35,11 @@ what remains is presenting what exists, honestly:
 
 | # | What | Status |
 |---|------|--------|
-| E1 | Consolidate: N1, N2 and N4 merged to `main`; `experimental/` deleted (git history keeps it at tag `v1.0.1`); the audit in `.remediation/` frozen as a record; every package at 1.1.0 | in progress |
-| E2 | A demo video recorded from the real running software, with a real model; anything simulated is labelled on screen | not started |
-| E3 | README rewritten for a first-time reader; the post-mortem moved to its own document | not started |
-| E4 | A benchmark of time-to-first-token and tokens per second through the gateway, on named hardware | not started |
-| E5 | Website landing pages refreshed and published | not started |
+| E1 | Consolidate: N1, N2 and N4 merged to `main`; `experimental/` deleted (git history keeps it at tag `v1.0.1`); the audit in `.remediation/` frozen as a record; every package at 1.1.0 | **done** (merged in PR #5) |
+| E2 | A demo video recorded from the real running software, with a real model; anything simulated is labelled on screen | **done**: 2 min 28 s, 1080p, recorded by `scripts/demo/` |
+| E3 | README rewritten for a first-time reader; the post-mortem moved to its own document | **done**: `README.md`, `docs/LESSONS.md` |
+| E4 | A benchmark of time-to-first-token and tokens per second through the gateway, on named hardware | **done**: `scripts/bench.py`, `docs/benchmarks/` |
+| E5 | Website landing pages refreshed and published | **built**: demo and benchmark on the landing page, static copy by `scripts/build_pages.py` and `.github/workflows/pages.yml`; publishing waits on Pages being switched on in the repository's settings |
 | E6 | Release `v1.1.0`, then archive the repository | not started |
 
 N3 (TLS in front of the Scheduler) is not built and moves to future work. So does

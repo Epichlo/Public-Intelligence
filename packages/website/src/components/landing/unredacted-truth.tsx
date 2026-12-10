@@ -12,7 +12,7 @@ const TRUE_ITEMS = [
 ];
 
 const UNPROVEN_ITEMS = [
-  "No request has been served across a real NAT boundary. This is the single most load-bearing unproven claim.",
+  "No request has crossed a consumer router or an ISP's NAT. A kernel NAT built from Linux network namespaces is crossed on every gate run; a real router has not been tested yet.",
   "Split / distributed inference is not implemented — the gateway answers 501, it does not fabricate a completion.",
   "Credits are an accounting unit, not a currency. There is no payout path, by decision.",
   "No independent human review has happened yet — the one question that cannot be closed from inside (D7).",

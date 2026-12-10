@@ -1,0 +1,51 @@
+{
+  "measured_at": "2026-12-10T12:48:50Z",
+  "prompt": "List five uses of a hash map, one short line each.",
+  "max_tokens": 128,
+  "runs_per_cell": 7,
+  "hardware": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "logical_cpus": 4,
+    "memory_gb": 15.7,
+    "gpu": null,
+    "os": "Linux-6.18.44-fc-v1478-x86_64-with-glibc2.39"
+  },
+  "results": [
+    {
+      "model": "llama3.2:1b",
+      "path": "direct Ollama",
+      "runs": 7,
+      "ttft_ms_median": 112.39997499978926,
+      "ttft_ms_p90": 119.84686999994665,
+      "decode_tok_s_median": 30.28074023289826,
+      "tokens_median": 59
+    },
+    {
+      "model": "llama3.2:1b",
+      "path": "through the gateway",
+      "runs": 7,
+      "ttft_ms_median": 126.02969699992173,
+      "ttft_ms_p90": 133.6368140000559,
+      "decode_tok_s_median": 29.429134142131247,
+      "tokens_median": 70
+    },
+    {
+      "model": "qwen2.5:0.5b",
+      "path": "direct Ollama",
+      "runs": 7,
+      "ttft_ms_median": 75.70300799989127,
+      "ttft_ms_p90": 94.64348599999539,
+      "decode_tok_s_median": 44.20821986761393,
+      "tokens_median": 128
+    },
+    {
+      "model": "qwen2.5:0.5b",
+      "path": "through the gateway",
+      "runs": 7,
+      "ttft_ms_median": 90.82088399986787,
+      "ttft_ms_p90": 94.84861999999339,
+      "decode_tok_s_median": 45.85672667304635,
+      "tokens_median": 128
+    }
+  ]
+}
