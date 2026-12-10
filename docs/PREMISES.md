@@ -88,8 +88,8 @@ solved problem: canaries prove *a* model ran, not *the* model.
 
 ## P5 — A single coordinator is acceptable
 
-**Supports:** [D5](decisions/D5-decentralisation-claim.md); the decision to leave Raft
-in `experimental/`.
+**Supports:** [D5](decisions/D5-decentralisation-claim.md); the decision to cut Raft
+(deleted with `experimental/` in v1.1.0).
 **Evidence:** under the self-hosted framing (D6) the coordinator is the operator's own
 machine, so its availability is their problem and their choice.
 **Falsifier:** the deployment shape turns out to be "one coordinator, many

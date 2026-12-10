@@ -1,6 +1,6 @@
 # Public Intelligence
 
-**In active development.** The plan of record is the "Toward the vision" section of
+**In active development.** The plan of record is the "Finish line — v1.1.0" section of
 [`ROADMAP.md`](ROADMAP.md); measured state is in [`STATUS.md`](STATUS.md).
 
 It is an OpenAI-compatible control plane for hardware you already own: point it at
@@ -95,7 +95,7 @@ live paths rather than by a scanner:
 - The same router deadlocked after four chunks, because nothing in the repository has ever
   sent an ACK. Streaming was broken on precisely the deployment this was built for.
 - Every Scheduler boot started an **unauthenticated Raft consensus plane** on a wildcard
-  key (the code is now quarantined in `experimental/`, unexercised). A crafted `AppendEntries` could evict any host or inject one — and an injected node
+  key (the code was quarantined, then deleted in v1.1.0). A crafted `AppendEntries` could evict any host or inject one — and an injected node
   receives other people's prompts.
 - Every node opened an unauthenticated wildcard subscriber that deserialised
   attacker-controlled bytes and, for a `shm://` payload, unlinked host shared memory by
@@ -212,8 +212,7 @@ TTL cap and key rotation. Nothing verifies a node ran the model it *claims* — 
 catch a host running no model, not one running the wrong one. Credits are an accounting
 unit with no payout path, by decision. Nodes installed before D9 keep the old
 credential weakness until upgraded, deliberately, so that no running host is stranded.
-Four module pairs in `experimental/` remain duplicated, with drift ratcheted rather than
-eliminated.
+No duplicated modules remain: the last four went with `experimental/` in v1.1.0.
 
 **And there is no fleet yet.** No hosts, no traffic, no users. `docs/PREMISES.md` puts
 it exactly right: *"Nobody has metered a real node in this fleet, because there is no
@@ -251,7 +250,6 @@ fleet."* Every green test exercised this system talking to itself.
 | `packages/node/` | FastAPI host agent: local control API, telemetry, Ollama-backed inference |
 | `packages/website/` | Next.js dashboard, playground, and public pages |
 | `packages/shared/` | The modules both services must agree on byte for byte (`pi_shared`) |
-| `experimental/` | Quarantined cut features. **Nothing here is part of the shipped system.** |
 | `specs/` | One document per change: what it does, why, and what is out of scope |
 | `docs/decisions/` | The product decisions (D1–D25), and what each one costs |
 | `docs/PREMISES.md` | Every load-bearing assumption, with its falsifier |

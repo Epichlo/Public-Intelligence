@@ -1,5 +1,8 @@
 # NEXT
 
+> **Frozen on 2026-12-10.** The audit ended with the v1.1.0 finish line (`ROADMAP.md`).
+> No further rounds will run; this file and the ledgers are kept as a record.
+
 ## End of every round: re-check the tool rows and the model citations (required)
 
 After the **last code commit** of a round, and before the final docs commit and gate:

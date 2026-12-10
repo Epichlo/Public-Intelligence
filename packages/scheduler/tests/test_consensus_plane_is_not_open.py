@@ -24,7 +24,7 @@ and 2.7 did not touch it.
 `docs/decisions/D5-decentralisation-claim.md` decided the deployment is a single
 instance and Raft is out of v1, so there is nothing for an authenticated version of
 this plane to do. The engine is no longer constructed or started, and the module
-moved to `experimental/`.
+was deleted in v1.1.0 (it remains in git history at tag v1.0.1).
 """
 
 from __future__ import annotations

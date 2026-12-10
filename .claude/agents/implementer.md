@@ -25,6 +25,5 @@ Rules you do not get to relax:
 - If the gate cannot run, say so and name the check. `UNVERIFIED` is an acceptable
   outcome to report. "Should pass" is not.
 
-Before adding a module, check whether its twin already exists — this repo carries
-duplicated pairs in `experimental/` with a drift ratchet, and `packages/shared/`
+Before adding a module, check whether its twin already exists — `packages/shared/`
 exists for anything whose divergence would fail silently.

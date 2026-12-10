@@ -108,7 +108,7 @@ class ZenohRouter:
         # 2.7 closed exactly this shape for telemetry, heartbeat and liveliness and
         # did not touch the consensus plane. D5 decided the deployment is a single
         # instance and Raft is out of v1, so there was nothing an authenticated
-        # version of it would do. The module is in experimental/.
+        # version of it would do. The module was deleted in v1.1.0 (see tag v1.0.1).
         self._background_tasks: set[asyncio.Task[Any]] = set()
 
     def _spawn(self, coro: Coroutine[Any, Any, None]) -> None:

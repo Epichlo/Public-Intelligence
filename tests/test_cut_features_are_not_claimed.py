@@ -2,7 +2,7 @@
 
 ROADMAP "Deliberately not in v1" cuts layer sharding, split inference, FP8
 activation compression, speculative decoding, KV-cache checkpointing and Raft
-consensus; D5 quarantines Raft in `experimental/`, unexercised. The website's
+consensus; D5 cut Raft (deleted with `experimental/` in v1.1.0). The website's
 Roadmap page still listed "consensus, and pipeline model-layer sharding" under
 Completed Milestones (independent verifier, 92302ee), and the per-package status
 files said the same.
@@ -34,7 +34,6 @@ HISTORY_DIRS = (
     "docs/decisions/",
     "docs/historical/",
     "docs/review/",
-    "experimental/",
     "zones/",
     ".remediation/",
     ".agents/",

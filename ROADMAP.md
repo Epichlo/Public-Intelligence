@@ -1,9 +1,10 @@
 # ROADMAP — v1
 
-> ## Status — in active development
+> ## Status — finishing at v1.1.0
 >
-> The plan of record is **"Toward the vision"** below (N1–N4), worked in order, each
-> with a spec, test-first code, the gate, CI and the independent verifier. Two open
+> The plan of record is **"Finish line — v1.1.0"** below: no new features, a demo,
+> documentation and a release, then the repository is archived. "Toward the vision"
+> (N1–N4) is the engineering that preceded it. Two open
 > risks sit underneath it and are not answered by any engineering row: the economics
 > ([D2](docs/decisions/D2-economics.md): ~15× commodity pricing for a consumer host)
 > and demand for cross-party pooling (`docs/PREMISES.md` P1/P2). D7 — a second human
@@ -27,13 +28,30 @@
 >   test of a path production never takes. (Deleted after this note, on 2026-08-23 in
 >   059358c, with its tests; the live path is the only one left.)
 
+## Finish line — v1.1.0 (2026-12-10 onward)
+
+The project stops at v1.1.0, finished rather than abandoned. No new features are built;
+what remains is presenting what exists, honestly:
+
+| # | What | Status |
+|---|------|--------|
+| E1 | Consolidate: N1, N2 and N4 merged to `main`; `experimental/` deleted (git history keeps it at tag `v1.0.1`); the audit in `.remediation/` frozen as a record; every package at 1.1.0 | in progress |
+| E2 | A demo video recorded from the real running software, with a real model; anything simulated is labelled on screen | not started |
+| E3 | README rewritten for a first-time reader; the post-mortem moved to its own document | not started |
+| E4 | A benchmark of time-to-first-token and tokens per second through the gateway, on named hardware | not started |
+| E5 | Website landing pages refreshed and published | not started |
+| E6 | Release `v1.1.0`, then archive the repository | not started |
+
+N3 (TLS in front of the Scheduler) is not built and moves to future work. So does
+crossing a consumer router or an ISP's NAT, which N1's namespace NAT does not replace.
+
 ## Toward the vision — 2026-12-09 onward
 
 The vision is v1's own sentence (below, "What v1 is"): a host behind NAT, with no
 port forwarding, serves an OpenAI-compatible request, and the host sees what it
 contributed. Every v1 row is built except 1.5, and five rows say a browser never
 saw the dashboard. These items finish that sentence, in this order. The audit is
-paused (`.remediation/NEXT.md`). The "deliberately not in v1" list stays cut: the
+frozen as a record (`.remediation/`). The "deliberately not in v1" list stays cut: the
 decisions that cut those features have not changed.
 
 Each item gets a spec, test-first code, the gate, CI, and the independent verifier.

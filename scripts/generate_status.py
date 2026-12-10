@@ -706,81 +706,12 @@ def repo_facts_section() -> list[str]:
         lines.append(f"- **ruff:** {ruff_v.strip()} (pinned in both pyproject `[dev]` extras)")
 
     # --- duplicate-module drift ---
-    # Shipping pairs only. quantization / kv_cache / local_boundary / transport moved
-    # to experimental/ under ROADMAP C2 and autonomous_orchestrator was deleted under
-    # 2.10, so a table listing them here would report drift for code that is either
-    # not shipped or not present. tests/test_source_parity.py still ratchets the
-    # experimental copies -- measurement continues, it just stopped being reported as
-    # if it described the product.
-    # The SHIPPED tree has no duplicated pairs left (ROADMAP C8): mesh_protocol and
-    # mesh_auth moved to packages/shared, and there is one copy. What remains
-    # duplicated lives in experimental/, is not shipped, and is ratcheted by
-    # tests/test_source_parity.py -- reported here so "no drift" cannot be read as
-    # "no duplication anywhere".
-    pairs = [
-        (
-            "quantization (experimental)",
-            "experimental/node/quantization.py",
-            "experimental/scheduler/quantization.py",
-        ),
-        (
-            "kv_cache (experimental)",
-            "experimental/node/kv_cache.py",
-            "experimental/scheduler/kv_cache.py",
-        ),
-        (
-            "local_boundary (experimental)",
-            "experimental/node/local_boundary.py",
-            "experimental/scheduler/local_boundary.py",
-        ),
-        (
-            "transport (experimental)",
-            "experimental/node/transport.py",
-            "experimental/scheduler/transport.py",
-        ),
-    ]
-    drift_rows = []
-    for name, left, right in pairs:
-        a, b = ROOT / left, ROOT / right
-        if not (a.exists() and b.exists()):
-            continue
-        drift_rows.append(f"| {name} | {_significant_drift(a, b)} |")
-    if drift_rows:
-        lines += [
-            "",
-            "**Duplicated modules** (differing significant lines; imports and comments excluded).",
-            "Ratcheted by `tests/test_source_parity.py` — these may not increase.",
-            "",
-            "| Pair | Drift |",
-            "| --- | --- |",
-            *drift_rows,
-        ]
+    # Nothing to report: the shipped tree has no duplicated pairs (ROADMAP C8), and
+    # the experimental copies were deleted in v1.1.0. tests/test_source_parity.py
+    # asserts no shipping pair comes back.
 
     lines.append("")
     return lines
-
-
-def _significant_drift(a: Path, b: Path) -> int:
-    """Differing meaningful lines between two copies of a module."""
-    import difflib
-
-    def sig(p: Path) -> list[str]:
-        out = []
-        # Explicit encoding: this file reads source from packages/, and
-        # `read_text()` with no encoding resolves to the platform default -- UTF-8
-        # here, cp1252 on a Windows runner. One non-ASCII byte in a scanned module
-        # is all it takes. ROADMAP 2.9 enabled ruff's PLW1514 for exactly this and
-        # pointed it at packages/ and tests/; scripts/ was still outside the gate,
-        # so this violation survived in the script that GENERATES the status file.
-        for raw in p.read_text(encoding="utf-8").splitlines():
-            line = raw.strip()
-            if not line or line.startswith(("#", "import ", "from ")):
-                continue
-            out.append(line)
-        return out
-
-    diff = difflib.unified_diff(sig(a), sig(b), lineterm="", n=0)
-    return sum(1 for ln in diff if ln.startswith(("+", "-")) and not ln.startswith(("+++", "---")))
 
 
 def main() -> int:

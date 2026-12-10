@@ -21,8 +21,6 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # Pairs of files that must stay compatible, with the number of differing
@@ -34,7 +32,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 #
 #   quantization, kv_cache, local_boundary, transport -> experimental/ (ROADMAP C2).
 #     Still duplicated, still drifting, just no longer part of the shipped system.
-#     Tracked below under EXPERIMENTAL_PAIRS so the drift does not vanish from view.
+#     Deleted with experimental/ in v1.1.0.
 #   autonomous_orchestrator -> DELETED (ROADMAP 2.10). It returned
 #     verification_passed=True for a stub that ran nothing.
 DUPLICATE_PAIRS: dict[str, tuple[str, str, int]] = {
@@ -48,67 +46,9 @@ DUPLICATE_PAIRS: dict[str, tuple[str, str, int]] = {
     # from drifting and the failure was silent.
     #
     # The other four (quantization, kv_cache, local_boundary, transport) moved to
-    # `experimental/` under C2 and are still ratcheted below, because they are still
-    # duplicated -- they just are not shipped.
+    # `experimental/` under C2 and were deleted with it in v1.1.0; they live on in
+    # git history at tag v1.0.1.
 }
-
-# The same ratchet, applied to the quarantined copies. They are not shipped, so a
-# regression here is not urgent -- but dropping them from measurement entirely would
-# turn "we stopped tracking it" into "the drift went away".
-EXPERIMENTAL_PAIRS: dict[str, tuple[str, str, int]] = {
-    "quantization": (
-        "experimental/node/quantization.py",
-        "experimental/scheduler/quantization.py",
-        0,
-    ),
-    "kv_cache": ("experimental/node/kv_cache.py", "experimental/scheduler/kv_cache.py", 2),
-    "local_boundary": (
-        "experimental/node/local_boundary.py",
-        "experimental/scheduler/local_boundary.py",
-        2,
-    ),
-    "transport": ("experimental/node/transport.py", "experimental/scheduler/transport.py", 22),
-}
-
-
-def _significant_lines(path: Path) -> list[str]:
-    """Lines that carry meaning: no blanks, no comments, no import statements.
-
-    Imports are excluded because the copies legitimately differ there -- one says
-    `from node.` and the other `from scheduler.`. Everything else should converge.
-    """
-    out = []
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        if line.startswith(("import ", "from ")):
-            continue
-        out.append(line)
-    return out
-
-
-def _drift(a: Path, b: Path) -> int:
-    """Count significant lines present in one copy but not the other."""
-    import difflib
-
-    diff = difflib.unified_diff(_significant_lines(a), _significant_lines(b), lineterm="", n=0)
-    return sum(
-        1 for line in diff if line.startswith(("+", "-")) and not line.startswith(("+++", "---"))
-    )
-
-
-# Both tables, in one parametrisation.
-#
-# EXPERIMENTAL_PAIRS was declared when C2 moved those modules and then PARAMETRIZED
-# OVER NOTHING -- the dict existed, no test read it, and the commit message claimed
-# "tests/test_source_parity.py still ratchets the experimental copies". It did not.
-# A dead variable that a commit message describes as a check is worse than no
-# variable, because it reads like coverage.
-#
-# Merged rather than duplicated into a second pair of tests, so a table added later
-# cannot be forgotten in the same way: the parametrisation is over ALL_PAIRS.
-ALL_PAIRS: dict[str, tuple[str, str, int]] = {**DUPLICATE_PAIRS, **EXPERIMENTAL_PAIRS}
 
 
 def test_no_shipping_module_is_duplicated_any_more() -> None:
@@ -123,51 +63,6 @@ def test_no_shipping_module_is_duplicated_any_more() -> None:
         f"shipping code has duplicated pairs again: {sorted(DUPLICATE_PAIRS)}. "
         f"Prefer packages/shared over a drift budget -- a pair held at zero drift "
         f"is one forgetful commit from drifting, and mesh divergence fails silently."
-    )
-
-
-@pytest.mark.parametrize("name", sorted(ALL_PAIRS))
-def test_duplicate_pair_has_not_drifted_further(name: str) -> None:
-    """A duplicated module may not diverge beyond its recorded budget."""
-    left, right, budget = ALL_PAIRS[name]
-    a, b = REPO_ROOT / left, REPO_ROOT / right
-
-    # A FAIL, not a skip (M-7418d22c16): a typo or a deletion used to turn the
-    # ratchet into a SKIP that reads as fine. A converged pair is removed from the
-    # table in the same change that deletes its second copy.
-    assert a.exists() and b.exists(), (
-        f"{name}: a listed copy is absent ({left} / {right}); fix the path or drop the pair"
-    )
-
-    actual = _drift(a, b)
-
-    assert actual <= budget, (
-        f"{name} drifted further apart: {actual} differing lines, budget {budget}.\n"
-        f"  {left}\n  {right}\n"
-        "Either apply the change to BOTH copies, or -- if the divergence is "
-        "deliberate -- raise the budget in this file and say why in the commit."
-    )
-
-
-@pytest.mark.parametrize("name", sorted(ALL_PAIRS))
-def test_duplicate_pair_budget_is_not_stale(name: str) -> None:
-    """A converged pair must have its budget lowered, or the ratchet stops working.
-
-    Without this, budgets only ever describe the worst the pair has ever been, and
-    a pair could silently re-drift back up to an obsolete allowance.
-    """
-    left, right, budget = ALL_PAIRS[name]
-    a, b = REPO_ROOT / left, REPO_ROOT / right
-
-    assert a.exists() and b.exists(), (
-        f"{name}: a listed copy is absent ({left} / {right}); fix the path or drop the pair"
-    )
-
-    actual = _drift(a, b)
-
-    assert actual >= budget, (
-        f"{name} is now at {actual} differing lines but its budget is still {budget}. "
-        f"Lower the budget in {Path(__file__).name} to {actual} to hold the improvement."
     )
 
 
@@ -229,7 +124,7 @@ def test_both_packages_lint_under_identical_rules() -> None:
 
     # Everything else lints under the root ruff.toml, which must EXTEND the scheduler
     # block rather than restate it: packages/shared has no block of its own and
-    # resolves to it, as do tests/, scripts/ and experimental/ (M-e445d8dbcc).
+    # resolves to it, as do tests/ and scripts/ (M-e445d8dbcc).
     shared = tomllib.loads(
         (REPO_ROOT / "packages" / "shared" / "pyproject.toml").read_text(encoding="utf-8")
     )
@@ -240,7 +135,7 @@ def test_both_packages_lint_under_identical_rules() -> None:
     root = tomllib.loads((REPO_ROOT / "ruff.toml").read_text(encoding="utf-8"))
     assert root.get("extend") == "packages/scheduler/pyproject.toml", (
         "ruff.toml no longer extends the scheduler's [tool.ruff]; the root, tests/, "
-        "scripts/, experimental/ and packages/shared would lint under other rules"
+        "scripts/ and packages/shared would lint under other rules"
     )
 
 
@@ -409,42 +304,6 @@ def test_every_python_directory_is_linted_by_the_gate() -> None:
         f"Either add them to the gate or add them to LINT_EXEMPT_DIRS with a reason. "
         f"Currently linted: {sorted(linted)}"
     )
-
-
-def test_experimental_is_linted_collected_and_run_as_its_own_step() -> None:
-    """ROADMAP C2's real goal: the reported test count must mean something.
-
-    Excluding `experimental/` from the gate entirely would let ~2,000 lines rot, and
-    linting costs nothing. What C2 wanted was for the shipping test number to stop
-    being inflated by suites covering features this product decided not to have.
-
-    Until 2026-11-19 the tests were collected and never run, so a test strengthened
-    against a mutation still protected nothing. Now they run as their OWN step, and
-    the shipping suites never name `experimental`: the gate is stricter, and the
-    shipping counts stay unmixed.
-    """
-    lines = [ln for ln in _verify_script().splitlines() if not ln.lstrip().startswith("#")]
-    script = "\n".join(lines)
-    assert "ruff check ./experimental" in script, "experimental/ is no longer linted"
-
-    # Collected: an unimportable test -- what 'kept for v2' silently degraded into
-    # when C2 first moved these -- fails the gate even if the run step is removed.
-    assert "-m pytest ./experimental --collect-only" in script, (
-        "experimental/ tests are no longer collected, so an unimportable one passes unnoticed."
-    )
-    assert 'run_step "pytest (experimental, unshipped)" "$PY" -m pytest ./experimental -q' in (
-        script
-    ), "experimental/ tests are no longer RUN, so strengthening one protects nothing."
-    # Exactly once: a second run invocation elsewhere would mix them into another
-    # step's count (M-65835c5b40).
-    runs = [ln for ln in lines if "-m pytest ./experimental" in ln and "--collect-only" not in ln]
-    assert len(runs) == 1, runs
-
-    # The shipping suites, by step name, and the paths they run.
-    for step in ("node", "scheduler", "root e2e"):
-        found = [ln for ln in lines if f'run_step "pytest ({step})"' in ln]
-        assert len(found) == 1, (step, found)
-        assert "experimental" not in found[0], found[0]
 
 
 def test_the_gate_type_checks_the_root_test_suite() -> None:

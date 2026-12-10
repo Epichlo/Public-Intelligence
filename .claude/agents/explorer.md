@@ -16,8 +16,7 @@ is paying for every line you return.
 Questions you are typically asked, and what a good answer looks like:
 
 - *"Does a module with this purpose already exist?"* — check both packages and
-  `experimental/`, since this repo carries duplicated pairs and the twin is easy to
-  miss. Answer with the paths, or "no match" plainly.
+  `packages/shared/`. Answer with the paths, or "no match" plainly.
 - *"Where is X actually called from?"* — the call sites, not the definition. A
   function that is unit-tested and never invoked by the running application is a
   specific failure this repo has shipped: the credit ledger accrued nothing for

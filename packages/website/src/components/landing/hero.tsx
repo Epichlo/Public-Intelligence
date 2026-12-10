@@ -45,7 +45,7 @@ export function Hero() {
           <p className="font-terminal text-[0.7rem] uppercase tracking-[0.32em] text-amber">
             Public Intelligence
             <span className="mx-2 text-concrete">/</span>
-            <span className="text-concrete">v1.0.0</span>
+            <span className="text-concrete">v1.1.0</span>
           </p>
 
           <h1 className="mt-8 font-editorial text-5xl font-semibold uppercase leading-[0.95] tracking-[0.01em] sm:text-6xl md:text-7xl">

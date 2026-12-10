@@ -1,8 +1,8 @@
 """Gateway behaviour for `POST /v1/chat/completions`: SSE format, 503s, errors.
 
 The title says "Split Inference" for historical reasons and no longer describes the
-file. The boundary-engine unit tests it used to also contain moved to
-`experimental/scheduler/tests/` under ROADMAP C2, along with the modules they cover;
+file. The boundary-engine unit tests it used to also contain were removed with the
+modules they covered (ROADMAP C2; deleted in v1.1.0);
 the gateway tests here are shipping behaviour and stayed.
 
 What remains: streaming chunk format (`data: {...}\n\n` and `[DONE]`), 503 when the
