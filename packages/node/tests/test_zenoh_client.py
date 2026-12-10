@@ -206,7 +206,11 @@ def test_publish_failures_flip_is_connected_false_after_the_window(settings: Set
         # before calling put (on failure too) would read as connected here; with
         # the failures first, the sleep alone flipped it (M-82fb2b68d3,
         # M-26e98153f2).
-        time.sleep(0.06)
+        #
+        # Sleep well past the window, not just past it: Windows' monotonic clock
+        # moves in ~15.6 ms ticks, so a 60 ms sleep against a 50 ms window could
+        # read as 46.9 ms elapsed and leave the client "connected" (D23).
+        time.sleep(0.2)
         mock_publisher.put.side_effect = OSError("zenoh link down")
         with pytest.raises(OSError):
             client.publish(hb)
