@@ -1,0 +1,110 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>terminal scene</title>
+<style>
+  @font-face { font-family: "JetBrains Mono"; src: url("../../packages/website/src/app/fonts/jetbrains-mono-latin.woff2") format("woff2"); }
+  @font-face { font-family: "Geist"; src: url("../../packages/website/src/app/fonts/geist-latin.woff2") format("woff2"); }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #08080a; }
+  body { font-family: "Geist", sans-serif; color: #e8e6e3;
+         background: radial-gradient(1200px 700px at 70% -10%, rgba(232,122,42,.14), transparent 60%), #08080a; }
+  .head { position: absolute; left: 110px; top: 54px; right: 110px; display: flex; align-items: baseline; gap: 22px; }
+  .step { font-family: "JetBrains Mono", monospace; color: #e87a2a; font-size: 22px; letter-spacing: .08em; }
+  .title { font-size: 40px; font-weight: 600; letter-spacing: -.01em; }
+  .window { position: absolute; left: 110px; right: 110px; top: 132px; bottom: 190px;
+            background: #0f0f12; border: 1px solid #26262b; border-radius: 14px;
+            box-shadow: 0 30px 80px rgba(0,0,0,.55); overflow: hidden; }
+  .bar { height: 42px; border-bottom: 1px solid #1f1f24; display: flex; align-items: center; padding: 0 18px; gap: 9px; }
+  .dot { width: 13px; height: 13px; border-radius: 50%; background: #2c2c32; }
+  .bar span { margin-left: 14px; font-family: "JetBrains Mono", monospace; font-size: 16px; color: #77757a; }
+  .screen { position: absolute; top: 43px; left: 0; right: 0; bottom: 0; padding: 22px 30px;
+            font-family: "JetBrains Mono", monospace; font-size: 21px; line-height: 1.48;
+            white-space: pre-wrap; word-break: break-word; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+  .prompt { color: #e87a2a; }
+  .cmd { color: #f2f0ec; }
+  .cursor { display: inline-block; width: .6em; background: #e87a2a; color: transparent; }
+  .caption { position: absolute; left: 110px; right: 110px; bottom: 62px; font-size: 34px; line-height: 1.35; color: #f2f0ec; }
+  .note { position: absolute; right: 110px; bottom: 26px; font-family: "JetBrains Mono", monospace; font-size: 17px; color: #6f6d72; }
+  .b { font-weight: 700; } .d { opacity: .62; }
+</style>
+</head>
+<body>
+<div class="head"><div class="step" id="step"></div><div class="title" id="title"></div></div>
+<div class="window">
+  <div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span id="where"></span></div>
+  <div class="screen"><div id="out"></div></div>
+</div>
+<div class="caption" id="caption"></div>
+<div class="note" id="note"></div>
+<script>
+// Replays a cast.py recording. renderAt(t) draws the screen as it was t seconds into
+// the scene's timeline, so a recorder can step through it frame by frame.
+const TYPE_MS = 0.028, TYPE_MAX = 2.4, AFTER_TYPE = 0.35, TAIL = 2.5;
+let timeline = [], total = 0, compressed = false;
+
+function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+function ansi(text) {
+  let html = "", open = 0;
+  for (const part of text.split(/(\x1b\[[0-9;]*m)/)) {
+    const m = part.match(/^\x1b\[([0-9;]*)m$/);
+    if (!m) { html += esc(part); continue; }
+    const codes = m[1].split(";").map(Number);
+    if (codes[0] === 0 || m[1] === "") { html += "</span>".repeat(open); open = 0; continue; }
+    if (codes[0] === 38 && codes[1] === 2) { html += `<span style="color:rgb(${codes[2]},${codes[3]},${codes[4]})">`; open++; continue; }
+    if (codes[0] === 1) { html += '<span class="b">'; open++; continue; }
+    if (codes[0] === 2) { html += '<span class="d">'; open++; continue; }
+  }
+  return html + "</span>".repeat(open);
+}
+
+function load(cast, meta) {
+  document.getElementById("title").textContent = meta.title || cast.title;
+  document.getElementById("step").textContent = meta.step || "";
+  document.getElementById("caption").textContent = meta.caption || cast.caption;
+  document.getElementById("where").textContent = meta.where || "";
+  let vt = 0.6, last = 0;
+  for (const [t, kind, text] of cast.events) {
+    let gap = t - last;
+    if (gap > cast.idle_limit) { gap = cast.idle_limit; compressed = true; }
+    vt += Math.max(gap, 0); last = t;
+    if (kind === "c") {
+      const typing = Math.min(text.length * TYPE_MS, TYPE_MAX);
+      timeline.push({ at: vt, kind, text, typing });
+      vt += typing + AFTER_TYPE;
+    } else {
+      timeline.push({ at: vt, kind, text });
+    }
+  }
+  total = vt + TAIL;
+  document.getElementById("note").textContent = (meta.note ? meta.note + "  ·  " : "") +
+    (compressed ? `real recording · waits over ${cast.idle_limit}s shortened · tokens at real speed` : "real recording, real time");
+  return total;
+}
+
+function renderAt(t) {
+  let html = "", typingNow = false;
+  for (const e of timeline) {
+    if (e.at > t) break;
+    if (e.kind === "c") {
+      const n = Math.min(e.text.length, Math.floor((t - e.at) / e.typing * e.text.length));
+      const shown = e.typing > 0 ? e.text.slice(0, n) : e.text;
+      typingNow = n < e.text.length;
+      html += (html && !html.endsWith("\n") ? "\n" : "") + '<span class="prompt">$ </span><span class="cmd">' + esc(shown) + "</span>";
+      html += typingNow ? '<span class="cursor">_</span>' : "\n";
+    } else {
+      html += ansi(e.text);
+    }
+  }
+  if (!typingNow) {
+    const done = t >= total - TAIL;
+    if (done) html += (html.endsWith("\n") ? "" : "\n") + '<span class="prompt">$ </span><span class="cursor">_</span>';
+  }
+  document.getElementById("out").innerHTML = html;
+}
+
+window.player = { load, renderAt, get total() { return total; } };
+</script>
+</body>
+</html>

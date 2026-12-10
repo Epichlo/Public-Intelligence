@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Hero } from "@/components/landing/hero";
+import { DemoReel } from "@/components/landing/demo-reel";
 import { Tenets } from "@/components/landing/tenets";
 import { UnredactedTruth } from "@/components/landing/unredacted-truth";
 import { EndpointConsole } from "@/components/landing/endpoint-console";
@@ -14,6 +15,7 @@ export default function Home() {
   return (
     <main className="bg-iron font-sans">
       <Hero />
+      <DemoReel />
       <Tenets />
       <UnredactedTruth />
       <EndpointConsole />
