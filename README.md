@@ -11,7 +11,7 @@ the model, over a session that machine opened itself.
 
 ![A home host behind a simulated NAT serves a real model over the mesh](docs/media/demo.gif)
 
-▶ **[Watch the 2½-minute demo (MP4, 1080p)](https://github.com/Epichlo/Public-Intelligence/releases/download/v1.1.0/demo.mp4)**:
+▶ **[Watch the 2½-minute demo (MP4, 1080p)](https://github.com/Epichlo/Public-Intelligence/raw/main/packages/website/public/media/demo.mp4)**:
 every frame is the real software running on one machine. The NAT in it is simulated
 with Linux network namespaces. Website: **[epichlo.github.io/Public-Intelligence](https://epichlo.github.io/Public-Intelligence/)**.
 
