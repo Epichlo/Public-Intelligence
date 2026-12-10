@@ -15,11 +15,20 @@ interface ChatMessagesProps {
   onClearMessages?: () => void;
 }
 
+/**
+ * Keep the newest message in view by scrolling the thread's own container.
+ * Not `scrollIntoView`: that scrolls every scrollable ancestor, the window included,
+ * which dragged the page down on load and on every streamed token.
+ */
+export function scrollToLatest(thread: { scrollTop: number; scrollHeight: number } | null): void {
+  if (thread) thread.scrollTop = thread.scrollHeight;
+}
+
 export function ChatMessages({ messages, isStreaming, onClearMessages }: ChatMessagesProps) {
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    scrollToLatest(threadRef.current);
   }, [messages, isStreaming]);
 
   const copyToClipboard = (text: string) => {
@@ -49,7 +58,10 @@ export function ChatMessages({ messages, isStreaming, onClearMessages }: ChatMes
       </div>
 
       {/* Messages Thread Container */}
-      <div className="flex-1 overflow-y-auto p-5 space-y-4 font-sans text-sm leading-relaxed">
+      <div
+        ref={threadRef}
+        className="flex-1 overflow-y-auto p-5 space-y-4 font-sans text-sm leading-relaxed"
+      >
         {messages.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center text-center text-muted-foreground p-6">
             <div className="rounded-full bg-zinc-900/80 p-3 mb-3 border border-border/40">
@@ -117,7 +129,6 @@ export function ChatMessages({ messages, isStreaming, onClearMessages }: ChatMes
             );
           })
         )}
-        <div ref={bottomRef} />
       </div>
     </div>
   );

@@ -12,7 +12,7 @@ export const siteNavigation = [
     external: true,
   },
   {
-    href: "https://github.com/Public-Intelligence-Revolution",
+    href: "https://github.com/Epichlo/Public-Intelligence",
     label: "GitHub",
     external: true,
   },
