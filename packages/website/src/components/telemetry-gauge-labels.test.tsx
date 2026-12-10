@@ -5,8 +5,8 @@
  * card beside it kept rendering a constant "SHA-256 VERIFIED", and the mesh card
  * rendered "Gossip Scouting: ENABLED", "Zenoh / SharedMem IPC" and "Sliding Window
  * WAN" for every node. None of those comes from the telemetry: nothing in it says
- * whether gossip is on, and shared memory and the sliding-window transport are in
- * `experimental/`, cut from v1 (M-6e944eb999, M-89cc28d433). A constant dressed as a
+ * whether gossip is on, and shared memory and the sliding-window transport were
+ * cut from v1 (M-6e944eb999, M-89cc28d433). A constant dressed as a
  * reading is a claim the system has not checked.
  */
 import { readFileSync } from "node:fs";

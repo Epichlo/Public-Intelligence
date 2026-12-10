@@ -38,10 +38,9 @@ scripts under `scripts/`.
 shipped code.
 
 Code for features cut from v1 (split inference, Raft consensus, KV-cache
-checkpointing) is currently still inside `packages/` and **is in scope** while it
-sits there. ROADMAP C2 moves it to `experimental/`; once it has moved, reaching it
-from a running Scheduler or node is *itself* the vulnerability, because it is
-supposed to be unreachable.
+checkpointing) was moved to `experimental/` under ROADMAP C2 and deleted in v1.1.0.
+None of it ships; if any of it reappears in a running Scheduler or node, that is
+*itself* the vulnerability.
 
 ## Known unfixed issues
 

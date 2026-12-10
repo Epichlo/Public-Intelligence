@@ -296,33 +296,6 @@ if [ -d "$REPO_ROOT/.remediation" ]; then
     run_step "ruff format (remediation)" "$PY" -m ruff format --check ./.remediation --config "$RUFF_CFG"
 fi
 
-# experimental/ is LINTED, COLLECTED and RUN, as its own step. ROADMAP C2 asked to
-# exclude it from the gate; excluding it entirely would let ~2,000 lines rot, and
-# linting is free. What C2 actually wanted was for the reported test count to mean
-# something -- so the experimental run is a separate step, and the shipping suites'
-# counts below never include it.
-run_step "ruff check (experimental)"  "$PY" -m ruff check ./experimental --config "$RUFF_CFG"
-run_step "ruff format (experimental)" "$PY" -m ruff format --check ./experimental --config "$RUFF_CFG"
-
-# COLLECT the quarantined tests without RUNNING them. This is the difference
-# between "not in the gate" and "dead".
-#
-# When C2 first moved these, their imports still pointed at `node.core.transport`
-# and friends -- modules that had just been moved out from under them. All 41 tests
-# were unrunnable, and linting could not tell, because a stale import is valid
-# syntax. "Kept for v2" had quietly become "deleted with extra steps".
-#
-# --collect-only imports every module and reports nothing as passed, so the
-# shipping test count stays honest (C2's actual goal) while an unimportable
-# quarantined test still fails the gate.
-run_step "pytest --collect-only (experimental)" \
-    "$PY" -m pytest ./experimental --collect-only -q
-
-# And RUN them (2026-11-19). Collected-only, a test strengthened against a mutation
-# protected nothing: the gate never executed it. 36 tests, about 8 seconds. Their own
-# step, so a failure names experimental/ and the shipping counts stay unmixed.
-run_step "pytest (experimental, unshipped)" "$PY" -m pytest ./experimental -q
-
 # The gate lints its own scripts. CI already installs shellcheck on Linux but
 # never ran it; a `[ "$x" != "PATTERN"* ]` comparison that silently never matched
 # sat in this very file until shellcheck was pointed at it.

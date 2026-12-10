@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "public-intelligence-node"
-version = "1.0.0"
+version = "1.1.0"
 description = "Public Intelligence Node compute worker"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -24,7 +24,7 @@ dependencies = [
     # stopped accepting envelopes from real nodes, with nothing raised.
     # Exact: both services must run one pi_shared (mesh signing and sealing).
     # tests/test_shared_version_is_pinned.py keeps this equal to packages/shared.
-    "public-intelligence-shared==1.0.0",
+    "public-intelligence-shared==1.1.0",
     "psutil",
     # Both were imported at module scope while undeclared, and both resolved anyway
     # in the shared dev venv -- httpx because `ollama` happens to pull it, structlog

@@ -1,6 +1,6 @@
 # Public Intelligence Scheduler
 
-**In active development.** The plan of record is the "Toward the vision" section of
+**In active development.** The plan of record is the "Finish line — v1.1.0" section of
 [`ROADMAP.md`](../../ROADMAP.md); the root [`README.md`](../../README.md) says what works,
 what does not yet, and the open risks.
 

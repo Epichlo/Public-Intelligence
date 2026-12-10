@@ -95,28 +95,23 @@ one copy; there is nothing to keep in step. Put a module there when the two serv
 disagreeing about it would fail **silently** — mesh divergence is the case that
 matters, because the Scheduler just stops accepting real nodes and nothing raises.
 
-**Four pairs are still duplicated, in `experimental/`** — `quantization.py`,
-`local_boundary.py`, `kv_cache.py`, `transport.py`. They are cut from v1 and are not
-shipped, so converging them buys nothing; `tests/test_source_parity.py` ratchets them
-where they sit. The artifact store's three copies went to one in the dead-path
-deletion of 2026-08-23, which removed the last copy along with the queue that fed it.
+**No duplicated module pairs remain.** The last four (`quantization.py`,
+`local_boundary.py`, `kv_cache.py`, `transport.py`) lived in `experimental/` with the
+other features cut from v1, and that directory was deleted in v1.1.0; it is in git
+history at tag `v1.0.1`. `tests/test_source_parity.py` fails if a shipping pair comes
+back, and `tests/test_wire_contract.py` feeds the Node's real serialiser output to the
+Scheduler's real models.
 
-**Before adding a module, check whether its twin exists.** If you change one of a
-remaining pair, change both.
-
-This is now enforced, not just requested: `tests/test_source_parity.py` records a
-drift budget per pair and fails if one drifts further, and
-`tests/test_wire_contract.py` feeds the Node's real serialiser output to the
-Scheduler's real models. Current drift is in `STATUS.md`. When you converge a pair,
-lower its budget so the ratchet holds.
+**Before adding a module, check whether its twin exists**, and prefer
+`packages/shared/` over a second copy.
 
 **The distributed inference path is not implemented.** `packages/node/src/node/runtime.py`
 has no inference backend at all: `inference_backend`, `EchoBackend` and the worker loop
 were deleted in 059358c. The node serves inference only by proxying to Ollama through
 `OllamaClient`, over HTTP (`/infer`, `api/inference.py`) and over the mesh
-(`ZenohInferenceServer`, started by `runtime.py`). `LocalBoundaryEngine` exists only in
-`experimental/`, with a 120-token vocabulary (116 words plus 4 special tokens) and seeded
-random matrices. The working inference path is
+(`ZenohInferenceServer`, started by `runtime.py`). `LocalBoundaryEngine`, a toy with a
+120-token vocabulary and seeded random matrices, was deleted with `experimental/` in
+v1.1.0. The working inference path is
 the non-split one that proxies to Ollama. Don't describe split inference as working.
 
 **`VERIFY.md` step 3's known-issues table is EMPTY, and the greps still return

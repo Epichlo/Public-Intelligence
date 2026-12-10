@@ -35,8 +35,7 @@ from typing import Any
 
 import pytest
 
-# The shipped packages. `experimental/` is excluded for the same reason its tests are
-# not run: it is not part of the product. `pi_shared` is included -- it is imported by
+# The shipped packages. `pi_shared` is included -- it is imported by
 # both services, so a broken annotation there breaks both.
 SHIPPED_PACKAGES = ("scheduler", "node", "pi_shared")
 

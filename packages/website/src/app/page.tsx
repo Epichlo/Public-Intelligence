@@ -53,7 +53,7 @@ export default function Home() {
               })}
             </ul>
             <p className="font-terminal text-[0.62rem] uppercase tracking-[0.2em] text-concrete">
-              Public Intelligence &middot; v1.0.0 &middot; Apache-2.0
+              Public Intelligence &middot; v1.1.0 &middot; Apache-2.0
             </p>
           </div>
         </div>

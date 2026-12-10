@@ -66,12 +66,12 @@ typo fix. Write the spec, then come back.
 grep -rniE "(secret|token|password|passwd|api[_-]?key|private[_-]?key)[a-z0-9_]*[\"']?\s*[,:=]\s*[\"'][^\"'{}\$]{8,}[\"']|BEGIN ([A-Z0-9]+ )*(PUBLIC|PRIVATE) KEY" \
   --include="*.py" --include="*.ts" --include="*.tsx" --include="*.js" --include="*.mjs" \
   --include="*.json" --include="*.yaml" --include="*.yml" --include="*.toml" --include="*.sh" --include="*.ps1" \
-  packages/node/src packages/scheduler/src packages/shared/src packages/website/src experimental
+  packages/node/src packages/scheduler/src packages/shared/src packages/website/src
 
 # auth bypasses / dev backdoors on an authenticated path (case-insensitive)
 grep -rniE "dev_token|bypass|skip[_-]?auth|allow[_-]?all|== *[\"']dev[\"']|startswith\(\"dev" \
   --include="*.py" --include="*.ts" --include="*.tsx" --include="*.js" \
-  packages/node/src packages/scheduler/src packages/shared/src packages/website/src experimental
+  packages/node/src packages/scheduler/src packages/shared/src packages/website/src
 
 # CORS wildcard combined with credentials. The website sets no CORS headers of its
 # own: `git grep -i access-control-allow -- packages/website/src` is empty.
@@ -102,8 +102,6 @@ others:
   across the chat, models, telemetry, usage and status proxies) — **test fixtures**
   asserting the proxies forward a credential upstream and never leak it to the
   browser. A fixture value inside a `*.test.ts` is not a shipped credential.
-- `experimental/node/tests/test_local_boundary_challenger.py`'s `secret_prompt` — a
-  test prompt the split-boundary test checks never crosses. One line.
 
 **Everything else it returns is real.** If it comes back completely clean, the
 pattern is broken, not the code.
@@ -172,10 +170,9 @@ by the greps in this step returning no hit:
 
 ## 4. Check for duplicated logic before adding new files
 
-Shipping code carries no duplicated module pairs any more. Four remain in
-`experimental/` (quantization, kv_cache, local_boundary, transport), a legacy of the
-pre-monorepo split; `tests/test_source_parity.py` ratchets their drift under
-`EXPERIMENTAL_PAIRS`.
+The repository carries no duplicated module pairs any more. The last four lived in
+`experimental/`, deleted in v1.1.0; `tests/test_source_parity.py` fails if a shipping
+pair comes back.
 
 ```bash
 # does something with this name already exist?
@@ -199,9 +196,8 @@ needs the same change:
 **Five pairs left this table on 2026-08-07 and the reason matters**, because a
 shorter list reads like progress and is mostly relocation. `quantization`,
 `kv_cache`, `local_boundary`, `boundary_engine` and `transport` moved to
-`experimental/` under ROADMAP C2 — still duplicated, still able to drift, no longer
-part of the shipped system. `tests/test_source_parity.py` keeps ratcheting them under
-`EXPERIMENTAL_PAIRS` so the drift stays measured rather than disappearing.
+`experimental/` under ROADMAP C2, no longer part of the shipped system, and were
+deleted with that directory in v1.1.0 (git history keeps them at tag `v1.0.1`).
 
 The `autonomous_orchestrator` pair was **deleted** (ROADMAP 2.10), and the artifact
 store is gone entirely: its last copy, `packages/node/src/node/storage/`, was deleted

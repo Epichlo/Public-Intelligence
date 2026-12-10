@@ -3,7 +3,7 @@
 # `tests/test_source_parity.py` exists to prevent -- there is still exactly one
 # definition of the rules, and this file only points at it.
 #
-# Why it exists: `tests/`, `scripts/` and `experimental/` sit outside both packages,
+# Why it exists: `tests/` and `scripts/` sit outside both packages,
 # so ruff invoked there finds no configuration above them and falls back to its
 # DEFAULTS -- 88 columns instead of this repo's 100, and a different rule set. The
 # consequences are not cosmetic:
